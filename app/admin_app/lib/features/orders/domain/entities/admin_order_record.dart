@@ -16,6 +16,7 @@ class AdminOrder {
     this.paymentMethodLabelAr,
     this.paymentMethodLabelEn,
     this.paymentProvider,
+    this.canCollectPickupCash = false,
     this.branchNameAr,
     this.branchNameEn,
     this.branchLatitude,
@@ -40,6 +41,7 @@ class AdminOrder {
   final String? customerPhone, branchId, paymentMethodId, branchNameAr;
   final String? paymentMethodLabelAr, paymentMethodLabelEn;
   final String? paymentProvider;
+  final bool canCollectPickupCash;
   final String? branchNameEn;
   final double? branchLatitude, branchLongitude;
   final Map<String, dynamic>? deliveryAddressSnapshot;

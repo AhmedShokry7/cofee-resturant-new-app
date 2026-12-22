@@ -139,6 +139,7 @@ export async function getUserFromRequest(
   const authHeader = req.headers.get("Authorization");
   if (!authHeader?.startsWith("Bearer ")) return null;
   const response = await fetch(`${supabaseUrl()}/auth/v1/user`, {
+    signal: AbortSignal.timeout(10000),
     headers: {
       "Authorization": authHeader,
       "apikey": Deno.env.get("SUPABASE_PUBLISHABLE_KEY") ?? serviceRoleKey(),
@@ -164,6 +165,7 @@ export async function serviceFetch(
 ): Promise<any> {
   const response = await fetch(`${supabaseUrl()}/rest/v1${path}`, {
     ...init,
+    signal: init.signal ?? AbortSignal.timeout(12000),
     headers: { ...serviceHeaders(), ...(init.headers ?? {}) },
   });
   const text = await response.text();
@@ -199,6 +201,7 @@ export async function userRpc(
     `${supabaseUrl()}/rest/v1/rpc/${encodeURIComponent(functionName)}`,
     {
       method: "POST",
+      signal: AbortSignal.timeout(12000),
       headers: {
         "apikey": serviceRoleKey(),
         "Authorization": authorization,
@@ -234,6 +237,16 @@ export class UserRpcError extends Error {
   }
 }
 
+// Never propagate database response text, which can contain row values.
+export function paymentEntryFailure(error: unknown, json: (body: unknown, status: number) => Response): Response {
+  if ((error instanceof UserRpcError && error.functionName === "quote_checkout" &&
+      (error.status === 409 || error.code === "23514" || error.code === "40001")) ||
+      (error instanceof Error && /^Supabase returned \d+ \((PT409|40001|23514|23505)\)/.test(error.message))) {
+    return json({ error: "Refresh the checkout and review the total", code: "checkout_quote_mismatch" }, 409);
+  }
+  return json({ error: "Payment preparation unavailable" }, 503);
+}
+
 export function amountInMinorUnits(amount: unknown, currency: string): number {
   const code = currency.toUpperCase();
   const decimals =
@@ -265,4 +278,86 @@ export function amountInMinorUnits(amount: unknown, currency: string): number {
   if (/[1-9]/.test(fraction.slice(decimals))) return 0;
   const minor = Number(parts[1] + fraction.slice(0, decimals).padEnd(decimals, "0"));
   return Number.isSafeInteger(minor) ? minor : 0;
+}
+
+// The displayed price is a veto only. Always charge the independently quoted
+// server amount. Older clients send the total without a currency field.
+export function matchesDisplayedQuote(
+  checkout: Record<string, unknown>,
+  minorAmount: number,
+  currency: string,
+): boolean {
+  return minorAmount > 0 &&
+    amountInMinorUnits(checkout.expected_total, currency) === minorAmount &&
+    (checkout.expected_currency === undefined ||
+      checkout.expected_currency === currency);
+}
+
+// Target prices always come from the order/plan. Earlier clients did not
+// include the price they showed, so only compare it when supplied.
+export function changedDisplayPrice(
+  data: Record<string, unknown>,
+  minorAmount: number,
+  currency: string,
+): boolean {
+  return ("expected_total" in data || "expected_currency" in data) &&
+    !matchesDisplayedQuote(data, minorAmount, currency);
+}
+
+export function reservationMatchesPrice(
+  row: unknown,
+  minorAmount: number,
+  currency: string,
+): boolean {
+  return isRecord(row) && row.currency_code === currency && minorAmount > 0 &&
+    amountInMinorUnits(row.amount, currency) === minorAmount;
+}
+
+// A provider read can race with the webhook. On ambiguity keep the same ID
+// for verification. Only a missing payment can resume an unsubmitted form.
+export async function verificationOnly(row: Record<string, unknown>): Promise<boolean> {
+  if (row.status !== "pending") return true;
+  if (row.reused === false) return false;
+  try {
+    await moyasarRequest(String(row.payment_id));
+    return true;
+  } catch (error) {
+    return !(error instanceof MoyasarApiError && error.status === 404);
+  }
+}
+
+export function providerRefunded(payment: Record<string, unknown>): boolean {
+  return payment.status === "refunded" ||
+    (payment.refunded != null && payment.refunded !== 0);
+}
+
+export function isTerminalFailure(status: unknown): boolean {
+  return typeof status === "string" &&
+    ["failed", "expired", "cancelled", "canceled", "declined", "voided"].includes(status);
+}
+
+// The deployed target RPC accepts only "failed" and "expired" as terminal
+// failure codes. Unknown states remain unresolved until reconciliation.
+export function targetStatus(status: unknown): string | null {
+  if (status === "expired") return status;
+  if (isTerminalFailure(status)) return "failed";
+  return typeof status === "string" &&
+      ["paid", "captured", "initiated", "authorized"].includes(status)
+    ? status : null;
+}
+
+export function assertPaidCheckout(
+  receipt: unknown,
+  reservation: Record<string, unknown>,
+): void {
+  const currency = String(reservation.currency_code ?? "").toUpperCase();
+  const expected = amountInMinorUnits(reservation.amount, currency);
+  if (!isRecord(receipt) || receipt.payment_status !== "paid" ||
+    typeof receipt.order_id !== "string" || !receipt.order_id.trim() ||
+    !String(receipt.order_number ?? "").trim() ||
+    (reservation.order_id != null && reservation.order_id !== receipt.order_id) ||
+    (receipt.currency_code != null && receipt.currency_code !== currency) ||
+    expected <= 0 || amountInMinorUnits(receipt.grand_total, currency) !== expected) {
+    throw new Error("Payment finalization receipt mismatch");
+  }
 }

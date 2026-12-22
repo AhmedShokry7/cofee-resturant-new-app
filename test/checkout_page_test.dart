@@ -21,6 +21,8 @@ import 'package:new_coffee/features/checkout/data/model/payment_method_model.dar
 import 'package:new_coffee/features/checkout/data/repositories/payment_method_repository.dart';
 import 'package:new_coffee/features/checkout/presentation/manager/checkout/checkout_cubit.dart';
 import 'package:new_coffee/features/checkout/presentation/views/checkout_page.dart';
+import 'package:new_coffee/features/checkout/presentation/views/widgets/payment_method_page_body.dart';
+import 'package:new_coffee/features/payment/presentation/manager/saved_cards/saved_cards_cubit.dart';
 import 'package:new_coffee/features/menu/data/model/product_model.dart';
 import 'package:new_coffee/features/main/presentation/views/main_page.dart';
 import 'package:new_coffee/features/coupon/data/model/coupon_model.dart';
@@ -310,6 +312,58 @@ void main() {
     await tester.pump();
     expect(repository.reads, 2);
   });
+
+  testWidgets(
+    'payment method page labels the cached cart amount as an estimate without a current quote',
+    (tester) async {
+      final cart = CartCubit(
+        cartRepository: LocalCartRepository(),
+        catalogRepository: const MockProductRepository(),
+      );
+      final checkout = CheckoutCubit(
+        coupons: _FakeCoupons(),
+        addresses: _FakeAddresses(),
+        paymentMethods: _FakePaymentMethods(),
+        deliveryZoneRepository: _FakeDeliveryZones(),
+        orders: _FakeOrders(),
+        branchId: 'branch-1',
+        deferInitialLoad: true,
+      );
+      final savedCards = SavedCardsCubit();
+      addTearDown(cart.close);
+      addTearDown(checkout.close);
+      addTearDown(savedCards.close);
+      await cart.settled;
+      cart.add(
+        const ProductModel(
+          id: 'estimate-test',
+          name: 'Coffee',
+          price: 25,
+          image: '',
+        ),
+      );
+
+      await tester.pumpWidget(
+        MultiBlocProvider(
+          providers: [
+            BlocProvider<CartCubit>.value(value: cart),
+            BlocProvider<CheckoutCubit>.value(value: checkout),
+            BlocProvider<SavedCardsCubit>.value(value: savedCards),
+          ],
+          child: MaterialApp(
+            theme: ThemeClass.light(),
+            home: const Scaffold(body: PaymentMethodPageBody()),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.text(S.checkoutEstimatedTotal), findsOneWidget);
+      expect(find.text(S.checkoutPriceEstimatePending), findsOneWidget);
+      expect(find.text(S.orderFailed), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets(
     'returning to checkout retries a quote failure from the old page',

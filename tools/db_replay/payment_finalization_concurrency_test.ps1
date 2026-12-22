@@ -18,7 +18,8 @@ $category = [guid]::NewGuid().ToString()
 $product = [guid]::NewGuid().ToString()
 $payment = [guid]::NewGuid().ToString()
 $key = "payment-finalize-$tag"
-$phone = "+9665$($tag.Substring(0, 8))"
+$phoneDigits = '{0:D8}' -f ([Convert]::ToUInt64($tag.Substring(0, 8), 16) % 100000000)
+$phone = "+9665$phoneDigits"
 $holderApp = "payment-finalize-holder-$tag"
 $waiterApp = "payment-finalize-waiter-$tag"
 $setup = Join-Path $WorkDir "payment-finalize-$tag-setup.sql"
@@ -68,9 +69,12 @@ try {
 begin;
 insert into auth.users (id, email, email_confirmed_at, phone, phone_confirmed_at)
 values ('$user', 'payment-finalize-$tag@test.local', now(), '$phone', now());
-insert into identity.profiles (id, full_name, email, phone, phone_verified_at)
-values ('$user', 'Payment Finalize Test', 'payment-finalize-$tag@test.local', '$phone', now())
-on conflict (id) do update set phone=excluded.phone, phone_verified_at=excluded.phone_verified_at;
+insert into identity.profiles (id, full_name, email, phone, phone_verified_at, contact_phone)
+values ('$user', 'Payment Finalize Test', 'payment-finalize-$tag@test.local', '$phone', now(), '$phone')
+on conflict (id) do update
+  set phone=excluded.phone,
+      phone_verified_at=excluded.phone_verified_at,
+      contact_phone=excluded.contact_phone;
 insert into core.branches (id, brand_id, code, name_ar, name_en, address, is_active, settings)
 values ('$branch', '00000000-0000-4000-8000-000000000001', 'PAYFIN_$tag', 'اختبار الدفع', 'Payment Finalize Test', 'TEST ONLY', true, '{}'::jsonb);
 insert into catalog.categories (id, name_ar, name_en, slug)

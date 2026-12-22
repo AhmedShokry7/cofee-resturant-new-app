@@ -1,8 +1,14 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:new_coffee/core/locale/app_copy.dart';
+import 'package:new_coffee/core/services/supabase_service.dart';
 import 'package:new_coffee/features/payment/data/repositories/payment_repository.dart';
 import 'package:new_coffee/features/payment/data/moyasar_checkout_config.dart';
 import 'package:new_coffee/features/payment/data/repositories/moyasar_payment_repository.dart';
+import 'package:supabase_flutter/supabase_flutter.dart'
+    show AuthChangeEvent, AuthState;
 
 import 'card_payment_state.dart';
 
@@ -10,14 +16,67 @@ class CardPaymentCubit extends Cubit<CardPaymentState> {
   CardPaymentCubit({
     required this.repository,
     this.requestTimeout = const Duration(seconds: 20),
-  }) : super(const CardPaymentState());
+    this.customerIdProvider,
+  }) : super(const CardPaymentState()) {
+    _customerIdentity = _currentCustomerId;
+    if (customerIdProvider == null && SupabaseService.isReady) {
+      _authSubscription = SupabaseService.client.auth.onAuthStateChange.listen(
+        _onAuthStateChanged,
+      );
+    }
+  }
 
   final PaymentRepository repository;
   final Duration requestTimeout;
+  final String? Function()? customerIdProvider;
+  StreamSubscription<AuthState>? _authSubscription;
+  String? _customerIdentity;
+
+  String? get _currentCustomerId =>
+      customerIdProvider?.call() ??
+      (SupabaseService.isReady
+          ? SupabaseService.client.auth.currentUser?.id
+          : null);
+
+  @override
+  Future<void> close() async {
+    ++_attempt;
+    await _authSubscription?.cancel();
+    _authSubscription = null;
+    await super.close();
+  }
+
+  @visibleForTesting
+  bool applyCustomerIdentityTransition(String? identity) {
+    if (identity == _customerIdentity) return false;
+    _customerIdentity = identity;
+    ++_attempt;
+    _chargeStarted = false;
+    _orderId = null;
+    _subscriptionId = null;
+    _expectedTotal = null;
+    _expectedCurrency = null;
+    _savedCardId = null;
+    _checkoutDraft = null;
+    _checkoutDraftKey = null;
+    if (!isClosed) emit(const CardPaymentState());
+    return true;
+  }
+
+  void _onAuthStateChanged(AuthState auth) {
+    if (auth.event != AuthChangeEvent.signedIn &&
+        auth.event != AuthChangeEvent.passwordRecovery &&
+        auth.event != AuthChangeEvent.signedOut) {
+      return;
+    }
+    applyCustomerIdentityTransition(auth.session?.user.id);
+  }
 
   /// The order or subscription being paid. Set once it has been created.
   String? _orderId;
   String? _subscriptionId;
+  double? _expectedTotal;
+  String? _expectedCurrency;
 
   /// When set, [chargeSavedCard] charges this card instead of asking the
   /// customer for a number again.
@@ -40,6 +99,8 @@ class CardPaymentCubit extends Cubit<CardPaymentState> {
   void start({
     String? orderId,
     String? subscriptionId,
+    double? expectedTotal,
+    String? expectedCurrency,
     String? savedCardId,
     Map<String, dynamic>? checkoutDraft,
     bool reset = true,
@@ -50,6 +111,8 @@ class CardPaymentCubit extends Cubit<CardPaymentState> {
     }
     _orderId = orderId;
     _subscriptionId = subscriptionId;
+    _expectedTotal = expectedTotal;
+    _expectedCurrency = expectedCurrency;
     _savedCardId = savedCardId;
     _checkoutDraft = checkoutDraft;
     _checkoutDraftKey = checkoutDraft?['idempotency_key']?.toString();
@@ -80,7 +143,11 @@ class CardPaymentCubit extends Cubit<CardPaymentState> {
   /// to this user-owned order and preventing a client supplied price from
   /// being accepted as proof of payment.
   Future<void> prepareMoyasarPayment() async {
-    if (!MoyasarCheckoutConfig.isConfigured || state.isBusy) return;
+    if (!MoyasarCheckoutConfig.isConfigured ||
+        state.isBusy ||
+        state.status == CardPaymentStatus.paymentSucceeded) {
+      return;
+    }
     final repository = this.repository;
     if (repository is! MoyasarPaymentOperations) {
       emit(
@@ -106,12 +173,26 @@ class CardPaymentCubit extends Cubit<CardPaymentState> {
           .preparePayment(
             orderId: _orderId,
             subscriptionId: _subscriptionId,
+            expectedTotal: _expectedTotal,
+            expectedCurrency: _expectedCurrency,
             checkoutDraft: _checkoutDraft,
           )
           .timeout(requestTimeout);
       if (isClosed || attempt != _attempt) return;
-      if (intent.paymentId.isEmpty || intent.amount < 100) {
+      if (intent.paymentId.trim().isEmpty ||
+          intent.amount < 100 ||
+          !RegExp(r'^[A-Z]{3}$').hasMatch(intent.currency)) {
         throw StateError('Invalid payment intent');
+      }
+      if (intent.verificationOnly) {
+        emit(
+          CardPaymentState(
+            status: CardPaymentStatus.creatingCharge,
+            chargeId: intent.paymentId,
+          ),
+        );
+        await verifyCharge();
+        return;
       }
       emit(
         state.copyWith(
@@ -137,7 +218,9 @@ class CardPaymentCubit extends Cubit<CardPaymentState> {
   }
 
   void onCardValidInput(bool isValid) {
-    if (state.isBusy) return;
+    if (state.isBusy || state.status == CardPaymentStatus.paymentSucceeded) {
+      return;
+    }
     if (isValid) {
       if (state.status != CardPaymentStatus.cardInputValid) {
         emit(
@@ -182,7 +265,11 @@ class CardPaymentCubit extends Cubit<CardPaymentState> {
 
   Future<void> _createMoyasarSavedCardCharge(String savedCardId) async {
     final attempt = _attempt;
-    if (_chargeStarted) return;
+    if (_chargeStarted ||
+        state.isBusy ||
+        state.status == CardPaymentStatus.paymentSucceeded) {
+      return;
+    }
     final orderId = _orderId;
     final subscriptionId = _subscriptionId;
     if ((orderId == null || orderId.isEmpty) &&
@@ -202,11 +289,16 @@ class CardPaymentCubit extends Cubit<CardPaymentState> {
           .createSavedCardCharge(
             orderId: orderId,
             subscriptionId: subscriptionId,
+            expectedTotal: _expectedTotal,
+            expectedCurrency: _expectedCurrency,
             checkoutDraft: _checkoutDraft,
             savedCardId: savedCardId,
           )
           .timeout(requestTimeout);
       if (isClosed || attempt != _attempt) return;
+      if (result.chargeId.trim().isEmpty) {
+        throw StateError('Missing saved-card payment reference');
+      }
       emit(
         state.copyWith(
           status: CardPaymentStatus.chargeCreated,
@@ -232,6 +324,9 @@ class CardPaymentCubit extends Cubit<CardPaymentState> {
   /// Null means there was nothing to verify: no charge, or this cubit was
   /// closed while the check was running.
   Future<PaymentOutcome?> verifyCharge() async {
+    if (state.status == CardPaymentStatus.paymentSucceeded) {
+      return PaymentOutcome.succeeded;
+    }
     final attempt = _attempt;
     final id = state.chargeId;
     if (id == null ||
@@ -252,6 +347,22 @@ class CardPaymentCubit extends Cubit<CardPaymentState> {
       if (result.verified &&
           result.orderPaymentStatus == 'paid' &&
           const {'paid', 'captured'}.contains(result.status.toLowerCase())) {
+        final draft = _checkoutDraft;
+        if (draft != null) {
+          final order = result.finalizedOrder;
+          if (order == null ||
+              (order['order_id'] ?? '').toString().trim().isEmpty ||
+              (order['order_number'] ?? '').toString().trim().isEmpty ||
+              order['payment_status'] != 'paid' ||
+              (order['currency_code'] != null &&
+                  order['currency_code'] != draft['expected_currency']) ||
+              order['grand_total'] is! num ||
+              order['grand_total'] != draft['expected_total']) {
+            throw StateError(
+              'Paid checkout does not match the confirmed order',
+            );
+          }
+        }
         emit(
           state.copyWith(
             status: CardPaymentStatus.paymentSucceeded,
@@ -265,6 +376,7 @@ class CardPaymentCubit extends Cubit<CardPaymentState> {
           state.copyWith(
             status: CardPaymentStatus.paymentPending,
             transactionUrl: result.transactionUrl,
+            clearTransactionUrl: result.transactionUrl == null,
           ),
         );
         return PaymentOutcome.pending;

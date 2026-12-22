@@ -158,6 +158,12 @@ class _CardPaymentPageState extends State<CardPaymentPage>
     cubit.start(
       orderId: widget.orderId.isEmpty ? null : widget.orderId,
       subscriptionId: widget.subscriptionId,
+      expectedTotal: widget.checkoutDraft == null && widget.amount > 0
+          ? widget.amount
+          : null,
+      expectedCurrency: widget.checkoutDraft == null && widget.amount > 0
+          ? widget.currency
+          : null,
       savedCardId: widget.savedCardId,
       checkoutDraft: widget.checkoutDraft,
       reset: !alreadyCharged,
@@ -452,7 +458,8 @@ class _CardPaymentView extends StatelessWidget {
                 if (paymentMethod != 'stc_pay' &&
                     (state.chargeId ?? '').isNotEmpty &&
                     (state.status == CardPaymentStatus.paymentPending ||
-                        state.status == CardPaymentStatus.paymentFailed))
+                        (chargesSavedCard &&
+                            state.status == CardPaymentStatus.paymentFailed)))
                   CustomTextButton(
                     onPressed: onRetryVerification,
                     child: Text(S.retry),
@@ -475,8 +482,33 @@ class _CardPaymentView extends StatelessWidget {
     if (!MoyasarCheckoutConfig.isConfigured) {
       return Center(child: Text(S.onlinePaymentUnavailable));
     }
-    if (state.status == CardPaymentStatus.verifying) {
+    if (state.status == CardPaymentStatus.verifying ||
+        state.status == CardPaymentStatus.paymentSucceeded) {
       return const Center(child: CircularProgressIndicator());
+    }
+    if (state.chargeId != null &&
+        (state.status == CardPaymentStatus.paymentPending ||
+            state.status == CardPaymentStatus.paymentFailed)) {
+      // Never re-mount a submission form with an already submitted givenID.
+      // A declined attempt must go through a fresh server reservation.
+      final failed = state.status == CardPaymentStatus.paymentFailed;
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (state.errorMessage == null || paymentMethod == 'stc_pay')
+              Text(state.errorMessageCopy ?? S.paymentProcessing),
+            if (failed || paymentMethod == 'stc_pay')
+              CustomTextButton(
+                onPressed: failed
+                    ? onRetryPrepare ??
+                          context.read<CardPaymentCubit>().prepareMoyasarPayment
+                    : onRetryVerification,
+                child: Text(S.retry),
+              ),
+          ],
+        ),
+      );
     }
     if (state.chargeId == null || state.paymentAmountMinor == null) {
       if (state.status == CardPaymentStatus.paymentFailed) {
@@ -665,6 +697,7 @@ class _MoyasarCardEntryState extends State<_MoyasarCardEntry> {
   }
 
   Future<void> _pay() async {
+    if (_submitting) return;
     FocusScope.of(context).unfocus();
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
@@ -673,7 +706,9 @@ class _MoyasarCardEntryState extends State<_MoyasarCardEntry> {
       _error = null;
     });
     try {
-      final result = await _submitCardToMoyasar();
+      final result = await _submitCardToMoyasar().timeout(
+        const Duration(seconds: 45),
+      );
       if (mounted) _clearCardFields();
       if (!mounted) return;
       if (result is PaymentResponse &&
@@ -682,12 +717,14 @@ class _MoyasarCardEntryState extends State<_MoyasarCardEntry> {
         final url = (result.source as CardPaymentResponseSource).transactionUrl;
         if (url != null && url.isNotEmpty) {
           setState(() => _submitting = false);
+          var callbackReceived = false;
           await Navigator.of(context).push<void>(
             MaterialPageRoute(
               fullscreenDialog: true,
               builder: (_) => _CardThreeDsPage(
                 transactionUrl: url,
                 onComplete: (status, message) async {
+                  callbackReceived = true;
                   if (status == PaymentStatus.paid.name) {
                     result.status = PaymentStatus.paid;
                   } else if (status == PaymentStatus.authorized.name) {
@@ -702,12 +739,20 @@ class _MoyasarCardEntryState extends State<_MoyasarCardEntry> {
               ),
             ),
           );
+          if (mounted && !callbackReceived) {
+            await widget.onPaymentResult(result);
+          }
           return;
         }
       }
       if (!mounted) return;
       setState(() => _submitting = false);
       await widget.onPaymentResult(result);
+    } on TimeoutException {
+      if (mounted) {
+        _clearCardFields();
+        await widget.onPaymentResult(null);
+      }
     } catch (_) {
       if (mounted) {
         setState(() {
@@ -715,6 +760,7 @@ class _MoyasarCardEntryState extends State<_MoyasarCardEntry> {
           _submitting = false;
           _error = S.paymentRetryLater;
         });
+        await widget.onPaymentResult(null);
       }
     }
   }
@@ -1024,6 +1070,7 @@ class _StcPayCheckoutState extends State<_StcPayCheckout> {
   }
 
   Future<void> _requestOtp() async {
+    if (_submitting) return;
     final phone = _phoneController.text.replaceAll(RegExp(r'\D'), '');
     if (!RegExp(r'^05\d{8}$').hasMatch(phone)) {
       setState(() => _error = S.invalidSaudiPhone);
@@ -1040,7 +1087,7 @@ class _StcPayCheckoutState extends State<_StcPayCheckout> {
           widget.config,
           StcRequestSource(mobile: phone),
         ),
-      );
+      ).timeout(const Duration(seconds: 45));
       if (!mounted) return;
       if (result is PaymentResponse &&
           result.status == PaymentStatus.initiated &&
@@ -1080,12 +1127,17 @@ class _StcPayCheckoutState extends State<_StcPayCheckout> {
   }
 
   Future<void> _verifyOtp() async {
+    if (_submitting) return;
     if (_otpController.text.length != 6) {
       setState(() => _error = S.invalidVerificationCode);
       return;
     }
     final transactionUrl = _transactionUrl;
-    if (transactionUrl == null) return;
+    if (transactionUrl == null ||
+        PaymentRedirectPolicy.parseMoyasarTransaction(transactionUrl) == null) {
+      setState(() => _error = S.stcOtpVerificationFailed);
+      return;
+    }
     setState(() {
       _submitting = true;
       _error = null;
@@ -1094,7 +1146,7 @@ class _StcPayCheckoutState extends State<_StcPayCheckout> {
       final result = await Moyasar.verifyOTP(
         transactionURL: transactionUrl,
         otpRequest: OtpRequestSource(otpValue: _otpController.text),
-      );
+      ).timeout(const Duration(seconds: 45));
       if (!mounted) return;
       if (result is PaymentResponse &&
           {

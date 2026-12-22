@@ -45,7 +45,9 @@ class MoyasarRecoveryRepository {
       _urls[_client]?[_key(paymentId)];
 
   Future<List<MoyasarRecoverableAttempt>> attempts() async {
-    final response = await _client.rpc('customer_moyasar_attempts');
+    final response = await _client
+        .rpc('customer_moyasar_attempts')
+        .timeout(const Duration(seconds: 10));
     if (response is! List ||
         response.any(
           (row) =>
@@ -99,10 +101,12 @@ class MoyasarRecoveryRepository {
     for (final attempt in pending.take(10)) {
       checkScope();
       try {
-        final response = await _client.functions.invoke(
-          'moyasar-verify-payment',
-          body: {'paymentId': attempt.paymentId},
-        );
+        final response = await _client.functions
+            .invoke(
+              'moyasar-verify-payment',
+              body: {'paymentId': attempt.paymentId},
+            )
+            .timeout(const Duration(seconds: 8));
         checkScope();
         final data = response.data;
         if (data is Map && data['transactionUrl'] is String) {

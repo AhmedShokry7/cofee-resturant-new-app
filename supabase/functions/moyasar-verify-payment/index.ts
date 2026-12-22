@@ -1,5 +1,9 @@
 import {
   amountInMinorUnits,
+  assertPaidCheckout,
+  isTerminalFailure,
+  providerRefunded,
+  targetStatus,
   getUserFromRequest,
   moyasarApiRequest,
   MoyasarApiError,
@@ -11,14 +15,20 @@ import {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
     status,
-    headers: { "Content-Type": "application/json" },
+    headers: { ...cors, "Content-Type": "application/json" },
   });
+
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
 
 export function normalizedStatus(
   status: unknown,
 ): "captured" | "failed" | "pending" {
   if (status === "paid" || status === "captured") return "captured";
-  if (status === "failed" || status === "expired" || status === "canceled") {
+  if (isTerminalFailure(status)) {
     return "failed";
   }
   return "pending";
@@ -124,6 +134,17 @@ export async function expireUnsubmittedCheckoutIntent(
 }
 
 export async function handleRequest(req: Request): Promise<Response> {
+  if (req.method === "OPTIONS") {
+    return new Response(null, { status: 204, headers: cors });
+  }
+  try {
+    return await verifyRequest(req);
+  } catch {
+    return json({error: "Payment verification unavailable"}, 503);
+  }
+}
+
+async function verifyRequest(req: Request): Promise<Response> {
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   const user = await getUserFromRequest(req);
   if (!user) return json({ error: "Unauthorized" }, 401);
@@ -174,7 +195,7 @@ export async function handleRequest(req: Request): Promise<Response> {
       : null;
   }
   if (ownerId !== user.id) return json({ error: "Forbidden" }, 403);
-  if (intent?.status === "refunded") {
+  if (intent?.status === "refunded" || tx?.status === "refunded") {
     return json({
       paymentId,
       status: "refunded",
@@ -247,6 +268,11 @@ export async function handleRequest(req: Request): Promise<Response> {
     return json({ error: "Refund confirmation is pending" }, 503);
   }
 
+  // Partial and full refunds belong to the refund ledger. Replaying the
+  // original capture here could turn a refunded order back into a paid one.
+  if (providerRefunded(payment)) {
+    return json({ error: "Payment requires refund reconciliation" }, 409);
+  }
   // A delayed verification request must never turn an already captured
   // transaction back into pending/failed. Refunds have their own ledger and
   // must not be represented by regressing the original payment.
@@ -255,6 +281,9 @@ export async function handleRequest(req: Request): Promise<Response> {
     : tx.status;
   const status = monotonicPaymentStatus(priorStatus, payment?.status);
   const verified = status === "captured";
+  if (verified && normalizedStatus(payment.status) !== "captured") {
+    return json({ error: "Provider confirmation is pending" }, 503);
+  }
   const targetPaymentStatus = verified
     ? "paid"
     : status === "failed"
@@ -264,28 +293,47 @@ export async function handleRequest(req: Request): Promise<Response> {
   let finalizedOrder: any = null;
   try {
     if (intent) {
-      if (intent.status !== "finalized") {
-        await serviceFetch(
+      if (intent.status !== "finalized" && intent.status !== "captured") {
+        const changed = await serviceFetch(
           intentStatusUpdatePath(paymentId, status),
           {
             method: "PATCH",
+            headers: { Prefer: "return=representation" },
             body: JSON.stringify({ status, updated_at: now }),
           },
         );
+        // The row may have advanced between the provider GET and this CAS.
+        // Never invite a retry of a payment that another worker captured.
+        if (!verified && (!Array.isArray(changed) || changed.length !== 1 ||
+            changed[0]?.status !== status || changed[0]?.payment_id !== paymentId)) {
+          return json({ error: "Payment state is being reconciled" }, 503);
+        }
       }
       if (verified) {
         finalizedOrder = await userRpc(req, "finalize_moyasar_checkout", {
           p_payment_id: paymentId,
         });
+        assertPaidCheckout(finalizedOrder, intent);
       }
     } else {
-      await serviceFetch("/rpc/finalize_moyasar_target_attempt", {
+      const providerStatus = targetStatus(payment.status);
+      if (!providerStatus) return json({ error: "Payment state unknown" }, 503);
+      const result = await serviceFetch("/rpc/finalize_moyasar_target_attempt", {
         method: "POST",
         body: JSON.stringify({
           p_payment_id: paymentId,
-          p_provider_status: payment.status,
+          p_provider_status: providerStatus,
         }),
       });
+      if (verified && (result?.status !== "captured" ||
+          (result.order_id ?? null) !== (tx.order_id ?? null) ||
+          (result.subscription_id ?? null) !== (tx.subscription_id ?? null))) {
+        throw new Error("Payment target finalization mismatch");
+      }
+      if (!verified && (status === "failed" ? result?.status !== "failed" :
+          !["pending", "authorized"].includes(result?.status))) {
+        return json({ error: "A concurrent payment confirmation is being reconciled" }, 503);
+      }
     }
   } catch {
     // A provider-confirmed charge is never converted into a failed checkout

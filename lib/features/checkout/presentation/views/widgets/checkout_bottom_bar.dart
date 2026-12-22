@@ -13,74 +13,97 @@ class CheckoutBottomBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return BlocBuilder<CheckoutCubit, CheckoutState>(
-      buildWhen: (previous, current) =>
-          previous.addressOutOfZone != current.addressOutOfZone ||
-          previous.isResolvingZone != current.isResolvingZone ||
-          previous.checkoutQuote != current.checkoutQuote ||
-          previous.quoteLoading != current.quoteLoading ||
-          previous.quoteError != current.quoteError ||
-          previous.deliveryBlocked != current.deliveryBlocked ||
-          previous.selectedDeliveryZone != current.selectedDeliveryZone,
-      builder: (context, state) {
-        final canContinue =
-            !state.addressOutOfZone &&
-            !state.isResolvingZone &&
-            !state.deliveryBlocked &&
-            !state.quoteLoading &&
-            state.checkoutQuote != null &&
-            state.quoteError == null &&
-            (!state.fulfillment.isDelivery ||
-                state.selectedDeliveryZone != null);
-        final canRetryQuote =
-            state.quoteError != null &&
-            !state.quoteLoading &&
-            !state.isResolvingZone &&
-            !state.addressOutOfZone &&
-            !state.deliveryBlocked &&
-            (!state.fulfillment.isDelivery ||
-                state.selectedDeliveryZone != null) &&
-            (context.read<CartCubit>().state.items.isNotEmpty) &&
-            (context.read<CheckoutCubit>().branchId?.trim().isNotEmpty ??
-                false);
+    return BlocBuilder<CartCubit, CartState>(
+      builder: (context, cart) => BlocBuilder<CheckoutCubit, CheckoutState>(
+        buildWhen: (previous, current) =>
+            previous.addressOutOfZone != current.addressOutOfZone ||
+            previous.isResolvingZone != current.isResolvingZone ||
+            previous.checkoutQuote != current.checkoutQuote ||
+            previous.quoteLoading != current.quoteLoading ||
+            previous.quoteError != current.quoteError ||
+            previous.quoteErrorReason != current.quoteErrorReason ||
+            previous.deliveryBlocked != current.deliveryBlocked ||
+            previous.selectedDeliveryZone != current.selectedDeliveryZone ||
+            previous.deliveryZonesLoading != current.deliveryZonesLoading ||
+            previous.isApplyingCoupon != current.isApplyingCoupon ||
+            previous.pickupScheduleSelected != current.pickupScheduleSelected ||
+            previous.scheduledPickup != current.scheduledPickup ||
+            previous.pickupDaysLoading != current.pickupDaysLoading ||
+            previous.pickupDaysLoadFailed != current.pickupDaysLoadFailed ||
+            previous.pickupSlotsLoading != current.pickupSlotsLoading ||
+            previous.pickupSlotsLoadFailed != current.pickupSlotsLoadFailed,
+        builder: (context, state) {
+          final checkout = context.read<CheckoutCubit>();
+          final quoteCurrent = checkout.hasCurrentQuote(
+            cart.items,
+            requireAuthoritative: !state.demoModeAuthorized,
+          );
+          final scheduledPickupIsValid = checkout.hasConfirmedPickupSchedule;
+          final canContinue =
+              !state.addressOutOfZone &&
+              !state.isResolvingZone &&
+              !state.deliveryBlocked &&
+              !state.deliveryZonesLoading &&
+              !state.isApplyingCoupon &&
+              scheduledPickupIsValid &&
+              quoteCurrent &&
+              (!state.fulfillment.isDelivery ||
+                  state.selectedDeliveryZone != null);
+          final canRetryQuote =
+              state.quoteError != null &&
+              state.quoteErrorReason == null &&
+              !state.quoteLoading &&
+              !state.isResolvingZone &&
+              !state.addressOutOfZone &&
+              !state.deliveryBlocked &&
+              !state.deliveryZonesLoading &&
+              !state.isApplyingCoupon &&
+              (!state.fulfillment.isDelivery ||
+                  state.selectedDeliveryZone != null) &&
+              cart.items.isNotEmpty &&
+              (context.read<CheckoutCubit>().branchId?.trim().isNotEmpty ??
+                  false);
 
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (state.quoteError != null) ...[
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.paymentCompactSectionGap,
-                  AppSpacing.sm,
-                  AppSpacing.paymentCompactSectionGap,
-                  0,
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (state.quoteError != null &&
+                  state.quoteErrorReason == null) ...[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.paymentCompactSectionGap,
+                    AppSpacing.sm,
+                    AppSpacing.paymentCompactSectionGap,
+                    0,
+                  ),
+                  child: Text(
+                    S.checkoutQuoteUnavailable,
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
                 ),
-                child: Text(
-                  S.checkoutQuoteUnavailable,
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
+              ],
+              PrimaryBottomBar(
+                text: canRetryQuote ? S.retry : S.continueToPayment,
+                isLoading: state.quoteLoading || state.isResolvingZone,
+                enabled: canContinue || canRetryQuote,
+                onPressed: () {
+                  if (state.quoteError != null) {
+                    if (state.quoteErrorReason != null) return;
+                    context.read<CheckoutCubit>().refreshCheckoutQuote(
+                      context.read<CartCubit>().state.items,
+                      forceRetry: true,
+                    );
+                    return;
+                  }
+                  Navigator.of(context).pushNamed(PaymentMethodPage.routeName);
+                },
               ),
             ],
-            PrimaryBottomBar(
-              text: state.quoteError != null ? S.retry : S.continueToPayment,
-              isLoading: state.quoteLoading || state.isResolvingZone,
-              enabled: canContinue || canRetryQuote,
-              onPressed: () {
-                if (state.quoteError != null) {
-                  context.read<CheckoutCubit>().refreshCheckoutQuote(
-                    context.read<CartCubit>().state.items,
-                    forceRetry: true,
-                  );
-                  return;
-                }
-                Navigator.of(context).pushNamed(PaymentMethodPage.routeName);
-              },
-            ),
-          ],
-        );
-      },
+          );
+        },
+      ),
     );
   }
 }

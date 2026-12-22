@@ -105,6 +105,7 @@ class _FakeOrders implements OrdersRepository {
 
 class _FakeOrdersWithQuote extends _FakeOrders
     implements CheckoutQuoteRepository {
+  double quotedPrice = 35;
   final List<int> quoteCartRevisions = <int>[];
   final List<int> placedCartRevisions = <int>[];
   final List<String> placedPaymentMethodCodes = <String>[];
@@ -121,11 +122,11 @@ class _FakeOrdersWithQuote extends _FakeOrders
   }) async {
     quoteCartRevisions.add(expectedCartRevision);
     return CheckoutQuote(
-      subtotal: 35,
+      subtotal: quotedPrice,
       discountTotal: 0,
       deliveryFee: 0,
       taxTotal: 0,
-      grandTotal: 35,
+      grandTotal: quotedPrice,
       currencyCode: 'SAR',
       cartRevision: expectedCartRevision,
     );
@@ -175,6 +176,8 @@ class _FakeMoyasar implements PaymentRepository, MoyasarPaymentOperations {
   Future<MoyasarPaymentIntent> preparePayment({
     String? orderId,
     String? subscriptionId,
+    double? expectedTotal,
+    String? expectedCurrency,
     Map<String, dynamic>? checkoutDraft,
   }) async {
     prepareCalls++;
@@ -190,6 +193,8 @@ class _FakeMoyasar implements PaymentRepository, MoyasarPaymentOperations {
   Future<PaymentChargeResult> createSavedCardCharge({
     String? orderId,
     String? subscriptionId,
+    double? expectedTotal,
+    String? expectedCurrency,
     Map<String, dynamic>? checkoutDraft,
     required String savedCardId,
   }) async {
@@ -209,6 +214,7 @@ class _FakeMoyasar implements PaymentRepository, MoyasarPaymentOperations {
           ? {
               'order_id': serverOrderId,
               'order_number': orderNumber,
+              'payment_status': 'paid',
               'grand_total': 35,
             }
           : null,
@@ -522,6 +528,32 @@ void main() {
       );
     }
 
+    for (final online in [true, false]) {
+      testWidgets(
+        'a changed price requires confirmation again (online: $online)',
+        (tester) async {
+          final tree = await buildPaymentTree(tester);
+          if (!online) {
+            tree.checkout.selectPaymentMethod(
+              const PaymentMethodModel(
+                id: 'cash-1',
+                label: 'Cash',
+                code: 'cash',
+              ),
+            );
+          }
+          expect(tree.checkout.state.checkoutQuote?.grandTotal, 35);
+          tree.orders.quotedPrice = 36;
+          await tester.tap(find.text('Confirm Payment'));
+          await _advance(tester);
+          expect(tree.checkout.state.checkoutQuote?.grandTotal, 36);
+          expect(tree.moyasar.chargedSavedCardIds, isEmpty);
+          expect(tree.orders.placedCartRevisions, isEmpty);
+          expect(tree.cart.state.items, isNotEmpty);
+        },
+      );
+    }
+
     testWidgets('starting Moyasar checkout does not insert an order', (
       tester,
     ) async {
@@ -623,6 +655,27 @@ void main() {
         );
       },
     );
+
+    testWidgets('server-reconciled checkout never deletes a newer cart', (
+      tester,
+    ) async {
+      final tree = await buildPaymentTree(tester);
+      final purchased = tree.cart.state.items;
+      final before = tree.cartRepository.writes.length;
+      tree.cartRepository.setServerRevisionForTesting(8);
+      tree.cart.completePurchase(purchased, reconciled: true);
+      await _advance(tester);
+      expect(tree.cart.state.items, hasLength(1));
+      expect(tree.cart.serverRevision, 8);
+      expect(tree.cartRepository.writes, hasLength(before));
+      tree.cart.incrementLine(tree.cart.state.items.first.lineId);
+      tree.cart.completePurchase(purchased, reconciled: true);
+      expect(
+        tree.cart.state.items.single.quantity,
+        purchased.single.quantity + 1,
+      );
+      await tree.cart.flushServerSync();
+    });
 
     testWidgets('a verified charge empties the cart and confirms the order', (
       tester,

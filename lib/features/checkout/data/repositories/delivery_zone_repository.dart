@@ -73,10 +73,13 @@ abstract class DeliveryZoneRepository {
 }
 
 class SupabaseDeliveryZoneRepository implements DeliveryZoneRepository {
-  SupabaseDeliveryZoneRepository({SupabaseClient? client})
-    : _clientOverride = client;
+  SupabaseDeliveryZoneRepository({
+    SupabaseClient? client,
+    this.requestTimeout = const Duration(seconds: 15),
+  }) : _clientOverride = client;
 
   final SupabaseClient? _clientOverride;
+  final Duration requestTimeout;
 
   SupabaseClient? get _client =>
       _clientOverride ??
@@ -93,10 +96,14 @@ class SupabaseDeliveryZoneRepository implements DeliveryZoneRepository {
 
     final List<dynamic> rows;
     try {
-      rows = await client.rpc(
-        'delivery_zones_for_branch',
-        params: <String, dynamic>{'p_branch_id': branch},
-      ) as List;
+      rows =
+          await client
+                  .rpc(
+                    'delivery_zones_for_branch',
+                    params: <String, dynamic>{'p_branch_id': branch},
+                  )
+                  .timeout(requestTimeout)
+              as List;
     } on PostgrestException catch (error) {
       // A missing bridge is a backend/configuration problem, not "this branch
       // serves no zones". Surface it as a typed failure so the checkout can say
@@ -131,14 +138,18 @@ class SupabaseDeliveryZoneRepository implements DeliveryZoneRepository {
 
     final List<dynamic> rows;
     try {
-      rows = await client.rpc(
-        'resolve_delivery_zone',
-        params: <String, dynamic>{
-          'p_branch_id': branch,
-          'p_lat': latitude,
-          'p_lng': longitude,
-        },
-      ) as List;
+      rows =
+          await client
+                  .rpc(
+                    'resolve_delivery_zone',
+                    params: <String, dynamic>{
+                      'p_branch_id': branch,
+                      'p_lat': latitude,
+                      'p_lng': longitude,
+                    },
+                  )
+                  .timeout(requestTimeout)
+              as List;
     } on PostgrestException catch (error) {
       throw DeliveryZonesException(
         isMissingDeliveryZonesRpc(error, name: 'resolve_delivery_zone')

@@ -15,10 +15,13 @@ abstract class PaymentMethodRepository {
 }
 
 class SupabasePaymentMethodRepository implements PaymentMethodRepository {
-  SupabasePaymentMethodRepository({SupabaseClient? client})
-    : _clientOverride = client;
+  SupabasePaymentMethodRepository({
+    SupabaseClient? client,
+    this.requestTimeout = const Duration(seconds: 15),
+  }) : _clientOverride = client;
 
   final SupabaseClient? _clientOverride;
+  final Duration requestTimeout;
 
   SupabaseClient? get _client =>
       _clientOverride ??
@@ -37,6 +40,7 @@ class SupabasePaymentMethodRepository implements PaymentMethodRepository {
                 .select()
                 .eq('is_active', true)
                 .order('sort_order')
+                .timeout(requestTimeout)
             as List;
     final methods = [
       for (final row in rows)
@@ -59,7 +63,7 @@ class SupabasePaymentMethodRepository implements PaymentMethodRepository {
               merchantName: MoyasarCheckoutConfig.merchantName,
             ),
           ),
-        ).catchError((_) => false);
+        ).timeout(requestTimeout).catchError((_) => false);
         for (var i = 0; i < methods.length; i++) {
           if (methods[i].code == 'samsung_pay') {
             methods[i] = methods[i].copyWith(deviceEligible: eligible);

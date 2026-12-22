@@ -354,10 +354,16 @@ exception
     if sqlerrm not like '%not a customer account%' then raise; end if;
 end $$;
 
--- الطلب الأجنبي للمدير العام مسموح: النطاق العام لا يُعاقَب.
+-- Global scope permits reconciliation of verified counter cash. A refund
+-- cannot be invented by toggling a status, even by a global manager.
 do $$
 begin
-  perform public.admin_update_payment_status('8b200000-0000-4000-8000-000000000002', 'refunded');
+  perform public.admin_update_payment_status('8b200000-0000-4000-8000-000000000002', 'paid');
+  begin
+    perform public.admin_update_payment_status('8b200000-0000-4000-8000-000000000002', 'refunded');
+    raise exception 'global staff fabricated a refund';
+  exception when insufficient_privilege then null;
+  end;
 exception
   when others then
     raise exception 'FAIL 3g: global staff could not update the payment status (%: %)', sqlstate, sqlerrm;

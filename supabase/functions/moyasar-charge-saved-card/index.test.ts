@@ -57,7 +57,7 @@ Deno.test('provider 404 retries a saved-card POST with the original given_id', a
     }
     if (url.pathname === '/rest/v1/rpc/reserve_moyasar_target_attempt') {
       return Response.json({ payment_id: paymentId, reused: true,
-        same_price: true, status: 'pending' });
+        same_price: true, status: 'pending', amount: 10, currency_code: 'SAR' });
     }
     if (url.hostname === 'api.moyasar.com' && init?.method !== 'POST') {
       return Response.json({ type: 'not_found' }, { status: 404 });
@@ -66,7 +66,7 @@ Deno.test('provider 404 retries a saved-card POST with the original given_id', a
       posts++;
       const body = JSON.parse(String(init.body));
       if (body.given_id !== paymentId) throw new Error('Retry used a new provider ID');
-      return Response.json({ id: paymentId, status: 'initiated',
+      return Response.json({ id: paymentId, status: 'initiated', amount: 1000, currency: 'SAR',
         source: { transaction_url: 'https://api.moyasar.com/v1/transaction-fixture' } });
     }
     throw new Error(`Unexpected fixture request: ${url}`);
@@ -78,7 +78,8 @@ Deno.test('provider 404 retries a saved-card POST with the original given_id', a
       body: JSON.stringify({ mode: 'sandbox', savedCardId: 'card-fixture', subscriptionId }),
     }));
     const body = await response.json();
-    if (response.status !== 200 || body.chargeId !== paymentId || posts !== 1) {
+    if (response.status !== 200 || body.chargeId !== paymentId || posts !== 1 ||
+        !body.requiresRedirect || body.transactionUrl !== 'https://api.moyasar.com/v1/transaction-fixture') {
       throw new Error('Provider 404 did not retry idempotently');
     }
   } finally {

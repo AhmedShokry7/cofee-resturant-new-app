@@ -5,6 +5,7 @@ import 'package:admin_app/core/locale/app_locale.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/features/orders/domain/entities/admin_order.dart';
 import 'package:admin_app/features/orders/presentation/widgets/order_payment_section.dart';
+import 'package:admin_app/features/orders/presentation/widgets/order_filter_dropdown.dart';
 
 AdminOrder _order({
   String fulfillment = 'delivery',
@@ -35,6 +36,33 @@ void main() {
   tearDown(() {
     AppLocale.instance.debugSet(AppLanguage.english);
   });
+
+  testWidgets(
+    'manual settlement only offers collection for eligible cash pickup',
+    (tester) async {
+      for (final method in ['card', 'cash', null]) {
+        final order = AdminOrder.fromJson({
+          'payment_method_code': method,
+          'can_collect_pickup_cash': true,
+          'fulfillment_type': 'pickup',
+          'payment_status': 'unpaid',
+          'status': 'confirmed',
+        });
+        await tester.pumpWidget(
+          _wrap(
+            OrderPaymentSection(order: order, onPaymentStatusChanged: (_) {}),
+          ),
+        );
+        final dropdown = find.byType(OrderFilterDropdown);
+        if (method == 'cash') {
+          final control = tester.widget<OrderFilterDropdown>(dropdown);
+          expect(control.items.map((item) => item.value), ['unpaid', 'paid']);
+        } else {
+          expect(dropdown, findsNothing);
+        }
+      }
+    },
+  );
 
   testWidgets('the section shows the authoritative totals of the order', (
     tester,

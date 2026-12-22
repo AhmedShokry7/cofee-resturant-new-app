@@ -32,8 +32,8 @@ function Start-Psql([string]$App,[string]$File) {
   return $session
 }
 try {
-  Invoke-Psql "insert into auth.users(id,email,email_confirmed_at) values ('$user','reservation-$tag@test.local',now())" | Out-Null
-  Invoke-Psql "insert into identity.profiles(id,full_name,email,phone,phone_verified_at) values ('$user','Reservation Test','reservation-$tag@test.local','+96655555555',now()) on conflict(id) do update set phone_verified_at=excluded.phone_verified_at" | Out-Null
+  Invoke-Psql "insert into auth.users(id,email,email_confirmed_at,phone,phone_confirmed_at) values ('$user','reservation-$tag@test.local',now(),'+96655555555',now())" | Out-Null
+  Invoke-Psql "insert into identity.profiles(id,full_name,email,phone,phone_verified_at,contact_phone) values ('$user','Reservation Test','reservation-$tag@test.local','+96655555555',now(),'+96655555555') on conflict(id) do update set phone_verified_at=excluded.phone_verified_at, contact_phone=excluded.contact_phone" | Out-Null
   Invoke-Psql "insert into core.branches(id,brand_id,code,name_ar,name_en,address,is_active,settings) values ('$branch','00000000-0000-4000-8000-000000000001','MRS_$tag','Test','Reservation Test','TEST ONLY',true,'{}'::jsonb)" | Out-Null
   Invoke-Psql "insert into catalog.categories(id,name_ar,name_en,slug) values ('$category','Test','Reservation Test','reservation-$tag')" | Out-Null
   Invoke-Psql "insert into catalog.products(id,category_id,sku,slug,name_ar,name_en,base_price,is_active) values ('$product','$category','MRS-$tag','reservation-product-$tag','Test Product','Reservation Product',10,true)" | Out-Null

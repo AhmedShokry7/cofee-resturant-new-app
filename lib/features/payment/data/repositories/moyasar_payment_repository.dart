@@ -10,6 +10,7 @@ class MoyasarPaymentIntent {
     required this.currency,
     required this.description,
     this.reused = false,
+    this.verificationOnly = false,
   });
 
   final String paymentId;
@@ -17,14 +18,16 @@ class MoyasarPaymentIntent {
   final String currency;
   final String description;
   final bool reused;
+  final bool verificationOnly;
 
   factory MoyasarPaymentIntent.fromJson(Map<String, dynamic> json) =>
       MoyasarPaymentIntent(
         paymentId: (json['paymentId'] ?? '').toString(),
-        amount: (json['amount'] as num?)?.toInt() ?? 0,
-        currency: (json['currency'] ?? 'SAR').toString(),
+        amount: json['amount'] as int,
+        currency: json['currency'] as String,
         description: (json['description'] ?? '').toString(),
         reused: json['reused'] == true,
+        verificationOnly: json['verificationOnly'] == true,
       );
 }
 
@@ -32,12 +35,16 @@ abstract interface class MoyasarPaymentOperations {
   Future<MoyasarPaymentIntent> preparePayment({
     String? orderId,
     String? subscriptionId,
+    double? expectedTotal,
+    String? expectedCurrency,
     Map<String, dynamic>? checkoutDraft,
   });
 
   Future<PaymentChargeResult> createSavedCardCharge({
     String? orderId,
     String? subscriptionId,
+    double? expectedTotal,
+    String? expectedCurrency,
     Map<String, dynamic>? checkoutDraft,
     required String savedCardId,
   });
@@ -45,6 +52,8 @@ abstract interface class MoyasarPaymentOperations {
 
 class SupabaseMoyasarPaymentRepository
     implements PaymentRepository, MoyasarPaymentOperations {
+  static const Duration _requestTimeout = Duration(seconds: 20);
+
   SupabaseMoyasarPaymentRepository({SupabaseClient? client})
     : _client = client ?? SupabaseService.client;
 
@@ -54,18 +63,24 @@ class SupabaseMoyasarPaymentRepository
   Future<MoyasarPaymentIntent> preparePayment({
     String? orderId,
     String? subscriptionId,
+    double? expectedTotal,
+    String? expectedCurrency,
     Map<String, dynamic>? checkoutDraft,
   }) async {
-    final response = await _client.functions.invoke(
-      'moyasar-prepare-payment',
-      body: {
-        'mode': MoyasarCheckoutConfig.mode,
-        if (orderId case final id? when id.isNotEmpty) 'orderId': id,
-        if (subscriptionId case final id? when id.isNotEmpty)
-          'subscriptionId': id,
-        'checkout': ?checkoutDraft,
-      },
-    );
+    final response = await _client.functions
+        .invoke(
+          'moyasar-prepare-payment',
+          body: {
+            'mode': MoyasarCheckoutConfig.mode,
+            if (orderId case final id? when id.isNotEmpty) 'orderId': id,
+            if (subscriptionId case final id? when id.isNotEmpty)
+              'subscriptionId': id,
+            'checkout': ?checkoutDraft,
+            'expected_total': ?expectedTotal,
+            'expected_currency': ?expectedCurrency,
+          },
+        )
+        .timeout(_requestTimeout);
     if (response.data is! Map<String, dynamic>) {
       throw StateError('Invalid Moyasar payment preparation response');
     }
@@ -76,20 +91,26 @@ class SupabaseMoyasarPaymentRepository
   Future<PaymentChargeResult> createSavedCardCharge({
     String? orderId,
     String? subscriptionId,
+    double? expectedTotal,
+    String? expectedCurrency,
     Map<String, dynamic>? checkoutDraft,
     required String savedCardId,
   }) async {
-    final response = await _client.functions.invoke(
-      'moyasar-charge-saved-card',
-      body: {
-        'mode': MoyasarCheckoutConfig.mode,
-        if (orderId case final id? when id.isNotEmpty) 'orderId': id,
-        if (subscriptionId case final id? when id.isNotEmpty)
-          'subscriptionId': id,
-        'checkout': ?checkoutDraft,
-        'savedCardId': savedCardId,
-      },
-    );
+    final response = await _client.functions
+        .invoke(
+          'moyasar-charge-saved-card',
+          body: {
+            'mode': MoyasarCheckoutConfig.mode,
+            if (orderId case final id? when id.isNotEmpty) 'orderId': id,
+            if (subscriptionId case final id? when id.isNotEmpty)
+              'subscriptionId': id,
+            'checkout': ?checkoutDraft,
+            'expected_total': ?expectedTotal,
+            'expected_currency': ?expectedCurrency,
+            'savedCardId': savedCardId,
+          },
+        )
+        .timeout(_requestTimeout);
     if (response.data is! Map<String, dynamic>) {
       throw StateError('Invalid Moyasar saved-card response');
     }
@@ -98,16 +119,15 @@ class SupabaseMoyasarPaymentRepository
 
   @override
   Future<PaymentVerificationResult> verifyCharge(String chargeId) async {
-    final response = await _client.functions.invoke(
-      'moyasar-verify-payment',
-      body: {'paymentId': chargeId},
-    );
+    final response = await _client.functions
+        .invoke('moyasar-verify-payment', body: {'paymentId': chargeId})
+        .timeout(_requestTimeout);
     final data = response.data;
-    if (data is! Map<String, dynamic>) {
+    if (data is! Map<String, dynamic> || data['paymentId'] != chargeId) {
       throw StateError('Invalid Moyasar payment verification response');
     }
     return PaymentVerificationResult(
-      chargeId: (data['paymentId'] ?? chargeId).toString(),
+      chargeId: chargeId,
       status: (data['status'] ?? '').toString(),
       verified: data['verified'] == true,
       orderPaymentStatus: (data['orderPaymentStatus'] ?? '').toString(),

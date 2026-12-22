@@ -303,7 +303,8 @@ declare
     'status','payment_method_id','payment_status','subtotal','discount_total',
     'product_discount_total','delivery_fee','tax_total','grand_total','currency_code',
     'customer_note','placed_at','completed_at','delivery_address_snapshot','items',
-    'cashier_name','payment_provider','payment_method_name_ar','payment_method_name_en'];
+    'cashier_name','payment_provider','payment_method_name_ar','payment_method_name_en',
+    'payment_method_code','can_collect_pickup_cash'];
   p_keys   text[] := array[
     'id','order_id','order_number','customer_name','provider','provider_reference',
     'method_id','method_code','method_name_ar','method_name_en','amount','currency_code',
@@ -326,7 +327,7 @@ begin
     raise exception 'FAIL 5: admin_orders keys changed. missing=% extra=%',
       coalesce(array_to_string(missing, ','), '-'), coalesce(array_to_string(extra, ','), '-');
   end if;
-  if cardinality(o_keys) <> 35 then
+  if cardinality(o_keys) <> 37 then
     raise exception 'FAIL 5: the expected key list itself is wrong';
   end if;
   if jsonb_typeof(v -> 0 -> 'subtotal') <> 'number'

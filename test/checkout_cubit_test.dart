@@ -5,8 +5,10 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:toastification/toastification.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
+import 'package:new_coffee/core/locale/app_copy.dart';
 import 'package:new_coffee/features/cart/data/model/cart_line.dart';
 import 'package:new_coffee/features/cart/data/model/cart_snapshot.dart';
 import 'package:new_coffee/features/cart/data/repositories/cart_repository.dart';
@@ -44,6 +46,7 @@ class _FakeCoupons implements CouponRepository {
     this.error,
     this.syncError,
     this.breakdown = const [],
+    this.breakdownError,
   });
 
   final ValidatedCoupon Function(String code, double subtotal)? result;
@@ -52,6 +55,7 @@ class _FakeCoupons implements CouponRepository {
   List<CouponLineDiscount> breakdown;
   Object? error;
   Object? syncError;
+  Object? breakdownError;
   int calls = 0;
   int cartValidationCalls = 0;
   List<PlaceOrderLine>? validatedCartLines;
@@ -70,7 +74,11 @@ class _FakeCoupons implements CouponRepository {
     required String branchId,
     required double subtotal,
     required List<PlaceOrderLine> lines,
-  }) async => breakdown;
+  }) async {
+    final failure = breakdownError;
+    if (failure != null) throw failure;
+    return breakdown;
+  }
 
   @override
   Future<ValidatedCoupon> validate({
@@ -145,16 +153,21 @@ class _DeferredCoupons implements CouponRepository {
 class _FakeAddresses implements AddressRepository {
   _FakeAddresses([this.addresses = const []]);
 
-  final List<AddressModel> addresses;
+  List<AddressModel> addresses;
 
   /// When non-null, `setDefaultAddress` throws this error. Defaults to null,
   /// i.e. success, so existing tests keep passing.
   Object? setDefaultError;
+  Object? listError;
 
   int setDefaultCalls = 0;
 
   @override
-  Future<List<AddressModel>> listAddresses() async => addresses;
+  Future<List<AddressModel>> listAddresses() async {
+    final failure = listError;
+    if (failure != null) throw failure;
+    return addresses;
+  }
 
   @override
   Future<AddressModel> addAddress({
@@ -205,6 +218,33 @@ class _FakePaymentMethods implements PaymentMethodRepository {
   Future<List<PaymentMethodModel>> activeMethods() async => methods;
 }
 
+class _DeferredPaymentMethods implements PaymentMethodRepository {
+  final Completer<List<PaymentMethodModel>> pending =
+      Completer<List<PaymentMethodModel>>();
+  final Completer<void> requested = Completer<void>();
+
+  @override
+  Future<List<PaymentMethodModel>> activeMethods() {
+    if (!requested.isCompleted) requested.complete();
+    return pending.future;
+  }
+}
+
+class _DeferredBreakdownCoupons extends _FakeCoupons {
+  _DeferredBreakdownCoupons({super.result});
+
+  final Completer<List<CouponLineDiscount>> pendingBreakdown =
+      Completer<List<CouponLineDiscount>>();
+
+  @override
+  Future<List<CouponLineDiscount>> lineBreakdown({
+    required String code,
+    required String branchId,
+    required double subtotal,
+    required List<PlaceOrderLine> lines,
+  }) => pendingBreakdown.future;
+}
+
 class _FakeDeliveryZones implements DeliveryZoneRepository {
   _FakeDeliveryZones([this.zones = const []]);
 
@@ -242,6 +282,23 @@ class _DeferredDeliveryZones implements DeliveryZoneRepository {
     required double latitude,
     required double longitude,
   }) async => const [];
+}
+
+class _DeferredPointDeliveryZones extends _FakeDeliveryZones {
+  _DeferredPointDeliveryZones(super.zones);
+
+  final List<Completer<List<DeliveryZone>>> pendingPoints = [];
+
+  @override
+  Future<List<DeliveryZone>> zonesForPoint({
+    required String branchId,
+    required double latitude,
+    required double longitude,
+  }) {
+    final completer = Completer<List<DeliveryZone>>();
+    pendingPoints.add(completer);
+    return completer.future;
+  }
 }
 
 class _ThrowingDeliveryZones implements DeliveryZoneRepository {
@@ -343,8 +400,13 @@ class _FakeOrders implements OrdersRepository {
 
 class _FailedQuoteOrders extends _FakeOrders
     implements CheckoutQuoteRepository {
+  _FailedQuoteOrders({this.firstQuoteError, this.failFirstQuote = true});
+
+  final Object? firstQuoteError;
+  final bool failFirstQuote;
   int quoteCalls = 0;
   final List<int> expectedRevisions = [];
+  final List<String?> quoteCouponCodes = [];
 
   @override
   Future<CheckoutQuote> quoteCheckout({
@@ -358,8 +420,9 @@ class _FailedQuoteOrders extends _FakeOrders
   }) async {
     quoteCalls++;
     expectedRevisions.add(expectedCartRevision);
-    if (quoteCalls == 1) {
-      throw StateError('private database quote details');
+    quoteCouponCodes.add(couponCode);
+    if (failFirstQuote && quoteCalls == 1) {
+      throw firstQuoteError ?? StateError('private database quote details');
     }
     return CheckoutQuote(
       subtotal: 25,
@@ -399,6 +462,25 @@ class _FailedQuoteOrders extends _FakeOrders
   );
 }
 
+class _DeferredQuoteOrders extends _FailedQuoteOrders {
+  final List<Completer<CheckoutQuote>> pending = [];
+
+  @override
+  Future<CheckoutQuote> quoteCheckout({
+    required String branchId,
+    required List<PlaceOrderLine> lines,
+    required String fulfillmentType,
+    String? deliveryZoneId,
+    String? addressId,
+    String? couponCode,
+    required int expectedCartRevision,
+  }) {
+    final completer = Completer<CheckoutQuote>();
+    pending.add(completer);
+    return completer.future;
+  }
+}
+
 PlacedOrder _placed({double deliveryFee = 0}) => PlacedOrder(
   orderId: 'oid-1',
   orderNumber: 'ORD-1',
@@ -435,6 +517,7 @@ CheckoutCubit _cubit(
   CouponRepository? coupons,
   PickupScheduleRepository? pickupScheduleRepository,
   _FakeAddresses? addressesRepository,
+  PaymentMethodRepository? paymentMethodRepository,
   List<PaymentMethodModel> paymentMethods = const [],
   CartCubit? cartCubit,
   bool deferInitialLoad = false,
@@ -443,7 +526,8 @@ CheckoutCubit _cubit(
   return CheckoutCubit(
     coupons: coupons ?? _FakeCoupons(),
     addresses: addressesRepository ?? _FakeAddresses(addresses),
-    paymentMethods: _FakePaymentMethods(paymentMethods),
+    paymentMethods:
+        paymentMethodRepository ?? _FakePaymentMethods(paymentMethods),
     deliveryZoneRepository: deliveryZones ?? _FakeDeliveryZones(zones),
     orders: orders,
     currentUserIdProvider: currentUserIdProvider ?? () => 'test-user',
@@ -550,6 +634,117 @@ void main() {
     expect(cubit.state.pickupAvailableDays, isEmpty);
     await cubit.close();
   });
+
+  test(
+    'late pickup-slot response cannot replace the newest selected day',
+    () async {
+      final pending = <String, Completer<dynamic>>{};
+      final cubit = _cubit(
+        _FakeOrders(result: _placed()),
+        branchId: 'branch-1',
+        deferInitialLoad: true,
+        pickupScheduleRepository: PickupScheduleRepository(
+          rpc: (_, params) {
+            final date = params['p_date'] as String;
+            final completer = Completer<dynamic>();
+            pending[date] = completer;
+            return completer.future;
+          },
+        ),
+      );
+      addTearDown(cubit.close);
+      final firstDay = DateTime(2026, 12, 23);
+      final secondDay = DateTime(2026, 12, 24);
+      final first = cubit.loadPickupSlots(firstDay);
+      await Future<void>.delayed(Duration.zero);
+      final second = cubit.loadPickupSlots(secondDay);
+      await Future<void>.delayed(Duration.zero);
+
+      pending['2026-12-24']!.complete([
+        {'slot_start': '2026-12-24T14:00:00Z', 'remaining': 2},
+      ]);
+      await second;
+      pending['2026-12-23']!.complete([
+        {'slot_start': '2026-12-23T09:00:00Z', 'remaining': 2},
+      ]);
+      await first;
+
+      expect(cubit.state.pickupSlots, hasLength(1));
+      expect(cubit.state.pickupSlots.single.day, 24);
+    },
+  );
+
+  test('a scheduled pickup cannot be submitted while its latest slot refresh is pending', () async {
+    final day = DateTime(2026, 12, 23);
+    final slot = DateTime(2026, 12, 23, 10);
+    final pendingSlots = Completer<dynamic>();
+    final refreshRequested = Completer<void>();
+    var slotCalls = 0;
+    final schedule = PickupScheduleRepository(
+      rpc: (name, params) {
+        if (name != 'available_pickup_slots') {
+          return Future<dynamic>.value(const []);
+        }
+        slotCalls++;
+        if (slotCalls == 1) {
+          return Future<dynamic>.value([
+            {'slot_start': slot.toUtc().toIso8601String(), 'remaining': 2},
+          ]);
+        }
+        if (!refreshRequested.isCompleted) refreshRequested.complete();
+        return pendingSlots.future;
+      },
+    );
+    final orders = _FakeOrders(result: _placed());
+    final cubit = _cubit(
+      orders,
+      branchId: 'branch-1',
+      pickupScheduleRepository: schedule,
+      deferInitialLoad: true,
+    );
+    addTearDown(cubit.close);
+    cubit.enablePickupScheduling();
+    await cubit.loadPickupSlots(day);
+    cubit.setScheduledPickup(slot);
+    expect(cubit.hasConfirmedPickupSchedule, isTrue);
+
+    final refresh = cubit.loadPickupSlots(day);
+    await refreshRequested.future;
+    expect(cubit.hasConfirmedPickupSchedule, isFalse);
+    expect(await cubit.placeOrder(items: [_line('p1')]), isFalse);
+    expect(orders.placeCalls, 0);
+    expect(cubit.state.orderError, AppCopy.pickupScheduleRequired);
+
+    pendingSlots.complete([
+      {'slot_start': slot.toUtc().toIso8601String(), 'remaining': 2},
+    ]);
+    await refresh;
+    expect(cubit.hasConfirmedPickupSchedule, isTrue);
+  });
+
+  test(
+    'delivery-zone timeout is isolated from other checkout loading',
+    () async {
+      final zones = _DeferredDeliveryZones();
+      final cubit = _cubit(
+        _FakeOrders(result: _placed()),
+        branchId: 'branch-1',
+        deliveryZones: zones,
+        requestTimeout: const Duration(milliseconds: 30),
+      );
+
+      final load = cubit.load();
+      await cubit.stream.firstWhere((state) => !state.isLoading);
+      expect(cubit.state.isLoading, isFalse);
+      expect(cubit.state.deliveryZonesLoading, isTrue);
+      await load;
+      expect(cubit.state.deliveryZonesLoadFailed, isTrue);
+      expect(cubit.state.deliveryZonesLoading, isFalse);
+      expect(cubit.state.deliveryZonesLoadFailed, isTrue);
+      expect(cubit.state.fulfillment, FulfillmentType.pickup);
+      await cubit.close();
+    },
+  );
 
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
@@ -680,24 +875,204 @@ void main() {
     },
   );
 
-  test('a stale checkout load cannot replace the newest addresses', () async {
+  test(
+    'a forced stale checkout load cannot replace the newest addresses',
+    () async {
+      final addresses = _DeferredAddresses();
+      final cubit = _cubit(
+        _FakeOrders(result: _placed()),
+        addressesRepository: addresses,
+      );
+      addTearDown(cubit.close);
+
+      // The constructor starts the first load; this starts a newer refresh.
+      final newestLoad = cubit.load(force: true);
+      expect(addresses.pending, hasLength(2));
+      addresses.pending[1].complete([_address]);
+      await newestLoad;
+      addresses.pending[0].complete(const []);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(cubit.state.addresses.map((address) => address.id), ['addr-1']);
+    },
+  );
+
+  test(
+    'ensureLoaded joins the active checkout load instead of duplicating it',
+    () async {
+      final addresses = _DeferredAddresses();
+      final cubit = _cubit(
+        _FakeOrders(result: _placed()),
+        addressesRepository: addresses,
+        deferInitialLoad: true,
+      );
+      addTearDown(cubit.close);
+
+      final initial = cubit.ensureLoaded();
+      final repeated = cubit.ensureLoaded();
+      await Future<void>.delayed(Duration.zero);
+
+      expect(addresses.pending, hasLength(1));
+      addresses.pending.single.complete([_address]);
+      await Future.wait([initial, repeated]);
+    },
+  );
+
+  test('checkout clears customer data and ignores reads from the previous identity', () async {
     final addresses = _DeferredAddresses();
     final cubit = _cubit(
       _FakeOrders(result: _placed()),
       addressesRepository: addresses,
+      deferInitialLoad: true,
     );
     addTearDown(cubit.close);
 
-    // The constructor starts the first load; this starts a newer refresh.
-    final newestLoad = cubit.load();
-    expect(addresses.pending, hasLength(2));
-    addresses.pending[1].complete([_address]);
-    await newestLoad;
-    addresses.pending[0].complete(const []);
+    final initialLoad = cubit.load();
     await Future<void>.delayed(Duration.zero);
+    addresses.pending[0].complete([_address]);
+    await initialLoad;
+    expect(cubit.state.addresses.single.id, _address.id);
 
-    expect(cubit.state.addresses.map((address) => address.id), ['addr-1']);
+    final oldIdentityRefresh = cubit.load(force: true);
+    await Future<void>.delayed(Duration.zero);
+    expect(addresses.pending, hasLength(2));
+
+    expect(cubit.applyCustomerIdentityTransition('another-customer'), isTrue);
+    expect(cubit.state.addresses, isEmpty);
+    expect(cubit.state.selectedAddress, isNull);
+
+    addresses.pending[1].complete([_address]);
+    await oldIdentityRefresh;
+
+    expect(cubit.state.addresses, isEmpty);
+    expect(cubit.state.selectedAddress, isNull);
   });
+
+  test('ensureLoaded retries a failed checkout load on re-entry', () async {
+    final addresses = _FakeAddresses([_address])
+      ..listError = StateError('temporary address read failure');
+    final cubit = _cubit(
+      _FakeOrders(result: _placed()),
+      addressesRepository: addresses,
+      deferInitialLoad: true,
+    );
+    addTearDown(cubit.close);
+
+    await cubit.ensureLoaded();
+    expect(cubit.state.error, AppCopy.couldNotLoadCheckout);
+    addresses.listError = null;
+    await cubit.ensureLoaded();
+
+    expect(cubit.state.error, isNull);
+    expect(cubit.state.addresses.single.id, _address.id);
+  });
+
+  test('unrelated checkout refresh does not invalidate an in-flight pickup slot read', () async {
+    final paymentMethods = _DeferredPaymentMethods();
+    final slotsResponse = Completer<dynamic>();
+    final slotsRequested = Completer<void>();
+    final schedule = PickupScheduleRepository(
+      rpc: (name, params) {
+        if (name == 'available_pickup_slots') {
+          if (!slotsRequested.isCompleted) slotsRequested.complete();
+          return slotsResponse.future;
+        }
+        return Future<dynamic>.value(const []);
+      },
+    );
+    final cubit = _cubit(
+      _FakeOrders(result: _placed()),
+      branchId: 'branch-1',
+      deferInitialLoad: true,
+      paymentMethodRepository: paymentMethods,
+      pickupScheduleRepository: schedule,
+    );
+    addTearDown(cubit.close);
+    final day = DateTime(2026, 12, 23);
+    final slotRequest = cubit.loadPickupSlots(day);
+    await slotsRequested.future;
+
+    final load = cubit.load();
+    await paymentMethods.requested.future;
+    await Future<void>.delayed(Duration.zero);
+    paymentMethods.pending.complete(const []);
+    await load;
+
+    slotsResponse.complete([
+      {
+        'slot_start': DateTime(2026, 12, 23, 10).toUtc().toIso8601String(),
+        'remaining': 2,
+      },
+    ]);
+    await slotRequest;
+
+    expect(cubit.state.pickupSlots, hasLength(1));
+    expect(cubit.state.pickupSlotsLoading, isFalse);
+    expect(cubit.state.pickupSlotsLoadFailed, isFalse);
+  });
+
+  test(
+    'checkout refresh preserves still-valid address and payment choices',
+    () async {
+      const secondAddress = AddressModel(
+        id: 'addr-2',
+        label: 'Work',
+        details: '2 Test Street',
+      );
+      const cash = PaymentMethodModel(id: 'cash', label: 'Cash', code: 'cash');
+      const card = PaymentMethodModel(
+        id: 'card',
+        label: 'Card',
+        code: 'mada',
+        isOnline: true,
+      );
+      final addresses = _FakeAddresses([_address, secondAddress]);
+      final cubit = _cubit(
+        _FakeOrders(result: _placed()),
+        branchId: 'branch-1',
+        addressesRepository: addresses,
+        paymentMethods: const [card, cash],
+      );
+      addTearDown(cubit.close);
+      await cubit.stream.firstWhere((state) => !state.isLoading);
+
+      cubit.selectAddress(secondAddress);
+      cubit.selectPaymentMethod(cash);
+      await cubit.load(force: true);
+
+      expect(cubit.state.selectedAddress?.id, 'addr-2');
+      expect(cubit.state.selectedPaymentMethod?.id, 'cash');
+    },
+  );
+
+  test(
+    'delivery zone selection survives a same-branch checkout refresh',
+    () async {
+      const otherZone = DeliveryZone(
+        id: 'zone-2',
+        nameAr: 'منطقة ٢',
+        nameEn: 'Zone 2',
+        deliveryFee: 18,
+      );
+      final cubit = _cubit(
+        _FakeOrders(result: _placed()),
+        branchId: 'branch-1',
+        zones: const [_zone, otherZone],
+        deferInitialLoad: true,
+      );
+      addTearDown(cubit.close);
+      await cubit.load();
+
+      cubit.selectDeliveryZone(otherZone);
+      await cubit.load(force: true);
+
+      expect(cubit.state.selectedDeliveryZone?.id, otherZone.id);
+      expect(
+        cubit.state.selectedDeliveryZone?.deliveryFee,
+        otherZone.deliveryFee,
+      );
+    },
+  );
 
   test('a failed checkout quote can retry the same cart safely', () async {
     final orders = _FailedQuoteOrders();
@@ -735,6 +1110,234 @@ void main() {
     expect(cubit.state.quoteError, isNull);
     expect(cubit.state.checkoutQuote?.grandTotal, 25);
   });
+
+  test('quote is refreshed when the server cart revision changes without new lines', () async {
+    final orders = _FailedQuoteOrders();
+    final cartCubit = CartCubit(
+      cartRepository: _RevisionCartRepository(),
+      catalogRepository: const MockProductRepository(),
+      branchId: 'branch-1',
+      userIdProvider: () => 'test-user',
+      serverWritesEnabled: false,
+    );
+    await cartCubit.settled;
+    addTearDown(cartCubit.close);
+    final cubit = _cubit(orders, branchId: 'branch-1', cartCubit: cartCubit);
+    addTearDown(cubit.close);
+    final items = cartCubit.state.items;
+
+    await cubit.refreshCheckoutQuote(items);
+    await cubit.refreshCheckoutQuote(items, forceRetry: true);
+    expect(cubit.hasCurrentQuote(items, requireAuthoritative: true), isTrue);
+
+    cartCubit.acceptServerRevision(5);
+    expect(cubit.hasCurrentQuote(items, requireAuthoritative: true), isFalse);
+    await cubit.refreshCheckoutQuote(items);
+
+    expect(orders.expectedRevisions, [4, 4, 5]);
+    expect(cubit.hasCurrentQuote(items, requireAuthoritative: true), isTrue);
+  });
+
+  test(
+    'moving a saved address with the same id invalidates its delivery quote',
+    () async {
+      const firstAddress = AddressModel(
+        id: 'same-address',
+        label: 'Home',
+        details: 'First location',
+        latitude: 24.7,
+        longitude: 46.6,
+      );
+      const movedAddress = AddressModel(
+        id: 'same-address',
+        label: 'Home',
+        details: 'Moved location',
+        latitude: 24.8,
+        longitude: 46.7,
+      );
+      final cubit = _cubit(
+        _FakeOrders(result: _placed()),
+        branchId: 'branch-1',
+        zones: const [_zone],
+      );
+      addTearDown(cubit.close);
+      await cubit.ensureLoaded();
+      final items = [_line('p1')];
+      cubit.selectAddress(firstAddress);
+      await cubit.resolveZoneForSelectedAddress();
+      expect(cubit.setFulfillment(FulfillmentType.delivery), isTrue);
+      await cubit.refreshCheckoutQuote(items);
+      expect(cubit.hasCurrentQuote(items), isTrue);
+
+      cubit.selectAddress(movedAddress);
+
+      expect(cubit.hasCurrentQuote(items), isFalse);
+      await cubit.resolveZoneForSelectedAddress();
+    },
+  );
+
+  test(
+    'late quote for the previous fulfillment cannot replace the current quote',
+    () async {
+      final orders = _DeferredQuoteOrders();
+      final cartCubit = CartCubit(
+        cartRepository: _RevisionCartRepository(),
+        catalogRepository: const MockProductRepository(),
+        branchId: 'branch-1',
+        userIdProvider: () => 'test-user',
+        serverWritesEnabled: false,
+      );
+      await cartCubit.settled;
+      addTearDown(cartCubit.close);
+      final cubit = _cubit(
+        orders,
+        branchId: 'branch-1',
+        zones: const [_zone],
+        addresses: const [_address],
+        cartCubit: cartCubit,
+      );
+      addTearDown(cubit.close);
+      await cubit.load();
+      final items = cartCubit.state.items;
+
+      final pickupQuote = cubit.refreshCheckoutQuote(items);
+      await Future<void>.delayed(Duration.zero);
+      expect(orders.pending, hasLength(1));
+      cubit.setFulfillment(FulfillmentType.delivery);
+      final deliveryQuote = cubit.refreshCheckoutQuote(items);
+      await Future<void>.delayed(Duration.zero);
+      expect(orders.pending, hasLength(2));
+
+      orders.pending[1].complete(
+        CheckoutQuote(
+          subtotal: 25,
+          discountTotal: 0,
+          deliveryFee: 25,
+          taxTotal: 0,
+          grandTotal: 50,
+          currencyCode: 'SAR',
+          cartRevision: 4,
+        ),
+      );
+      await deliveryQuote;
+      orders.pending[0].complete(
+        CheckoutQuote(
+          subtotal: 25,
+          discountTotal: 0,
+          deliveryFee: 0,
+          taxTotal: 0,
+          grandTotal: 25,
+          currencyCode: 'SAR',
+          cartRevision: 4,
+        ),
+      );
+      await pickupQuote;
+
+      expect(cubit.state.fulfillment, FulfillmentType.delivery);
+      expect(cubit.state.checkoutQuote?.deliveryFee, 25);
+      expect(cubit.state.checkoutQuote?.grandTotal, 50);
+    },
+  );
+
+  test('authoritative quote removes a coupon it no longer discounts', () async {
+    final orders = _FailedQuoteOrders(failFirstQuote: false);
+    final cartCubit = CartCubit(
+      cartRepository: _RevisionCartRepository(),
+      catalogRepository: const MockProductRepository(),
+      branchId: 'branch-1',
+      userIdProvider: () => 'test-user',
+      serverWritesEnabled: false,
+    );
+    await cartCubit.settled;
+    addTearDown(cartCubit.close);
+    final coupons = _FakeCoupons(
+      result: (code, subtotal) => ValidatedCoupon(
+        coupon: CouponModel(id: 'coupon-$code', code: code),
+        discount: 5,
+        subtotal: subtotal,
+        cartRevision: 4,
+      ),
+    );
+    final cubit = _cubit(
+      orders,
+      branchId: 'branch-1',
+      cartCubit: cartCubit,
+      coupons: coupons,
+    );
+    addTearDown(cubit.close);
+    await cubit.load();
+
+    expect(
+      await cubit.applyCoupon('SAVE', items: cartCubit.state.items),
+      isTrue,
+    );
+    await cubit.refreshCheckoutQuote(cartCubit.state.items);
+
+    expect(cubit.state.appliedCoupon, isNull);
+    expect(cubit.state.couponErrorCopy, S.couponNotAppliedAtCheckout);
+    expect(cubit.state.checkoutQuote, isNull);
+    await cubit.refreshCheckoutQuote(cartCubit.state.items);
+    expect(orders.quoteCouponCodes, ['SAVE', null]);
+    expect(
+      cubit.hasCurrentQuote(cartCubit.state.items, requireAuthoritative: true),
+      isTrue,
+    );
+  });
+
+  test(
+    'delivery minimum rejection has a clear message and is not retryable',
+    () async {
+      final orders = _FailedQuoteOrders(
+        firstQuoteError: PostgrestException(
+          message: 'order total below delivery minimum',
+          code: '23514',
+        ),
+      );
+      final cartCubit = CartCubit(
+        cartRepository: _RevisionCartRepository(),
+        catalogRepository: const MockProductRepository(),
+        branchId: 'branch-1',
+        userIdProvider: () => 'test-user',
+        serverWritesEnabled: false,
+      );
+      await cartCubit.settled;
+      addTearDown(cartCubit.close);
+      final cubit = _cubit(
+        orders,
+        branchId: 'branch-1',
+        cartCubit: cartCubit,
+        addresses: const [_address],
+        zones: const [
+          DeliveryZone(
+            id: 'zone-minimum',
+            nameAr: 'منطقة',
+            nameEn: 'Zone',
+            deliveryFee: 5,
+            minOrderAmount: 50,
+          ),
+        ],
+      );
+      addTearDown(cubit.close);
+      await cubit.load();
+      cubit.selectDeliveryZone(cubit.state.deliveryZones.single);
+
+      await cubit.refreshCheckoutQuote(cartCubit.state.items);
+
+      expect(orders.quoteCalls, 1);
+      expect(cubit.state.quoteError, 'failed');
+      expect(cubit.state.quoteErrorReason, AppCopy.deliveryMinimumNotMet);
+      expect(cubit.state.quoteErrorCopy, S.deliveryMinimumNotMet);
+      expect(cubit.state.checkoutQuote, isNull);
+      expect(cubit.state.quoteLoading, isFalse);
+
+      // Re-entering/rebuilding with the same quote inputs cannot turn the
+      // business rejection into an automatic Retry loop.
+      await cubit.refreshCheckoutQuote(cartCubit.state.items);
+      expect(orders.quoteCalls, 1);
+      await cubit.refreshCheckoutQuote(cartCubit.state.items, forceRetry: true);
+      expect(orders.quoteCalls, 1);
+    },
+  );
 
   test(
     'a failed cart sync is not retried on every checkout state emission',
@@ -793,6 +1396,7 @@ void main() {
       'COLD',
       items: [_line('p1', quantity: 2), _line('p2')],
     );
+    await Future<void>.delayed(Duration.zero);
 
     expect(applied, isTrue);
     final state = cubit.state.appliedCoupon!;
@@ -839,6 +1443,7 @@ void main() {
     final cubit = _cubit(orders, branchId: 'branch-1', coupons: coupons);
     await cubit.load();
     await cubit.applyCoupon('COLD', items: [_line('p1')]);
+    await Future<void>.delayed(Duration.zero);
     expect(cubit.state.appliedCoupon!.lines, isNotEmpty);
 
     cubit.removeCoupon();
@@ -1316,6 +1921,79 @@ void main() {
     await cubit.close();
   });
 
+  test(
+    'removing a coupon cancels a validation response already in flight',
+    () async {
+      final coupons = _DeferredCoupons();
+      final cubit = _cubit(
+        _FakeOrders(result: _placed()),
+        branchId: 'branch-1',
+        coupons: coupons,
+      );
+      await cubit.load();
+
+      final apply = cubit.applyCoupon('SAVE', items: [_line('p1')]);
+      await Future<void>.delayed(Duration.zero);
+      expect(cubit.state.isApplyingCoupon, isTrue);
+
+      cubit.removeCoupon();
+      coupons.pending.single.complete(
+        _validated('SAVE', discount: 5, subtotal: 25),
+      );
+
+      expect(await apply, isFalse);
+      expect(cubit.state.appliedCoupon, isNull);
+      expect(cubit.state.isApplyingCoupon, isFalse);
+      await cubit.close();
+    },
+  );
+
+  test('coupon breakdown failure does not undo server approval', () async {
+    final coupons = _FakeCoupons(
+      result: (code, subtotal) =>
+          _validated(code, discount: 5, subtotal: subtotal),
+      breakdownError: StateError('optional line breakdown unavailable'),
+    );
+    final cubit = _cubit(
+      _FakeOrders(result: _placed()),
+      branchId: 'branch-1',
+      coupons: coupons,
+    );
+    await cubit.load();
+
+    final applied = await cubit.applyCoupon('SAVE', items: [_line('p1')]);
+
+    expect(applied, isTrue);
+    expect(cubit.state.appliedCoupon?.discount, 5);
+    expect(cubit.state.couponError, isNull);
+    expect(cubit.state.isApplyingCoupon, isFalse);
+    await cubit.close();
+  });
+
+  test('approved coupon does not wait for an optional breakdown and ignores it after removal', () async {
+    final coupons = _DeferredBreakdownCoupons(
+      result: (code, subtotal) =>
+          _validated(code, discount: 5, subtotal: subtotal),
+    );
+    final cubit = _cubit(
+      _FakeOrders(result: _placed()),
+      branchId: 'branch-1',
+      coupons: coupons,
+    );
+    addTearDown(cubit.close);
+    await cubit.load();
+
+    expect(await cubit.applyCoupon('SAVE', items: [_line('p1')]), isTrue);
+    expect(cubit.state.appliedCoupon?.discount, 5);
+    expect(cubit.state.isApplyingCoupon, isFalse);
+
+    cubit.removeCoupon();
+    coupons.pendingBreakdown.complete(const []);
+    await Future<void>.delayed(Duration.zero);
+
+    expect(cubit.state.appliedCoupon, isNull);
+  });
+
   test('a coupon is dropped when a line options change', () async {
     final orders = _FakeOrders(result: _placed());
     final coupons = _FakeCoupons(
@@ -1390,7 +2068,57 @@ void main() {
   });
 
   test(
-    'a second validation is ignored while one request is in flight',
+    'late address-zone response cannot replace the newest address result',
+    () async {
+      const firstAddress = AddressModel(
+        id: 'addr-1',
+        label: 'Home',
+        details: 'First',
+        latitude: 24.7,
+        longitude: 46.6,
+      );
+      const secondAddress = AddressModel(
+        id: 'addr-1',
+        label: 'Home',
+        details: 'Moved',
+        latitude: 24.8,
+        longitude: 46.7,
+      );
+      const secondZone = DeliveryZone(
+        id: 'zone-new-address',
+        nameAr: 'منطقة جديدة',
+        nameEn: 'New address zone',
+        deliveryFee: 12,
+      );
+      final zones = _DeferredPointDeliveryZones(const [_zone]);
+      final cubit = _cubit(
+        _FakeOrders(result: _placed()),
+        branchId: 'branch-1',
+        deliveryZones: zones,
+        deferInitialLoad: true,
+      );
+      addTearDown(cubit.close);
+      await cubit.load();
+
+      cubit.selectAddress(firstAddress);
+      await Future<void>.delayed(Duration.zero);
+      cubit.selectAddress(secondAddress);
+      await Future<void>.delayed(Duration.zero);
+      expect(zones.pendingPoints, hasLength(2));
+
+      zones.pendingPoints[1].complete([secondZone]);
+      await Future<void>.delayed(Duration.zero);
+      zones.pendingPoints[0].complete(const []);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(cubit.state.selectedDeliveryZone?.id, secondZone.id);
+      expect(cubit.state.addressOutOfZone, isFalse);
+      expect(cubit.state.isResolvingZone, isFalse);
+    },
+  );
+
+  test(
+    'a newer coupon validation supersedes a slower earlier response',
     () async {
       final orders = _FakeOrders(result: _placed());
       final coupons = _DeferredCoupons();
@@ -1402,18 +2130,22 @@ void main() {
       await Future<void>.delayed(Duration.zero);
       expect(coupons.pending, hasLength(1));
 
-      // Keep one validation in flight so a rapid second tap cannot replace it.
+      // A later coupon intent wins even though the first server call is slower.
       final second = cubit.applyCoupon('SECOND', items: items);
-      expect(await second, isFalse);
-      expect(coupons.pending, hasLength(1));
+      await Future<void>.delayed(Duration.zero);
+      expect(coupons.pending, hasLength(2));
 
-      coupons.pending.single.complete(
+      coupons.pending[1].complete(
+        _validated('SECOND', discount: 4, subtotal: 25),
+      );
+      expect(await second, isTrue);
+      coupons.pending[0].complete(
         _validated('FIRST', discount: 9, subtotal: 25),
       );
-      expect(await first, isTrue);
+      expect(await first, isFalse);
 
-      expect(cubit.state.appliedCoupon!.coupon.code, 'FIRST');
-      expect(cubit.summary(25).discount, 9);
+      expect(cubit.state.appliedCoupon!.coupon.code, 'SECOND');
+      expect(cubit.summary(25).discount, 4);
 
       await cubit.close();
     },

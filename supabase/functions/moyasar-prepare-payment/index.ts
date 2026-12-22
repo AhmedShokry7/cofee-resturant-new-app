@@ -6,7 +6,11 @@ import {
   firstRecord,
   getUserFromRequest,
   isRecord,
+  changedDisplayPrice,
+  reservationMatchesPrice,
+  verificationOnly,
   moyasarSecretKey,
+  paymentEntryFailure,
   serviceFetch,
   UserRpcError,
   userRpc,
@@ -30,6 +34,14 @@ export function serverEnabledPaymentMethods(): Set<string> {
 }
 
 export async function handleRequest(req: Request): Promise<Response> {
+  try {
+    return await preparePayment(req);
+  } catch (error) {
+    return paymentEntryFailure(error, json);
+  }
+}
+
+async function preparePayment(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") {
     return new Response(null, { status: 204, headers: CORS_HEADERS });
   }
@@ -186,11 +198,15 @@ export async function handleRequest(req: Request): Promise<Response> {
       return json({ error: "Checkout cart revision unavailable" }, 409);
     }
     amount = quote.grand_total;
-    currency = String(quote.currency_code ?? "SAR").toUpperCase();
+    currency = String(quote.currency_code ?? "").toUpperCase();
     targetId = branchId;
     const minorAmount = amountInMinorUnits(amount, currency);
     if (minorAmount < 100) {
       return json({ error: "Invalid payment amount" }, 400);
+    }
+    // Legacy form-only callers can still review the amount on the SDK form.
+    if (changedDisplayPrice(checkout, minorAmount, currency)) {
+      return json({ error: "Review the updated checkout price", code: "checkout_quote_mismatch" }, 409);
     }
 
     const paymentId = crypto.randomUUID();
@@ -238,7 +254,11 @@ export async function handleRequest(req: Request): Promise<Response> {
     const reservation = isRecord(reserved) ? reserved : {};
     if (
       reservation.same_checkout !== true ||
-      reservation.status === "refunding"
+      typeof reservation.payment_id !== "string" || !reservation.payment_id ||
+      typeof reservation.reused !== "boolean" ||
+      !["pending", "captured", "finalized"].includes(String(reservation.status)) ||
+      (reservation.status === "pending" &&
+        !reservationMatchesPrice(reservation, minorAmount, currency))
     ) {
       return json({
         error: "An earlier checkout requires recovery",
@@ -254,6 +274,7 @@ export async function handleRequest(req: Request): Promise<Response> {
       currency: reservation.currency_code,
       description: `Coffee checkout ${targetId}`,
       reused: reservation.reused === true,
+      verificationOnly: await verificationOnly(reservation),
     });
   }
 
@@ -283,7 +304,7 @@ export async function handleRequest(req: Request): Promise<Response> {
     let rows: unknown;
     try {
       rows = await serviceFetch(
-        `/orders?select=id,user_id,grand_total,currency_code,payment_status,test_only&${orderFilter}`,
+        `/orders?select=id,user_id,grand_total,currency_code,payment_status,status,test_only&${orderFilter}`,
       );
     } catch (error) {
       // The optional test marker is absent in older production schemas. In
@@ -293,7 +314,7 @@ export async function handleRequest(req: Request): Promise<Response> {
         throw error;
       }
       rows = await serviceFetch(
-        `/orders?select=id,user_id,grand_total,currency_code,payment_status&${orderFilter}`,
+        `/orders?select=id,user_id,grand_total,currency_code,payment_status,status&${orderFilter}`,
       );
     }
     const order = firstRecord(rows);
@@ -303,11 +324,11 @@ export async function handleRequest(req: Request): Promise<Response> {
     if (order.test_only === true) {
       return json({ error: "Test orders cannot use Moyasar" }, 409);
     }
-    if (order.payment_status === "paid") {
-      return json({ error: "Order already paid" }, 409);
+    if (order.status === "cancelled" || !["unpaid", "pending", "failed"].includes(String(order.payment_status))) {
+      return json({ error: "Order is not payable" }, 409);
     }
     amount = order.grand_total;
-    currency = String(order.currency_code ?? "SAR").toUpperCase();
+    currency = String(order.currency_code ?? "").toUpperCase();
     targetId = orderId;
   } else {
     const rows = await serviceFetch(
@@ -324,12 +345,12 @@ export async function handleRequest(req: Request): Promise<Response> {
     }
     const plan = isRecord(subscription.plan) ? subscription.plan : {};
     amount = plan.price;
-    currency = String(plan.currency_code ?? "SAR").toUpperCase();
+    currency = String(plan.currency_code ?? "").toUpperCase();
     targetId = subscriptionId;
   }
 
   const methodRows = await serviceFetch(
-    "/payment_methods?select=id,is_active,is_online&code=eq.card&limit=1",
+    "/payment_methods?select=id,is_active,is_online,requires_saved_card&code=eq.card&limit=1",
   );
   if (!enabledPaymentMethods.has("card")) {
     return json({
@@ -337,13 +358,16 @@ export async function handleRequest(req: Request): Promise<Response> {
     }, 409);
   }
   const cardMethod = firstRecord(methodRows);
-  if (!cardMethod?.is_active || !cardMethod?.is_online) {
+  if (!cardMethod?.is_active || !cardMethod?.is_online || cardMethod.requires_saved_card === true) {
     return json({ error: "Card payment method is unavailable" }, 409);
   }
   const methodId = String(cardMethod.id ?? "");
 
   const minorAmount = amountInMinorUnits(amount, currency);
   if (minorAmount < 100) return json({ error: "Invalid payment amount" }, 400);
+  if (changedDisplayPrice(body, minorAmount, currency)) {
+    return json({ error: "Review the updated payment price", code: "checkout_quote_mismatch" }, 409);
+  }
 
   // The target row is locked while the durable provider ID is allocated.
   // Repeated requests from any device receive the same unresolved attempt.
@@ -368,7 +392,10 @@ export async function handleRequest(req: Request): Promise<Response> {
       p_currency_code: currency,
     }),
   });
-  if (reserved?.same_price !== true) {
+  if (reserved?.same_price !== true ||
+      !reservationMatchesPrice(reserved, minorAmount, currency) ||
+      typeof reserved.reused !== "boolean" ||
+      !["pending", "authorized", "captured"].includes(reserved.status)) {
     return json({
       error: "An earlier payment requires recovery",
       paymentId: reserved?.payment_id,
@@ -397,6 +424,7 @@ export async function handleRequest(req: Request): Promise<Response> {
     currency,
     description: `Coffee order ${targetId}`,
     reused: reserved.reused === true,
+    verificationOnly: await verificationOnly(reserved),
   });
 }
 

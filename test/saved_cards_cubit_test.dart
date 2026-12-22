@@ -37,6 +37,7 @@ class _FakeSavedCardsRepository implements SavedCardsRepository {
   /// Set by a test that needs the delete to hang, so it can act while the
   /// first one is still in flight.
   Completer<void>? deleteGate;
+  Completer<SavedCardModel>? saveGate;
 
   @override
   Future<List<SavedCardModel>> listSavedCards() async {
@@ -54,6 +55,8 @@ class _FakeSavedCardsRepository implements SavedCardsRepository {
     required String holderName,
   }) async {
     saveCalls++;
+    final gate = saveGate;
+    if (gate != null) return gate.future;
     final failure = failWith;
     if (failure != null) throw failure;
     final digits = number.replaceAll(RegExp(r'\D'), '');
@@ -301,6 +304,33 @@ void main() {
       expect(cubit.state.cards, isEmpty);
       await cubit.close();
     });
+
+    test(
+      'a late save response cannot expose a previous customer card',
+      () async {
+        final repository = _FakeSavedCardsRepository()
+          ..saveGate = Completer<SavedCardModel>();
+        final cubit = SavedCardsCubit(repository: repository);
+
+        final save = cubit.addCard(
+          number: '4242424242424242',
+          expiryMonth: '12',
+          expiryYear: '30',
+          cvv: '123',
+          holderName: 'Test Holder',
+        );
+        await Future<void>.delayed(Duration.zero);
+        expect(cubit.state.isSaving, isTrue);
+
+        expect(cubit.applyIdentityTransition('another-customer'), isTrue);
+        repository.saveGate!.complete(_card('previous-customer-card'));
+        expect(await save, isNull);
+
+        expect(cubit.state.cards, isEmpty);
+        expect(cubit.state.isSaving, isFalse);
+        await cubit.close();
+      },
+    );
   });
 
   group('SavedCardsCubit.load', () {

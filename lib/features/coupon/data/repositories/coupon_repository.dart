@@ -62,10 +62,13 @@ abstract class CouponRepository {
 }
 
 class CouponRepositoryImpl implements CouponRepository {
-  const CouponRepositoryImpl({SupabaseClient? client})
-    : _clientOverride = client;
+  const CouponRepositoryImpl({
+    SupabaseClient? client,
+    this.requestTimeout = const Duration(seconds: 15),
+  }) : _clientOverride = client;
 
   final SupabaseClient? _clientOverride;
+  final Duration requestTimeout;
 
   SupabaseClient? get _client =>
       _clientOverride ??
@@ -89,6 +92,7 @@ class CouponRepositoryImpl implements CouponRepository {
                 .eq('is_active', true)
                 .order('min_order_amount')
                 .limit(100)
+                .timeout(requestTimeout)
             as List;
     final coupons = [
       for (final row in rows)
@@ -140,10 +144,12 @@ class CouponRepositoryImpl implements CouponRepository {
     if (client == null || coupons.isEmpty) return const {};
     final result = <String, CouponScope>{};
     try {
-      final rows = await client.rpc(
-        'coupon_scopes',
-        params: {'p_codes': coupons.map((coupon) => coupon.code).toList()},
-      );
+      final rows = await client
+          .rpc(
+            'coupon_scopes',
+            params: {'p_codes': coupons.map((coupon) => coupon.code).toList()},
+          )
+          .timeout(requestTimeout);
       if (rows is List) {
         final grouped = <String, List<Map<String, dynamic>>>{};
         for (final row in rows) {
@@ -199,7 +205,9 @@ class CouponRepositoryImpl implements CouponRepository {
     if (client == null || client.auth.currentUser == null) return const {};
 
     try {
-      final rows = await client.rpc('coupon_availability');
+      final rows = await client
+          .rpc('coupon_availability')
+          .timeout(requestTimeout);
       if (rows is! List) return const {};
       return {
         for (final row in rows)
@@ -233,14 +241,19 @@ class CouponRepositoryImpl implements CouponRepository {
       throw StateError('Coupons need a configured Supabase backend.');
     }
 
-    final rows = await client.rpc(
-      'validate_coupon',
-      params: {
-        'p_code': normalized,
-        'p_subtotal': subtotal,
-        if (branchId != null && branchId.isNotEmpty) 'p_branch_id': branchId,
-      },
-    ) as List;
+    final rows =
+        await client
+                .rpc(
+                  'validate_coupon',
+                  params: {
+                    'p_code': normalized,
+                    'p_subtotal': subtotal,
+                    if (branchId != null && branchId.isNotEmpty)
+                      'p_branch_id': branchId,
+                  },
+                )
+                .timeout(requestTimeout)
+            as List;
     return _parseValidation(
       client,
       normalized,
@@ -274,25 +287,27 @@ class CouponRepositoryImpl implements CouponRepository {
         'Coupon validation rate limit exceeded. Try again later.',
       );
     }
-    final rows = await client.rpc(
-      'validate_coupon_for_cart',
-      params: <String, dynamic>{
-        'p_branch_id': branchId,
-        'p_code': normalized,
-        'p_lines': [
-          for (final line in lines)
-            <String, dynamic>{
-              'product_id': line.productId,
-              'quantity': line.quantity,
-              'note': line.note,
-              'option_value_ids': line.optionValueIds,
-              if (line.bundleId?.trim().isNotEmpty ?? false)
-                'bundle_id': line.bundleId!.trim(),
-            },
-        ],
-        'p_expected_cart_revision': expectedCartRevision,
-      },
-    );
+    final rows = await client
+        .rpc(
+          'validate_coupon_for_cart',
+          params: <String, dynamic>{
+            'p_branch_id': branchId,
+            'p_code': normalized,
+            'p_lines': [
+              for (final line in lines)
+                <String, dynamic>{
+                  'product_id': line.productId,
+                  'quantity': line.quantity,
+                  'note': line.note,
+                  'option_value_ids': line.optionValueIds,
+                  if (line.bundleId?.trim().isNotEmpty ?? false)
+                    'bundle_id': line.bundleId!.trim(),
+                },
+            ],
+            'p_expected_cart_revision': expectedCartRevision,
+          },
+        )
+        .timeout(requestTimeout);
     return _parseValidation(client, normalized, rows);
   }
 
@@ -328,19 +343,13 @@ class CouponRepositoryImpl implements CouponRepository {
         legacyMessage: message,
       );
     }
-    // Listing is supplementary metadata. A temporary failure in the separate
-    // list/usage/scope reads must not turn a successful server validation into
-    // a failed coupon application.
-    List<CouponModel> coupons = const [];
-    try {
-      coupons = await activeCoupons();
-    } catch (_) {
-      // The authoritative validation row below is enough to apply the code.
-    }
-    final coupon = coupons.firstWhere(
-      (item) => item.code.toUpperCase() == normalized,
-      orElse: () =>
-          CouponModel(id: row['coupon_id']?.toString() ?? '', code: normalized),
+    // The validation RPC is authoritative for approval and discount. Listing,
+    // usage and scope metadata are optional presentation data already loaded
+    // into CheckoutState; do not make a successful validation wait for a
+    // second fan-out of unrelated list/usage/scope requests.
+    final coupon = CouponModel(
+      id: row['coupon_id']?.toString() ?? '',
+      code: normalized,
     );
     return ValidatedCoupon(
       coupon: coupon,
@@ -361,24 +370,26 @@ class CouponRepositoryImpl implements CouponRepository {
     final branch = branchId.trim();
     if (client == null || branch.isEmpty || lines.isEmpty) return const [];
     try {
-      final rows = await client.rpc(
-        'coupon_line_breakdown',
-        params: <String, dynamic>{
-          'p_branch_id': branch,
-          'p_code': code.trim().toUpperCase(),
-          'p_lines': [
-            for (final line in lines)
-              <String, dynamic>{
-                'product_id': line.productId,
-                'quantity': line.quantity,
-                'note': line.note,
-                'option_value_ids': line.optionValueIds,
-                if (line.bundleId?.trim().isNotEmpty ?? false)
-                  'bundle_id': line.bundleId!.trim(),
-              },
-          ],
-        },
-      );
+      final rows = await client
+          .rpc(
+            'coupon_line_breakdown',
+            params: <String, dynamic>{
+              'p_branch_id': branch,
+              'p_code': code.trim().toUpperCase(),
+              'p_lines': [
+                for (final line in lines)
+                  <String, dynamic>{
+                    'product_id': line.productId,
+                    'quantity': line.quantity,
+                    'note': line.note,
+                    'option_value_ids': line.optionValueIds,
+                    if (line.bundleId?.trim().isNotEmpty ?? false)
+                      'bundle_id': line.bundleId!.trim(),
+                  },
+              ],
+            },
+          )
+          .timeout(requestTimeout);
       if (rows is! List) return const [];
       return [
         for (final row in rows)

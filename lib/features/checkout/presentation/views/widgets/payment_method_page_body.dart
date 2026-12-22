@@ -294,17 +294,13 @@ class _PayableTotal extends StatelessWidget {
     return BlocBuilder<CartCubit, CartState>(
       builder: (context, cart) {
         final checkout = context.watch<CheckoutCubit>();
-        final summary = checkout.summary(cart.total);
-        if (checkout.state.quoteLoading) {
-          return Container(
-            padding: EdgeInsets.all(AppSpacing.md),
-            decoration: BoxDecoration(
-              color: AppColor.lightGreyColor,
-              borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
-            ),
-            child: const Center(child: CircularProgressIndicator()),
-          );
-        }
+        final summary = checkout.summary(cart.total, cart.items);
+        final authoritative =
+            checkout.hasCurrentQuote(
+              cart.items,
+              requireAuthoritative: !checkout.state.demoModeAuthorized,
+            ) &&
+            summary.isAuthoritative;
         return Container(
           padding: EdgeInsets.all(AppSpacing.md),
           decoration: BoxDecoration(
@@ -317,21 +313,31 @@ class _PayableTotal extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    S.totalToPay,
+                    authoritative ? S.totalToPay : S.checkoutEstimatedTotal,
                     style: AppFonts.regular14(context)
                         .copyWith(color: AppColor.greyColor),
                   ),
-                  checkout.state.checkoutQuote == null
-                      ? Text(S.orderFailed, style: AppFonts.regular14(context))
-                      : PriceLabel(
-                          amount: summary.total,
-                          style: AppFonts.semiBold18(context)
-                              .copyWith(color: AppColor.primaryColor),
-                          iconSize: 18,
-                          iconColor: AppColor.primaryColor,
-                        ),
+                  PriceLabel(
+                    amount: summary.total,
+                    style: AppFonts.semiBold18(context)
+                        .copyWith(color: AppColor.primaryColor),
+                    iconSize: 18,
+                    iconColor: AppColor.primaryColor,
+                  ),
                 ],
               ),
+              if (!authoritative) ...[
+                SizedBox(height: AppSpacing.xs),
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: Text(
+                    checkout.state.quoteErrorCopy ??
+                        S.checkoutPriceEstimatePending,
+                    style: AppFonts.regular12(context)
+                        .copyWith(color: AppColor.greyColor),
+                  ),
+                ),
+              ],
             ],
           ),
         );

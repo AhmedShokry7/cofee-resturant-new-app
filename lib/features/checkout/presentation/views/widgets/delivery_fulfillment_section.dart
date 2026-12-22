@@ -10,6 +10,7 @@ import 'package:new_coffee/features/checkout/presentation/manager/checkout/check
 import 'package:new_coffee/features/checkout/presentation/views/widgets/delivery_zone_status.dart';
 import 'package:new_coffee/shared/utils/formatters.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
+import 'package:new_coffee/shared/widgets/custom_btn.dart';
 
 /// Pickup vs delivery, and the delivery zone when delivery is chosen.
 ///
@@ -26,7 +27,8 @@ class DeliveryFulfillmentSection extends StatelessWidget {
     return BlocBuilder<CheckoutCubit, CheckoutState>(
       builder: (context, state) {
         final cubit = context.read<CheckoutCubit>();
-        final deliveryUnavailable = state.deliveryZones.isEmpty;
+        final deliveryUnavailable =
+            !state.deliveryZonesLoading && state.deliveryZones.isEmpty;
         // Without a branch there is nothing to judge yet: the zones belong to a
         // branch, so the honest answer is "choose a branch", not "delivery is
         // unavailable for this branch".
@@ -55,7 +57,8 @@ class DeliveryFulfillmentSection extends StatelessWidget {
                   child: _FulfillmentOption(
                     label: S.deliveryMethod,
                     selected: state.fulfillment.isDelivery,
-                    enabled: !deliveryUnavailable,
+                    enabled:
+                        !state.deliveryZonesLoading && !deliveryUnavailable,
                     onTap: () => _requestDelivery(context, cubit),
                   ),
                 ),
@@ -69,7 +72,10 @@ class DeliveryFulfillmentSection extends StatelessWidget {
                     .copyWith(color: AppColor.greyColor),
               ),
             ],
-            if (deliveryUnavailable) ...[
+            if (state.deliveryZonesLoading) ...[
+              SizedBox(height: AppSpacing.md),
+              _ZoneResolvingRow(label: S.deliveryCheckingAvailability),
+            ] else if (deliveryUnavailable) ...[
               SizedBox(height: AppSpacing.md),
               Text(
                 unavailableMessage,
@@ -80,6 +86,25 @@ class DeliveryFulfillmentSection extends StatelessWidget {
               SizedBox(height: AppSpacing.md),
               if (state.isResolvingZone)
                 const _ZoneResolvingRow()
+              else if (state.deliveryZoneResolutionFailed)
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      S.deliveryZoneAutoUnavailable,
+                      style: AppFonts.regular12(context)
+                          .copyWith(color: AppColor.greyColor),
+                    ),
+                    CustomTextButton(
+                      onPressed: () => _chooseZoneManually(
+                        context,
+                        cubit,
+                        state.deliveryZones,
+                      ),
+                      child: Text(S.deliveryChooseZoneManually),
+                    ),
+                  ],
+                )
               else if (state.addressOutOfZone)
                 OutOfZoneNotice(
                   canChooseManually: state.deliveryZones.length > 1,
@@ -155,7 +180,9 @@ class DeliveryFulfillmentSection extends StatelessWidget {
 }
 
 class _ZoneResolvingRow extends StatelessWidget {
-  const _ZoneResolvingRow();
+  const _ZoneResolvingRow({this.label});
+
+  final String? label;
 
   @override
   Widget build(BuildContext context) {
@@ -169,7 +196,7 @@ class _ZoneResolvingRow extends StatelessWidget {
         SizedBox(width: AppSpacing.sm),
         Expanded(
           child: Text(
-            S.deliveryZoneFromAddress,
+            label ?? S.deliveryZoneFromAddress,
             style: AppFonts.regular12(context)
                 .copyWith(color: AppColor.greyColor),
           ),

@@ -159,7 +159,8 @@ class SupabaseSavedCardsRepository implements SavedCardsRepository {
         .eq('user_id', userId)
         .eq('is_active', true)
         .eq('provider', 'moyasar')
-        .order('created_at', ascending: false);
+        .order('created_at', ascending: false)
+        .timeout(_cardStoreRequestTimeout);
     return [
       for (final row in (rows as List))
         if (row is Map<String, dynamic>) SavedCardModel.fromDatabase(row),
@@ -434,10 +435,9 @@ class SupabaseSavedCardsRepository implements SavedCardsRepository {
     _requireSignedIn();
     final FunctionResponse response;
     try {
-      response = await _client.functions.invoke(
-        'moyasar-delete-card',
-        body: {'cardId': id},
-      );
+      response = await _client.functions
+          .invoke('moyasar-delete-card', body: {'cardId': id})
+          .timeout(_cardStoreRequestTimeout);
     } on FunctionsHttpException catch (error) {
       throw classifyDeleteHttpError(error);
     } catch (error) {
@@ -492,7 +492,9 @@ class SupabaseSavedCardsRepository implements SavedCardsRepository {
     // no write grant on `public.saved_cards`, so there is no client-side
     // alternative that keeps the single-default invariant.
     try {
-      await _client.rpc('set_default_card', params: {'p_card_id': id});
+      await _client
+          .rpc('set_default_card', params: {'p_card_id': id})
+          .timeout(_cardStoreRequestTimeout);
     } on PostgrestException catch (error) {
       throw classifyDefaultRpcError(error.code);
     }

@@ -34,6 +34,8 @@ class _RuntimePayments implements PaymentRepository, MoyasarPaymentOperations {
   Future<MoyasarPaymentIntent> preparePayment({
     String? orderId,
     String? subscriptionId,
+    double? expectedTotal,
+    String? expectedCurrency,
     Map<String, dynamic>? checkoutDraft,
   }) async => const MoyasarPaymentIntent(
     paymentId: 'runtime_mock_payment',
@@ -46,6 +48,8 @@ class _RuntimePayments implements PaymentRepository, MoyasarPaymentOperations {
   Future<PaymentChargeResult> createSavedCardCharge({
     String? orderId,
     String? subscriptionId,
+    double? expectedTotal,
+    String? expectedCurrency,
     Map<String, dynamic>? checkoutDraft,
     required String savedCardId,
   }) async => const PaymentChargeResult(

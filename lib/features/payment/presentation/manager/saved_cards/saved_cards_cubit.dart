@@ -23,8 +23,10 @@ part 'saved_cards_state.dart';
 /// favourites and the wallet do: the cards of the customer who signs out are
 /// dropped before the next account can see them.
 class SavedCardsCubit extends Cubit<SavedCardsState> {
-  SavedCardsCubit({this._repository})
-    : super(const SavedCardsState(cards: [])) {
+  SavedCardsCubit({
+    this._repository,
+    this.requestTimeout = const Duration(seconds: 20),
+  }) : super(const SavedCardsState(cards: [])) {
     _identity = SupabaseService.isReady
         ? SupabaseService.client.auth.currentUser?.id
         : null;
@@ -43,6 +45,7 @@ class SavedCardsCubit extends Cubit<SavedCardsState> {
   }
 
   final SavedCardsRepository? _repository;
+  final Duration requestTimeout;
 
   StreamSubscription<AuthState>? _authSubscription;
 
@@ -52,6 +55,7 @@ class SavedCardsCubit extends Cubit<SavedCardsState> {
   /// The newest read. Only its holder may write state, so a slow list read for
   /// one customer cannot land after another customer has taken over.
   int _loadGeneration = 0;
+  int _identityGeneration = 0;
 
   /// Records that the signed-in customer changed and drops their cards.
   ///
@@ -61,6 +65,7 @@ class SavedCardsCubit extends Cubit<SavedCardsState> {
   bool applyIdentityTransition(String? identity) {
     if (identity == _identity) return false;
     _identity = identity;
+    _identityGeneration++;
     _loadGeneration++;
     emit(const SavedCardsState(cards: []));
     return true;
@@ -118,7 +123,7 @@ class SavedCardsCubit extends Cubit<SavedCardsState> {
       return;
     }
     try {
-      final cards = await repository.listSavedCards();
+      final cards = await repository.listSavedCards().timeout(requestTimeout);
       if (isClosed || generation != _loadGeneration) return;
       emit(
         state.copyWith(
@@ -154,6 +159,7 @@ class SavedCardsCubit extends Cubit<SavedCardsState> {
     required String cvv,
     required String holderName,
   }) async {
+    final identityGeneration = _identityGeneration;
     final repository = _repository;
     if (repository == null) {
       emit(state.copyWith(saveError: AppCopy.cardSaveNotAllowed));
@@ -170,7 +176,7 @@ class SavedCardsCubit extends Cubit<SavedCardsState> {
         cvv: cvv,
         holderName: holderName,
       );
-      if (isClosed) return null;
+      if (isClosed || identityGeneration != _identityGeneration) return null;
       // Insert locally so the list updates the instant the save succeeds, then
       // reconcile with the server in the background.
       emit(
@@ -183,9 +189,10 @@ class SavedCardsCubit extends Cubit<SavedCardsState> {
         ),
       );
       await load();
+      if (isClosed || identityGeneration != _identityGeneration) return null;
       return card;
     } on SaveCardException catch (error) {
-      if (isClosed) return null;
+      if (isClosed || identityGeneration != _identityGeneration) return null;
       emit(
         state.copyWith(
           isSaving: false,
@@ -195,7 +202,7 @@ class SavedCardsCubit extends Cubit<SavedCardsState> {
       );
       return null;
     } catch (error, stackTrace) {
-      if (isClosed) return null;
+      if (isClosed || identityGeneration != _identityGeneration) return null;
       emit(state.copyWith(isSaving: false, saveError: AppCopy.saveCardFailed));
       // The customer sees a generic line either way, so without this the
       // developer sees nothing at all.
@@ -205,6 +212,7 @@ class SavedCardsCubit extends Cubit<SavedCardsState> {
   }
 
   Future<void> removeCard(String id) async {
+    final identityGeneration = _identityGeneration;
     final repository = _repository;
     if (repository == null) return;
     // A second tap while the first delete is in flight asks the server to
@@ -212,8 +220,8 @@ class SavedCardsCubit extends Cubit<SavedCardsState> {
     if (state.isSaving) return;
     emit(state.copyWith(isSaving: true, clearActionError: true));
     try {
-      await repository.deleteSavedCard(id);
-      if (isClosed) return;
+      await repository.deleteSavedCard(id).timeout(requestTimeout);
+      if (isClosed || identityGeneration != _identityGeneration) return;
       emit(
         state.copyWith(
           isSaving: false,
@@ -222,12 +230,12 @@ class SavedCardsCubit extends Cubit<SavedCardsState> {
       );
       await load();
     } on SaveCardException catch (error, stackTrace) {
-      if (isClosed) return;
+      if (isClosed || identityGeneration != _identityGeneration) return;
       // The card is still on the server and still chargeable, so the row stays.
       emit(state.copyWith(isSaving: false, actionError: error.reason));
       addError(error, stackTrace);
     } catch (error, stackTrace) {
-      if (isClosed) return;
+      if (isClosed || identityGeneration != _identityGeneration) return;
       emit(
         state.copyWith(isSaving: false, actionError: AppCopy.cardDeleteFailed),
       );
@@ -242,6 +250,7 @@ class SavedCardsCubit extends Cubit<SavedCardsState> {
   /// cards and flags this one, so a network hiccup must not leave the list
   /// showing two defaults or none.
   Future<bool> setDefaultCard(String id) async {
+    final identityGeneration = _identityGeneration;
     final repository = _repository;
     if (repository == null) return false;
     if (state.isSaving) return false;
@@ -251,8 +260,8 @@ class SavedCardsCubit extends Cubit<SavedCardsState> {
     // that flag is what hides the add-card form.
     emit(state.copyWith(isSaving: true, clearActionError: true));
     try {
-      await repository.setDefaultCard(id);
-      if (isClosed) return false;
+      await repository.setDefaultCard(id).timeout(requestTimeout);
+      if (isClosed || identityGeneration != _identityGeneration) return false;
       emit(
         state.copyWith(
           isSaving: false,
@@ -264,11 +273,11 @@ class SavedCardsCubit extends Cubit<SavedCardsState> {
       );
       return true;
     } on SaveCardException catch (error) {
-      if (isClosed) return false;
+      if (isClosed || identityGeneration != _identityGeneration) return false;
       emit(state.copyWith(isSaving: false, actionError: error.reason));
       return false;
     } catch (error, stackTrace) {
-      if (isClosed) return false;
+      if (isClosed || identityGeneration != _identityGeneration) return false;
       emit(
         state.copyWith(isSaving: false, actionError: AppCopy.saveCardFailed),
       );

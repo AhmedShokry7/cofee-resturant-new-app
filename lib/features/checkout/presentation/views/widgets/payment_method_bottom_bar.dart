@@ -14,6 +14,9 @@ import 'package:new_coffee/features/payment/presentation/views/card_payment_page
 import 'package:new_coffee/features/payment/data/moyasar_checkout_config.dart';
 import 'package:new_coffee/features/payment/data/repositories/moyasar_recovery_repository.dart';
 import 'package:new_coffee/core/services/supabase_service.dart';
+
+import 'dart:async';
+
 import 'package:new_coffee/shared/widgets/primary_bottom_bar.dart';
 
 class PaymentMethodBottomBar extends StatefulWidget {
@@ -85,7 +88,7 @@ class _PaymentMethodBottomBarState extends State<PaymentMethodBottomBar> {
         },
       );
       cart.clear();
-      await cart.flushServerSync();
+      unawaited(cart.flushServerSync().catchError((_) {}));
       return;
     }
     final unavailableReason = selectedMethod.unavailableReason;
@@ -122,6 +125,7 @@ class _PaymentMethodBottomBarState extends State<PaymentMethodBottomBar> {
     }
 
     final items = cart.state.items;
+    final purchaseBranch = cart.branchId;
     final isOnline = selectedMethod.isOnline;
     final chargeCubit = context.read<CardPaymentCubit>();
     OrderModel? order;
@@ -130,7 +134,15 @@ class _PaymentMethodBottomBarState extends State<PaymentMethodBottomBar> {
       try {
         checkoutDraft = await checkout.createMoyasarCheckoutDraft(items);
       } catch (_) {
-        messenger.showAppToast(SnackBar(content: Text(S.paymentRetryLater)));
+        messenger.showAppToast(
+          SnackBar(
+            content: Text(
+              checkout.state.quoteErrorReason?.copy ??
+                  checkout.state.orderErrorCopy ??
+                  S.paymentRetryLater,
+            ),
+          ),
+        );
         return;
       }
       if (!context.mounted) return;
@@ -187,7 +199,8 @@ class _PaymentMethodBottomBarState extends State<PaymentMethodBottomBar> {
           builder: (_) => CardPaymentPage(
             paymentMethod: selectedMethod.code ?? 'card',
             checkoutDraft: checkoutDraft,
-            amount: checkout.finalTotal(cart.state.total),
+            amount: (checkoutDraft['expected_total'] as num).toDouble(),
+            currency: checkoutDraft['expected_currency'] as String,
             savedCardId: savedCard?.id,
             onRetryPrepare: () async {
               try {
@@ -252,10 +265,14 @@ class _PaymentMethodBottomBarState extends State<PaymentMethodBottomBar> {
     // kitchen already received. Only now may the idempotency key be retired, so
     // a payment that failed left the retap on the same unpaid order instead of
     // creating a second one.
-    await checkout.settleOrderAttempt();
-    await loyalty.earnForOrder(
-      checkout.pointsBase(cart.state.total),
-      serverPointsEarned: order?.pointsEarned,
+    unawaited(checkout.settleOrderAttempt());
+    unawaited(
+      Future<void>.sync(
+        () => loyalty.earnForOrder(
+          checkout.pointsBase(cart.state.total),
+          serverPointsEarned: order?.pointsEarned,
+        ),
+      ).timeout(const Duration(seconds: 8)).catchError((_) {}),
     );
     navigator.pushNamedAndRemoveUntil(
       PaymentSuccessPage.routeName,
@@ -264,35 +281,63 @@ class _PaymentMethodBottomBarState extends State<PaymentMethodBottomBar> {
     );
     // Show the verified result before clearing the cart. Otherwise the old
     // payment page briefly reprices an empty cart and flashes an order error.
-    cart.clear();
-    await cart.flushServerSync();
+    if (cart.branchId == purchaseBranch) {
+      cart.completePurchase(
+        items,
+        reconciled:
+            isOnline &&
+            chargeCubit.state.finalizedOrder?['cart_reconciled'] == true,
+      );
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    return BlocBuilder<CheckoutCubit, CheckoutState>(
-      buildWhen: (previous, current) =>
-          previous.isPlacingOrder != current.isPlacingOrder ||
-          previous.checkoutQuote != current.checkoutQuote ||
-          previous.quoteLoading != current.quoteLoading ||
-          previous.addressOutOfZone != current.addressOutOfZone ||
-          previous.isResolvingZone != current.isResolvingZone ||
-          previous.selectedPaymentMethod != current.selectedPaymentMethod ||
-          previous.deliveryBlocked != current.deliveryBlocked,
-      builder: (context, state) => PrimaryBottomBar(
-        text: S.confirmPayment,
-        loadingText: S.confirmingOrder,
-        isLoading: _confirming || state.isPlacingOrder,
-        enabled:
-            !_confirming &&
-            !state.isPlacingOrder &&
-            !state.addressOutOfZone &&
-            !state.isResolvingZone &&
-            state.selectedPaymentMethod != null &&
-            !state.deliveryBlocked &&
-            !state.quoteLoading &&
-            state.checkoutQuote != null,
-        onPressed: () => _confirm(context),
+    return BlocBuilder<CartCubit, CartState>(
+      builder: (context, cart) => BlocBuilder<CheckoutCubit, CheckoutState>(
+        buildWhen: (previous, current) =>
+            previous.isPlacingOrder != current.isPlacingOrder ||
+            previous.checkoutQuote != current.checkoutQuote ||
+            previous.quoteLoading != current.quoteLoading ||
+            previous.addressOutOfZone != current.addressOutOfZone ||
+            previous.isResolvingZone != current.isResolvingZone ||
+            previous.selectedPaymentMethod != current.selectedPaymentMethod ||
+            previous.deliveryBlocked != current.deliveryBlocked ||
+            previous.deliveryZonesLoading != current.deliveryZonesLoading ||
+            previous.isApplyingCoupon != current.isApplyingCoupon ||
+            previous.pickupScheduleSelected != current.pickupScheduleSelected ||
+            previous.scheduledPickup != current.scheduledPickup ||
+            previous.pickupDaysLoading != current.pickupDaysLoading ||
+            previous.pickupDaysLoadFailed != current.pickupDaysLoadFailed ||
+            previous.pickupSlotsLoading != current.pickupSlotsLoading ||
+            previous.pickupSlotsLoadFailed != current.pickupSlotsLoadFailed,
+        builder: (context, state) {
+          final checkout = context.read<CheckoutCubit>();
+          final quoteCurrent = checkout.hasCurrentQuote(
+            cart.items,
+            requireAuthoritative: !state.demoModeAuthorized,
+          );
+          final scheduledPickupIsValid = checkout.hasConfirmedPickupSchedule;
+          return PrimaryBottomBar(
+            text: S.confirmPayment,
+            loadingText: S.confirmingOrder,
+            isLoading: _confirming || state.isPlacingOrder,
+            enabled:
+                !_confirming &&
+                !state.isPlacingOrder &&
+                !state.addressOutOfZone &&
+                !state.isResolvingZone &&
+                !state.deliveryZonesLoading &&
+                !state.isApplyingCoupon &&
+                scheduledPickupIsValid &&
+                state.selectedPaymentMethod?.canStartNewPayment == true &&
+                (state.selectedPaymentMethod?.requiresSavedCard != true ||
+                    state.selectedSavedCard != null) &&
+                !state.deliveryBlocked &&
+                quoteCurrent,
+            onPressed: () => _confirm(context),
+          );
+        },
       ),
     );
   }

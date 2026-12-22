@@ -31,6 +31,8 @@ class SupabaseOrdersRepository
   }) : _client = client ?? SupabaseService.client,
        _rpcOverride = rpc;
 
+  static const Duration _rpcTimeout = Duration(seconds: 20);
+
   final SupabaseClient _client;
   final Future<dynamic> Function(String name, Map<String, dynamic> params)?
   _rpcOverride;
@@ -43,6 +45,7 @@ class SupabaseOrdersRepository
     return (override == null
             ? _client.rpc(name, params: params)
             : override(name, params))
+        .timeout(_rpcTimeout)
         .catchError((Object error) {
           if (error is PostgrestException) {
             SafeDiagnostics.recordBackendRpcFailure(

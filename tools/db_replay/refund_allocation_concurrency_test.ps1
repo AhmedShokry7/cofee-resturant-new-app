@@ -23,7 +23,8 @@ $payment = [guid]::NewGuid().ToString()
 $requestTwo = [guid]::NewGuid().ToString()
 $requestWaiter = [guid]::NewGuid().ToString()
 $key = "refund-allocation-$tag"
-$phone = "+9665$($tag.Substring(0, 8))"
+$phoneDigits = '{0:D8}' -f ([Convert]::ToUInt64($tag.Substring(0, 8), 16) % 100000000)
+$phone = "+9665$phoneDigits"
 $holderApp = "refund-allocation-holder-$tag"
 $waiterApp = "refund-allocation-waiter-$tag"
 $setup = Join-Path $WorkDir "refund-allocation-$tag-setup.sql"
@@ -72,10 +73,13 @@ begin;
 insert into auth.users(id,email,email_confirmed_at,phone,phone_confirmed_at) values
  ('$customer','refund-allocation-customer-$lowerTag@test.local',now(),'$phone',now()),
  ('$staffUser','refund-allocation-staff-$lowerTag@test.local',null,null,null);
-insert into identity.profiles(id,full_name,email,phone,phone_verified_at) values
- ('$customer','Refund Allocation Customer','refund-allocation-customer-$lowerTag@test.local','$phone',now()),
- ('$staffUser','Refund Allocation Staff','refund-allocation-staff-$lowerTag@test.local',null,null)
-on conflict(id) do nothing;
+insert into identity.profiles(id,full_name,email,phone,phone_verified_at,contact_phone) values
+ ('$customer','Refund Allocation Customer','refund-allocation-customer-$lowerTag@test.local','$phone',now(),'$phone'),
+ ('$staffUser','Refund Allocation Staff','refund-allocation-staff-$lowerTag@test.local',null,null,null)
+on conflict(id) do update
+  set phone=excluded.phone,
+      phone_verified_at=excluded.phone_verified_at,
+      contact_phone=excluded.contact_phone;
 insert into identity.staff_members(id,user_id,status,full_name,email)
  values('$staffId','$staffUser','active','Refund Allocation Staff','refund-allocation-staff-$lowerTag@test.local');
 insert into core.branches(id,brand_id,code,name_ar,name_en,address,is_active,settings)

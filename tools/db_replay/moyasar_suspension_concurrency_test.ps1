@@ -18,20 +18,27 @@ function Invoke-Psql([string]$Sql,[bool]$AllowFailure=$false) {
   if ($code -ne 0 -and -not $AllowFailure) { throw "psql failed: $($out -join "`n")" }
   return [pscustomobject]@{Code=$code;Output=($out -join "`n")}
 }
-function Start-Psql([string]$App,[string]$File) {
+function Start-Psql([string]$App,[string]$File,[switch]$Hold) {
   $info=[Diagnostics.ProcessStartInfo]::new(); $info.FileName=$psql
-  foreach($arg in @('-At','-q','-v','ON_ERROR_STOP=1','-d','postgres','-f',$File)){[void]$info.ArgumentList.Add($arg)}
+  $source=if($Hold){'-'}else{$File}
+  $info.RedirectStandardInput=$Hold.IsPresent
+  foreach($arg in @('-X','-At','-q','-v','ON_ERROR_STOP=1','-d','postgres','-f',$source)){[void]$info.ArgumentList.Add($arg)}
   foreach($key in @('PGHOST','PGPORT','PGUSER','PGPASSWORD')){$info.Environment[$key]=[Environment]::GetEnvironmentVariable($key)}
   $info.Environment['PGAPPNAME']=$App; $info.UseShellExecute=$false; $info.CreateNoWindow=$true
   $info.RedirectStandardOutput=$true; $info.RedirectStandardError=$true
   $p=[Diagnostics.Process]::new(); $p.StartInfo=$info
   if(-not $p.Start()){throw "Could not start $App"}
   $s=[pscustomobject]@{Process=$p;Out=$p.StandardOutput.ReadToEndAsync();Err=$p.StandardError.ReadToEndAsync()}
-  $script:sessions += $s; return $s
+  $script:sessions += $s
+  if($Hold){
+    $p.StandardInput.WriteLine((Get-Content -LiteralPath $File -Raw))
+    $p.StandardInput.Flush()
+  }
+  return $s
 }
-function Wait-ForLock([string]$App) {
+function Wait-ForLock([string]$App,[string]$Blocker) {
   for($i=0;$i -lt 60;$i++){
-    if((Invoke-Psql "select count(*) from pg_stat_activity where application_name='$App' and wait_event_type='Lock'").Output.Trim() -eq '1'){return}
+    if((Invoke-Psql "select count(*) from pg_stat_activity w join pg_stat_activity b on b.pid=any(pg_blocking_pids(w.pid)) where w.application_name='$App' and w.wait_event_type='Lock' and b.application_name='$Blocker'").Output.Trim() -eq '1'){return}
     Start-Sleep -Milliseconds 100
   }
   throw "$App did not wait on the payment-control row lock"
@@ -49,8 +56,7 @@ try {
 begin;
 insert into public.moyasar_checkout_intents(payment_id,user_id,checkout_payload,checkout_key,amount,currency_code)
 values('$first','$user','{}','suspend-first-$tag',1,'SAR');
-select pg_sleep(2);
-commit;
+set local idle_in_transaction_session_timeout='90s';
 "@
   $suspendAfter=@"
 begin;
@@ -60,15 +66,19 @@ commit;
 "@
   Set-Content -LiteralPath $files[0] -Value $reserveFirst -Encoding utf8
   Set-Content -LiteralPath $files[1] -Value $suspendAfter -Encoding utf8
-  $holder=Start-Psql "suspend-reserve-first-$tag" $files[0]
+  # Keep the holder open until PostgreSQL confirms the actual blocking PID.
+  # A fixed sleep can expire while Windows starts the second psql process.
+  $holder=Start-Psql "suspend-reserve-first-$tag" $files[0] -Hold
   $ready=$false
   for($i=0;$i -lt 60;$i++){
-    if((Invoke-Psql "select count(*) from pg_stat_activity where application_name='suspend-reserve-first-$tag' and query ilike '%pg_sleep%'").Output.Trim() -eq '1'){$ready=$true;break}
+    if((Invoke-Psql "select count(*) from pg_stat_activity where application_name='suspend-reserve-first-$tag' and state='idle in transaction' and query ilike 'set local idle_in_transaction_session_timeout%'").Output.Trim() -eq '1'){$ready=$true;break}
     if($holder.Process.HasExited){break}; Start-Sleep -Milliseconds 100
   }
   if(-not $ready){throw 'Initial checkout reservation did not acquire the shared payment-control lock'}
   $suspender=Start-Psql "suspend-after-reserve-$tag" $files[1]
-  Wait-ForLock "suspend-after-reserve-$tag"
+  Wait-ForLock "suspend-after-reserve-$tag" "suspend-reserve-first-$tag"
+  $holder.Process.StandardInput.WriteLine('commit;')
+  $holder.Process.StandardInput.Close()
   Wait-Session $holder; Wait-Session $suspender
   if($holder.Process.ExitCode -ne 0 -or $suspender.Process.ExitCode -ne 0){throw 'First concurrency ordering failed'}
   if((Invoke-Psql "select suspended from payments.moyasar_payment_control where singleton").Output.Trim() -ne 't'){throw 'Suspension did not commit after the existing reservation'}
@@ -79,8 +89,7 @@ commit;
   $suspendFirst=@"
 begin;
 update payments.moyasar_payment_control set suspended=true,reason='suspension race fixture',changed_at=clock_timestamp() where singleton;
-select pg_sleep(2);
-commit;
+set local idle_in_transaction_session_timeout='90s';
 "@
   $reserveAfter=@"
 begin;
@@ -90,15 +99,17 @@ commit;
 "@
   Set-Content -LiteralPath $files[2] -Value $suspendFirst -Encoding utf8
   Set-Content -LiteralPath $files[3] -Value $reserveAfter -Encoding utf8
-  $holder=Start-Psql "suspend-first-$tag" $files[2]
+  $holder=Start-Psql "suspend-first-$tag" $files[2] -Hold
   $ready=$false
   for($i=0;$i -lt 60;$i++){
-    if((Invoke-Psql "select count(*) from pg_stat_activity where application_name='suspend-first-$tag' and query ilike '%pg_sleep%'").Output.Trim() -eq '1'){$ready=$true;break}
+    if((Invoke-Psql "select count(*) from pg_stat_activity where application_name='suspend-first-$tag' and state='idle in transaction' and query ilike 'set local idle_in_transaction_session_timeout%'").Output.Trim() -eq '1'){$ready=$true;break}
     if($holder.Process.HasExited){break}; Start-Sleep -Milliseconds 100
   }
   if(-not $ready){throw 'Suspension did not acquire the payment-control row lock'}
   $waiter=Start-Psql "suspend-reservation-waiter-$tag" $files[3]
-  Wait-ForLock "suspend-reservation-waiter-$tag"
+  Wait-ForLock "suspend-reservation-waiter-$tag" "suspend-first-$tag"
+  $holder.Process.StandardInput.WriteLine('commit;')
+  $holder.Process.StandardInput.Close()
   Wait-Session $holder; Wait-Session $waiter
   if($holder.Process.ExitCode -ne 0){throw 'Suspension transaction failed'}
   if($waiter.Process.ExitCode -eq 0 -or $waiter.Err.Result -notmatch 'new electronic payment attempts are suspended'){

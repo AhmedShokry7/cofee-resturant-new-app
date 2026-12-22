@@ -86,6 +86,7 @@ async function runGuard(kind: "prepare" | "saved_card") {
             mode: "sandbox",
             checkout: {
               branch_id: branchId,
+              expected_total: 10,
               lines: [{ product_id: "product-test", quantity: 1 }],
               fulfillment_type: "pickup",
               payment_method_code: "card",
@@ -98,6 +99,7 @@ async function runGuard(kind: "prepare" | "saved_card") {
             savedCardId,
             checkout: {
               branch_id: branchId,
+              expected_total: 10,
               lines: [{ product_id: "product-test", quantity: 1 }],
               fulfillment_type: "pickup",
               payment_method_code: "card",
@@ -110,6 +112,9 @@ async function runGuard(kind: "prepare" | "saved_card") {
     const response = await (kind === "prepare"
       ? preparePayment(request)
       : chargeSavedCard(request));
+    if (!calls.some((call) => call.pathname.endsWith("/reserve_moyasar_checkout_intent"))) {
+      throw new Error("Refunding guard fixture never reached the reservation");
+    }
     return { response, calls };
   } finally {
     globalThis.fetch = oldFetch;

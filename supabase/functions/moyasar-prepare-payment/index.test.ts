@@ -1,4 +1,7 @@
 import { handleRequest, serverEnabledPaymentMethods } from "./index.ts";
+import { handleRequest as chargeSaved } from "../moyasar-charge-saved-card/index.ts";
+import { handleRequest as verify } from "../moyasar-verify-payment/index.ts";
+import { handleRequest as webhook } from "../moyasar-webhook/index.ts";
 
 const user = { id: "11111111-1111-4111-8111-111111111111" };
 const branch = "22222222-2222-4222-8222-222222222222";
@@ -9,6 +12,7 @@ const envNames = [
   "MOYASAR_SECRET_KEY",
   "MOYASAR_ENABLED_PAYMENT_METHODS",
   "MOYASAR_MERCHANT_VERIFIED_METHODS",
+  "MOYASAR_WEBHOOK_SECRET_TOKEN",
 ];
 
 function request(body: unknown) {
@@ -76,6 +80,588 @@ async function withMocks(
     }
   }
 }
+
+Deno.test("changed checkout totals and currencies stop both payment paths before reservation", async () => {
+  let writes = 0;
+  await withMocks(async (input) => {
+    const path = new URL(String(input)).pathname;
+    if (path === "/auth/v1/user") return Response.json(user);
+    if (path.endsWith("/require_customer_verification")) {
+      return Response.json({ ok: true });
+    }
+    if (path.endsWith("/payment_methods")) {
+      return Response.json([{ is_active: true, is_online: true }]);
+    }
+    if (path.endsWith("/saved_card_provider")) {
+      return Response.json([{
+        id: "fixture",
+        user_id: user.id,
+        provider: "moyasar",
+        is_active: true,
+        moyasar_token_id: "fixture",
+      }]);
+    }
+    if (path.endsWith("/quote_checkout")) {
+      return Response.json([{
+        grand_total: 15,
+        currency_code: "SAR",
+        cart_revision: 1,
+      }]);
+    }
+    writes++;
+    return Response.json({});
+  }, async () => {
+    for (const handler of [handleRequest, chargeSaved]) {
+      for (
+        const [total, currency] of [[14, "SAR"], [16, "SAR"], [15.001, "SAR"], [
+          15,
+          "USD",
+        ]]
+      ) {
+        const response = await handler(request({
+          savedCardId: "fixture",
+          checkout: {
+            ...checkout().checkout,
+            expected_total: total,
+            expected_currency: currency,
+          },
+        }));
+        assert(response.status === 409, "stale payment was accepted");
+        assert(
+          (await response.json()).code === "checkout_quote_mismatch",
+          "wrong conflict reason",
+        );
+      }
+    }
+    assert(writes === 0, "stale quote reached reservation or provider");
+  });
+});
+
+const paymentId = "22222222-2222-4222-8222-222222222222";
+const subscriptionId = "33333333-3333-4333-8333-333333333333";
+const orderId = "44444444-4444-4444-8444-444444444444";
+
+Deno.test("each eligible method uses the server price and reopens only an unsubmitted reservation", async () => {
+  let method = "card";
+  let status = "pending";
+  let reused = false;
+  let providerResult = 200;
+  let providerReads = 0;
+  let posts = 0;
+  const methods = ["card", "mada", "apple_pay", "samsung_pay", "stc_pay"];
+  await withMocks(async (input, init) => {
+    const url = new URL(String(input));
+    const path = url.pathname;
+    if (path === "/auth/v1/user") return Response.json(user);
+    if (path.endsWith("/require_customer_verification")) {
+      return Response.json({ ok: true });
+    }
+    if (path.endsWith("/payment_methods")) {
+      assert(
+        url.searchParams.get("code") === "eq." + method,
+        "wrong payment method",
+      );
+      return Response.json([{ is_active: true, is_online: true }]);
+    }
+    if (path.endsWith("/saved_card_provider")) {
+      return Response.json([{
+        id: "fixture",
+        user_id: user.id,
+        provider: "moyasar",
+        is_active: true,
+        moyasar_token_id: "fixture",
+      }]);
+    }
+    if (path.endsWith("/quote_checkout")) {
+      return Response.json([{
+        grand_total: 12.34,
+        currency_code: "SAR",
+        cart_revision: 1,
+      }]);
+    }
+    if (path.endsWith("/reserve_moyasar_checkout_intent")) {
+      const body = JSON.parse(String(init?.body));
+      assert(
+        body.p_amount === 12.34 && body.p_currency_code === "SAR",
+        "wrong reservation price",
+      );
+      assert(
+        body.p_checkout_payload.payment_method_code === method,
+        "lost payment method",
+      );
+      return Response.json({
+        payment_id: paymentId,
+        same_checkout: true,
+        amount: 12.34,
+        currency_code: "SAR",
+        status,
+        reused,
+      });
+    }
+    if (url.hostname === "api.moyasar.com") {
+      if (init?.method === "POST") {
+        posts++;
+        const body = JSON.parse(String(init.body));
+        assert(
+          body.given_id === paymentId && body.amount === 1234 &&
+            body.currency === "SAR" && body.source["3ds"] === true,
+          "unsafe saved-card charge",
+        );
+      } else providerReads++;
+      return Response.json({
+        id: paymentId,
+        amount: 1234,
+        currency: "SAR",
+        status: "paid",
+      }, { status: providerResult });
+    }
+    throw new Error("unexpected payment request");
+  }, async () => {
+    Deno.env.set("MOYASAR_ENABLED_PAYMENT_METHODS", methods.join(","));
+    Deno.env.set("MOYASAR_MERCHANT_VERIFIED_METHODS", methods.join(","));
+    const order = () =>
+      request({
+        savedCardId: "fixture",
+        checkout: {
+          ...checkout().checkout,
+          expected_total: 12.34,
+          expected_currency: "SAR",
+          payment_method_code: method,
+        },
+      });
+    for (method of methods) {
+      const response = await handleRequest(order());
+      const result = await response.json();
+      assert(
+        response.ok && result.paymentId === paymentId &&
+          result.amount === 1234 &&
+          result.currency === "SAR" && result.verificationOnly === false,
+        "invalid intent for " + method,
+      );
+      const saved = await chargeSaved(order());
+      if (["card", "mada"].includes(method)) {
+        assert(
+          saved.ok && (await saved.json()).chargeId === paymentId,
+          "saved card rejected",
+        );
+      } else assert(!saved.ok, "wallet accepted a saved card");
+    }
+    assert(posts === 2 && providerReads === 0, "wrong number of saved charges");
+    method = "card";
+    reused = true;
+    for (providerResult of [200, 503, 404]) {
+      const prepared = await handleRequest(order());
+      const body = await prepared.json();
+      assert(
+        prepared.ok && body.paymentId === paymentId &&
+          body.verificationOnly === (providerResult !== 404),
+        "provider reuse check failed",
+      );
+    }
+    status = "captured";
+    const recovered = await chargeSaved(order());
+    assert(
+      recovered.ok && (await recovered.json()).chargeId === paymentId,
+      "lost captured ID",
+    );
+    assert(posts === 2, "captured checkout was charged again");
+  });
+});
+
+Deno.test("subscription uses JSON plan pricing and captured reservations verify without charging", async () => {
+  let status = "captured";
+  let reservations = 0;
+  let providerCalls = 0;
+  await withMocks(async (input) => {
+    const url = new URL(String(input));
+    const path = url.pathname;
+    if (path === "/auth/v1/user") return Response.json(user);
+    if (path.endsWith("/require_customer_verification")) {
+      return Response.json({ ok: true });
+    }
+    if (path.endsWith("/payment_methods")) {
+      return Response.json([{ is_active: true, is_online: true }]);
+    }
+    if (path.endsWith("/saved_card_provider")) {
+      return Response.json([{
+        id: "fixture",
+        user_id: user.id,
+        provider: "moyasar",
+        is_active: true,
+        moyasar_token_id: "fixture",
+      }]);
+    }
+    if (path.endsWith("/subscriptions")) {
+      assert(
+        url.searchParams.get("select")?.split(",").includes("plan"),
+        "plan must be a JSON column",
+      );
+      return Response.json([{
+        id: subscriptionId,
+        user_id: user.id,
+        status: "pending_payment",
+        plan: { price: 12.34, currency_code: "SAR" },
+      }]);
+    }
+    if (path.endsWith("/reserve_moyasar_target_attempt")) {
+      reservations++;
+      return Response.json({
+        payment_id: paymentId,
+        same_price: true,
+        amount: 12.34,
+        currency_code: "SAR",
+        status,
+        reused: true,
+      });
+    }
+    if (url.hostname === "api.moyasar.com") providerCalls++;
+    throw new Error("unexpected request");
+  }, async () => {
+    for (const handler of [handleRequest, chargeSaved]) {
+      const order = (total: number) =>
+        request({
+          subscriptionId,
+          savedCardId: "fixture",
+          expected_total: total,
+          expected_currency: "SAR",
+        });
+      const stale = await handler(order(12.33));
+      assert(stale.status === 409, "stale subscription price accepted");
+      for (status of ["authorized", "captured"]) {
+        const response = await handler(order(12.34));
+        const body = await response.json();
+        assert(
+          response.ok &&
+            (handler === chargeSaved
+              ? body.chargeId === paymentId
+              : body.paymentId === paymentId && body.verificationOnly === true),
+          "charge form reopened",
+        );
+      }
+    }
+    assert(
+      providerCalls === 0 && reservations === 4,
+      "attempted new or stale charge",
+    );
+  });
+});
+
+Deno.test("verification requires a paid receipt matching the reserved total and order, even on replay", async () => {
+  const paidOrder = {
+    order_id: orderId,
+    order_number: "1",
+    payment_status: "paid",
+    grand_total: 12.34,
+  };
+  let receipt: unknown;
+  let providerStatus = "paid";
+  let providerRefund = 0;
+  let intentStatus = "captured";
+  let finalizations = 0;
+  let recoveryWrites = 0;
+  let webhookFinished = false;
+  await withMocks(async (input, init) => {
+    const url = new URL(String(input));
+    const path = url.pathname;
+    if (path === "/auth/v1/user") return Response.json(user);
+    if (path.endsWith("/moyasar_checkout_intents")) {
+      if (init?.method === "PATCH") {
+        recoveryWrites++;
+        intentStatus = JSON.parse(String(init.body)).status;
+        return Response.json([{ payment_id: paymentId, status: intentStatus }]);
+      }
+      return Response.json([{
+        payment_id: paymentId,
+        user_id: user.id,
+        amount: 12.34,
+        currency_code: "SAR",
+        status: intentStatus,
+        order_id: intentStatus === "finalized" ? orderId : null,
+      }]);
+    }
+    if (url.hostname === "api.moyasar.com") {
+      assert(
+        !init?.method || init.method === "GET",
+        "provider mutation during verification",
+      );
+      return Response.json({
+        id: paymentId,
+        amount: 1234,
+        currency: "SAR",
+        status: providerStatus,
+        refunded: providerRefund,
+      });
+    }
+    if (path.endsWith("/finalize_moyasar_checkout")) {
+      finalizations++;
+      assert(
+        JSON.parse(String(init?.body)).p_payment_id === paymentId,
+        "wrong payment finalized",
+      );
+      if (receipt === undefined) return Response.json({}, { status: 503 });
+      return Response.json(receipt);
+    }
+    if (path.endsWith("/record_moyasar_webhook_receipt")) {
+      return Response.json({
+        id: 1,
+        duplicate: webhookFinished,
+        already_complete: webhookFinished,
+        claim_token: paymentId,
+      });
+    }
+    if (path.endsWith("/finish_moyasar_webhook_receipt_v2")) {
+      webhookFinished =
+        JSON.parse(String(init?.body)).p_outcome === "processed";
+      return Response.json(null);
+    }
+    if (path.endsWith("/payment_events")) {
+      return new Response(null, { status: 204 });
+    }
+    throw new Error("unexpected verification request");
+  }, async () => {
+    const check = () => verify(request({ paymentId }));
+    intentStatus = "pending";
+    for (
+      const status of [
+        "declined",
+        "cancelled",
+        "canceled",
+        "expired",
+        "failed",
+        "initiated",
+        "authorized",
+      ]
+    ) {
+      providerStatus = status;
+      intentStatus = "pending";
+      const expected = ["initiated", "authorized"].includes(status)
+        ? "pending"
+        : "failed";
+      const body = await (await check()).json();
+      assert(
+        body.verified === false && body.orderPaymentStatus === expected &&
+          intentStatus === expected,
+        "wrong result for " + status,
+      );
+    }
+    assert(!finalizations, "unpaid attempt finalized");
+    providerStatus = "paid";
+    assert(
+      (await check()).status === 503 && String(intentStatus) === "captured",
+      "capture lost on failure",
+    );
+    for (
+      receipt of [null, {}, { ...paidOrder, grand_total: 12.35 }, {
+        ...paidOrder,
+        payment_status: "unpaid",
+      }]
+    ) {
+      assert(
+        (await check()).status === 503,
+        "invalid finalization treated as success",
+      );
+    }
+    intentStatus = "finalized";
+    receipt = { ...paidOrder, order_id: user.id };
+    assert((await check()).status === 503, "another order accepted");
+    receipt = paidOrder;
+    const recovered = await (await check()).json();
+    assert(
+      recovered.verified && recovered.finalizedOrder.order_id === orderId,
+      "recovery lost paid order",
+    );
+    Deno.env.set("MOYASAR_WEBHOOK_SECRET_TOKEN", "fixture");
+    const notify = () =>
+      webhook(
+        request({
+          id: "evt",
+          type: "payment_paid",
+          live: false,
+          secret_token: "fixture",
+          data: { id: paymentId },
+        }),
+      );
+    const before = finalizations;
+    assert((await notify()).ok && webhookFinished, "webhook failed");
+    assert(
+      (await (await notify()).json()).duplicate && finalizations === before + 1,
+      "duplicate event reprocessed",
+    );
+    const after = finalizations;
+    for (providerStatus of ["refunded", "failed", "initiated", "paid"]) {
+      providerRefund = providerStatus === "paid" ? 100 : 0;
+      const result = await (await check()).json();
+      assert(
+        !result.verified && finalizations === after,
+        "stale/refunded status confirmed an order",
+      );
+    }
+    assert(recoveryWrites > 0, "never recorded provider status");
+  });
+});
+
+Deno.test("a lost saved charge response recovers by ID and a second user cannot verify or charge it", async () => {
+  let owner = user.id;
+  let reservationCalls = 0;
+  let reads = 0;
+  const postedIds: string[] = [];
+  await withMocks(async (input, init) => {
+    const url = new URL(String(input));
+    const path = url.pathname;
+    if (path === "/auth/v1/user") return Response.json({ id: owner });
+    if (path.endsWith("/require_customer_verification")) {
+      return Response.json({ ok: true });
+    }
+    if (path.endsWith("/payment_methods")) {
+      return Response.json([{ is_active: true, is_online: true }]);
+    }
+    if (path.endsWith("/saved_card_provider")) {
+      return Response.json([{
+        id: "fixture",
+        user_id: user.id,
+        provider: "moyasar",
+        is_active: true,
+        moyasar_token_id: "fixture",
+      }]);
+    }
+    if (path.endsWith("/quote_checkout")) {
+      return Response.json([{
+        grand_total: 12.34,
+        currency_code: "SAR",
+        cart_revision: 1,
+      }]);
+    }
+    if (path.endsWith("/reserve_moyasar_checkout_intent")) {
+      return Response.json({
+        payment_id: paymentId,
+        same_checkout: true,
+        amount: 12.34,
+        currency_code: "SAR",
+        status: "pending",
+        reused: reservationCalls++ !== 0,
+      });
+    }
+    if (path.endsWith("/moyasar_checkout_intents")) {
+      return Response.json([{
+        payment_id: paymentId,
+        user_id: user.id,
+        amount: 12.34,
+        currency_code: "SAR",
+        status: "pending",
+      }]);
+    }
+    if (url.hostname === "api.moyasar.com") {
+      if (init?.method === "POST") {
+        postedIds.push(JSON.parse(String(init.body)).given_id);
+        throw new Error("fixture: response lost after provider receipt");
+      }
+      reads++;
+      return Response.json({
+        id: paymentId,
+        amount: 1234,
+        currency: "SAR",
+        status: "paid",
+      });
+    }
+    throw new Error("unexpected saved-card request");
+  }, async () => {
+    const submit = () =>
+      chargeSaved(
+        request({
+          savedCardId: "fixture",
+          checkout: { ...checkout().checkout, expected_total: 12.34 },
+        }),
+      );
+    const lost = await (await submit()).json();
+    assert(
+      lost.status === "pending" && lost.chargeId === paymentId,
+      "lost retry identity",
+    );
+    const retries = await Promise.all([submit(), submit()]);
+    for (const response of retries) {
+      const retry = await response.json();
+      assert(
+        response.ok && retry.chargeId === paymentId && retry.reused,
+        "retry did not reuse reservation",
+      );
+    }
+    owner = orderId;
+    assert(
+      (await submit()).status === 404,
+      "another user could charge the saved card",
+    );
+    assert(
+      (await verify(request({ paymentId }))).status === 403,
+      "another user could verify the payment",
+    );
+    assert(
+      reservationCalls === 3 && reads === 2 && postedIds.length === 1 &&
+        postedIds[0] === paymentId,
+      "failed owner check or duplicate saved-card charge",
+    );
+  });
+});
+
+Deno.test("target capture requires the original subscription and accepts only committed status", async () => {
+  let providerStatus = "paid";
+  let result: unknown;
+  let statusSent = "";
+  await withMocks(async (input, init) => {
+    const url = new URL(String(input));
+    const path = url.pathname;
+    if (path === "/auth/v1/user") return Response.json(user);
+    if (path.endsWith("/moyasar_checkout_intents")) return Response.json([]);
+    if (path.endsWith("/payment_transactions")) {
+      return Response.json([{
+        provider_reference: paymentId,
+        subscription_id: subscriptionId,
+        order_id: null,
+        amount: 12.34,
+        currency_code: "SAR",
+        status: "pending",
+      }]);
+    }
+    if (path.endsWith("/subscriptions")) {
+      return Response.json([{ id: subscriptionId, user_id: user.id }]);
+    }
+    if (url.hostname === "api.moyasar.com") {
+      return Response.json({
+        id: paymentId,
+        amount: 1234,
+        currency: "SAR",
+        status: providerStatus,
+      });
+    }
+    if (path.endsWith("/finalize_moyasar_target_attempt")) {
+      statusSent = JSON.parse(String(init?.body)).p_provider_status;
+      return Response.json(result);
+    }
+    throw new Error("unexpected target request");
+  }, async () => {
+    const check = () => verify(request({ paymentId }));
+    for (
+      result of [null, { status: "pending" }, {
+        status: "captured",
+        subscription_id: orderId,
+      }]
+    ) {
+      assert((await check()).status === 503, "target mismatch accepted");
+    }
+    result = { status: "captured", subscription_id: subscriptionId };
+    assert(
+      (await (await check()).json()).verified === true,
+      "valid target capture rejected",
+    );
+    providerStatus = "cancelled";
+    assert((await check()).status === 503, "concurrent capture downgraded");
+    result = { status: "failed" };
+    assert(
+      (await (await check()).json()).orderPaymentStatus === "failed" &&
+        statusSent === "failed",
+      "cancelled provider target did not close",
+    );
+  });
+});
 
 Deno.test("suspension and unverifiable gate stop new reservations", async () => {
   for (
@@ -221,6 +807,10 @@ Deno.test("prepare payment quotes server-side and preserves idempotent reuse", a
     );
     assert(replayBody.amount === 1250, "replay must use the persisted amount");
     assert(
+      replayBody.verificationOnly === true,
+      "captured attempt reopened a charge form",
+    );
+    assert(
       replayBody.reused === true,
       "replay must return the durable reservation",
     );
@@ -309,8 +899,16 @@ Deno.test("email-first delivery uses the server quote and immutable payment rese
       response.status === 200,
       "email-first prepaid delivery must remain eligible after server quote and policy verification",
     );
-    assert(quoteBody?.p_fulfillment_type === "delivery", "server quote must bind delivery fulfillment");
-    assert(reservationBody?.p_checkout_payload && (reservationBody.p_checkout_payload as Record<string, unknown>).fulfillment_type === "delivery", "immutable payment reservation must bind delivery fulfillment");
+    assert(
+      quoteBody?.p_fulfillment_type === "delivery",
+      "server quote must bind delivery fulfillment",
+    );
+    assert(
+      reservationBody?.p_checkout_payload &&
+        (reservationBody.p_checkout_payload as Record<string, unknown>)
+            .fulfillment_type === "delivery",
+      "immutable payment reservation must bind delivery fulfillment",
+    );
   });
 });
 

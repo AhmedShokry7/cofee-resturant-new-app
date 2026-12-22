@@ -25,6 +25,18 @@ $report = Join-Path $WorkDir 'replay-report.txt'
 $psql = Join-Path $PgBin 'psql.exe'
 $pgCtl = Join-Path $PgBin 'pg_ctl.exe'
 
+# Refuse a busy port before touching a replay directory. Without this, the
+# readiness probe below could connect to an unrelated PostgreSQL instance and
+# run the bootstrap/migrations against it if our postmaster failed to bind.
+$portProbe = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, $Port)
+try {
+  $portProbe.Start()
+} catch {
+  throw "Port $Port is already in use; refusing to start or connect to another PostgreSQL instance."
+} finally {
+  if ($portProbe.Server.IsBound) { $portProbe.Stop() }
+}
+
 $env:PGHOST = '127.0.0.1'
 $env:PGPORT = "$Port"
 $env:PGUSER = 'postgres'
@@ -56,6 +68,17 @@ for ($i = 0; $i -lt 90; $i++) {
 }
 if (-not $ready) { throw "postgres did not become ready" }
 Write-Host "   ready"
+
+$expectedDataDir = [System.IO.Path]::GetFullPath($dataDir).TrimEnd([System.IO.Path]::DirectorySeparatorChar, [System.IO.Path]::AltDirectorySeparatorChar)
+$connectedDataDir = (& $psql -At -d postgres -c 'show data_directory' 2>&1 | Select-Object -First 1).ToString().Trim()
+if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($connectedDataDir)) {
+  throw "Could not verify the data directory of the PostgreSQL server on port $Port"
+}
+$connectedDataDir = [System.IO.Path]::GetFullPath($connectedDataDir).TrimEnd([System.IO.Path]::DirectorySeparatorChar, [System.IO.Path]::AltDirectorySeparatorChar)
+if (-not [string]::Equals($expectedDataDir, $connectedDataDir, [System.StringComparison]::OrdinalIgnoreCase)) {
+  throw "Connected PostgreSQL data directory '$connectedDataDir' does not match replay target '$expectedDataDir'"
+}
+Write-Host "   verified data directory"
 
 $lines = @("Replayed at $(Get-Date -Format o)", "")
 $failures = 0
@@ -246,6 +269,12 @@ try {
         break
       }
     }
+    if ($file.Name -eq '20261220165037_ai_eval_isolated_fixture.sql') {
+      if (-not (Invoke-Script (Join-Path $PSScriptRoot 'ai_eval_synthetic_branch_fixture.sql') 'fixture/ai_eval_synthetic_branches')) {
+        $chainFailed = $true
+        break
+      }
+    }
     if ($file.Name -eq '20261124104637_phase13_isolated_test_tax_snapshots.sql') {
       # This migration deliberately adds a synthetic seller profile for the
       # isolated Phase 1.3 payment tests and references its dedicated test
@@ -335,6 +364,8 @@ try {
     'customer_websites_admin_read_test.sql',
     'assistant_memory_privacy_runtime_test.sql',
     'trigger_function_grants_test.sql',
+    'pickup_schedule_availability_test.sql',
+    'checkout_coupon_quote_test.sql',
     'moyasar_card_method_eligibility_test.sql',
     'moyasar_checkout_finalization_test.sql',
     'moyasar_refund_allocation_test.sql',

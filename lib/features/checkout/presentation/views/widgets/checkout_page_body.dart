@@ -47,7 +47,14 @@ class _CheckoutPageBodyState extends State<CheckoutPageBody> {
   String _quoteInputs(CheckoutState state) =>
       '${state.fulfillment.value}|'
       '${state.selectedDeliveryZone?.id ?? ''}|'
+      '${state.selectedDeliveryZone?.deliveryFee ?? ''}|'
+      '${state.selectedDeliveryZone?.minOrderAmount ?? ''}|'
+      '${state.selectedDeliveryZone?.feeMethod.wireValue ?? ''}|'
+      '${state.selectedDeliveryZone?.distanceKm ?? ''}|'
+      '${state.selectedDeliveryZone?.freeDeliveryOver ?? ''}|'
       '${state.selectedAddress?.id ?? ''}|'
+      '${state.selectedAddress?.latitude ?? ''}|'
+      '${state.selectedAddress?.longitude ?? ''}|'
       '${state.appliedCoupon?.coupon.code ?? ''}|'
       '${state.demoModeAuthorized}';
 
@@ -291,6 +298,11 @@ class _CouponSectionState extends State<_CouponSection> {
       items: cart.state.items,
     );
     if (!mounted) return;
+    // A newer coupon request, cart edit or explicit removal can supersede this
+    // operation. Those are cancellations, not failed coupon attempts.
+    if (!applied && checkout.state.couponErrorCopy == null) {
+      return;
+    }
     final message = applied
         ? S.couponApplied
         : checkout.state.couponErrorCopy ??
@@ -472,7 +484,13 @@ class _PickupSchedulePickerState extends State<_PickupSchedulePicker> {
                   ),
                 if (state.pickupSlotsLoading)
                   const LinearProgressIndicator()
-                else if (state.pickupSlots.isEmpty &&
+                else if (state.pickupSlotsLoadFailed) ...[
+                  Text(S.pickupDaysLoadFailed),
+                  CustomTextButton(
+                    onPressed: () => cubit.loadPickupSlots(day),
+                    child: Text(S.retry),
+                  ),
+                ] else if (state.pickupSlots.isEmpty &&
                     state.pickupAvailableDays.isNotEmpty)
                   Text(S.pickupNoSlots)
                 else
@@ -491,7 +509,8 @@ class _PickupSchedulePickerState extends State<_PickupSchedulePicker> {
                         ),
                     ],
                   ),
-                if (state.pickupAvailableDays.isNotEmpty &&
+                if (!state.pickupSlotsLoadFailed &&
+                    state.pickupAvailableDays.isNotEmpty &&
                     state.pickupSlots.isEmpty)
                   CustomTextButton(
                     onPressed: () => cubit.loadPickupSlots(day),
@@ -518,6 +537,7 @@ class _OrderSummary extends StatelessWidget {
             final cubit = context.read<CheckoutCubit>();
             final summary = cubit.summary(cart.total, cart.items);
             final total = summary.total;
+            final quoteCurrent = cubit.hasCurrentQuote(cart.items);
             final freeThreshold =
                 checkout.selectedDeliveryZone?.freeDeliveryOver;
             final deliveryIsFreeByThreshold =
@@ -525,43 +545,76 @@ class _OrderSummary extends StatelessWidget {
                 summary.deliveryFee == 0 &&
                 freeThreshold != null &&
                 summary.subtotal >= freeThreshold;
-            if (checkout.checkoutQuote == null) {
-              if (checkout.quoteError == null && !checkout.quoteLoading) {
-                return const SizedBox.shrink();
-              }
-              if (checkout.quoteLoading) {
-                return Column(
-                  children: [
+            if (!quoteCurrent || !summary.isAuthoritative) {
+              final quoteError = checkout.quoteErrorCopy;
+              final showRetry =
+                  checkout.quoteError != null &&
+                  checkout.quoteErrorReason == null &&
+                  !checkout.quoteLoading;
+              final deliveryFeeKnown =
+                  !checkout.fulfillment.isDelivery ||
+                  (!checkout.deliveryZonesLoading &&
+                      !checkout.isResolvingZone &&
+                      checkout.selectedDeliveryZone != null);
+              return Column(
+                children: [
+                  if (summary.productDiscount > 0) ...[
+                    LabeledValueRow(
+                      label: S.subtotal,
+                      priceValue: summary.subtotal + summary.productDiscount,
+                    ),
+                    LabeledValueRow(
+                      label: S.productDiscount,
+                      priceValue: summary.productDiscount,
+                      pricePrefix: '-',
+                      emphasized: true,
+                    ),
+                  ],
+                  if (summary.discount > 0)
+                    LabeledValueRow(
+                      label: S.discount,
+                      priceValue: summary.discount,
+                      pricePrefix: '-',
+                      emphasized: true,
+                    ),
+                  if (checkout.fulfillment.isDelivery)
                     LabeledValueRow(
                       label: S.deliveryFee,
-                      priceValue: summary.deliveryFee,
+                      value: deliveryFeeKnown
+                          ? ''
+                          : S.deliveryCheckingAvailability,
+                      priceValue: deliveryFeeKnown ? summary.deliveryFee : null,
                     ),
-                    LabeledValueRow(
-                      label: S.total,
-                      priceValue: total,
-                      emphasized: true,
-                      big: true,
-                    ),
-                    if (summary.tax == 0)
-                      Align(
-                        alignment: AlignmentDirectional.centerEnd,
-                        child: Padding(
-                          padding: EdgeInsets.only(top: AppSpacing.xs),
-                          child: Text(
-                            S.vatIncluded,
-                            style: AppFonts.regular12(context)
-                                .copyWith(color: AppColor.greyColor),
-                          ),
-                        ),
+                  LabeledValueRow(
+                    label: S.checkoutEstimatedTotal,
+                    priceValue: total,
+                    emphasized: true,
+                    big: true,
+                  ),
+                  Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: Padding(
+                      padding: EdgeInsets.only(top: AppSpacing.xs),
+                      child: Text(
+                        quoteError ?? S.checkoutPriceEstimatePending,
+                        style: AppFonts.regular12(context)
+                            .copyWith(color: AppColor.greyColor),
                       ),
-                  ],
-                );
-              }
-              return CustomTextButton.icon(
-                onPressed: () =>
-                    cubit.refreshCheckoutQuote(cart.items, forceRetry: true),
-                icon: const Icon(AppIcons.refresh),
-                label: Text(S.retry),
+                    ),
+                  ),
+                  if (showRetry)
+                    Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: CustomTextButton.icon(
+                        onPressed: () => cubit.refreshCheckoutQuote(
+                          cart.items,
+                          forceRetry: true,
+                        ),
+                        icon: const Icon(AppIcons.refresh),
+                        label: Text(S.retry),
+                      ),
+                    ),
+                ],
               );
             }
             return Column(

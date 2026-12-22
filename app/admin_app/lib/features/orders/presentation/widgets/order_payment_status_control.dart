@@ -43,16 +43,17 @@ class OrderPaymentStatusControl extends StatelessWidget {
             _PaymentPill(label: view.label, color: view.color),
           ],
         ),
-        if (onChanged != null) ...[
+        if (onChanged != null &&
+            order.canCollectPickupCash &&
+            order.status != 'cancelled' &&
+            const {'unpaid', 'pending'}.contains(order.paymentStatus)) ...[
           const SizedBox(height: AppSizes.px10),
           OrderFilterDropdown(
             key: ValueKey(order.paymentStatus),
             label: S.changePaymentStatus,
-            value: OrderPaymentStatusView.allCodes.contains(order.paymentStatus)
-                ? order.paymentStatus
-                : '',
+            value: order.paymentStatus,
             items: [
-              for (final code in OrderPaymentStatusView.allCodes)
+              for (final code in [order.paymentStatus, 'paid'])
                 DropdownMenuItem(
                   value: code,
                   child: Text(OrderPaymentStatusView.of(code).label),

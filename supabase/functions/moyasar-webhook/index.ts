@@ -1,5 +1,8 @@
 import {
   amountInMinorUnits,
+  assertPaidCheckout,
+  providerRefunded,
+  targetStatus,
   env,
   MoyasarApiError,
   moyasarApiRequest,
@@ -86,7 +89,7 @@ export async function handleRequest(req: Request): Promise<Response> {
   let response: Response;
   let caughtFailure: string | null = null;
   try {
-    response = await processAuthenticatedEvent(event, mode);
+    response = await processAuthenticatedEvent(event, mode, eventId);
   } catch (error) {
     caughtFailure = error instanceof MoyasarApiError ? "provider_unavailable"
       : error instanceof Error && error.message.startsWith("Supabase")
@@ -115,7 +118,7 @@ export async function handleRequest(req: Request): Promise<Response> {
   return finished ? response : json({ error: "Webhook processing acknowledgement unavailable" }, 503);
 }
 
-async function processAuthenticatedEvent(event: any, mode: string): Promise<Response> {
+async function processAuthenticatedEvent(event: any, mode: string, eventId?: string): Promise<Response> {
 
   if (event.type === "webhook_verification") {
     const webhookId = String(event?.data?.webhook_id ?? "");
@@ -162,7 +165,7 @@ async function processAuthenticatedEvent(event: any, mode: string): Promise<Resp
   );
   const tx = Array.isArray(rows) ? rows[0] : null;
   if (!intent && !tx) return json({ received: true, ignored: true });
-  if (intent?.status === "refunded") {
+  if (intent?.status === "refunded" || tx?.status === "refunded") {
     return json({ received: true, ignored: true, status: "refunded" });
   }
 
@@ -194,11 +197,11 @@ async function processAuthenticatedEvent(event: any, mode: string): Promise<Resp
     : tx.status;
   const status = monotonicPaymentStatus(priorStatus, payment.status);
   const verified = status === "captured";
-  const eventId = String(
-    event?.id ?? `${event.type}:${paymentId}:${event?.created_at ?? ""}`,
-  );
-
-  if (intent) {
+  const refund = providerRefunded(payment);
+  if (!refund && verified && !["paid", "captured"].includes(payment.status)) {
+    return json({ error: "Provider confirmation pending" }, 503);
+  }
+  if (intent && !refund) {
     if (intent.status !== "finalized") {
       await serviceFetch(
         intentStatusUpdatePath(paymentId, status),
@@ -212,22 +215,30 @@ async function processAuthenticatedEvent(event: any, mode: string): Promise<Resp
       );
     }
     if (verified) {
-      await serviceFetch("/rpc/finalize_moyasar_checkout", {
+      const order = await serviceFetch("/rpc/finalize_moyasar_checkout", {
         method: "POST",
         body: JSON.stringify({
           p_payment_id: paymentId,
           p_user_id: intent.user_id,
         }),
       });
+      assertPaidCheckout(order, intent);
     }
-  } else if (payment.status !== "refunded") {
-    await serviceFetch("/rpc/finalize_moyasar_target_attempt", {
+  } else if (!refund) {
+    const providerStatus = targetStatus(payment.status);
+    if (!providerStatus) return json({ error: "Payment state unknown" }, 503);
+    const target = await serviceFetch("/rpc/finalize_moyasar_target_attempt", {
       method: "POST",
       body: JSON.stringify({
         p_payment_id: paymentId,
-        p_provider_status: payment.status,
+        p_provider_status: providerStatus,
       }),
     });
+    if (verified && (target?.status !== "captured" ||
+        (target.order_id ?? null) !== (tx.order_id ?? null) ||
+        (target.subscription_id ?? null) !== (tx.subscription_id ?? null))) {
+      return json({ error: "Payment target confirmation pending" }, 503);
+    }
   }
   // Moyasar also reports a partially refunded payment as `refunded`.
   // The refund ledger and scheduled reconciliation own that transition;

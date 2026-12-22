@@ -19,6 +19,17 @@ insert into payments.payment_transactions(subscription_id,provider,provider_refe
  '8f920000-0000-4000-8000-000000000004',10,'SAR','pending',false);
 set local "request.jwt.claim.role" = 'service_role';
 do $test$
+begin
+  begin
+    perform public.reserve_moyasar_target_attempt(
+      '8f920000-0000-4000-8000-000000000001', gen_random_uuid(), null,
+      '8f920000-0000-4000-8000-000000000003', 1, 'SAR');
+    raise exception 'FAIL: reservation did not recheck subscription price under lock';
+  exception when check_violation then null;
+  end;
+end;
+$test$;
+do $test$
 declare v_status text; v_verified boolean; v_sub_status text; v_events integer;
 begin
   begin

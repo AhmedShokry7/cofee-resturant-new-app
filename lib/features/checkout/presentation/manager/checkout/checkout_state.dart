@@ -22,6 +22,7 @@ class CheckoutSummary {
     required this.deliveryFee,
     this.tax = 0,
     this.productDiscount = 0,
+    this.isAuthoritative = false,
     required this.total,
   });
 
@@ -37,6 +38,9 @@ class CheckoutSummary {
   final double deliveryFee;
   final double tax;
   final double total;
+
+  /// False while the displayed amounts are based on the local cart estimate.
+  final bool isAuthoritative;
 }
 
 @immutable
@@ -64,11 +68,15 @@ class CheckoutState {
     this.fulfillment = FulfillmentType.pickup,
     this.deliveryZones = const [],
     this.selectedDeliveryZone,
+    this.deliveryZonesLoading = false,
     this.deliveryZonesLoadFailed = false,
+    this.deliveryZoneResolutionFailed = false,
     this.deliveryBlocked = false,
     this.checkoutQuote,
     this.quoteLoading = false,
     this.quoteError,
+    this.quoteErrorReason,
+    this.quoteErrorCartRevision,
     this.pickupSlots = const [],
     this.pickupAvailableDays = const [],
     this.pickupDaysLoading = false,
@@ -76,6 +84,7 @@ class CheckoutState {
     this.scheduledPickup,
     this.pickupScheduleSelected = false,
     this.pickupSlotsLoading = false,
+    this.pickupSlotsLoadFailed = false,
   });
 
   final List<AddressModel> addresses;
@@ -156,11 +165,18 @@ class CheckoutState {
   /// The zone whose fee and minimum apply when [fulfillment] is delivery.
   final DeliveryZone? selectedDeliveryZone;
 
+  /// True while the current branch's delivery areas are being checked.
+  final bool deliveryZonesLoading;
+
   /// True when the last attempt to load zones failed: the `delivery_zones_for_
   /// branch` bridge is missing/not deployed, or the request hit a network or
   /// permission error. This is deliberately distinct from an empty
   /// [deliveryZones], which is a valid "this branch serves no zones" answer.
   final bool deliveryZonesLoadFailed;
+
+  /// True when the branch zone list loaded but the address lookup timed out or
+  /// failed. This differs from a confirmed out-of-zone result.
+  final bool deliveryZoneResolutionFailed;
 
   /// True when the shopper asked for delivery while it was unavailable and has
   /// not explicitly picked pickup since. [placeOrder] refuses while it is set,
@@ -169,6 +185,12 @@ class CheckoutState {
   final CheckoutQuote? checkoutQuote;
   final bool quoteLoading;
   final String? quoteError;
+  final AppCopy? quoteErrorReason;
+  final int? quoteErrorCartRevision;
+
+  /// A specific, localized reason for the quote failure, when the server can
+  /// identify one. Generic transport/backend failures keep the Retry message.
+  String? get quoteErrorCopy => quoteErrorReason?.copy;
   final List<DateTime> pickupSlots;
   final List<DateTime> pickupAvailableDays;
   final bool pickupDaysLoading;
@@ -176,6 +198,7 @@ class CheckoutState {
   final DateTime? scheduledPickup;
   final bool pickupScheduleSelected;
   final bool pickupSlotsLoading;
+  final bool pickupSlotsLoadFailed;
 
   /// True when the selected address has coordinates and none of the branch's
   /// zones covers it.
@@ -232,7 +255,9 @@ class CheckoutState {
     List<DeliveryZone>? deliveryZones,
     DeliveryZone? selectedDeliveryZone,
     bool clearSelectedDeliveryZone = false,
+    bool? deliveryZonesLoading,
     bool? deliveryZonesLoadFailed,
+    bool? deliveryZoneResolutionFailed,
     bool? deliveryBlocked,
     bool? addressOutOfZone,
     bool? isResolvingZone,
@@ -242,6 +267,8 @@ class CheckoutState {
     bool clearCheckoutQuote = false,
     bool? quoteLoading,
     String? quoteError,
+    AppCopy? quoteErrorReason,
+    int? quoteErrorCartRevision,
     bool clearQuoteError = false,
     List<DateTime>? pickupSlots,
     List<DateTime>? pickupAvailableDays,
@@ -251,6 +278,7 @@ class CheckoutState {
     bool clearScheduledPickup = false,
     bool? pickupScheduleSelected,
     bool? pickupSlotsLoading,
+    bool? pickupSlotsLoadFailed,
   }) {
     return CheckoutState(
       addresses: addresses ?? this.addresses,
@@ -282,8 +310,11 @@ class CheckoutState {
       selectedDeliveryZone: clearSelectedDeliveryZone
           ? null
           : selectedDeliveryZone ?? this.selectedDeliveryZone,
+      deliveryZonesLoading: deliveryZonesLoading ?? this.deliveryZonesLoading,
       deliveryZonesLoadFailed:
           deliveryZonesLoadFailed ?? this.deliveryZonesLoadFailed,
+      deliveryZoneResolutionFailed:
+          deliveryZoneResolutionFailed ?? this.deliveryZoneResolutionFailed,
       deliveryBlocked: deliveryBlocked ?? this.deliveryBlocked,
       addressOutOfZone: addressOutOfZone ?? this.addressOutOfZone,
       selectedSavedCard: clearSelectedSavedCard
@@ -295,6 +326,12 @@ class CheckoutState {
           : checkoutQuote ?? this.checkoutQuote,
       quoteLoading: quoteLoading ?? this.quoteLoading,
       quoteError: clearQuoteError ? null : quoteError ?? this.quoteError,
+      quoteErrorReason: clearQuoteError
+          ? null
+          : quoteErrorReason ?? this.quoteErrorReason,
+      quoteErrorCartRevision: clearQuoteError
+          ? null
+          : quoteErrorCartRevision ?? this.quoteErrorCartRevision,
       pickupSlots: pickupSlots ?? this.pickupSlots,
       pickupAvailableDays: pickupAvailableDays ?? this.pickupAvailableDays,
       pickupDaysLoading: pickupDaysLoading ?? this.pickupDaysLoading,
@@ -305,6 +342,8 @@ class CheckoutState {
       pickupScheduleSelected:
           pickupScheduleSelected ?? this.pickupScheduleSelected,
       pickupSlotsLoading: pickupSlotsLoading ?? this.pickupSlotsLoading,
+      pickupSlotsLoadFailed:
+          pickupSlotsLoadFailed ?? this.pickupSlotsLoadFailed,
     );
   }
 }

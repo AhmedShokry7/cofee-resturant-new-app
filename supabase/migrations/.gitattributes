@@ -1,0 +1,2 @@
+# Guarded migrations fingerprint PL/pgSQL bodies including their line endings.
+*.sql text eol=lf

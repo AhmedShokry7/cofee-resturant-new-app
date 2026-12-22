@@ -189,6 +189,7 @@ class CartCubit extends Cubit<CartState> {
 
   /// The newest load, so a caller can wait for it.
   Future<void>? _pendingLoad;
+  String? _pendingLoadScope;
   final List<CartMutation> _pendingMutations = <CartMutation>[];
   CartSnapshot? _serverSnapshot;
   Future<void> _persistChain = Future<void>.value();
@@ -211,8 +212,19 @@ class CartCubit extends Cubit<CartState> {
   }
 
   Future<void> load() {
-    final future = _load(readServer: true);
+    if (isClosed) return Future<void>.value();
+    final scope = '${_userId ?? 'guest'}|${branchId?.trim() ?? 'base'}';
+    final pending = _pendingLoad;
+    if (pending != null && _pendingLoadScope == scope) return pending;
+    late final Future<void> future;
+    future = _load(readServer: true).whenComplete(() {
+      if (identical(_pendingLoad, future)) {
+        _pendingLoad = null;
+        _pendingLoadScope = null;
+      }
+    });
     _pendingLoad = future;
+    _pendingLoadScope = scope;
     return future;
   }
 
@@ -846,6 +858,37 @@ class CartCubit extends Cubit<CartState> {
           : removed.product.id,
       quantity: removed.quantity,
       itemKind: removed.isBundle ? 'bundle' : 'product',
+    );
+  }
+
+  /// A newer cart can arrive during 3DS. Never turn its contents into a
+  /// deletion, or send a second removal after server-side reconciliation.
+  void completePurchase(List<CartItem> purchased, {required bool reconciled}) {
+    if (isClosed ||
+        hasPendingServerChanges ||
+        cartDeltasBetween(
+          serverLinesForItems(purchased),
+          serverLinesForItems(state.items),
+        ).isNotEmpty) {
+      return;
+    }
+    if (!reconciled) {
+      clear();
+      unawaited(flushServerSync().catchError((_) {}));
+      return;
+    }
+    _syncTimer?.cancel();
+    _syncTimer = null;
+    _serverSnapshot = null;
+    emit(const CartState(items: []));
+    unawaited(_persist());
+    // Keep any later edits made on another device. This read cannot write a
+    // stale empty cart back over a newer server revision.
+    unawaited(
+      refreshSnapshotForQuote()
+          .timeout(const Duration(seconds: 15))
+          .then((_) => _persist())
+          .catchError((_) {}),
     );
   }
 

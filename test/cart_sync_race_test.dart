@@ -25,6 +25,7 @@ class RecordingCartRepository implements CartRepository {
   int _inFlight = 0;
   int maxConcurrentWrites = 0;
   int fetches = 0;
+  Completer<void>? fetchGate;
 
   /// When true every write waits for [release] before answering.
   bool holdWrites = false;
@@ -43,6 +44,11 @@ class RecordingCartRepository implements CartRepository {
   @override
   Future<CartSnapshot?> fetchSnapshot({required String branchId}) async {
     fetches++;
+    final held = fetchGate;
+    if (held != null) {
+      fetchGate = null;
+      await held.future;
+    }
     return CartSnapshot(
       cartId: 'cart-1',
       revision: _revision,
@@ -160,6 +166,25 @@ void main() {
       expect(repo.writes, hasLength(1));
       expect(cubit.serverRevision, 5);
       expect(cubit.hasPendingServerChanges, isFalse);
+    },
+  );
+
+  test(
+    'startup hydration and shell refresh share one in-flight read',
+    () async {
+      final gate = Completer<void>();
+      repo.fetchGate = gate;
+      cubit = build();
+      final startup = cubit.settled;
+      final shellRefresh = cubit.load();
+
+      await Future<void>.delayed(Duration.zero);
+      expect(repo.fetches, 1);
+
+      gate.complete();
+      await startup;
+      await shellRefresh;
+      expect(repo.fetches, 1);
     },
   );
 

@@ -14,6 +14,7 @@ extension AdminOrderCopy on AdminOrder {
     paymentMethodLabelAr: paymentMethodLabelAr,
     paymentMethodLabelEn: paymentMethodLabelEn,
     paymentProvider: paymentProvider,
+    canCollectPickupCash: canCollectPickupCash,
     branchNameAr: branchNameAr,
     branchNameEn: branchNameEn,
     branchLatitude: branchLatitude,

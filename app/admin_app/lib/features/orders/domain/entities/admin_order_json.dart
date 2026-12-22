@@ -19,6 +19,11 @@ class AdminOrderJson {
       paymentMethodLabelAr: json['payment_method_name_ar'] as String?,
       paymentMethodLabelEn: json['payment_method_name_en'] as String?,
       paymentProvider: json['payment_provider'] as String?,
+      canCollectPickupCash:
+          json['can_collect_pickup_cash'] == true &&
+          json['payment_method_code'] == 'cash' &&
+          json['fulfillment_type'] == 'pickup' &&
+          json['payment_provider'] == null,
       branchNameAr: json['branch_name_ar'] as String?,
       branchNameEn: json['branch_name_en'] as String?,
       branchLatitude: (json['branch_latitude'] as num?)?.toDouble(),

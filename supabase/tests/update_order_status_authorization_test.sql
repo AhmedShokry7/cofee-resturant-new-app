@@ -166,4 +166,55 @@ end $$;
 
 reset role;
 
+-- A manager can confirm counter cash, never manufacture a provider capture
+-- or bypass delivery collection or refund reconciliation.
+update orders.orders set payment_method_id = (select id from payments.payment_methods where code='card')
+ where id='88888888-8888-4888-8888-888888888888';
+set local role authenticated;
+do $$
+begin
+  perform public.admin_update_payment_status('88888888-8888-4888-8888-888888888888','paid');
+  raise exception 'FAIL: manual online capture succeeded';
+exception when insufficient_privilege then null;
+end $$;
+reset role;
+
+update orders.orders set payment_method_id = (select id from payments.payment_methods where code='cash')
+ where id='88888888-8888-4888-8888-888888888888';
+set local role authenticated;
+do $$
+declare
+  v_id constant uuid := '88888888-8888-4888-8888-888888888888';
+  v_record jsonb;
+begin
+  select value into strict v_record from jsonb_array_elements(public.admin_orders())
+   where value->>'id' = v_id::text;
+  if v_record->'can_collect_pickup_cash' is distinct from 'true'::jsonb
+      or v_record->>'payment_method_code' is distinct from 'cash'
+      or v_record->>'payment_status' is distinct from 'unpaid' then
+    raise exception 'FAIL: Admin cash projection mismatch';
+  end if;
+  perform public.admin_update_payment_status(v_id,'paid');
+  perform public.admin_update_payment_status(v_id,'paid');
+  begin
+    perform public.admin_update_payment_status(v_id,'refunded');
+    raise exception 'FAIL: manual refund succeeded';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.admin_update_payment_status(v_id,'unpaid');
+    raise exception 'FAIL: manual payment reversal succeeded';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+reset role;
+do $$
+begin
+  if (select count(*) from payments.payment_transactions
+        where order_id='88888888-8888-4888-8888-888888888888' and status='captured'
+          and amount=10 and currency_code='SAR' and verified_by_server) <> 1 then
+    raise exception 'FAIL: wrong number of matching counter captures';
+  end if;
+end $$;
+
 rollback;

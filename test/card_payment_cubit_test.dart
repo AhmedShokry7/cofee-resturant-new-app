@@ -10,6 +10,8 @@ class _Payments implements PaymentRepository, MoyasarPaymentOperations {
   int prepareCalls = 0;
   int savedCardCalls = 0;
   int verifyCalls = 0;
+  double? displayedTotal;
+  String? displayedCurrency;
   String? savedCardId;
   MoyasarPaymentIntent preparedIntent = const MoyasarPaymentIntent(
     paymentId: 'pay_123',
@@ -32,9 +34,13 @@ class _Payments implements PaymentRepository, MoyasarPaymentOperations {
   Future<MoyasarPaymentIntent> preparePayment({
     String? orderId,
     String? subscriptionId,
+    double? expectedTotal,
+    String? expectedCurrency,
     Map<String, dynamic>? checkoutDraft,
   }) async {
     prepareCalls++;
+    displayedTotal = expectedTotal;
+    displayedCurrency = expectedCurrency;
     preparedMethods.add(checkoutDraft?['payment_method_code']?.toString());
     final gate = prepareGate;
     if (gate != null) return gate.future;
@@ -45,10 +51,14 @@ class _Payments implements PaymentRepository, MoyasarPaymentOperations {
   Future<PaymentChargeResult> createSavedCardCharge({
     String? orderId,
     String? subscriptionId,
+    double? expectedTotal,
+    String? expectedCurrency,
     Map<String, dynamic>? checkoutDraft,
     required String savedCardId,
   }) async {
     savedCardCalls++;
+    displayedTotal = expectedTotal;
+    displayedCurrency = expectedCurrency;
     this.savedCardId = savedCardId;
     return savedCardGate?.future ??
         const PaymentChargeResult(chargeId: 'pay_123', status: 'initiated');
@@ -64,6 +74,99 @@ class _Payments implements PaymentRepository, MoyasarPaymentOperations {
 }
 
 void main() {
+  test(
+    'subscription charges carry the displayed plan price through either path',
+    () async {
+      for (final saved in [true, false]) {
+        final payments = _Payments();
+        final cubit = CardPaymentCubit(repository: payments)
+          ..start(
+            subscriptionId: 'subscription',
+            savedCardId: saved ? 'saved' : null,
+            expectedTotal: 10.45,
+            expectedCurrency: 'SAR',
+          );
+        addTearDown(cubit.close);
+        await (saved ? cubit.chargeSavedCard() : cubit.prepareMoyasarPayment());
+        expect(payments.displayedTotal, 10.45);
+        expect(payments.displayedCurrency, 'SAR');
+      }
+    },
+  );
+  test(
+    'captured checkout retry verifies once without reopening a charge form',
+    () async {
+      final payments = _Payments()
+        ..preparedIntent = MoyasarPaymentIntent.fromJson({
+          'paymentId': 'pay_123',
+          'amount': 1045,
+          'currency': 'SAR',
+          'verificationOnly': true,
+          'reused': true,
+        })
+        ..verification = const PaymentVerificationResult(
+          chargeId: 'pay_123',
+          status: 'paid',
+          verified: true,
+          orderPaymentStatus: 'paid',
+          finalizedOrder: {
+            'order_id': 'o1',
+            'order_number': '1',
+            'grand_total': 10.45,
+            'payment_status': 'paid',
+          },
+        );
+      final cubit = CardPaymentCubit(repository: payments)
+        ..start(
+          checkoutDraft: {'idempotency_key': 'key', 'expected_total': 10.45},
+        );
+      addTearDown(cubit.close);
+      final states = <CardPaymentStatus>[];
+      final subscription = cubit.stream.listen(
+        (state) => states.add(state.status),
+      );
+      addTearDown(subscription.cancel);
+      await cubit.prepareMoyasarPayment();
+      expect(cubit.state.status, CardPaymentStatus.paymentSucceeded);
+      expect(await cubit.verifyCharge(), PaymentOutcome.succeeded);
+      expect(states, isNot(contains(CardPaymentStatus.chargeCreated)));
+      expect(payments.verifyCalls, 1);
+    },
+  );
+
+  test(
+    'provider capture without a matching persisted order remains recoverable',
+    () async {
+      for (final order in [
+        null,
+        {'order_id': 'o1', 'order_number': '1', 'grand_total': 12},
+        {
+          'order_id': 'o1',
+          'order_number': '1',
+          'grand_total': 10.45,
+          'payment_status': 'unpaid',
+        },
+      ]) {
+        final payments = _Payments()
+          ..verification = PaymentVerificationResult(
+            chargeId: 'pay_123',
+            status: 'paid',
+            verified: true,
+            orderPaymentStatus: 'paid',
+            finalizedOrder: order,
+          );
+        final cubit = CardPaymentCubit(repository: payments)
+          ..start(
+            checkoutDraft: {'idempotency_key': 'key', 'expected_total': 10.45},
+          );
+        addTearDown(cubit.close);
+        await cubit.prepareMoyasarPayment();
+        expect(await cubit.verifyCharge(), PaymentOutcome.pending);
+        expect(cubit.state.finalizedOrder, isNull);
+      }
+    },
+  );
+
   test('preparing a checkout does not report payment success', () async {
     final payments = _Payments();
     final cubit = CardPaymentCubit(repository: payments)
@@ -97,6 +200,27 @@ void main() {
       payments.prepareGate!.complete(payments.preparedIntent);
     },
   );
+
+  test('a prepared payment from the previous customer is discarded on account switch', () async {
+    final payments = _Payments()
+      ..prepareGate = Completer<MoyasarPaymentIntent>();
+    final cubit = CardPaymentCubit(
+      repository: payments,
+      customerIdProvider: () => 'customer-a',
+    )..start(checkoutDraft: {'idempotency_key': 'checkout-a'});
+    addTearDown(cubit.close);
+
+    final preparation = cubit.prepareMoyasarPayment();
+    await Future<void>.delayed(Duration.zero);
+    expect(cubit.state.status, CardPaymentStatus.creatingCharge);
+
+    expect(cubit.applyCustomerIdentityTransition('customer-b'), isTrue);
+    payments.prepareGate!.complete(payments.preparedIntent);
+    await preparation;
+
+    expect(cubit.state.status, CardPaymentStatus.initial);
+    expect(cubit.state.chargeId, isNull);
+  });
 
   test(
     'a reused pending intent reopens the provider form with the same ID',

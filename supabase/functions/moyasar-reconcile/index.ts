@@ -1,5 +1,9 @@
 import {
   amountInMinorUnits,
+  assertPaidCheckout,
+  isTerminalFailure,
+  providerRefunded,
+  targetStatus,
   isRecord,
   MoyasarApiError,
   moyasarRequest,
@@ -169,18 +173,23 @@ export async function reconcileCandidate(candidate: Candidate): Promise<string> 
       await issue(candidate.payment_id, "refund_unconfirmed");
       return "unknown_refund";
     }
+    if (providerRefunded(provider)) {
+      await issue(candidate.payment_id, "unexpected_refund");
+      return "discrepancy";
+    }
     if (status === "paid" || status === "captured") {
       await serviceFetch(`/moyasar_checkout_intents?payment_id=eq.${encodeURIComponent(candidate.payment_id)}&status=in.(pending,failed)`, {
         method: "PATCH", body: JSON.stringify({ status: "captured" }),
       });
       try {
-        await serviceFetch("/rpc/finalize_moyasar_checkout", {
+        const order = await serviceFetch("/rpc/finalize_moyasar_checkout", {
           method: "POST",
           body: JSON.stringify({
             p_payment_id: candidate.payment_id,
             p_user_id: candidate.user_id,
           }),
         });
+        assertPaidCheckout(order, candidate);
         await resolveIssue(candidate.payment_id, "paid_unfinalized");
         return "finalized";
       } catch {
@@ -188,28 +197,32 @@ export async function reconcileCandidate(candidate: Candidate): Promise<string> 
         return "paid_unfinalized";
       }
     }
-    if ((status === "failed" || status === "expired") && candidate.status === "pending") {
+    if (isTerminalFailure(status) && candidate.status === "pending") {
       await serviceFetch(`/moyasar_checkout_intents?payment_id=eq.${encodeURIComponent(candidate.payment_id)}&status=eq.pending`, {
         method: "PATCH", body: JSON.stringify({ status: "failed" }),
       });
       return "failed";
     }
-    if (status === "refunded") {
-      await issue(candidate.payment_id, "unexpected_refund");
-      return "discrepancy";
-    }
     return "pending";
   }
-  if (status === "paid" || status === "captured" || status === "failed" ||
-      status === "expired" || status === "initiated" || status === "authorized") {
+  if (providerRefunded(provider)) {
+    await issue(candidate.payment_id, "unexpected_refund");
+    return "discrepancy";
+  }
+  const providerStatus = targetStatus(status);
+  if (providerStatus) {
     try {
-      await serviceFetch("/rpc/finalize_moyasar_target_attempt", {
+      const result = await serviceFetch("/rpc/finalize_moyasar_target_attempt", {
         method: "POST",
         body: JSON.stringify({
           p_payment_id: candidate.payment_id,
-          p_provider_status: status,
+          p_provider_status: providerStatus,
         }),
       });
+      if (["paid", "captured"].includes(status) &&
+          (result?.status !== "captured" || Boolean(result.order_id) === Boolean(result.subscription_id))) {
+        throw new Error("Invalid payment target confirmation");
+      }
       await resolveIssue(candidate.payment_id, "target_finalization_failed");
       return status === "paid" || status === "captured" ? "finalized" : status;
     } catch {

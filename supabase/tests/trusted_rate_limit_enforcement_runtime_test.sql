@@ -12,6 +12,20 @@ values (
   '+966500000099',now()
 );
 
+insert into identity.profiles (id, full_name, email, phone, phone_verified_at, contact_phone)
+values (
+  'd6100000-0000-4000-8000-000000000001',
+  'Rate Limit Runtime Test',
+  'trusted-rate-limit-runtime@example.invalid',
+  '+966500000099',
+  now(),
+  '+966500000099'
+)
+on conflict (id) do update
+  set phone = excluded.phone,
+      phone_verified_at = excluded.phone_verified_at,
+      contact_phone = excluded.contact_phone;
+
 insert into core.branches (id, brand_id, code, name_ar, name_en, address)
 values (
   'd6100000-0000-4000-8000-000000000002',

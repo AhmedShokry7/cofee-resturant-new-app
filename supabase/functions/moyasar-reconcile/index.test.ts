@@ -45,7 +45,8 @@ Deno.test("paid checkout survives a finalizer crash and is finalized on reconcil
       finalizerCalls++;
       return finalizerCalls === 1
         ? Response.json({ code: "injected_crash" }, { status: 503 })
-        : Response.json({ order_id: "synthetic-order" });
+        : Response.json({ order_id: "synthetic-order", order_number: "101",
+          grand_total: 10, payment_status: "paid" });
     }
     if (url.pathname === "/rest/v1/moyasar_checkout_intents" ||
         url.pathname === "/rest/v1/moyasar_reconciliation_issues") {

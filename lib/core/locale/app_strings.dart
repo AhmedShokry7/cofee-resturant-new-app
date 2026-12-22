@@ -398,6 +398,11 @@ class S {
   static String get checkoutQuoteUnavailable => _ar
       ? 'تعذّر تحديث الأسعار من الخادم. أعد المحاولة قبل متابعة الدفع.'
       : 'Could not refresh prices from the server. Retry before continuing.';
+  static String get checkoutEstimatedTotal =>
+      _ar ? 'الإجمالي التقديري' : 'Estimated total';
+  static String get checkoutPriceEstimatePending => _ar
+      ? 'الأسعار تقديرية حتى يؤكدها الخادم.'
+      : 'These are estimates until the server confirms your prices.';
   static String get confirmPayment => _ar ? 'تأكيد الدفع' : 'Confirm Payment';
   static String get confirmingOrder =>
       _ar ? 'جارٍ تأكيد الطلب...' : 'Confirming order...';
@@ -556,6 +561,9 @@ class S {
   static String get deliveryUnavailableError => _ar
       ? 'تعذر تحميل مناطق التوصيل. حاول مجددًا أو اختر الاستلام.'
       : "Couldn't load delivery zones. Try again or choose pickup.";
+  static String get deliveryCheckingAvailability => _ar
+      ? 'جارٍ التحقق من توفر التوصيل لهذا الفرع.'
+      : 'Checking delivery availability for this branch.';
   static String get deliveryChoosePickup =>
       _ar ? 'اختر الاستلام لإتمام الطلب.' : 'Choose pickup to continue.';
 
@@ -896,6 +904,9 @@ class S {
   static String get couponNotAppliedAtCheckout => _ar
       ? 'لم يُطبّق خصم الكوبون عند إتمام الطلب، وتم احتساب المبلغ بدون الخصم.'
       : 'The coupon discount could not be applied at checkout, so the order was placed without it.';
+  static String get couponDiscountUpdated => _ar
+      ? 'تم تحديث قيمة خصم الكوبون حسب الأسعار الحالية من الخادم.'
+      : 'The coupon discount was updated using the server’s current prices.';
   static String codeCopied(String code) =>
       _ar ? 'تم نسخ الكود $code' : 'Code $code copied';
 

@@ -314,6 +314,20 @@ begin
     raise exception 'FAIL: a fresh cart was mistaken for a duplicate revision';
   end if;
 
+  -- A second device must not place the same cart for cash while the first
+  -- authorization is unresolved, even after quote refresh changes revision.
+  select revision into strict v_revision from orders.carts
+   where id=v_new_cart_id and status='active';
+  begin
+    perform public.place_order_with_quote(
+      '8f900000-0000-4000-8000-000000000002',v_lines,'conflicting-cash',
+      'pickup',v_quote.grand_total,null,null,null,null,null,v_revision,'cash');
+    raise exception 'FAIL: pending online checkout also created a cash order';
+  exception when sqlstate 'PT409' then
+    if sqlerrm <> 'checkout_payment_pending' then raise; end if;
+  end;
+  update public.moyasar_checkout_intents set status='failed'
+   where payment_id='8f900000-0000-4000-8000-000000000007';
   -- Reservation validation may refresh the fixture cart. Use its exact live
   -- revision when exercising the separate COD order mutation below.
   select revision into strict v_revision from orders.carts
@@ -379,9 +393,11 @@ begin
     raise exception 'FAIL: placing an order did not create one in-app notification';
   end if;
   perform set_config('request.jwt.claim.role','service_role',true);
-  execute 'set local role service_role';
-  update orders.orders set status=status where id=v_cod_order.order_id;
+  -- The test database deliberately withholds direct base-schema usage from
+  -- service_role. Run as the isolated database owner while retaining the
+  -- service-role JWT claim so the trigger contract can be exercised.
   execute 'reset role';
+  update orders.orders set status=status where id=v_cod_order.order_id;
   perform set_config('request.jwt.claim.role','authenticated',true);
   select count(*) into v_notification_count from engagement.notifications n
    where n.user_id='8f900000-0000-4000-8000-000000000001'
@@ -422,7 +438,11 @@ begin
       jsonb_build_object('branch_id','8f900000-0000-4000-8000-000000000002'),
       'moyasar-legacy-no-snapshot',v_quote.grand_total,v_quote.currency_code,'captured'
     );
-    raise exception 'FAIL: reservation without a snapshot was accepted';
+    perform public.finalize_moyasar_checkout(
+      '8f900000-0000-4000-8000-000000000006',
+      '8f900000-0000-4000-8000-000000000001'
+    );
+    raise exception 'FAIL: captured legacy intent finalized without a snapshot';
   exception when check_violation then null;
   end;
   execute 'reset role';
@@ -671,4 +691,130 @@ begin
 end;
 $provider_success$;
 
+-- The last coupon use must be held during authorization. An interruption
+-- after capture must leave a recoverable attempt, not a half-written order.
+reset role;
+insert into auth.users(id,email,email_confirmed_at) values
+ ('8f900000-0000-4000-8000-000000000020','coupon-reservation@test.local',now());
+insert into identity.profiles(id,full_name,email,contact_phone) values
+ ('8f900000-0000-4000-8000-000000000020','Fixture','coupon-reservation@test.local','+966500000902')
+ on conflict (id) do update set contact_phone=excluded.contact_phone;
+insert into marketing.coupons(code,title_ar,title_en,discount_type,discount_value,usage_limit,per_user_limit)
+ values ('LAST10','اختبار','Last use','percentage',10,1,1);
+insert into identity.staff_roles(staff_id,role_id,branch_id)
+ select '8f900000-0000-4000-8000-000000000010',id,null from identity.roles where code='manager';
+create function pg_temp.interrupt_order() returns trigger language plpgsql as $$
+begin
+  if new.idempotency_key='online-last-use' then
+    raise exception 'simulated persistence interruption' using errcode='P7777';
+  end if;
+  return new;
+end;
+$$;
+create trigger break_order before insert on orders.orders
+ for each row execute function pg_temp.interrupt_order();
+do $test$
+declare
+  a constant uuid := '8f900000-0000-4000-8000-000000000001';
+  b constant uuid := '8f900000-0000-4000-8000-000000000020';
+  branch constant uuid := '8f900000-0000-4000-8000-000000000002';
+  lines constant jsonb := '[{"product_id":"8f900000-0000-4000-8000-000000000004","quantity":1,"note":"","option_value_ids":[]}]';
+  code_id uuid := (select id from marketing.coupons where code='LAST10');
+  first_id uuid := gen_random_uuid();
+  next_id uuid := gen_random_uuid();
+  cart uuid;
+  rev bigint;
+  quote record;
+  payload jsonb;
+  receipt jsonb;
+  overview jsonb;
+begin
+  perform set_config('request.jwt.claim.role','service_role',true);
+  perform set_config('request.jwt.claim.sub',a::text,true);
+  cart := orders.replace_customer_cart(branch,lines);
+  select revision into strict rev from orders.carts where id=cart;
+  select * into strict quote from public.quote_checkout(branch,lines,'pickup',null,'LAST10',null,rev);
+  if quote.discount_total <> 1 then raise exception 'wrong percentage quote'; end if;
+  payload := jsonb_build_object('branch_id',branch,'lines',lines,'cart_revision',quote.cart_revision,
+    'idempotency_key','first-hold','fulfillment_type','pickup','payment_method_code','card','coupon_code','LAST10');
+  perform public.reserve_moyasar_checkout_intent(a,first_id,'first-hold',payload,quote.grand_total,quote.currency_code);
+  select revision into strict rev from orders.carts where id=cart;
+  receipt := public.reserve_moyasar_checkout_intent(a,gen_random_uuid(),'second-device',
+    payload||jsonb_build_object('cart_revision',rev,'idempotency_key','second-device'),quote.grand_total,quote.currency_code);
+  if (receipt->>'payment_id')::uuid is distinct from first_id or receipt->'same_checkout' <> 'false'::jsonb then
+    raise exception 'second device could start another charge';
+  end if;
+  perform set_config('request.jwt.claim.sub',b::text,true);
+  cart := orders.replace_customer_cart(branch,lines);
+  select revision into strict rev from orders.carts where id=cart;
+  payload := payload || jsonb_build_object('idempotency_key','online-last-use','cart_revision',rev);
+  begin
+    perform public.reserve_moyasar_checkout_intent(b,next_id,'online-last-use',payload,quote.grand_total,quote.currency_code);
+    raise exception 'second customer reserved the final use twice';
+  exception when sqlstate 'PT409' then
+    if sqlerrm <> 'coupon capacity reserved' then raise; end if;
+  end;
+  begin
+    perform public.place_order_with_quote(branch,lines,'competing-cash','pickup',quote.grand_total,
+      null,'LAST10',null,null,null,rev,'cash');
+    raise exception 'cash purchase bypassed online coupon hold';
+  exception when sqlstate 'PT409' then
+    if sqlerrm <> 'coupon capacity reserved' then raise; end if;
+  end;
+  update public.moyasar_checkout_intents set status='failed' where payment_id=first_id;
+  if exists(select from marketing.coupon_redemptions where coupon_id=code_id) then
+    raise exception 'failed payment consumed coupon';
+  end if;
+  perform public.reserve_moyasar_checkout_intent(b,next_id,'online-last-use',payload,quote.grand_total,quote.currency_code);
+  update public.moyasar_checkout_intents set status='captured' where payment_id=next_id;
+  perform set_config('request.jwt.claim.role','authenticated',true);
+  perform set_config('request.jwt.claim.sub',a::text,true);
+  begin
+    perform public.finalize_moyasar_checkout(next_id,null);
+    raise exception 'different customer finalized captured payment';
+  exception when no_data_found then null;
+  end;
+  perform set_config('request.jwt.claim.sub',b::text,true);
+  begin
+    perform public.finalize_moyasar_checkout(next_id,null);
+    raise exception 'order failure was not exercised';
+  exception when sqlstate 'P7777' then null;
+  end;
+  if exists(select from orders.orders where user_id=b)
+     or exists(select from marketing.coupon_redemptions where coupon_id=code_id)
+     or not exists(select from public.moyasar_checkout_intents where payment_id=next_id and status='captured') then
+    raise exception 'non-atomic persistence after capture';
+  end if;
+  drop trigger break_order on orders.orders;
+  execute 'set local role authenticated';
+  if not exists(select from jsonb_array_elements(public.customer_moyasar_attempts()) r
+                where r->>'payment_id'=next_id::text and r->>'status'='captured') then
+    raise exception 'interrupted capture is not discoverable on restart';
+  end if;
+  receipt := public.finalize_moyasar_checkout(next_id,null);
+  if receipt is distinct from public.finalize_moyasar_checkout(next_id,null) then
+    raise exception 'duplicate callback returned a different receipt';
+  end if;
+  execute 'reset role';
+  if (select count(*) from marketing.coupon_redemptions where coupon_id=code_id
+       and order_id=(receipt->>'order_id')::uuid and amount=quote.discount_total and user_id=b) <> 1
+     or (select count(*) from payments.payment_transactions where provider_reference=next_id::text
+       and amount=quote.grand_total and currency_code=quote.currency_code and status='captured') <> 1
+     or exists(select from orders.cart_items i join orders.carts c on i.cart_id=c.id
+        where c.user_id=b and c.status='active') then
+    raise exception 'paid checkout must consume coupon and cart exactly once';
+  end if;
+  perform set_config('request.jwt.claim.sub','8f900000-0000-4000-8000-000000000008',true);
+  execute 'set local role authenticated';
+  select value into strict overview from jsonb_array_elements(public.admin_orders())
+   where value->>'id'=receipt->>'order_id';
+  if (overview->>'grand_total')::numeric is distinct from quote.grand_total
+      or (overview->>'discount_total')::numeric is distinct from quote.discount_total
+      or overview->>'payment_status' is distinct from 'paid'
+      or overview->>'payment_provider' is distinct from 'moyasar' then
+    raise exception 'Admin payment projection differs from customer quote';
+  end if;
+  execute 'reset role';
+end;
+$test$;
 rollback;
