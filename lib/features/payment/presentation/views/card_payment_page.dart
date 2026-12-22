@@ -918,22 +918,27 @@ class _MoyasarCardEntryState extends State<_MoyasarCardEntry> {
                   : AppColor.borderColor,
             ),
           ),
-          child: CheckboxListTile(
-            value: widget.saveCard,
-            onChanged: _submitting
-                ? null
-                : (value) => widget.onSaveCardChanged(value ?? false),
-            title: Text(
-              S.saveCardForFuture,
-              style: AppFonts.medium14(context)
-                  .copyWith(color: AppColor.inputTextColor),
+          child: Material(
+            type: MaterialType.transparency,
+            borderRadius: BorderRadius.circular(AppRadius.r12),
+            clipBehavior: Clip.antiAlias,
+            child: CheckboxListTile(
+              value: widget.saveCard,
+              onChanged: _submitting
+                  ? null
+                  : (value) => widget.onSaveCardChanged(value ?? false),
+              title: Text(
+                S.saveCardForFuture,
+                style: AppFonts.medium14(context)
+                    .copyWith(color: AppColor.inputTextColor),
+              ),
+              controlAffinity: ListTileControlAffinity.trailing,
+              contentPadding: EdgeInsetsDirectional.symmetric(
+                horizontal: AppSpacing.sm,
+              ),
+              dense: true,
+              activeColor: AppColor.primaryColor,
             ),
-            controlAffinity: ListTileControlAffinity.trailing,
-            contentPadding: EdgeInsetsDirectional.symmetric(
-              horizontal: AppSpacing.sm,
-            ),
-            dense: true,
-            activeColor: AppColor.primaryColor,
           ),
         ),
         if (_error != null) ...[

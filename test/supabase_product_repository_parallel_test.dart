@@ -334,12 +334,21 @@ void main() {
     });
 
     test('surfaces one error when both follow-up requests fail', () async {
-      final catalog = _Catalog(
+      final imageRetry = Completer<void>();
+      final pricingRetry = Completer<void>();
+      late final _Catalog catalog;
+      catalog = _Catalog(
         products: productRows(),
         images: imageRows(),
         pricing: pricingRows(),
         failImages: true,
         failPricing: true,
+        onImages: () async {
+          if (catalog.imageRequests == 2) imageRetry.complete();
+        },
+        onPricing: () async {
+          if (catalog.pricingRequests == 2) pricingRetry.complete();
+        },
       );
 
       await expectLater(
@@ -348,7 +357,12 @@ void main() {
       );
       // The failure must be reported once, not twice: an unhandled sibling
       // rejection would surface as a second, stray asynchronous error.
-      // Four initial reads plus one bounded retry for each failed safe read.
+      // eagerError can surface either failure before the sibling retry starts.
+      // Observe each request independently without delaying the first error.
+      await Future.wait([imageRetry.future, pricingRetry.future])
+          .timeout(const Duration(seconds: 5));
+      expect(catalog.imageRequests, 2);
+      expect(catalog.pricingRequests, 2);
       expect(catalog.totalRequests, 6);
     });
 

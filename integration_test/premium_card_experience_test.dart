@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:cupertino_ui/cupertino_ui.dart'
     as cupertino_localizations
@@ -7,6 +8,8 @@ import 'package:flutter_localizations/flutter_localizations.dart'
     as flutter_localizations
     show GlobalWidgetsLocalizations;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
+import 'package:flutter/widgets.dart' show GlobalKey, RepaintBoundary;
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:integration_test/integration_test.dart';
@@ -27,7 +30,7 @@ import 'package:new_coffee/features/payment/presentation/views/card_payment_page
 import 'package:new_coffee/features/payment/presentation/views/widgets/card_preview.dart';
 
 late IntegrationTestWidgetsFlutterBinding _binding;
-var _surfaceConvertedForCapture = false;
+final _captureKey = GlobalKey();
 
 class _RuntimePayments implements PaymentRepository, MoyasarPaymentOperations {
   @override
@@ -123,10 +126,13 @@ material_ui.Widget _runtimeApp({
         flutter_localizations.GlobalWidgetsLocalizations.delegate,
         cupertino_localizations.GlobalCupertinoLocalizations.delegate,
       ],
-      builder: (context, child) => material_ui.MediaQuery(
-        data: material_ui.MediaQuery.of(context)
-            .copyWith(disableAnimations: reducedMotion),
-        child: child!,
+      builder: (context, child) => RepaintBoundary(
+        key: _captureKey,
+        child: material_ui.MediaQuery(
+          data: material_ui.MediaQuery.of(context)
+              .copyWith(disableAnimations: reducedMotion),
+          child: child!,
+        ),
       ),
       home: addCard
           ? const AddCardPage()
@@ -152,11 +158,33 @@ Future<void> _advanceAnimations(WidgetTester tester) =>
 
 Future<void> _capture(WidgetTester tester, String name) async {
   await _advanceAnimations(tester);
-  if (!_surfaceConvertedForCapture) {
-    await _binding.convertFlutterSurfaceToImage();
-    _surfaceConvertedForCapture = true;
+  // Capture the complete app at device resolution. Switching Android's
+  // rendering surface during this test can stall the next input event.
+  final boundary = tester.renderObject<RenderRepaintBoundary>(
+    find.byKey(_captureKey),
+  );
+  final image = await boundary
+      .toImage(pixelRatio: tester.view.devicePixelRatio)
+      .timeout(const Duration(seconds: 30));
+  try {
+    final data = await image
+        .toByteData(format: ui.ImageByteFormat.png)
+        .timeout(const Duration(seconds: 30));
+    expect(data, isNotNull, reason: name);
+    final bytes = data!.buffer.asUint8List(
+      data.offsetInBytes,
+      data.lengthInBytes,
+    );
+    expect(bytes, isNotEmpty, reason: name);
+    final report = _binding.reportData ??= <String, dynamic>{};
+    final screenshots = report['screenshots'] ??= <dynamic>[];
+    (screenshots as List<dynamic>).add({
+      'screenshotName': name,
+      'bytes': bytes,
+    });
+  } finally {
+    image.dispose();
   }
-  await _binding.takeScreenshot(name);
 }
 
 void main() {
@@ -170,6 +198,21 @@ void main() {
     expect(find.byType(CardPreview), findsOneWidget);
     await _capture(tester, 'payment_en_blank');
 
+    final saveCard = find.byType(material_ui.CheckboxListTile);
+    expect(
+      tester.widget<material_ui.CheckboxListTile>(saveCard).value,
+      isFalse,
+    );
+    await tester.ensureVisible(saveCard);
+    for (final selected in [true, false]) {
+      await tester.tap(saveCard);
+      await _advanceAnimations(tester);
+      expect(
+        tester.widget<material_ui.CheckboxListTile>(saveCard).value,
+        selected,
+      );
+    }
+    await tester.ensureVisible(_field(S.cardNumber));
     await tester.enterText(_field(S.cardNumber), '4');
     await tester.pump(const Duration(milliseconds: 220));
     await _capture(tester, 'payment_en_visa_detection');
