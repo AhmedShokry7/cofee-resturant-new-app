@@ -1,0 +1,159 @@
+name: Customer iOS Unsigned Release
+
+on:
+  push:
+    branches:
+      - codex/backend-final-closure
+    paths:
+      - ".github/workflows/ios-unsigned-release.yml"
+      - ".github/workflows/ios-signed-ipa.yml"
+      - "ios/**"
+      - "lib/**"
+      - "assets/**"
+      - "third_party/moyasar/**"
+      - "pubspec.yaml"
+      - "pubspec.lock"
+  pull_request:
+    branches:
+      - codex/backend-final-closure
+    paths:
+      - ".github/workflows/ios-unsigned-release.yml"
+      - ".github/workflows/ios-signed-ipa.yml"
+      - "ios/**"
+      - "lib/**"
+      - "assets/**"
+      - "third_party/moyasar/**"
+      - "pubspec.yaml"
+      - "pubspec.lock"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: customer-ios-unsigned-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build unsigned Customer iOS release
+    runs-on: macos-26
+    timeout-minutes: 90
+    env:
+      XCODE_VERSION: 26.6
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Create build log directory
+        shell: bash
+        run: mkdir -p build-logs
+
+      - name: Select Xcode and record toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo xcode-select --switch "/Applications/Xcode_${XCODE_VERSION}.app"
+          {
+            sw_vers
+            xcodebuild -version
+            xcrun --sdk iphoneos --show-sdk-version
+          } 2>&1 | tee build-logs/toolchain.log
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version: 3.50.4
+          channel: stable
+          cache: true
+
+      - name: Configure Flutter Swift Package Manager
+        shell: bash
+        run: |
+          set -euo pipefail
+          flutter config --enable-swift-package-manager 2>&1 | tee build-logs/flutter-config.log
+          flutter --version 2>&1 | tee build-logs/flutter-version.log
+          flutter doctor -v 2>&1 | tee build-logs/flutter-doctor.log
+
+      - name: Install locked Flutter dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          flutter pub get --enforce-lockfile 2>&1 | tee build-logs/flutter-pub-get.log
+
+      - name: Resolve Xcode packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          resolved="ios/Runner.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
+          if [[ -s "$resolved" ]]; then
+            cp "$resolved" "$RUNNER_TEMP/customer-ios-Package.resolved.baseline"
+            xcodebuild -resolvePackageDependencies -disableAutomaticPackageResolution \
+              -project ios/Runner.xcodeproj -scheme Runner \
+              2>&1 | tee build-logs/xcode-package-resolution.log
+          else
+            xcodebuild -resolvePackageDependencies \
+              -project ios/Runner.xcodeproj -scheme Runner \
+              2>&1 | tee build-logs/xcode-package-resolution.log
+          fi
+          test -s "$resolved"
+
+      - name: Build unsigned iOS release
+        shell: bash
+        run: |
+          set -euo pipefail
+          flutter build ios \
+            --release \
+            --no-codesign \
+            --no-pub \
+            --dart-define=FLUTTER_BUILD_ENV=development \
+            --dart-define=MOYASAR_MODE=sandbox \
+            --dart-define=MOYASAR_STC_PAY_ENABLED=true \
+            --dart-define=MOYASAR_ENABLED_PAYMENT_METHODS=card,mada,stc_pay \
+            --verbose 2>&1 | tee build-logs/flutter-ios-release.log
+
+      - name: Verify app and create downloadable ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+          app="build/ios/iphoneos/Runner.app"
+          test -d "$app"
+          test -s "$app/Runner"
+          plutil -lint "$app/Info.plist" | tee build-logs/runner-app-plist.log
+          mkdir -p build/ios/artifacts
+          /usr/bin/ditto -c -k --sequesterRsrc --keepParent \
+            "$app" build/ios/artifacts/Runner.app.zip
+          unzip -t build/ios/artifacts/Runner.app.zip \
+            | tee build-logs/runner-app-zip-check.log
+          if [[ -s "$RUNNER_TEMP/customer-ios-Package.resolved.baseline" ]]; then
+            cmp "$RUNNER_TEMP/customer-ios-Package.resolved.baseline" \
+              ios/Runner.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
+          fi
+
+      - name: Upload unsigned Runner.app ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: customer-ios-runner-app-unsigned-${{ github.run_number }}
+          path: build/ios/artifacts/Runner.app.zip
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Preserve complete build logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: customer-ios-build-logs-${{ github.run_number }}
+          path: build-logs/
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Preserve resolved Swift package lockfile
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: customer-ios-spm-lockfile-${{ github.run_number }}
+          path: ios/Runner.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
+          if-no-files-found: warn
+          retention-days: 30
