@@ -6,7 +6,8 @@
 
 - `.github/workflows/ios-unsigned-release.yml` builds the root Customer Flutter
   app on the `codex/backend-final-closure` branch. It uses Flutter 3.50.4,
-  macOS 26, and Xcode 26.6, builds Release without signing, verifies
+  the macOS 26 Intel hosted runner, and Xcode 26.6, builds Release without
+  signing, verifies
   `build/ios/iphoneos/Runner.app`, and uploads a ZIP plus complete command logs.
 - `.github/workflows/ios-signed-ipa.yml` is manual and separately prepares a
   manually signed App Store IPA. It uses the protected `ios-app-store`
