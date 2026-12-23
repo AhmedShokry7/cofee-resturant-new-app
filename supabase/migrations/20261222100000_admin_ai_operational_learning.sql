@@ -25,6 +25,29 @@ as $fn$
       and p_payload->>'label' in ('positive', 'negative', 'clarify')
       and jsonb_typeof(p_payload->'expected_steps') = 'array'
       and jsonb_array_length(p_payload->'expected_steps') <= 6
+      and not exists (
+        select 1
+          from jsonb_array_elements(p_payload->'expected_steps') as step(value)
+         where jsonb_typeof(step.value) <> 'object'
+            or jsonb_typeof(step.value->'tool') <> 'string'
+            or nullif(btrim(step.value->>'tool'), '') is null
+            or length(step.value->>'tool') > 100
+            or jsonb_typeof(step.value->'arguments') <> 'object'
+            or (
+              step.value ? 'depends_on'
+              and (
+                jsonb_typeof(step.value->'depends_on') <> 'array'
+                or jsonb_array_length(step.value->'depends_on') > 6
+                or exists (
+                  select 1
+                    from jsonb_array_elements(step.value->'depends_on') as dependency(value)
+                   where jsonb_typeof(dependency.value) <> 'string'
+                      or nullif(btrim(dependency.value #>> '{}'), '') is null
+                      or length(dependency.value #>> '{}') > 100
+                )
+              )
+            )
+      )
       and jsonb_typeof(p_payload->'required_permissions') = 'array'
       and jsonb_array_length(p_payload->'required_permissions') <= 12
       and jsonb_typeof(p_payload->'preconditions') = 'array'
@@ -97,6 +120,15 @@ begin
   if v_query = '' then return; end if;
   v_tsquery := plainto_tsquery('simple', v_query);
   if numnode(v_tsquery) = 0 then return; end if;
+
+  -- The normalized corpus stores one utterance per row. It is queried first
+  -- through its indexed search path; the older reviewed-version examples
+  -- remain available below during the compatibility period.
+  return query
+  select learned
+    from public.admin_ai_learning_utterances_retrieve(
+      v_query, greatest(1, least(coalesce(p_limit, 6), 4))
+    ) as learned;
 
   return query
   select jsonb_build_object(

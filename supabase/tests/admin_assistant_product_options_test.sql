@@ -2,6 +2,7 @@
 -- read. Requires an active product and the additive product options migration.
 \set ON_ERROR_STOP on
 begin;
+\ir fixtures/admin_assistant_catalog.sql
 
 create temporary table product_options_fixture on commit drop as
 select p.id as product_id,
@@ -12,6 +13,7 @@ select p.id as product_id,
           join catalog.option_values ov on ov.group_id = e.group_id and ov.is_active) as expected_values
   from catalog.products p
  where p.is_active and p.archived_at is null
+   and p.id = :'assistant_product_id'
  order by p.name_en
  limit 1;
 grant select on product_options_fixture to authenticated;
@@ -30,7 +32,7 @@ values ('97f30000-0000-4000-8000-000000000094', '97f20000-0000-4000-8000-0000000
 insert into identity.roles (code, name_ar, name_en, is_system)
 values ('assistant_product_options_test', 'اختبار خيارات المنتج', 'Assistant Product Options Test', false);
 insert into identity.staff_roles (staff_id, role_id, branch_id)
-select '97f30000-0000-4000-8000-000000000094', r.id, null
+select '97f30000-0000-4000-8000-000000000094', r.id, :'assistant_branch_id'::uuid
   from identity.roles r where r.code = 'assistant_product_options_test';
 insert into identity.role_permissions (role_id, permission_id)
 select r.id, p.id from identity.roles r

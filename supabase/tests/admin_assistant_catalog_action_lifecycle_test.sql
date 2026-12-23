@@ -2,6 +2,7 @@
 -- This test uses a dedicated staff identity and never sends messages or uses
 -- customer data. It requires migration 276 to be applied to the test DB.
 begin;
+\ir fixtures/admin_assistant_catalog.sql
 
 insert into auth.users (id, email)
 values ('97f20000-0000-4000-8000-000000000016', 'assistant-action-lifecycle@test.local');
@@ -13,7 +14,7 @@ insert into identity.roles (code, name_ar, name_en, is_system)
 values ('assistant_action_lifecycle_test', 'اختبار دورة إجراءات المساعد', 'Assistant Action Lifecycle Test', false);
 
 insert into identity.staff_roles (staff_id, role_id, branch_id)
-select '97f30000-0000-4000-8000-000000000016', id, null
+select '97f30000-0000-4000-8000-000000000016', id, :'assistant_branch_id'::uuid
 from identity.roles where code = 'assistant_action_lifecycle_test';
 
 insert into identity.role_permissions (role_id, permission_id)

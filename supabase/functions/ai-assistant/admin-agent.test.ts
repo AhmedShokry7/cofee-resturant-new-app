@@ -135,34 +135,65 @@ Deno.test("operational learning accepts only safe examples for offered tools", (
       label: "positive",
       question_ar: "ابحث عن الطلب رقم مثال",
       question_en: "Find the example order by its number",
+      utterance: "Could you find the example order by its number?",
       expected_steps: [{
         tool: "search_orders",
         arguments: { query: "<order_number>", limit: 10 },
       }],
       required_permissions: ["orders.read"],
-      preconditions: ["Use the exact order number supplied by the staff member."],
+      preconditions: [
+        "Use the exact order number supplied by the staff member.",
+      ],
       common_misunderstandings: ["A search does not change order state."],
     },
   };
   const examples = selectOperationalLearningExamples(
     [
-      { ...valid, knowledge_key: "unoffered_tool", payload: {
-        ...valid.payload,
-        expected_steps: [{
-          tool: "prepare_order_action",
-          arguments: { order_number: "<order_number>", action: "cancel" },
-        }],
-      } },
-      { ...valid, knowledge_key: "evaluation_fixture", payload: {
-        ...valid.payload,
-        learning_schema_version: 2,
-      } },
+      {
+        ...valid,
+        knowledge_key: "private_utterance",
+        payload: { ...valid.payload, utterance: "Contact ٠٠٠ ٠٠٠ ٠٠٠٠" },
+      },
+      {
+        ...valid,
+        knowledge_key: "private_step",
+        payload: {
+          ...valid.payload,
+          expected_steps: [{
+            tool: "search_orders",
+            arguments: { query: "fixture@example.invalid" },
+          }],
+        },
+      },
+      {
+        ...valid,
+        knowledge_key: "unoffered_tool",
+        payload: {
+          ...valid.payload,
+          expected_steps: [{
+            tool: "prepare_order_action",
+            arguments: { order_number: "<order_number>", action: "cancel" },
+          }],
+        },
+      },
+      {
+        ...valid,
+        knowledge_key: "evaluation_fixture",
+        payload: {
+          ...valid.payload,
+          learning_schema_version: 2,
+        },
+      },
       valid,
     ],
     new Set(["search_orders"]),
     (tool, args) => {
       try {
-        parseToolArguments(JSON.stringify(args), tool, ADMIN_CAPABILITY_REGISTRY);
+        parseToolArguments(
+          JSON.stringify(args),
+          tool,
+          ADMIN_CAPABILITY_REGISTRY,
+        );
         return true;
       } catch {
         return false;
@@ -171,15 +202,83 @@ Deno.test("operational learning accepts only safe examples for offered tools", (
   );
   assertEquals(examples.length, 1);
   assertEquals(examples[0].expectedSteps[0].tool, "search_orders");
+  assertEquals(
+    examples[0].utterance,
+    "Could you find the example order by its number?",
+  );
   const context = renderOperationalLearningContext(examples);
   assert(context?.includes("Current permission checks"));
   assert(context?.includes("<order_number>"));
 });
 
+Deno.test("operational learning retains verified tool dependencies in order", () => {
+  const makeRow = (dependsOn: string[]) => ({
+    knowledge_key: `orders_action_${dependsOn.length}`,
+    payload: {
+      learning_schema_version: 1,
+      intent: "orders.cancel_after_lookup",
+      dialect: "mixed",
+      label: "positive",
+      question_ar: "ابحث عن طلب تجريبي ثم جهز إلغاءه للمراجعة",
+      question_en: "Find an example order, then prepare its cancellation",
+      expected_steps: [
+        {
+          tool: "search_orders",
+          arguments: { query: "<order_number>" },
+        },
+        {
+          tool: "prepare_order_action",
+          arguments: { order_number: "<order_number>", action: "cancel" },
+          depends_on: dependsOn,
+        },
+      ],
+      required_permissions: ["orders.read"],
+      preconditions: ["The exact order is present in the search result."],
+      common_misunderstandings: ["Preparation is not confirmation."],
+    },
+  });
+  const available = new Set(["search_orders", "prepare_order_action"]);
+  const examples = selectOperationalLearningExamples(
+    [makeRow([]), makeRow(["search_orders"])],
+    available,
+    (tool, args) => {
+      try {
+        parseToolArguments(
+          JSON.stringify(args),
+          tool,
+          ADMIN_CAPABILITY_REGISTRY,
+        );
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    4,
+    (toolName) => {
+      const tool = ADMIN_CAPABILITY_REGISTRY.find(toolName);
+      return tool
+        ? {
+          requiresContexts: [
+            ...(tool.requiresContext ? [tool.requiresContext] : []),
+            ...(tool.requiresContexts ?? []),
+          ],
+          contextKey: tool.contextKey,
+        }
+        : undefined;
+    },
+  );
+  assertEquals(examples.length, 1);
+  assertEquals(examples[0].key, "orders_action_1");
+  assertEquals(examples[0].expectedSteps[1].dependsOn, ["search_orders"]);
+});
+
 Deno.test("agent applies approved learning as advisory context and fails open safely", async () => {
   let providerRequest = "";
   let requestedToolNames: string[] = [];
-  await runAdminAgent([{ role: "user", content: "Can you help me find an order?" }], {
+  await runAdminAgent([{
+    role: "user",
+    content: "Can you help me find an order?",
+  }], {
     retrieveOperationalLearning: async (_query, toolNames) => {
       requestedToolNames = toolNames;
       return [{
@@ -205,7 +304,9 @@ Deno.test("agent applies approved learning as advisory context and fails open sa
       providerRequest = JSON.stringify(messages);
       return { text: "Please send the order number." };
     },
-    execute: async () => { throw new Error("unexpected_tool_execution"); },
+    execute: async () => {
+      throw new Error("unexpected_tool_execution");
+    },
   });
   assert(requestedToolNames.includes("search_orders"));
   assert(providerRequest.includes("Reviewed Admin AI learning examples"));
@@ -214,12 +315,16 @@ Deno.test("agent applies approved learning as advisory context and fails open sa
 
   let unavailableContext = "";
   await runAdminAgent([{ role: "user", content: "Hello" }], {
-    retrieveOperationalLearning: async () => { throw new Error("rpc_unavailable"); },
+    retrieveOperationalLearning: async () => {
+      throw new Error("rpc_unavailable");
+    },
     ask: async (messages) => {
       unavailableContext = JSON.stringify(messages);
       return { text: "Hello." };
     },
-    execute: async () => { throw new Error("unexpected_tool_execution"); },
+    execute: async () => {
+      throw new Error("unexpected_tool_execution");
+    },
   });
   assert(!unavailableContext.includes("Reviewed Admin AI learning examples"));
 });

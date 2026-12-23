@@ -1,4 +1,5 @@
 import 'package:admin_app/core/services/supabase_service.dart';
+import 'package:admin_app/core/config/app_config.dart';
 import 'package:admin_app/features/ai_knowledge/domain/entities/ai_knowledge_version.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -105,6 +106,162 @@ class AiKnowledgeTrainingRepository {
   Future<Map<String, dynamic>> loadOperationalLearningStats() async {
     final raw = await _db.rpc('admin_ai_operational_learning_stats');
     return _map(raw);
+  }
+
+  /// Reads the separately normalized capability-derived learning corpus.
+  Future<Map<String, dynamic>> loadCorpusStats() async {
+    final raw = await _db.rpc('admin_ai_learning_corpus_stats');
+    return _map(raw);
+  }
+
+  /// Returns scheduler state and capacity measured by PostgreSQL. It never
+  /// reads Vault values or infers progress from local candidate files.
+  Future<Map<String, dynamic>> loadSchedulerStatus() async {
+    final raw = await _db.rpc('admin_ai_learning_scheduler_status');
+    return _map(raw);
+  }
+
+  /// Enables or disables the server-side minute dispatcher. The client sends
+  /// only the configured public project URL and publishable key; the server
+  /// creates and stores its internal dispatcher credential in Vault.
+  Future<Map<String, dynamic>> setLearningSchedulerEnabled(bool enabled) async {
+    if (enabled && !AppConfig.isSupabaseConfigured) {
+      throw StateError('Public Supabase configuration is unavailable');
+    }
+    final raw = await _db.rpc(
+      'admin_ai_learning_scheduler_set_enabled',
+      params: <String, dynamic>{
+        'p_enabled': enabled,
+        'p_project_url': enabled ? AppConfig.supabaseUrl : null,
+        'p_publishable_key': enabled ? AppConfig.supabasePublishableKey : null,
+      },
+    );
+    return _map(raw);
+  }
+
+  Future<Map<String, dynamic>> setLearningSchedulerLimits({
+    required int maxDatabaseBytes,
+    required int maxBatchesPerDispatch,
+  }) async {
+    final raw = await _db.rpc(
+      'admin_ai_learning_scheduler_set_limits',
+      params: <String, dynamic>{
+        'p_max_database_bytes': maxDatabaseBytes,
+        'p_max_batches_per_dispatch': maxBatchesPerDispatch,
+      },
+    );
+    return _map(raw);
+  }
+
+  Future<List<Map<String, dynamic>>> loadCorpusUtterances({
+    String? afterId,
+    String? status,
+    String? domain,
+    String? dialect,
+    String? query,
+    int limit = 50,
+  }) async {
+    final raw = await _db.rpc(
+      'admin_ai_learning_utterance_page',
+      params: <String, dynamic>{
+        'p_after_id': _blankToNull(afterId),
+        'p_status': _blankToNull(status),
+        'p_domain': _blankToNull(domain),
+        'p_dialect': _blankToNull(dialect),
+        'p_query': _blankToNull(query),
+        'p_limit': limit.clamp(1, 100).toInt(),
+      },
+    );
+    return _rows(raw);
+  }
+
+  Future<List<Map<String, dynamic>>> loadGenerationJobs({
+    int limit = 50,
+  }) async {
+    final raw = await _db.rpc(
+      'admin_ai_learning_generation_job_list',
+      params: <String, dynamic>{'p_limit': limit.clamp(1, 100).toInt()},
+    );
+    return _rows(raw);
+  }
+
+  Future<String> createCapabilityGenerationJob() async {
+    final raw = await _db.rpc(
+      'admin_ai_learning_generation_job_create',
+      params: <String, dynamic>{
+        'p_dataset_version': 'admin-ai-capability-candidates-v1',
+        'p_generator_version': 'admin-ai-learning-seeds-v1',
+      },
+    );
+    if (raw is! String || raw.trim().isEmpty) {
+      throw const FormatException('Invalid learning generation job id');
+    }
+    return raw;
+  }
+
+  Future<Map<String, dynamic>> runCapabilityGenerationJob(String jobId) async {
+    final response = await _db.functions.invoke(
+      'admin-ai-learning-worker',
+      body: <String, dynamic>{'job_id': jobId},
+    );
+    if (response.status < 200 || response.status >= 300) {
+      throw StateError('Learning worker returned HTTP ${response.status}');
+    }
+    return _map(response.data);
+  }
+
+  Future<Map<String, dynamic>> reviewCorpusExamples({
+    required List<String> utteranceIds,
+    required String action,
+    String? reason,
+  }) async {
+    final ids = utteranceIds
+        .map((id) => id.trim())
+        .where((id) => id.isNotEmpty)
+        .toList(growable: false);
+    if (ids.isEmpty || ids.length > 100) {
+      throw ArgumentError.value(utteranceIds.length, 'utteranceIds');
+    }
+    final raw = await _db.rpc(
+      'admin_ai_learning_corpus_review_examples',
+      params: <String, dynamic>{
+        'p_utterance_ids': ids,
+        'p_action': action,
+        'p_reason': _blankToNull(reason),
+      },
+    );
+    return _map(raw);
+  }
+
+  Future<Map<String, dynamic>> controlGenerationJob({
+    required String jobId,
+    required String action,
+  }) async {
+    final raw = await _db.rpc(
+      'admin_ai_learning_generation_job_control',
+      params: <String, dynamic>{'p_job_id': jobId, 'p_action': action},
+    );
+    return _map(raw);
+  }
+
+  Future<List<Map<String, dynamic>>> loadCorpusReviewHistory({
+    required String target,
+    required String targetId,
+    DateTime? beforeAt,
+    String? beforeId,
+    int limit = 50,
+  }) async {
+    final raw = await _db.rpc(
+      'admin_ai_learning_review_history',
+      params: <String, dynamic>{
+        'p_target': target,
+        'p_target_id': targetId,
+        'p_before_at': beforeAt?.toUtc().toIso8601String(),
+        'p_before_id': _blankToNull(beforeId),
+        'p_limit': limit.clamp(1, 100).toInt(),
+      },
+    );
+    return _rows(raw);
   }
 
   Future<AiKnowledgeVersion> _transition(

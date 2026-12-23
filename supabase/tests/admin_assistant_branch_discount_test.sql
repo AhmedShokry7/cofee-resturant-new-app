@@ -3,12 +3,14 @@
 -- the additive 20261130200000 migration.
 \set ON_ERROR_STOP on
 begin;
+\ir fixtures/admin_assistant_catalog.sql
 
 create temporary table branch_discount_fixture on commit drop as
 select b.id as branch_id, p.id as product_id
   from core.branches b
  cross join catalog.products p
  where b.is_active and p.is_active and p.archived_at is null
+   and b.id = :'assistant_branch_id' and p.id = :'assistant_product_id'
  order by b.code, p.name_en
  limit 1;
 grant select on branch_discount_fixture to authenticated;
@@ -67,12 +69,12 @@ begin
   v_preview_id := (v_preview->>'preview_id')::uuid;
   v_receipt := public.admin_assistant_execute_branch_discount(v_preview_id);
   if v_receipt->>'ok' <> 'true' or v_receipt->>'verified' <> 'true'
-     or v_receipt->>'discount_percentage' <> '20'
+     or v_receipt->'discount_percentage' is distinct from '20'::jsonb
      or v_receipt->>'branch_id' <> f.branch_id::text
      or v_receipt->>'product_id' <> f.product_id::text then
     raise exception 'branch discount receipt was not verified: %', v_receipt;
   end if;
-  if public.admin_assistant_execute_branch_discount(v_preview_id)->>'discount_percentage' <> '20' then
+  if public.admin_assistant_execute_branch_discount(v_preview_id) is distinct from v_receipt then
     raise exception 'replayed confirmation did not return the original receipt';
   end if;
 

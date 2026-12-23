@@ -2,10 +2,12 @@
 -- and an existing queued kitchen ticket in an isolated development database.
 \set ON_ERROR_STOP on
 begin;
+\ir fixtures/admin_assistant_kitchen.sql
 create temporary table kitchen_action_fixture on commit drop as
 select t.id ticket_id, t.branch_id, o.order_number
 from kitchen.tickets t join orders.orders o on o.id = t.order_id
 where t.status = 'queued' and o.status in ('pending', 'confirmed')
+   and o.id = :'assistant_order_id'
 order by t.placed_at, t.id limit 1;
 grant select on kitchen_action_fixture to authenticated;
 do $$ begin

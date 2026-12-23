@@ -5,6 +5,8 @@ on:
     paths:
       - ".github/workflows/deno-ai-edge.yml"
       - "supabase/functions/**"
+      - "supabase/scripts/**"
+      - "supabase/seed/admin_ai_learning*.jsonl"
       - "lib/features/assistant/**"
       - "test/assistant*_test.dart"
       - "pubspec.yaml"
@@ -14,6 +16,7 @@ on:
       - "app/admin_app/lib/features/ai_knowledge/**"
       - "app/admin_app/test/admin_assistant*_test.dart"
       - "app/admin_app/test/ai_knowledge*_test.dart"
+      - "app/admin_app/test/ai_learning*_test.dart"
       - "app/admin_app/test/assistant_launcher_button_test.dart"
       - "app/admin_app/pubspec.yaml"
       - "app/admin_app/pubspec.lock"
@@ -22,6 +25,8 @@ on:
     paths:
       - ".github/workflows/deno-ai-edge.yml"
       - "supabase/functions/**"
+      - "supabase/scripts/**"
+      - "supabase/seed/admin_ai_learning*.jsonl"
       - "lib/features/assistant/**"
       - "test/assistant*_test.dart"
       - "pubspec.yaml"
@@ -31,6 +36,7 @@ on:
       - "app/admin_app/lib/features/ai_knowledge/**"
       - "app/admin_app/test/admin_assistant*_test.dart"
       - "app/admin_app/test/ai_knowledge*_test.dart"
+      - "app/admin_app/test/ai_learning*_test.dart"
       - "app/admin_app/test/assistant_launcher_button_test.dart"
       - "app/admin_app/pubspec.yaml"
       - "app/admin_app/pubspec.lock"
@@ -67,6 +73,9 @@ jobs:
           deno test --config supabase/functions/deno.json --allow-env
           supabase/functions/ai-assistant/index.test.ts
           supabase/functions/ai-assistant/admin-agent.test.ts
+          supabase/functions/ai-assistant/learning-dataset.test.ts
+          supabase/functions/admin-ai-learning-worker/worker.test.ts
+          supabase/functions/admin-ai-learning-dispatcher/dispatcher.test.ts
           supabase/functions/ai-assistant/capability-discovery.test.ts
           supabase/functions/ai-assistant/capability-registry.test.ts
           supabase/functions/ai-assistant/evaluation.test.ts
@@ -86,6 +95,14 @@ jobs:
           supabase/functions/ai-assistant/test-fixtures/synthetic-business.ts
           supabase/functions/ai-assistant/index.test.ts
           supabase/functions/ai-assistant/admin-agent.test.ts
+          supabase/functions/ai-assistant/learning-dataset.ts
+          supabase/functions/ai-assistant/learning-dataset.test.ts
+          supabase/functions/admin-ai-learning-worker/index.ts
+          supabase/functions/admin-ai-learning-worker/worker.ts
+          supabase/functions/admin-ai-learning-worker/worker.test.ts
+          supabase/functions/admin-ai-learning-dispatcher/index.ts
+          supabase/functions/admin-ai-learning-dispatcher/dispatcher.ts
+          supabase/functions/admin-ai-learning-dispatcher/dispatcher.test.ts
           supabase/functions/ai-assistant/capability-discovery.test.ts
           supabase/functions/ai-assistant/capability-registry.test.ts
           supabase/functions/ai-assistant/evaluation.test.ts
@@ -93,6 +110,7 @@ jobs:
           supabase/functions/admin-ai-agent/index.ts
           supabase/functions/admin-ai-agent/request.ts
           supabase/functions/admin-ai-agent/request.test.ts
+          supabase/scripts/generate_admin_ai_learning_candidates.ts
           supabase/functions/_shared/assistant-guard.ts
           supabase/functions/_shared/moyasar.ts
 
@@ -127,6 +145,7 @@ jobs:
         run: >-
           flutter test test/admin_assistant*_test.dart
           test/ai_knowledge*_test.dart
+          test/ai_learning*_test.dart
           test/assistant_launcher_button_test.dart
 
       - name: Analyze Admin AI
@@ -136,4 +155,5 @@ jobs:
           lib/features/ai_knowledge
           test/admin_assistant*_test.dart
           test/ai_knowledge*_test.dart
+          test/ai_learning*_test.dart
           test/assistant_launcher_button_test.dart

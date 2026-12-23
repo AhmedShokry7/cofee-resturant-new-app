@@ -3,6 +3,7 @@
 -- additive 20261130220000 migration in an isolated development database.
 \set ON_ERROR_STOP on
 begin;
+\ir fixtures/admin_assistant_catalog.sql
 
 create temporary table option_price_fixture on commit drop as
 select p.id as product_id, ov.id as value_id, ov.price_delta as default_delta,
@@ -14,6 +15,7 @@ select p.id as product_id, ov.id as value_id, ov.price_delta as default_delta,
   left join catalog.product_option_value_pricing pvp
     on pvp.product_id = p.id and pvp.value_id = ov.id
  where p.is_active and p.archived_at is null
+   and p.id = :'assistant_product_id' and ov.id = :'assistant_option_value_id'
  order by p.name_en, g.sort_order, ov.sort_order
  limit 1;
 grant select on option_price_fixture to authenticated;
@@ -30,7 +32,7 @@ values ('97f30000-0000-4000-8000-000000000095', '97f20000-0000-4000-8000-0000000
 insert into identity.roles (code, name_ar, name_en, is_system)
 values ('assistant_option_price_test', 'اختبار سعر الخيار', 'Assistant Option Price Test', false);
 insert into identity.staff_roles (staff_id, role_id, branch_id)
-select '97f30000-0000-4000-8000-000000000095', r.id, null
+select '97f30000-0000-4000-8000-000000000095', r.id, :'assistant_branch_id'::uuid
   from identity.roles r where r.code = 'assistant_option_price_test';
 insert into identity.role_permissions (role_id, permission_id)
 select r.id, p.id from identity.roles r

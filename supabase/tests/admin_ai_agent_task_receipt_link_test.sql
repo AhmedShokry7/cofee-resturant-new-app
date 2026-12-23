@@ -51,17 +51,30 @@ declare
   v_hash text := encode(extensions.digest(
     convert_to('Publish agent receipt banner', 'UTF8'), 'sha256'), 'hex');
   v_run jsonb;
+  v_owner uuid := gen_random_uuid();
+  v_token text := gen_random_uuid()::text;
+  v_generation bigint;
   v_task_id uuid := current_setting('request.test.agent_action_task_id')::uuid;
 begin
+  if has_function_privilege('service_role',
+       'public.admin_ai_agent_task_plan_checkpoint(uuid,text,text,jsonb)', 'execute') then
+    raise exception 'worker can bypass the required plan lease';
+  end if;
   v_run := public.admin_ai_agent_task_plan_checkpoint(
     '97f20000-0000-4000-8000-0000000000c1', 'agent-receipt-test', v_hash,
-    '[{"step_key":"step_1_1","tool_name":"prepare_banner_state","risk":"write_preview","depends_on":[]}]'::jsonb);
+    '[{"step_key":"step_1_1","tool_name":"prepare_banner_state","risk":"write_preview","depends_on":[]}]'::jsonb,
+    v_owner, v_token);
+  v_generation := (v_run->>'lease_generation')::bigint;
+  if v_generation is null or v_generation < 1 then
+    raise exception 'worker did not acquire a plan lease';
+  end if;
   perform public.admin_ai_agent_task_step_checkpoint(
-    (v_run->>'task_id')::uuid, 'step_1_1', 'running');
+    (v_run->>'task_id')::uuid, 'step_1_1', 'running', null, null, null,
+    v_owner, v_token, v_generation);
   v_run := public.admin_ai_agent_task_step_checkpoint(
     (v_run->>'task_id')::uuid, 'step_1_1', 'pending_confirmation',
-    'confirmation_required', null, v_task_id);
-  if v_run->>'state' <> 'pending_confirmation' then
+    'confirmation_required', null, v_task_id, v_owner, v_token, v_generation);
+  if v_run->>'state' is distinct from 'pending_confirmation' then
     raise exception 'write task did not await confirmation';
   end if;
 end;
@@ -69,6 +82,7 @@ $$;
 
 reset role;
 set local role authenticated;
+select set_config('request.jwt.claim.role', 'authenticated', true);
 select set_config('request.jwt.claims',
   '{"sub":"97f20000-0000-4000-8000-0000000000c1","role":"authenticated","aud":"authenticated","session_id":"97f40000-0000-4000-8000-0000000000c1"}', true);
 do $$
@@ -81,10 +95,10 @@ begin
   v_receipt := public.admin_ai_execution_receipt_capture(
     'agent-receipt-test', 'banner_state', v_preview_id);
   v_runs := public.admin_ai_agent_task_runs_list('agent-receipt-test');
-  if v_receipt->>'task_id' is null
-     or v_runs->0->>'state' <> 'completed'
-     or v_runs->0->'steps'->0->>'state' <> 'completed'
-     or v_runs->0->'steps'->0->>'receipt_verified' <> 'true' then
+  if v_receipt->>'task_id' is distinct from current_setting('request.test.agent_action_task_id')
+     or v_runs->0->>'state' is distinct from 'completed'
+     or v_runs->0->'steps'->0->>'state' is distinct from 'completed'
+     or v_runs->0->'steps'->0->>'receipt_verified' is distinct from 'true' then
     raise exception 'verified business receipt did not complete agent step: %', v_runs;
   end if;
 end;

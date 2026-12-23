@@ -968,6 +968,27 @@ void main() {
       expect(serialized, contains('متوسط قيمة الطلب'));
     });
 
+    test('excludes private requests and replies before summarizing history', () {
+      final safe = AdminAssistantRepository.boundedModelHistory([
+        {'role': 'user', 'content': 'I meant group by fixture@example.invalid'},
+        {'role': 'assistant', 'content': 'Request received'},
+        {'role': 'user', 'content': 'Check this example'},
+        {'role': 'assistant', 'content': 'Contact ٠٠٠ ٠٠٠ ٠٠٠٠'},
+        {'role': 'user', 'content': 'Bearer fictional-token'},
+        {'role': 'assistant', 'content': 'Private reply'},
+        for (var index = 0; index < 7; index++) ...[
+          {'role': 'user', 'content': 'Show report section $index'},
+          {'role': 'assistant', 'content': 'Ready'},
+        ],
+        {'role': 'user', 'content': 'What was the result?'},
+        {'role': 'assistant', 'content': 'Reference 000-000-0000'},
+      ]);
+
+      expect(safe, hasLength(14));
+      expect(safe.first['content'], 'Show report section 0');
+      expect(safe.last['content'], 'Ready');
+    });
+
     test('keeps complete latest context turns within the history budget', () {
       final latestUser = List.filled(4000, 'u').join();
       final latestAssistant = List.filled(2500, 'a').join();
@@ -1012,6 +1033,43 @@ void main() {
         safe.fold<int>(0, (total, item) => total + item['content']!.length),
         lessThanOrEqualTo(6500),
       );
+    });
+
+    test('summarizes older saved turns as unverified continuity hints', () {
+      final history = <Map<String, String>>[
+        {
+          'role': 'user',
+          'content': 'I meant group inventory follow-ups by branch.',
+        },
+        {'role': 'assistant', 'content': 'The current branch has 900 units.'},
+        for (var index = 0; index < 7; index++) ...[
+          {'role': 'user', 'content': 'How is report section $index?'},
+          {'role': 'assistant', 'content': 'That section is ready.'},
+        ],
+      ];
+
+      final bounded = AdminAssistantRepository.boundedModelHistory(history);
+      final summary = bounded.first;
+
+      expect(summary['role'], 'system');
+      expect(
+        summary['content'],
+        anyOf(contains('unverified text'), contains('غير موثّق')),
+      );
+      expect(
+        summary['content'],
+        anyOf(contains('inventory'), contains('المخزون')),
+      );
+      expect(
+        summary['content'],
+        anyOf(contains('Latest staff correction'), contains('آخر توضيح')),
+      );
+      expect(summary['content'], contains('group inventory follow-ups'));
+      expect(
+        bounded.map((message) => message['content']).join(' '),
+        isNot(contains('900 units')),
+      );
+      expect(bounded, hasLength(15));
     });
 
     test('keeps unattributed loyalty and unreadable coupons unavailable to branch staff', () async {

@@ -53,8 +53,8 @@
 - [x] Add staff-owned conversation deletion RPC and confirmed workspace deletion, clearing local message and entity context. Its migration version appears in the hosted ledger; live authenticated deletion remains unverified.
 - [x] Persist a bounded per-message task trace (state, rounds, tool success/failure) and restore it in the conversation UI; raw results, approval tokens, and receipts are excluded. Base task-trace and task-run migration versions appear in the hosted ledger; authenticated live restore remains unverified.
 - [x] Show a recoverable history-load error instead of an empty-history claim when the conversation RPC fails; retry merges saved chats without overwriting an active local conversation. Local Flutter tests pass; live recovery is unverified.
-- [x] Implement local server-authoritative action lifecycle checkpoints for write previews, idempotent start, receipt-driven completion, cancellation, expiry, and idempotent recovery of consumed previews. Edge writes and local catalog/category/coupon previews are wired. Local PostgreSQL rollback tests cover banner and order execution recovery, cancellation, receipt linkage and cross-staff denial; Admin UI tests cover distinct server task display, cancellation and recovery. The additive migration is still local; real Auth, live UI-to-DB, retention, and hosted recovery acceptance remain open.
-- [x] Add a separate, service-role-only server ledger for multi-step Agent plan/step checkpoints. Record registered tool name, dependency keys, step state, bounded outcome code, and result hash only; do not persist raw arguments or business result payloads. Edge checkpoints are required before tool calls; SQL enforces dependency completion, idempotent replay, failed read retry, and write-preview non-replay. Verified database receipts complete linked write steps. Admin Workspace and Control Center load these server rows separately from client-reported traces. Loopback PostgreSQL checkpoint/receipt/cancellation/resume contracts, the exact 218-test Deno workflow suite/type check, the 114-test current Admin assistant/AI knowledge Flutter set, and targeted Admin analysis pass. Migrations remain local only.
+- [x] Implement server-authoritative action lifecycle checkpoints for write previews, idempotent start, receipt-driven completion, cancellation, expiry, and safe recovery of consumed previews. Edge writes and local catalog/category/coupon previews are wired. Local PostgreSQL rollback contracts cover recovery, cancellation, receipt linkage and cross-staff denial; Admin UI tests distinguish server state from client traces. Relevant migration versions are in the hosted ledger, but genuine Auth, live UI-to-DB, retention, and authenticated recovery acceptance remain open.
+- [x] Add a separate, service-role-only server ledger for multi-step Agent plan/step checkpoints. Record registered tool name, dependency keys, step state, bounded outcome code, and result hash only; do not persist raw arguments or business result payloads. Edge checkpoints are required before tool calls; SQL enforces dependency completion, idempotent replay, failed read retry, and write-preview non-replay. Verified database receipts complete linked write steps. Workspace and Control Center load these server rows separately from client-reported traces. Loopback PostgreSQL contracts and Deno/Flutter focused suites pass; the migration is deployed, but authenticated hosted task/receipt readback is not verified.
 - [x] Add owner-scoped cancellation for durable server task runs. Reject cancellation while a recent tool call is active or when a consumed preview needs receipt recovery; cancel unconsumed linked action previews through the existing lifecycle; close stale steps after the bounded Edge call window; record owner, timestamp and bounded reason. Workspace action, Control Center cancellation count, owner isolation, idempotency and stale-step handling are locally verified.
 - [x] Resume a fully checkpointed read-only task across Edge invocations. Verify owner and original saved-turn hash, require exact persisted tool/dependency metadata, and rerun registered reads against current data to rebuild dependent context. Persist only bounded attempt status/result hashes. Workspace recovery is locally verified. Plans containing write previews stay on the explicit confirmation and receipt-recovery lifecycle; automatic background queue processing and hosted E2E remain open.
 - [x] Fence durable Agent task execution with server-side leases. The Edge owns a random lease token, stores only its hash, heartbeats every 25 seconds against a 90-second lease, and carries a monotonic generation through every step checkpoint. Total lease claims, including initial acquisition, stop at five; read-step starts stop at three. Writes never use read-plan retry. Rollback-only PostgreSQL contracts reject stale worker heartbeats/steps and late cancelled-run checkpoints. Real concurrent local PostgreSQL sessions prove lease contention and both confirmation/cancellation race orders. The action cancellation RPC now locks source previews and fails closed on consumed or missing preview state. This remains local-only; no scheduled background worker exists.
@@ -88,3 +88,107 @@
 - [x] Add one aggregate workforce read through existing `admin_hr_dashboard`, requiring `hr.employee.read`, passing no model-selected branch, and projecting only five employment counts. Local SQL permission contract, Deno workflow suite/type check, bilingual panel tests, and targeted analyzer pass. HR identity, attendance, finance, payroll, and writes remain out of this tool.
 
 No production-readiness claim is made. Completed checkboxes indicate repository/audit work, not rollout.
+
+## Learning corpus capacity continuation (2026-12-22)
+
+- [x] Apply the scoped Production migration recorded as
+  `20261222165009_admin_ai_learning_index_capacity.sql`. Replace redundant
+  generated normalization storage with expression indexes: GiST trigram for
+  candidate/near-duplicate search and partial GIN full-text for published
+  rows. Production readback confirms 0 corpus rows, no scheduled job and no
+  Cron entry; authenticated RPC grants remain and anon execute is false.
+- [x] Pass the forward contract on isolated PostgreSQL 17.12: compact index
+  definitions, candidate search, exact duplicate search, published retrieval,
+  and ACL checks all pass inside a rolled-back transaction.
+- [x] Run the 591-file clean migration replay with captured hosted-state
+  fixtures. Schema assertions, the continuous-dispatch and capacity-forward
+  SQL contracts, the dispatcher two-session lease test, and all shared
+  multi-session checks passed with 0 failures. Upgrade from the exact current
+  hosted ledger remains a separate, unverified gate.
+- [x] Add and locally verify a post-ingest capacity fence that atomically rolls
+  back an over-cap page, pauses the job, clears its lease, disables dispatch
+  and invalidates the current dispatch lease. Deno worker reports `paused`
+  without counting or yielding the page. The local contract passed as part of
+  the replay; configured Deno tests passed 233/233 and `deno check` passed. The
+  migration is not deployed because the earlier local
+  `20261222170000_delivery_branch_revision_invalidation.sql` is absent from the
+  hosted ledger; reconcile migration order without including unrelated Delivery
+  work before Production application.
+- [ ] Rework the 1.2M corpus capacity plan. The local 10,000-row candidate
+  benchmark used 11,583,488 bytes; the linear 1.2M projection is about 1.39
+  GB before published full-text overhead, well beyond the 450 MiB dispatcher
+  guard. Do not start Production ingestion under the current cap.
+
+## Operational learning continuation (2026-12-22)
+
+- [x] Extend the existing Admin knowledge version flow with a tagged
+  operational-example schema, database validation, bounded published-only
+  lexical retrieval, and a GIN search index. The additive migration is local.
+- [x] Feed selected published examples into the existing Edge Agent only after
+  current tool filtering. Validate expected arguments against live registered
+  schemas, and validate tool prerequisites against earlier context-producing
+  tools. Examples remain advisory and cannot grant permission, branch access,
+  confirmation, or execution success.
+- [x] Add a Learning Center to the existing AI Knowledge Control Center with
+  draft editing, review/approval/publication transitions and database-backed
+  lifecycle, intent and dialect counts.
+- [x] Add deterministic provider-independent capability seeds, normalized
+  scenario/utterance/job/audit storage, exact deduplication, bounded ingestion,
+  leases/fencing, retry/cancel, independent review, and published-only
+  retrieval. The local JSONL has 1,272 candidates across 53 tools and 15
+  domains; none are validated, approved, published, or ingested.
+- [x] Connect the existing Learning Center to normalized corpus pages, metrics,
+  generation job creation/start, retry/resume, paired scenario/utterance
+  review, rejection reasons, audit history, and stored job controls. The
+  JWT-protected worker validates staff permission and ingests leased bounded
+  batches. Focused Flutter/repository tests now pass 18/18; targeted Admin
+  analysis and the rollback-only PostgreSQL contract pass. Tests use fakes
+  for the UI path; hosted authenticated job execution is still open.
+- [ ] Generate, independently validate, review, and store at least 1,200,000
+  unique high-quality utterances and operational cases. Do not inflate counts
+  with shallow template variants or use the independent 281-case evaluation
+  corpus as learning data.
+- [x] Add durable scheduled dispatch that continues after the invoking Edge
+  request exits. PostgreSQL Cron/Net dispatches through a separately deployed
+  token-authenticated Edge dispatcher; server-side RPC leases allow one active
+  dispatcher and one job. The schedule is deliberately disabled until an
+  authorized staff member enables it from the Learning Center. Local SQL,
+  real two-session PostgreSQL concurrency, Deno, and unauthenticated gateway
+  checks pass. Large-corpus throughput and recovery benchmarks remain open.
+- [ ] Add staff-scoped correction capture/review, persistent semantic
+  summaries and contextual memory. Existing conversation persistence and
+  server task checkpoints do not meet those criteria.
+- [ ] Add correction-derived scenarios and a reviewed return-to-candidate
+  workflow for the existing versioned example flow. The normalized corpus
+  already records reason-bearing rejection events.
+- [ ] Measure retrieval and baseline-versus-learning accuracy on the
+  independent evaluation corpus. No provider evaluation or effectiveness
+  result has been observed.
+- [ ] Complete authenticated UI-to-database acceptance with a genuine staff
+  session and run large-corpus performance tests. Scoped Production rollout
+  was explicitly authorized with backup/restore verification waived; the
+  current blocker is unavailable test credentials/session.
+
+Detailed evidence and exact counts: `docs/ai-agent/AI_LEARNING_CENTER_STATUS.md`.
+
+## Continuous dispatcher verification (2026-12-22)
+
+- [x] Add database-size guardrails and bounded scheduler controls: 450 MiB
+  default database cap, one concurrent job, two 250-row pages per dispatch
+  by default, and staff-configurable limits within the SQL caps. A dispatch
+  checks size before claiming work; crossing the cap during a page can add at
+  most that already-started bounded page before the following check suspends.
+- [x] Keep scheduled project URL, publishable key, and random dispatcher token
+  in Vault; pin the URL to the verified Supabase project and keep the cron
+  command limited to Vault secret names. The public dispatcher verifies the
+  token through a service-role-only RPC before claiming work.
+- [x] Deploy the current worker as `admin-ai-learning-worker` v3 with JWT
+  verification enabled and the dispatcher as `admin-ai-learning-dispatcher`
+  v1 with JWT verification disabled only because it performs its own
+  Vault-token authorization. Both no-credential HTTP probes returned 401.
+- [x] Preserve production state at zero jobs/scenarios/utterances and leave
+  the scheduler disabled. Production readback after deployment: database
+  46,683,827 bytes; no dispatcher Cron entry; no learning Vault secret names.
+- [ ] Obtain a genuine Admin staff session with `settings.write`, enable the
+  schedule through the Learning Center, create a reviewed test job, and
+  verify server receipts and UI-to-database results. No session is available.

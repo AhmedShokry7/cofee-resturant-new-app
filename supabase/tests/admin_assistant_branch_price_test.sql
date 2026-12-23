@@ -2,10 +2,12 @@
 -- migration plus an active branch/product in an isolated development database.
 \set ON_ERROR_STOP on
 begin;
+\ir fixtures/admin_assistant_catalog.sql
 create temporary table price_fixture on commit drop as
 select b.id branch_id, p.id product_id, p.base_price
 from core.branches b cross join catalog.products p
 where b.is_active and p.is_active and p.archived_at is null
+   and b.id = :'assistant_branch_id' and p.id = :'assistant_product_id'
 order by b.code, p.name_en limit 1;
 grant select on price_fixture to authenticated;
 do $$ begin
@@ -46,11 +48,11 @@ begin
   if v_receipt->>'ok' <> 'true' or v_receipt->>'verified' <> 'true'
      or v_receipt->>'product_id' <> f.product_id::text
      or v_receipt->>'branch_id' <> f.branch_id::text
-     or (v_receipt->>'price_override')::numeric <> 18
+     or v_receipt->'price_override' is distinct from '18'::jsonb
      or v_receipt->>'scope' <> 'this branch only' then
     raise exception 'branch price receipt did not verify: %', v_receipt;
   end if;
-  if public.admin_assistant_execute_branch_price((v_preview->>'preview_id')::uuid)->>'price_override' <> '18' then
+  if public.admin_assistant_execute_branch_price((v_preview->>'preview_id')::uuid) is distinct from v_receipt then
     raise exception 'replay did not return the original branch price receipt';
   end if;
   if not exists (select 1 from catalog.branch_product_pricing

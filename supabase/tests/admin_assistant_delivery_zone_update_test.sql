@@ -2,13 +2,15 @@
 -- rejection, geometry preservation, verified execution, and replay receipt.
 \set ON_ERROR_STOP on
 begin;
+\ir fixtures/admin_assistant_delivery.sql
 create temporary table delivery_update_fixture on commit drop as
 select dz.id zone_id, dzb.branch_id, dz.name_ar, dz.name_en, dz.description,
   dz.min_order_amount, dz.estimated_minutes, dz.radius_km, dz.polygon, dz.priority
 from core.delivery_zones dz
 join core.delivery_zone_branches dzb on dzb.zone_id = dz.id
 join core.branches b on b.id = dzb.branch_id and b.is_active
-where dz.polygon is not null or dz.radius_km is not null
+where (dz.polygon is not null or dz.radius_km is not null)
+   and dz.id = :'assistant_zone_id'
 order by dz.name_en, dz.id limit 1;
 grant select on delivery_update_fixture to authenticated;
 do $$ begin
@@ -62,8 +64,8 @@ begin
   if v_result->>'ok' <> 'true' or v_result->>'verified' <> 'true'
      or v_result->>'branch_id' <> f.branch_id::text
      or v_result->>'scope' <> 'this branch only'
-     or v_result->'saved'->>'min_order_amount' <> '25'
-     or v_result->'saved'->>'estimated_minutes' is not null then
+     or v_result->'saved'->'min_order_amount' is distinct from '25'::jsonb
+     or v_result->'saved'->'estimated_minutes' is distinct from 'null'::jsonb then
     raise exception 'delivery-zone update receipt did not verify: %', v_result;
   end if;
   if not exists (select 1 from core.delivery_zone_branches

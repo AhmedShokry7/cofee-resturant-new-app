@@ -1,6 +1,7 @@
 -- Rollback-only verification for audience-segment permission and projection.
 \set ON_ERROR_STOP on
 begin;
+\ir fixtures/admin_assistant_branch.sql
 
 insert into auth.users (id, email)
 values ('97f20000-0000-4000-8000-000000000098', 'assistant-segments@test.local');
@@ -8,8 +9,8 @@ insert into identity.staff_members (id, user_id, status, full_name, email)
 values ('97f30000-0000-4000-8000-000000000098', '97f20000-0000-4000-8000-000000000098', 'active', 'Audience Reader', 'assistant-segments@test.local');
 insert into identity.roles (code, name_ar, name_en, is_system)
 values ('assistant_audience_segments_test', 'اختبار شرائح العملاء', 'Assistant Audience Segments Test', false);
-insert into identity.staff_roles (staff_id, role_id)
-select '97f30000-0000-4000-8000-000000000098', r.id
+insert into identity.staff_roles (staff_id, role_id, branch_id)
+select '97f30000-0000-4000-8000-000000000098', r.id, :'assistant_branch_id'::uuid
 from identity.roles r where r.code = 'assistant_audience_segments_test';
 insert into identity.role_permissions (role_id, permission_id)
 select r.id, p.id from identity.roles r join identity.permissions p

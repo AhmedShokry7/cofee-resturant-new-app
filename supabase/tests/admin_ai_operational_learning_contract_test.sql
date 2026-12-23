@@ -102,6 +102,27 @@ begin
   end;
   if not v_denied then raise exception 'malformed operational example passed database validation'; end if;
 
+  v_denied := false;
+  begin
+    perform public.admin_ai_knowledge_version_save_draft(
+      'learning_invalid_step', 'example',
+      '{
+        "learning_schema_version":1,
+        "intent":"orders.search",
+        "dialect":"en",
+        "label":"positive",
+        "question_ar":"ابحث عن الطلب التجريبي",
+        "question_en":"Find the example order",
+        "expected_steps":[{"tool":"search_orders","arguments":"not-an-object"}],
+        "required_permissions":[],
+        "preconditions":[],
+        "common_misunderstandings":[]
+      }'::jsonb
+    );
+  exception when sqlstate '22023' then v_denied := true;
+  end;
+  if not v_denied then raise exception 'non-object expected tool arguments passed validation'; end if;
+
   -- Published examples are usable by active staff without settings.write.
   perform set_config('request.jwt.claims', v_reader_claims, true);
   select coalesce(jsonb_agg(result), '[]'::jsonb) into v_retrieved

@@ -4,6 +4,7 @@
 \set ON_ERROR_STOP on
 
 begin;
+\ir fixtures/admin_assistant_branch.sql
 
 insert into auth.users (id, email)
 values
@@ -21,7 +22,7 @@ values
   ('assistant_campaign_denied_test', 'اختبار منع الحملة', 'Assistant Campaign Denied Test', false);
 
 insert into identity.staff_roles (staff_id, role_id, branch_id)
-select s.id, r.id, null
+select s.id, r.id, :'assistant_branch_id'::uuid
   from identity.staff_members s
   join identity.roles r on r.code = case s.user_id
     when '97f20000-0000-4000-8000-000000000091'::uuid then 'assistant_campaign_draft_test'
@@ -97,15 +98,22 @@ declare
   v_count integer;
   v_rejected boolean;
 begin
+  -- marketing.create permits drafting, not unrestricted campaign reads.
+  -- Inspect storage as the test harness only, with every RPC still executed
+  -- as the original branch-scoped staff member and no additional grants.
+  reset role;
   select count(*) into v_count from marketing.campaigns
    where name = 'Assistant draft test 20261130';
+  set local role authenticated;
   if v_count <> 0 then raise exception 'FAIL: test campaign unexpectedly exists before preview'; end if;
 
   v_preview := public.admin_assistant_prepare_campaign_draft(v_payload);
   v_preview_id := (v_preview->>'preview_id')::uuid;
   insert into assistant_campaign_preview_test_token values (v_preview_id);
+  reset role;
   select count(*) into v_count from marketing.campaigns
    where name = 'Assistant draft test 20261130';
+  set local role authenticated;
   if v_count <> 0 then raise exception 'FAIL: preview created a campaign before confirmation'; end if;
 
   -- A different auth session cannot consume the preview.
@@ -138,6 +146,7 @@ begin
      or v_result->>'scheduled_for' is not null then
     raise exception 'FAIL: verified draft receipt is incomplete: %', v_result;
   end if;
+  reset role;
   if not exists (
     select 1 from marketing.campaigns c
     join marketing.campaign_versions v on v.id = c.current_version_id
@@ -152,21 +161,28 @@ begin
        and v.body_ar = 'نص عربي تجريبي'
        and v.body_en = 'English test body'
   ) then raise exception 'FAIL: campaign and initial version did not persist as an untargeted draft'; end if;
+  set local role authenticated;
 
   v_replay := public.admin_assistant_execute_campaign_draft(v_preview_id);
   if v_replay->>'campaign_id' <> v_campaign_id::text then
     raise exception 'FAIL: replay returned a different campaign: %', v_replay;
   end if;
+  reset role;
   select count(*) into v_count from marketing.campaigns
    where name = 'Assistant draft test 20261130';
+  set local role authenticated;
   if v_count <> 1 then raise exception 'FAIL: replay duplicated campaign rows: %', v_count; end if;
 
-  select id into v_segment_id from marketing.campaign_segments
-   where name = 'Assistant campaign target test' and archived_at is null;
+  select (segment->>'id')::uuid into strict v_segment_id
+    from jsonb_array_elements(public.admin_assistant_audience_segment_directory(
+      'Assistant campaign target test', 10)->'segments') segment
+   where segment->>'name' = 'Assistant campaign target test';
   v_targeted_preview := public.admin_assistant_prepare_targeted_campaign_draft(
     v_targeted_payload, v_segment_id);
+  reset role;
   select count(*) into v_count from marketing.campaigns
    where name = 'Assistant targeted draft test 20261130';
+  set local role authenticated;
   if v_count <> 0 then raise exception 'FAIL: targeted preview created a campaign before confirmation'; end if;
   v_targeted_result := public.admin_assistant_execute_targeted_campaign_draft(
     (v_targeted_preview->>'preview_id')::uuid);
@@ -179,6 +195,7 @@ begin
      or v_targeted_result->>'scheduled_for' is not null then
     raise exception 'FAIL: targeted draft receipt did not verify: %', v_targeted_result;
   end if;
+  reset role;
   if not exists (select 1 from marketing.campaigns c
     join marketing.campaign_versions v on v.id = c.current_version_id
     where c.id = v_targeted_id and c.segment_id = v_segment_id
@@ -186,6 +203,7 @@ begin
       and v.version_status = 'draft') then
     raise exception 'FAIL: targeted campaign did not persist as a scheduled-free draft';
   end if;
+  set local role authenticated;
   v_replay := public.admin_assistant_execute_targeted_campaign_draft(
     (v_targeted_preview->>'preview_id')::uuid);
   if v_replay->>'campaign_id' <> v_targeted_id::text then

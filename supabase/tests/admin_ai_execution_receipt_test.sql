@@ -2,6 +2,25 @@
 \set ON_ERROR_STOP on
 begin;
 
+do $$
+begin
+  if has_function_privilege(
+    'anon',
+    'public.admin_ai_execution_task_cancel(uuid)'::regprocedure,
+    'EXECUTE'
+  ) then
+    raise exception 'anonymous cancellation must not have EXECUTE';
+  end if;
+  if not has_function_privilege(
+    'authenticated',
+    'public.admin_ai_execution_task_cancel(uuid)'::regprocedure,
+    'EXECUTE'
+  ) then
+    raise exception 'authenticated cancellation must remain available';
+  end if;
+end;
+$$;
+
 insert into auth.users (id, email) values
   ('97f20000-0000-4000-8000-000000000097', 'assistant-receipt-owner@test.local'),
   ('97f20000-0000-4000-8000-000000000098', 'assistant-receipt-other@test.local');

@@ -140,6 +140,138 @@ void main() {
     );
 
     test(
+      'loads normalized corpus pages with bounded keyset RPC parameters',
+      () async {
+        final client = StubSupabaseClient(
+          payload: const <Map<String, dynamic>>[
+            {
+              'id': 'utterance-1',
+              'scenario_id': 'scenario-1',
+              'status': 'candidate',
+            },
+          ],
+        );
+        final repository = AiKnowledgeTrainingRepository(client);
+
+        final rows = await repository.loadCorpusUtterances(
+          afterId: 'utterance-0',
+          status: 'candidate',
+          domain: 'orders',
+          query: 'find order',
+          limit: 1000,
+        );
+
+        expect(rows.single['scenario_id'], 'scenario-1');
+        expect(client.lastRpc, 'admin_ai_learning_utterance_page');
+        expect(client.lastParams?['p_after_id'], 'utterance-0');
+        expect(client.lastParams?['p_status'], 'candidate');
+        expect(client.lastParams?['p_domain'], 'orders');
+        expect(client.lastParams?['p_query'], 'find order');
+        expect(client.lastParams?['p_limit'], 100);
+      },
+    );
+
+    test(
+      'loads database measured scheduler state through the admin RPC',
+      () async {
+        final client = StubSupabaseClient(
+          payload: const <String, dynamic>{
+            'enabled': false,
+            'database_bytes': 46137344,
+            'max_database_bytes': 471859200,
+            'generated_last_hour': 0,
+          },
+        );
+        final repository = AiKnowledgeTrainingRepository(client);
+
+        final status = await repository.loadSchedulerStatus();
+
+        expect(status['database_bytes'], 46137344);
+        expect(client.lastRpc, 'admin_ai_learning_scheduler_status');
+      },
+    );
+
+    test(
+      'scheduler disable sends no project credentials from a local client',
+      () async {
+        final client = StubSupabaseClient(
+          payload: const <String, dynamic>{
+            'enabled': false,
+            'scheduled': false,
+          },
+        );
+        final repository = AiKnowledgeTrainingRepository(client);
+
+        await repository.setLearningSchedulerEnabled(false);
+
+        expect(client.lastRpc, 'admin_ai_learning_scheduler_set_enabled');
+        expect(client.lastParams, {
+          'p_enabled': false,
+          'p_project_url': null,
+          'p_publishable_key': null,
+        });
+      },
+    );
+
+    test(
+      'creates a capability candidate job with the pinned generator version',
+      () async {
+        final client = StubSupabaseClient(
+          payload: '98a00000-0000-4000-8000-000000000099',
+        );
+        final repository = AiKnowledgeTrainingRepository(client);
+
+        final jobId = await repository.createCapabilityGenerationJob();
+
+        expect(jobId, '98a00000-0000-4000-8000-000000000099');
+        expect(client.lastRpc, 'admin_ai_learning_generation_job_create');
+        expect(client.lastParams, {
+          'p_dataset_version': 'admin-ai-capability-candidates-v1',
+          'p_generator_version': 'admin-ai-learning-seeds-v1',
+        });
+      },
+    );
+
+    test('rejects an invalid candidate job id returned by the RPC', () async {
+      final client = StubSupabaseClient(payload: <String, dynamic>{});
+      final repository = AiKnowledgeTrainingRepository(client);
+
+      await expectLater(
+        repository.createCapabilityGenerationJob(),
+        throwsFormatException,
+      );
+    });
+
+    test(
+      'submits an utterance and its canonical scenario as one review action',
+      () async {
+        final client = StubSupabaseClient(
+          payload: const <String, dynamic>{
+            'action': 'reject',
+            'scenarios': 1,
+            'utterances': 1,
+          },
+        );
+        final repository = AiKnowledgeTrainingRepository(client);
+
+        final result = await repository.reviewCorpusExamples(
+          utteranceIds: const ['utterance-1'],
+          action: 'reject',
+          reason: 'Expected lookup was not represented',
+        );
+
+        expect(result['utterances'], 1);
+        expect(client.lastRpc, 'admin_ai_learning_corpus_review_examples');
+        expect(client.lastParams?['p_utterance_ids'], ['utterance-1']);
+        expect(client.lastParams?['p_action'], 'reject');
+        expect(
+          client.lastParams?['p_reason'],
+          'Expected lookup was not represented',
+        );
+      },
+    );
+
+    test(
       'rejects unknown lifecycle states instead of silently mapping them',
       () {
         expect(

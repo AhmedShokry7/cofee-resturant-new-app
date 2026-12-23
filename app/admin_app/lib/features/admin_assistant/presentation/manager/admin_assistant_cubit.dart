@@ -992,9 +992,11 @@ class AdminAssistantCubit extends Cubit<AdminAssistantState> {
     final pendingMessages = appendedMessages.length <= 100
         ? appendedMessages
         : appendedMessages.sublist(appendedMessages.length - 100);
-    final recentMessages = priorMessages.length <= 12
-        ? priorMessages
-        : priorMessages.sublist(priorMessages.length - 12);
+    // The repository creates a bounded prompt window and an extractive
+    // summary from older saved turns. Keeping the complete local history here
+    // lets restored conversations retain references without treating prior
+    // task traces as current server execution state.
+    final contextMessages = priorMessages;
     emit(
       state.copyWith(
         messages: pendingMessages,
@@ -1016,7 +1018,7 @@ class AdminAssistantCubit extends Cubit<AdminAssistantState> {
       await _persistenceQueue;
       if (isClosed) return;
       final answer = await _repository.reply(
-        history: recentMessages
+        history: contextMessages
             .map((message) => message.toPromptMessage())
             .toList(growable: false),
         query: query,
@@ -1069,10 +1071,10 @@ class AdminAssistantCubit extends Cubit<AdminAssistantState> {
       );
     } on AdminAssistantProviderException {
       if (isClosed) return;
-      await _sendOfflineReply(pendingMessages, recentMessages, query);
+      await _sendOfflineReply(pendingMessages, contextMessages, query);
     } catch (_) {
       if (isClosed) return;
-      await _sendOfflineReply(pendingMessages, recentMessages, query);
+      await _sendOfflineReply(pendingMessages, contextMessages, query);
     }
   }
 

@@ -3060,7 +3060,12 @@ export type AgentDeps = {
   onTaskStep?: (entry: {
     taskId: string;
     stepKey: string;
-    state: "running" | "pending_confirmation" | "completed" | "failed" | "blocked";
+    state:
+      | "running"
+      | "pending_confirmation"
+      | "completed"
+      | "failed"
+      | "blocked";
     outcomeCode?: string;
     resultHash?: string;
     actionTaskId?: string;
@@ -5619,6 +5624,21 @@ export async function runCapabilityAgent(
             return false;
           }
         },
+        4,
+        (toolName) => {
+          const capability = capabilities.find(toolName);
+          return capability
+            ? {
+              requiresContexts: [
+                ...(capability.requiresContext
+                  ? [capability.requiresContext]
+                  : []),
+                ...(capability.requiresContexts ?? []),
+              ],
+              contextKey: capability.contextKey,
+            }
+            : undefined;
+        },
       );
       const learningContext = renderOperationalLearningContext(examples);
       if (learningContext) {
@@ -6406,14 +6426,20 @@ export async function runCapabilityAgent(
         ]),
       );
       const steps = reply.calls.map((call) => {
-        const tool = selectedTools.find((candidate) => candidate.name === call.name) ??
+        const tool = selectedTools.find((candidate) =>
+          candidate.name === call.name
+        ) ??
           capabilities.find(call.name);
-        if (!tool || (tool.risk !== "read_only" && tool.risk !== "write_preview")) {
+        if (
+          !tool || (tool.risk !== "read_only" && tool.risk !== "write_preview")
+        ) {
           throw new Error("server_task_tool_risk_unavailable");
         }
         const dependsOn = (call.dependsOn ?? []).map((dependencyId) => {
           const dependencyKey = stepKeyByCallId.get(dependencyId);
-          if (!dependencyKey) throw new Error("server_task_dependency_unavailable");
+          if (!dependencyKey) {
+            throw new Error("server_task_dependency_unavailable");
+          }
           return dependencyKey;
         });
         const stepKey = stepKeyByCallId.get(call.id)!;
@@ -6421,7 +6447,10 @@ export async function runCapabilityAgent(
         return { stepKey, tool: call.name, risk: tool.risk, dependsOn };
       });
       const checkpoint = await deps.onTaskPlan({ steps });
-      if (!checkpoint.taskId || checkpoint.provenance !== "server_agent_task_execution") {
+      if (
+        !checkpoint.taskId ||
+        checkpoint.provenance !== "server_agent_task_execution"
+      ) {
         throw new Error("server_task_plan_checkpoint_failed");
       }
       if (serverTaskId && serverTaskId !== checkpoint.taskId) {
@@ -6454,8 +6483,10 @@ export async function runCapabilityAgent(
     });
     const executeToolCall = async (call: ToolCall): Promise<ToolOutcome> => {
       const serverStepKey = serverStepKeys.get(call.id);
-      if (deps.onTaskStep && serverTaskId && serverStepKey &&
-        !serverStartedSteps.has(serverStepKey)) {
+      if (
+        deps.onTaskStep && serverTaskId && serverStepKey &&
+        !serverStartedSteps.has(serverStepKey)
+      ) {
         await deps.onTaskStep({
           taskId: serverTaskId,
           stepKey: serverStepKey,
@@ -6750,10 +6781,12 @@ export async function runCapabilityAgent(
         } else if (outcome.ok) {
           const resultText = stableJson(outcome.result ?? outcome.content);
           const resultHash = Array.from(
-            new Uint8Array(await crypto.subtle.digest(
-              "SHA-256",
-              new TextEncoder().encode(resultText),
-            )),
+            new Uint8Array(
+              await crypto.subtle.digest(
+                "SHA-256",
+                new TextEncoder().encode(resultText),
+              ),
+            ),
           ).map((byte) => byte.toString(16).padStart(2, "0")).join("");
           await deps.onTaskStep({
             taskId: serverTaskId,

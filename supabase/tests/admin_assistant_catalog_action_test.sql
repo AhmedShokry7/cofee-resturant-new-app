@@ -2,6 +2,7 @@
 -- and coupon previews. This user can read coupon reports but has no write
 -- permissions and receives no branch or product fixtures.
 begin;
+\ir fixtures/admin_assistant_catalog.sql
 
 insert into auth.users (id, email)
 values ('97f20000-0000-4000-8000-000000000006', 'assistant-catalog-reader@test.local');
@@ -13,7 +14,7 @@ insert into identity.roles (code, name_ar, name_en, is_system)
 values ('assistant_catalog_reader_test', 'قارئ كتالوج مساعد', 'Assistant Catalog Reader', false);
 
 insert into identity.staff_roles (staff_id, role_id, branch_id)
-select '97f30000-0000-4000-8000-000000000006', id, null
+select '97f30000-0000-4000-8000-000000000006', id, :'assistant_branch_id'::uuid
 from identity.roles where code = 'assistant_catalog_reader_test';
 
 insert into identity.role_permissions (role_id, permission_id)

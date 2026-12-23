@@ -2,10 +2,12 @@
 -- and one active branch/product in an isolated development database.
 \set ON_ERROR_STOP on
 begin;
+\ir fixtures/admin_assistant_catalog.sql
 create temporary table availability_fixture on commit drop as
 select b.id branch_id, p.id product_id from core.branches b
 cross join catalog.products p
 where b.is_active and p.is_active and p.archived_at is null
+   and b.id = :'assistant_branch_id' and p.id = :'assistant_product_id'
 order by b.code, p.name_en limit 1;
 grant select on availability_fixture to authenticated;
 do $$ begin

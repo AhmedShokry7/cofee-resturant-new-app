@@ -2,12 +2,14 @@
 -- migration plus an existing assigned delivery zone in the target database.
 \set ON_ERROR_STOP on
 begin;
+\ir fixtures/admin_assistant_delivery.sql
 create temporary table delivery_fixture on commit drop as
 select dz.id zone_id, dzb.branch_id, dz.name_ar, dz.name_en
 from core.delivery_zones dz
 join core.delivery_zone_branches dzb on dzb.zone_id = dz.id
 join core.branches b on b.id = dzb.branch_id and b.is_active
 where length(btrim(dz.name_en)) >= 2
+   and dz.id = :'assistant_zone_id'
 order by dz.name_en, dz.id limit 1;
 grant select on delivery_fixture to authenticated;
 do $$ begin

@@ -50,6 +50,15 @@ verify_jwt = true
 [functions.admin-ai-agent]
 verify_jwt = true
 
+# The user-facing endpoint requires a GoTrue JWT and rechecks its staff access.
+[functions.admin-ai-learning-worker]
+verify_jwt = true
+
+# The scheduler endpoint verifies its Vault-backed random header credential
+# through the service-role-only dispatch authorization RPC.
+[functions.admin-ai-learning-dispatcher]
+verify_jwt = false
+
 # The legacy assistant endpoint performs its own JWT/session authorization in
 # the shared handler. Preserve its existing gateway setting when redeploying.
 [functions.ai-assistant]

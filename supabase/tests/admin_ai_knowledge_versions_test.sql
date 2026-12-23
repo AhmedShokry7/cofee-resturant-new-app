@@ -1,5 +1,6 @@
 -- Rollback-only reviewer, version history, rollback-draft, and audience checks.
 begin;
+\ir fixtures/admin_assistant_branch.sql
 
 insert into auth.users (id, email) values
   ('98f20000-0000-4000-8000-000000000001', 'ai-knowledge-author@test.local'),
@@ -10,7 +11,7 @@ insert into identity.staff_members (id, user_id, status, full_name, email) value
 insert into identity.roles (code, name_ar, name_en, is_system)
 values ('assistant_knowledge_test', 'مراجع معرفة اختبار', 'Assistant Knowledge Test', false);
 insert into identity.staff_roles (staff_id, role_id, branch_id)
-select staff_id, r.id, null
+select staff_id, r.id, :'assistant_branch_id'::uuid
   from (values
     ('98f30000-0000-4000-8000-000000000001'::uuid),
     ('98f30000-0000-4000-8000-000000000002'::uuid)

@@ -2,9 +2,11 @@
 -- directory migration and existing admin assistant catalog action RPCs.
 \set ON_ERROR_STOP on
 begin;
+\ir fixtures/admin_assistant_catalog.sql
 create temporary table category_fixture on commit drop as
 select c.id, c.name_ar, c.name_en, c.description_ar, c.description_en
 from catalog.categories c where c.is_active and length(btrim(c.name_en)) >= 2
+   and c.id = :'assistant_category_id'
 order by c.name_en limit 1;
 grant select on category_fixture to authenticated;
 do $$ begin
@@ -19,7 +21,7 @@ values ('97f30000-0000-4000-8000-000000000098', '97f20000-0000-4000-8000-0000000
 insert into identity.roles (code, name_ar, name_en, is_system)
 values ('assistant_category_test', 'اختبار التصنيف', 'Assistant Category Test', false);
 insert into identity.staff_roles (staff_id, role_id, branch_id)
-select '97f30000-0000-4000-8000-000000000098', r.id, null
+select '97f30000-0000-4000-8000-000000000098', r.id, :'assistant_branch_id'::uuid
 from identity.roles r where r.code = 'assistant_category_test';
 insert into identity.role_permissions (role_id, permission_id)
 select r.id, p.id from identity.roles r join identity.permissions p
@@ -47,7 +49,10 @@ begin
     'description_en', coalesce(f.description_en, '')
   ));
   v_result := public.admin_assistant_execute_catalog_action((v_preview->>'preview_id')::uuid);
-  if v_result->>'ok' <> 'true' or v_result->>'id' <> f.id::text then
+  if v_result->>'ok' <> 'true'
+     or v_result->>'action_type' is distinct from 'catalog.category.save'
+     or v_result->>'id' is distinct from f.id::text
+     or v_result->>'name_ar' is distinct from f.name_ar || ' تعديل' then
     raise exception 'category update did not return the expected entity: %', v_result;
   end if;
   v_readback := public.admin_assistant_category_directory(null, 1, f.id);
@@ -56,8 +61,20 @@ begin
     raise exception 'category fields did not read back correctly: %', v_readback;
   end if;
   v_stale_preview := public.admin_assistant_prepare_category_state(f.id, false);
-  update catalog.categories set name_en = name_en || ' stale'
-   where id = f.id;
+  -- Simulate an intervening edit through the staff RPC. Direct writes cannot
+  -- run the private category search maintenance function as authenticated.
+  v_preview := public.admin_assistant_prepare_category(f.id, jsonb_build_object(
+    'name_ar', f.name_ar || ' تعديل',
+    'name_en', f.name_en || ' stale',
+    'description_ar', coalesce(f.description_ar, ''),
+    'description_en', coalesce(f.description_en, '')
+  ));
+  v_result := public.admin_assistant_execute_catalog_action((v_preview->>'preview_id')::uuid);
+  if v_result->>'action_type' is distinct from 'catalog.category.save'
+     or v_result->>'id' is distinct from f.id::text
+     or v_result->>'name_en' is distinct from f.name_en || ' stale' then
+    raise exception 'intervening category update failed: %', v_result;
+  end if;
   begin
     perform public.admin_assistant_execute_category_state((v_stale_preview->>'preview_id')::uuid);
   exception when sqlstate '40001' then v_stale_rejected := true;

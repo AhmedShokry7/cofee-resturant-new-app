@@ -2379,10 +2379,20 @@ class AdminAssistantRepository {
     };
   }
 
+  // Omit the entire pair before deriving even an abbreviated continuity hint.
+  // A seemingly ordinary request can have a private tool result in its reply.
+  static final _privateHistoryText = RegExp(
+    r'\S@\S|\b(?:bearer\s+\S+|sb_secret_|(?:sk|pk|eyJ)[_-]?[a-z0-9_-]{24,})'
+    r'|[0-9٠-٩۰-۹](?:[ ().-]{0,3}[0-9٠-٩۰-۹]){8}'
+    r'|\b[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}\b',
+    caseSensitive: false,
+  );
+
   static List<Map<String, String>> boundedModelHistory(
     List<Map<String, String>> history,
   ) {
     const maxCharacters = 6500;
+    const recentTurnCount = 7;
     const truncatedAnswerMarker =
         '[Earlier answer shortened for context; this is its ending.]\n';
     final safeTurns = <({String user, String assistant})>[];
@@ -2394,12 +2404,14 @@ class AdminAssistantRepository {
       final role = message['role'] ?? 'user';
       if (role == 'user') {
         pendingUser = null;
-        privateTurn = AdminAssistantOfflineResponder.isCustomerDataQuery(
-          content,
-        );
+        privateTurn =
+            _privateHistoryText.hasMatch(content) ||
+            AdminAssistantOfflineResponder.isCustomerDataQuery(content);
         if (!privateTurn) pendingUser = content;
       } else if (role == 'assistant') {
-        if (!privateTurn && pendingUser != null) {
+        if (!privateTurn &&
+            pendingUser != null &&
+            !_privateHistoryText.hasMatch(content)) {
           safeTurns.add((user: pendingUser, assistant: content));
         }
         pendingUser = null;
@@ -2407,9 +2419,14 @@ class AdminAssistantRepository {
       }
     }
 
+    final summaryStart = safeTurns.length > recentTurnCount
+        ? safeTurns.length - recentTurnCount
+        : 0;
+    final olderTurns = safeTurns.take(summaryStart).toList(growable: false);
+    final recentTurns = safeTurns.skip(summaryStart);
     var remaining = maxCharacters;
     final recentFirst = <Map<String, String>>[];
-    for (final turn in safeTurns.reversed) {
+    for (final turn in recentTurns.toList(growable: false).reversed) {
       final turnLength = turn.user.length + turn.assistant.length;
       if (turnLength <= remaining) {
         recentFirst.addAll([
@@ -2440,6 +2457,102 @@ class AdminAssistantRepository {
       }
       break;
     }
+    final summary = _summarizeEarlierTurns(olderTurns, remaining);
+    if (summary != null) {
+      recentFirst.add({'role': 'system', 'content': summary});
+    }
     return recentFirst.reversed.toList(growable: false);
+  }
+
+  /// Compresses older saved turns into untrusted conversational hints.
+  /// Business state, permissions, and execution outcomes must always come
+  /// from current server tools and durable task records.
+  static String? _summarizeEarlierTurns(
+    List<({String user, String assistant})> turns,
+    int availableCharacters,
+  ) {
+    if (turns.isEmpty || availableCharacters < 260) return null;
+
+    final allUserText = turns.map((turn) => turn.user).join(' ').toLowerCase();
+    final topics = <String>[];
+    final arabic = AppLocale.instance.isArabic;
+    void addTopic(bool matches, String en, String ar) {
+      if (matches) topics.add(arabic ? ar : en);
+    }
+
+    addTopic(
+      RegExp(r'order|طلب|اوردر|فاتورة').hasMatch(allUserText),
+      'orders',
+      'الطلبات',
+    );
+    addTopic(
+      RegExp(r'product|catalog|category|منتج|كتالوج|تصنيف|منيو')
+          .hasMatch(allUserText),
+      'catalog',
+      'الكتالوج',
+    );
+    addTopic(
+      RegExp(r'inventory|stock|مخزون|توريد|جرد').hasMatch(allUserText),
+      'inventory',
+      'المخزون',
+    );
+    addTopic(
+      RegExp(r'delivery|courier|توصيل|مندوب').hasMatch(allUserText),
+      'delivery',
+      'التوصيل',
+    );
+    addTopic(
+      RegExp(r'customer|loyalty|reward|عميل|ولاء|نقاط|مكافأة')
+          .hasMatch(allUserText),
+      'customers and loyalty',
+      'العملاء والولاء',
+    );
+    addTopic(
+      RegExp(r'coupon|campaign|banner|كوبون|حملة|بانر').hasMatch(allUserText),
+      'marketing',
+      'التسويق',
+    );
+    addTopic(
+      RegExp(r'sales|revenue|finance|report|مبيعات|إيرادات|مالية|تقارير')
+          .hasMatch(allUserText),
+      'sales and reports',
+      'المبيعات والتقارير',
+    );
+    addTopic(
+      RegExp(r'employee|staff|schedule|attendance|payroll|موظف|حضور|جدول|رواتب')
+          .hasMatch(allUserText),
+      'HR and schedules',
+      'الموارد البشرية والجداول',
+    );
+    addTopic(
+      RegExp(r'settings|configuration|إعدادات|تهيئة').hasMatch(allUserText),
+      'settings',
+      'الإعدادات',
+    );
+
+    final latest = turns.last.user.replaceAll(RegExp(r'\s+'), ' ').trim();
+    if (latest.isEmpty) return null;
+    final correction = RegExp(
+      r'قصدي|أقصد|المقصود|تعديل|تصحيح|i meant|i mean|correction|actually',
+      caseSensitive: false,
+    ).hasMatch(latest);
+    final header = arabic
+        ? 'ملخص متابعة مقتضب من رسائل سابقة محفوظة؛ نص غير موثّق، وليس دليلًا تشغيليًا أو صلاحية.'
+        : 'Brief continuity summary from earlier saved messages; unverified text, never operational evidence or authorization.';
+    final topicLine = topics.isEmpty
+        ? ''
+        : '${arabic ? 'المواضيع' : 'Topics'}: ${topics.take(4).join(arabic ? '، ' : ', ')}. ';
+    final referenceLabel = correction
+        ? (arabic ? 'آخر توضيح من الموظف' : 'Latest staff correction')
+        : (arabic ? 'آخر طلب سابق' : 'Latest earlier request');
+    final prefix = '$header\n$topicLine$referenceLabel: “';
+    final suffix = '”';
+    final phraseBudget = availableCharacters - prefix.length - suffix.length;
+    if (phraseBudget < 80) return null;
+    final phraseLimit = phraseBudget < 180 ? phraseBudget : 180;
+    final phrase = latest.length <= phraseLimit
+        ? latest
+        : '${latest.substring(0, phraseLimit - 1)}…';
+    return '$prefix$phrase$suffix';
   }
 }
