@@ -4,9 +4,9 @@ Resume from this file. Do not repeat the Customer/Admin suite, initial SQL passe
 
 ## Priority and access state
 
-The user has authorized non-destructive changes on production project `webzzasosevzymftgszn`, waived the backup requirement and reiterated preservation of existing data. No Production mutation, function deploy, ledger write, payment, order or refund has happened.
+The user has authorized non-destructive changes on production project `webzzasosevzymftgszn`, waived the backup requirement and reiterated preservation of existing data. No Production migration, function deploy, ledger write, payment, order or refund has happened.
 
-The last CLI administrative check returned HTTP 401. Stop access-token retries. Restore administrative access by running `supabase login` in PowerShell in the repository and completing the CLI's official sign-in in the browser, then run `supabase projects list` once and confirm the project reference before using any linked command. The Supabase ChatGPT connection is listed in plugin search as not installed. If connecting that instead, confirm it selects exactly `webzzasosevzymftgszn`. Public anon REST limit-zero schema checks succeeded. They cannot authorize deployment.
+The latest `.env` access token now authenticates CLI project listing and confirms `webzzasosevzymftgszn`, Seoul region, PostgreSQL 17.11, ACTIVE_HEALTHY. `migration list --remote` succeeds with a 527-row remote versus 592 recognized local. One `db push --dry-run` was stopped by CLI error `DbPushMissingLocalError`: 21+ remote IDs have no recognized local files, including short suffix versions and legacy names. The CLI suggests migration repair, which would alter the production ledger and mask provenance. No repair, migration, or Edge deploy was attempted. The connector remains unavailable.
 
 ## Last observed source and CI
 
@@ -18,7 +18,7 @@ Verified before interruption:
 
 - The distinct read-only SQL/payment notification contract passed. Forced notification-write failure left the order and payment writes intact. The paid notice occurred once on replay.
 - The isolated HR remote-shape test passed without copying employee, Auth or Storage rows. The isolated HR concurrency test passed 6 checks and cleaned its synthetic rows.
-- The original Deno suite on the then-pushed source passed **477/477** with Edge type checks. CI initially exposed a nondeterministic `esm.sh/tslib` lock hash mismatch. The Assistant SDK now uses the pinned npm artifact. The targeted Deno run passed **98/98**. New CORS boundary tests then showed 405 gaps. The correction is committed but requires a fresh targeted test. One GitHub run for `84a34c96` was queued when last checked.
+- The original Deno suite on the then-pushed source passed **477/477** with Edge type checks. CI initially exposed a nondeterministic `esm.sh/tslib` lock hash mismatch. The Assistant SDK now uses the pinned npm artifact. The targeted Deno run passed **98/98**. New CORS boundary tests then showed 405 gaps. The correction is committed but requires a fresh targeted test. The GitHub run for `84a34c96` subsequently passed Deno tests and type checks.
 - Production DB anonymous catalog limit-zero reads returned 200. OPTIONS probes found 405 in verification, refund, card and Assistant paths. Handler changes adding authenticated CORS preflight support are committed but the targeted test had not yet been run on that exact pushed revision.
 - Exact GitHub integration settings show no `ios-app-store` environment or signing credentials. No production APK, AAB or signed iOS artifact is available. Existing unsigned iOS artifacts are from an earlier commit.
 - Provider sandbox secrets and an isolated hosted staging DB are absent. No provider payment was mocked as real success.
