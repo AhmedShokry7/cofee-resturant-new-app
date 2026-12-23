@@ -15,8 +15,11 @@ The `.env` Supabase access token was used without printing or committing it. `su
 - `20261223113000_isolate_order_and_loyalty_notifications`
 - `20261223120000_restore_private_pickup_and_function_boundaries`
 - `20261223121000_customer_verified_phone_and_profile_writes`
+- `20261223130000_restore_role_permission_grant_guard_live_definition`
 
 The readback confirmed Production `public.coupon_line_breakdown(uuid,text,jsonb)` no longer contains `replace_customer_cart`.
+
+The live Admin permission RPC initially failed the intended authorization checks: it had the owner-role and `admin.role.write` checks but no owner-only permission fence, no self-held-role fence, and no limit on granting permissions the caller did not hold. Added and applied the guarded forward migration `20261223130000_restore_role_permission_grant_guard_live_definition`. Its preflight matched the exact inspected legacy body. Read-only postflight confirmed all three guards are present, `anon` has no execute privilege, and `authenticated` retains execute privilege. The live pickup-slot RPC already qualified its capacity-table slot reference, so `20261221145002` was unnecessary and was not applied. The coupon quote fix `20261221191235` is already in Production's ledger and its live implementation uses the discount target variable; the `20261221133000` local ID is an alias and was not reapplied.
 
 Fifteen Edge Functions were deployed to this same project using `--use-api --yes`, then the live function list was read back. Observed versions: `moyasar-verify-payment` 25, `moyasar-webhook` 22, `moyasar-reconcile` 6, `moyasar-settlement-reconcile` 7, `moyasar-admin-status` 3, `moyasar-prepare-payment` 28, `moyasar-charge-saved-card` 25, `moyasar-refund-order` 7, `moyasar-partial-refund` 3, `moyasar-save-card` 18, `moyasar-delete-card` 18, `admin-ai-agent` 42, `ai-assistant` 64, `admin-ai-learning-worker` 4, `admin-ai-learning-dispatcher` 2. Existing JWT settings were retained. Public HTTP OPTIONS checks returned expected CORS responses on browser functions; webhook and server-only reconcile endpoints reject OPTIONS. No POST or provider transaction was sent.
 
@@ -26,11 +29,11 @@ Fifteen Edge Functions were deployed to this same project using `--use-api --yes
 
 Do not run `db push`, `migration repair`, or blind SQL. Earlier `migration list --remote` found 527 remote entries versus 592 recognized local entries; `db push --dry-run` stopped because remote versions have no matching local migration files. The following still need exact current-object/precondition reconciliation before application:
 
-- `20261221145002` pickup change: its expected schema anchors were absent, although a pickup RPC exists. Inspect current function/table semantics and prepare a forward migration if the actual behavior is still missing.
-- `20261223114000` role/permission delegation guard: expected `owner_guard`, `self_guard`, and `grant_guard` anchors were all absent. Inspect the live function and ACLs; do not overwrite an incompatible function.
-- `20261221133000` coupon quote change aliases remote `20261221191235`. Compare the complete installed function and local contract before deciding whether any forward correction is needed.
+- `20261221145002` pickup change was not needed: the live RPC already qualified the capacity table reference and therefore avoided the ambiguity this migration fixes.
+- `20261223114000` was not replayed against the stale live Admin function. Its guards were restored by the separately versioned, preconditioned `20261223130000` migration described above.
+- `20261221133000` aliases `20261221191235`, which is already in the Production ledger. The live coupon quote implementation uses the PL/pgSQL target variable, so it was not reapplied.
 
-These are not recorded as applied. Other recovery migrations are not implicitly approved by this checkpoint; reconcile from the exact manifest and preserve remote-only provenance. The reconciled migration CSVs and contract matrix remain the deployment index.
+The three reviewed items above are reconciled. Other local-versus-remote migration history differences remain; do not apply unmatched files or repair the ledger to hide provenance. The reconciled migration CSVs and contract matrix remain the deployment index.
 
 ## Verification and release limits
 
