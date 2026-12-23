@@ -1,0 +1,193 @@
+Sequence,Group,File,Ledger capture,Occupied ID,Hosted name,Alias candidates,Decision,SHA256 LF normalized
+1,0,059_customer_websites.sql,Hosted name null,059,,,Resolve occupied version. Forward delta only.,b59591a54bf6fa0846cced548bde1cac815ffc17cdaaec1af1ea99ad4ddd50d0
+2,0,060_customer_address_default.sql,Hosted name null,060,,,Resolve occupied version. Forward delta only.,50743835e219f3bc56e6982d600a1f9386a3f926dc5ff347bb52ead27aff4973
+3,0,219_email_notifications.sql,Name differs,219,219_email_notifications,,Resolve occupied version. Forward delta only.,ef27ecbe28b4a51b888fb7d929e1826cde92fdddd4839429147b341973e6a3e6
+4,0,220_email_unsubscribe_rpc.sql,Name differs,220,220_email_unsubscribe_rpc,,Resolve occupied version. Forward delta only.,4129c380f3277b568ac9e70c6f939b0c314cb8446f5662099a4d9ffb09fc1e26
+5,0,221_email_preferences_rpc.sql,Name differs,221,221_email_preferences_rpc,,Resolve occupied version. Forward delta only.,6fb0b093763161e9a2df34e3601224c2aa4fe43ed904355431574f164937dce0
+6,0,222_marketing_banner_links.sql,Name differs,222,222_marketing_banner_links,,Resolve occupied version. Forward delta only.,a2d50f8742c6324d2a33d9c780c1bf8a07c044ad566fc3f94affab87f422d719
+7,0,223_legal_documents_anon_read_and_subscription_policy_roles.sql,Name differs,223,223_legal_documents_anon_read_and_subscription_policy_roles,,Resolve occupied version. Forward delta only.,79e46338aa4b09f8fe58821cd9c2d6fd56ec212e4a9d7b02a5c9ca51f8535b9b
+8,0,226_app_builder_design_document.sql,Name differs,226,226_app_builder_design_document,,Resolve occupied version. Forward delta only.,fff5eb472123798e920bc87cb342a6f09984b18f5df160f421e43060f463e06d
+9,0,227_app_design_theme.sql,Name differs,227,227_app_design_theme,,Resolve occupied version. Forward delta only.,08795e3354a059af08edd19fb72082521a834ec104730dc8d2ce42c9d9579319
+10,0,230_ai_customer_memory.sql,Name differs,230,230_ai_customer_memory,20261108105806,Compare equivalent object. Do not replay.,9e8fc7c4b8108836e4a21b14f8fb11b7458861d17be5769abaf5f42b6644f323
+11,0,231_ai_assistant_retrieval.sql,Name differs,231,231_ai_assistant_retrieval,20261108105817,Compare equivalent object. Do not replay.,ccf5de43db9cf57769751394f51be8920f7517fa1560ca6915cd3b0d65878a86
+12,0,232_ai_conversation_training.sql,Name differs,232,232_ai_conversation_training,20261108110113,Compare equivalent object. Do not replay.,84d80a01b0c2704d88e18e41a3dda8a9455fa3b06066dec6199d4c6b79d797a6
+13,0,233_ai_conversation_rls.sql,Name differs,233,233_ai_conversation_rls,20261108111808,Compare equivalent object. Do not replay.,44238393f1f4b7e17b8bb8397f6746631f46f643967eecfd7cc0f51d5e1f264a
+14,0,234_fix_arabic_assistant_knowledge_search.sql,Name differs,234,234_fix_arabic_assistant_knowledge_search,20261108113042,Compare equivalent object. Do not replay.,1ca5a4d4a582e1c0ba9e3b4d51470376565af81e68d0883c3e0bf860706df7da
+15,0,270_customer_bundles_subscriptions_reservations.sql,Name differs,270,270_customer_bundles_subscriptions_reservations,,Resolve occupied version. Forward delta only.,0d7ad1ef21a41407095661f12e457ea3f502685dd01068e5e4aeb92c1f0cb980
+16,0,297_delivery_zone_polygons_priority_delete.sql,Local only,,,,Historical dependency. Verify effect and supersession first.,67ab8d97b59776461ef8872ed1c941d696bece058081a4ecaf6834cbf2b55b57
+17,0,298_delivery_zones_for_branch_polygon.sql,Local only,,,,Historical dependency. Verify effect and supersession first.,ea0db1bfba5d4ce1575d680d69390188a01142f24da850b7a767ca8c5fb9a504
+18,0,299_admin_pos_search_local_phone.sql,Local only,,,,Historical dependency. Verify effect and supersession first.,61d3b138ed1d53ba239140a0b68d4fa1b5de158e57b995ed6608895f307927fb
+19,0,301_delivery_management_center.sql,Local only,,,,Historical dependency. Verify effect and supersession first.,82f4be37599a64446c8d5912c88288286186f9bda7b02c0875a273c1d045146b
+20,0,302_admin_pos_partial_phone_search.sql,Name differs,302,302_admin_pos_partial_phone_search,,Resolve occupied version. Forward delta only.,c3a55a6a16234d2cd29caf1d5f31c9d3d57f59672dbbd20a0c9ff5893205fe2c
+21,0,304b_delivery_legacy_service_rpc_compatibility.sql,Local only,,,,Verify delivery compatibility. No historical overwrite.,87ef6320af03bec7ccee9485caaeb57565e036494607915ce6b587cd6bcc088c
+22,0,305_delivery_status_security_completion.sql,Name and ID match,305,delivery_status_security_completion,,Compare equivalent object. Do not replay.,38aff87425d22f321be17a920dcb7e037e16cc01c9dafc313f38ba2b8de58a13
+23,0,307_block_category_delete_with_products.sql,Local only,,,,Historical dependency. Verify effect and supersession first.,35914df44f1506c08552323dc48d5fd7f6379d240e67bc31210f29ec0b467dfe
+24,0,308_delete_category_detach_products.sql,Local only,,,20261219091532,Compare equivalent object. Do not replay.,872b817709041c4c99e506eea430c292c2b6dd9b22eec15a41010c4598f0b728
+25,0,309_dining_floor_elements.sql,Local only,,,20261219161814,Compare equivalent object. Do not replay.,c9e1056c79261c074def2d2ba14b7fa3aac8162ef80b4594d5eab7351ab121d7
+26,0,310_admin_loyalty_points_excel.sql,Local only,,,,Historical dependency. Verify effect and supersession first.,fe6fdb3a3fb1bcc44c4f1371c012d5c2556cf069535c7d9379d536684d1aebdc
+27,0,311_loyalty_auto_priced_bundle_rewards.sql,Local only,,,,Historical dependency. Verify effect and supersession first.,5bc83ede8cb18f3e789c7b035a2c72d805b6f987bc215be1a4dcbf506dc8bf02
+28,0,312_admin_delete_custom_role.sql,Local only,,,,Historical dependency. Verify effect and supersession first.,0c6f859e6e585e64d782b4cbfc6868595032157f4f7d438bb1d1f48ea7bff439
+29,0,20261123090001_marketing_consent_core.sql,Local only,,,,Historical dependency. Verify effect and supersession first.,8b824aabda508b47c98ab2fdab74513a5d15b4d2005e37b5ea190b163282d426
+30,0,20261123090003_marketing_campaign_engine.sql,Local only,,,,Historical dependency. Verify effect and supersession first.,5308c3f3f71099ffece2b0671457e96309906e9654051bd8e11ea962121a6cd9
+31,0,20261124093858_restrict_financial_trigger_rpc_execution.sql,Name differs,20261124093858,265_restrict_financial_trigger_rpc_execution,,Resolve occupied version. Forward delta only.,5245d292f51b4da77870ea620d7acdcbe14426e7e6546eac8cf43fd3027399ed
+32,0,20261126083610_customer_order_issues.sql,Local only,,,20261126083702,Compare equivalent object. Do not replay.,ac46d6a6067ff92a01a8ddb6b762d613d7462edc0cbb59684cb9a2b724dc12a5
+33,0,20261126161000_mandatory_verified_customer_phone.sql,Local only,,,,Historical dependency. Verify effect and supersession first.,49681016dc335fa97dda446578a7de9a9084753c08bf691f83fbf8aa57f2d40d
+34,0,20261130120000_admin_assistant_product_performance.sql,Local only,,,20261202091027,Compare equivalent object. Do not replay.,320743058221a21233f06822f9b016f560e79b21b8e0b67ac0e8dccdd6c3029e
+35,0,20261130122000_admin_assistant_product_stock.sql,Local only,,,20261202091137,Compare equivalent object. Do not replay.,2493c457d28e340a8a1186669783b36459897e6267ce141de88cad0af12b538d
+36,0,20261130130000_admin_assistant_staff_access.sql,Local only,,,20261202090443,Compare equivalent object. Do not replay.,a926763a916b72f95ffc9ec218bc8cd35d11de049fe5ef809b10ff21b5c94d97
+37,0,20261130140000_admin_assistant_conversations.sql,Local only,,,,Historical dependency. Verify effect and supersession first.,d887e2f6d99b28ba8b520eca2306fa3027f38b2726b5da31a15b1c5108935086
+38,0,20261130150000_admin_assistant_customer_metrics.sql,Local only,,,20261202091227,Compare equivalent object. Do not replay.,030d3c08b220d211dd78978720829eb6b21e56ae9a78bf4377589bed0cb8aeac
+39,0,20261130160000_marketing_cloud_foundation.sql,Local only,,,,Historical dependency. Verify effect and supersession first.,f4971787101e8f6dfa6925e4621753704162a55a34bdf370181449f10accab35
+40,0,20261130170000_admin_moyasar_refund_cancel.sql,Local only,,,,Historical dependency. Verify effect and supersession first.,317c4fb310e1bd6bb1e2117cd81a2caaa3885660103c1aed8124dd44ffafddaf
+41,0,20261130180000_admin_assistant_marketing_metrics.sql,Local only,,,,Historical dependency. Verify effect and supersession first.,45a1a368e1058cbb310ce4d24e8587185b8761f5b5b9cfd0f2ad99b6c1cac574
+42,0,20261130190000_admin_assistant_campaign_drafts.sql,Local only,,,20261202091837,Compare equivalent object. Do not replay.,6f86bc16917b223f6bbe0ffa140ed91b9d5c72031099fed563db6aca456f873b
+43,0,20261130200000_admin_assistant_branch_discounts.sql,Local only,,,20261202091839,Compare equivalent object. Do not replay.,4a5734a49958d75267637c66c0fb07e18fa2a5d5d4a3827a95a4dc596be90674
+44,0,20261130210000_admin_assistant_product_options.sql,Local only,,,20261202091840,Compare equivalent object. Do not replay.,fb8ed220a91647d5817b7fd863acab3ff9d4ac635dfb08dcdbade5272a80de31
+45,0,20261130220000_admin_assistant_option_price_overrides.sql,Local only,,,20261202091842,Compare equivalent object. Do not replay.,ce3355767c03840e1c55c0578c0ed0e7c83758ae4ba007b5c65257de77e6a6da
+46,0,20261130230000_admin_assistant_branch_availability.sql,Local only,,,20261202091843,Compare equivalent object. Do not replay.,f7afa62ea35b650f1c64fb7dde76e74c0ed553089cb698d7fecda0d585e01ffd
+47,0,20261130240000_admin_assistant_branch_price.sql,Local only,,,20261202091845,Compare equivalent object. Do not replay.,59615ac8f9fc1d15f61d1774ce29b56243aee20685e8e47b7498f137e694240c
+48,0,20261130250000_admin_assistant_category_directory.sql,Local only,,,20261202091846,Compare equivalent object. Do not replay.,acdf204f20d5fb11c7230d2d8e5dd3ff0a923365b7bcfc297bfc02756d05c6df
+49,0,20261130260000_admin_assistant_category_activation.sql,Local only,,,20261202091909,Compare equivalent object. Do not replay.,fa8f53ef52b3f935d9632b644f842da781b22222bd4936a5eb559e2c8c5ef4d0
+50,0,20261130270000_admin_assistant_delivery_zone_directory.sql,Local only,,,20261202091910,Compare equivalent object. Do not replay.,d9bd75e45fdcc6d2cb84078a4d88d646fdc5165c95fe3953be039334a37c0515
+51,0,20261130280000_admin_assistant_delivery_zone_update.sql,Local only,,,,Historical dependency. Verify effect and supersession first.,d7acd2b1ef9d7f6704724936d313231c59a5f429b543cfefd7e627cce35c7a94
+52,0,20261130290000_admin_assistant_financial_reconciliation.sql,Local only,,,20261202091640,Compare equivalent object. Do not replay.,09aefc55071bf06f1d9cad580ab6692c07eaa71eb5edb4bf1a15be13fa87beab
+53,0,20261130300000_admin_assistant_banner_directory.sql,Local only,,,20261202092148,Compare equivalent object. Do not replay.,c917a9c6eb795b5505b163b85002eb1e5d41accd51112480c17538a48665be29
+54,0,20261130310000_admin_assistant_banner_state.sql,Local only,,,20261202092150,Compare equivalent object. Do not replay.,3fd58eaf558d9e4f2c635c6e2868845a4f71dbacf1d18379be092cdae21069cf
+55,0,20261130320000_admin_assistant_audience_segment_directory.sql,Local only,,,20261202092152,Compare equivalent object. Do not replay.,c4173adc43e98143a798655c2552b77f8e504069e5b6135226cf2b3e66234877
+56,0,20261130330000_admin_assistant_targeted_campaign_drafts.sql,Local only,,,20261202092154,Compare equivalent object. Do not replay.,f3ebc50262e39396e791561ac09c5f6c0882156b7fe7d878375ec0546bfa7c30
+57,0,20261201040000_admin_assistant_pickup_schedule.sql,Local only,,,20261202091737,Compare equivalent object. Do not replay.,14c242004e0fb8b818ed77edeea20af411f194760b58c91ac874a55c55ec3f49
+58,0,20261201045000_admin_assistant_kitchen_ticket_status.sql,Local only,,,20261202091739,Compare equivalent object. Do not replay.,b88f761eee484264474e64492166c91ecec06fe968f46d97aeb12bb3d27d22d9
+59,0,20261201080000_admin_assistant_product_review_performance.sql,Local only,,,20261202092329,Compare equivalent object. Do not replay.,31f73de84c5da86bb3fe1c9a5838a5210c194493a046ff81fd84b2561b1e9438
+60,0,20261201090000_admin_assistant_managed_branches.sql,Local only,,,20261202092331,Compare equivalent object. Do not replay.,22c8cf82bce82142e9f3d1a4ee35a0fcd29dad8990e0bd0fb9860eeeb294b8c6
+61,0,20261202090443_admin_assistant_staff_access.sql,Name differs,20261202090443,20261202120000_admin_assistant_staff_access,,Resolve occupied version. Forward delta only.,c5795917b78205c6f0f4247f13877c6158f86171ec7cb3e66a966806ab72a7ab
+62,0,20261202130000_subscription_plan_product_quantities.sql,Local only,,,,Historical dependency. Verify effect and supersession first.,ffa20b296d76e1a485e51dcc4c66607811793238b74e3841902514d9e299403f
+63,0,20261205110000_admin_order_payment_method_labels.sql,Local only,,,,Historical dependency. Verify effect and supersession first.,504fe3e17413c0f2deb01390106980dfc92bbf789670c9ae27c735176ecb28ba
+64,0,20261205113000_admin_pos_counter_order_refund.sql,Local only,,,,Historical dependency. Verify effect and supersession first.,79641a55d5df8391fd7fb8dc865b65f2f11a08280bc0232ff56ab22751d597e3
+65,0,20261205120000_admin_order_payment_provider.sql,Local only,,,,Historical dependency. Verify effect and supersession first.,6452151af7009725463d4716d6261a777f81d5c5292e186e2a64b6224838dbda
+66,0,20261206100000_customer_product_subscription_admin_scope.sql,Local only,,,,Historical dependency. Verify effect and supersession first.,1e65fcf08ee7f52b3a3bb99e65ee363d6b27c2abff241b5bc7a116d8a78ed84f
+67,0,20261206163959_trusted_rate_limit_enforcement.sql,Local only,,,,Historical dependency. Verify effect and supersession first.,c35c8ba9445ec322575f23c6d00c68fe334ed590dc496085036aeb66bdfce6a5
+68,0,20261206170000_coupon_redemption_serialization.sql,Local only,,,,Historical dependency. Verify effect and supersession first.,acc4aa3fe7cdf8f282a721242aa2f0f5942cee66f6c720151f4f59b920ef7ebe
+69,0,20261206223033_dynamic_theme_engine_v3.sql,Local only,,,,Historical dependency. Verify effect and supersession first.,6da425884c6d6e1e1f297ae99391e971420c2e09124a2ff8bed1b3f8a82c9a53
+70,0,20261206231944_modern_theme_owner_approval.sql,Local only,,,,Historical dependency. Verify effect and supersession first.,5e83081e7749720d18c9fef1ccdb612bec02f97cdc669120d036b8edc48ca4b2
+71,0,20261207000604_trusted_coupon_validation_rate_limit.sql,Local only,,,,Historical dependency. Verify effect and supersession first.,92985b012e4a407978fbbbb4fba4b90c2b98b1b7046d4a2c5dd5e5dee287a90c
+72,0,20261207035321_customer_search_rate_limit_boundary.sql,Local only,,,,Historical dependency. Verify effect and supersession first.,b8eeee5fa324f2624dc1fddf5710fc24f938fc26b15d8da8373bb07d45665b1a
+73,0,20261207085252_admin_content_view_authenticated_dml.sql,Local only,,,,Historical dependency. Verify effect and supersession first.,26a0a548cc30575096423846807b9326e6deb93a3b1178cc0bc28ce57e7d9e85
+74,0,20261207090750_customer_websites_admin_read_permission.sql,Local only,,,,Historical dependency. Verify effect and supersession first.,0ed487dc09719f3d7e4187c81720dbca3465f3114d984a2236ac122e2b300caa
+75,0,20261207091621_restrict_revenue_target_direct_writes.sql,Local only,,,,Historical dependency. Verify effect and supersession first.,9b268983c0099562ed7288425356710b8d80be43e204db2903afb2ff62600613
+76,0,20261207110000_app_design_min_app_version_gate.sql,Local only,,,,Historical dependency. Verify effect and supersession first.,bb8ea68c6d2bcbab73130b868e843ab88a25cb360bf93a45cbcd682fbfd6f97c
+77,0,20261207130000_customer_product_subscription_rls_scope.sql,Local only,,,,Historical dependency. Verify effect and supersession first.,b4bf0aa995bc102fb8b235722bb1b98203da87efab136aac4419365fe9569eda
+78,0,20261207190000_theme_screen_preset_overrides.sql,Local only,,,,Historical dependency. Verify effect and supersession first.,3b6f9d50461957cb5a4b85b725ef93e709bc635b1f1531ba530fd5f377d97891
+79,0,20261207192000_admin_notification_campaign_directory_reconciled.sql,Local only,,,,Historical dependency. Verify effect and supersession first.,6e9c4011f3a4ad8d48eb6fc7e6eedf2767fd50cfc520b13ceb24a34885d4ea72
+80,0,20261207192100_admin_notification_campaign_filters_reconciled.sql,Local only,,,,Historical dependency. Verify effect and supersession first.,b46406f72bff252e5ce1076b6a9508d93140a747ab813a3f74bc8946e0c7d6a5
+81,0,20261207192200_admin_delete_staff_invitation_reconciled.sql,Local only,,,,Historical dependency. Verify effect and supersession first.,8b66c601b7636190ab1e5e631a2ea20f0485464f192c2e64bffe0cd5d7ea5742
+82,0,20261207192300_admin_assistant_abandoned_cart_metrics_reconciled.sql,Local only,,,,Historical dependency. Verify effect and supersession first.,1969d86bd998b20ae417ad9a4ef91459f3ac7aa66183245bbf1913fa92b240cf
+83,0,20261207192400_admin_assistant_subscription_metrics_reconciled.sql,Local only,,,,Historical dependency. Verify effect and supersession first.,2436b72b71839f8f181e28ffd5d932797f85426c5a6106c27a1f54a1c3b1e448
+84,0,20261207192500_restore_subscription_management_role_grants.sql,Local only,,,,Historical dependency. Verify effect and supersession first.,61a2295e5fe782586dbc00741a1b13ae131f523c624995425e08755030fe476b
+85,0,20261207225303_repair_delivery_status_authorization.sql,Local only,,,,Historical dependency. Verify effect and supersession first.,1023b3f28184429cc5cdc3970d0b9b4517132701fee1347b26cb72a01f79edd5
+86,0,20261208090000_admin_notification_error_redaction.sql,Local only,,,,Historical dependency. Verify effect and supersession first.,0fbd53abd6d019671066021215928995c87926896f2a42a28fc2cafe67eafa13
+87,0,20261208110000_restore_manager_customers_read_permission.sql,Local only,,,,Historical dependency. Verify effect and supersession first.,f0392161346b4aed3a894c02cad91d4261467722df2069831d59282bbca79146
+88,0,20261212120000_moyasar_durable_attempt_reservations.sql,Local only,,,,Historical dependency. Verify effect and supersession first.,6f37d7f90cb3a9379780261108d75697d78217cb300a1b479d3646061a0a605d
+89,0,20261212130000_moyasar_settlement_reconciliation.sql,Local only,,,,Historical dependency. Verify effect and supersession first.,e7111b66fed96933f174b42e5dfc9071c44fa17d71dfb2595654f1f8c6a2a9a5
+90,0,20261212182145_moyasar_immutable_checkout_snapshot.sql,Local only,,,,Historical dependency. Verify effect and supersession first.,54a849622a0502bbc0e3ad2aa847da10e760713e1e320a9b7483f39be57f3c25
+91,0,20261212210000_moyasar_settlement_count_integrity.sql,Local only,,,,Historical dependency. Verify effect and supersession first.,05ec9be2e50df37446f9b0cc5d7c0ee8c8c187d036b0e974b1bc7281b02e563c
+92,0,20261212211500_moyasar_settlement_report_filters.sql,Local only,,,,Historical dependency. Verify effect and supersession first.,e18a95df852bbe7f1588e0d8294407a90130e3bd5ce5fa72921c1f796323ee47
+93,0,20261213100000_customer_bundle_atomic_mutations.sql,Local only,,,,Historical dependency. Verify effect and supersession first.,5093563345f88a5365c0dfbbae8a81c24408c95230ec55d760c35e49dd04f473
+94,0,20261213120000_revoke_exposed_customer_rpc_execute.sql,Local only,,,,Historical dependency. Verify effect and supersession first.,7d2a05c6740c8d963dce0fb1e5b1c15cf649576b88622430ac7e7513c871e013
+95,0,20261213130000_account_deletion_claim_leases.sql,Local only,,,,Historical dependency. Verify effect and supersession first.,4431f22b99edbe324e49fa031d0e9a6cb5bf7445a44ad3ad42925549fd4b1528
+96,0,20261213140000_customer_product_subscription_idempotency.sql,Local only,,,,Historical dependency. Verify effect and supersession first.,547fd0768d7fd926ec1013996854f1bf0a1c84b06b83f1da9f7628723963c7c7
+97,0,20261214092000_moyasar_reservation_conflicts.sql,Local only,,,,Historical dependency. Verify effect and supersession first.,800bf1c463df81d53347d8bcd71578a1584d6dde0f33bee805c0c7fc5e11af0a
+98,0,20261214092100_moyasar_refund_dispatch_evidence.sql,Local only,,,,Historical dependency. Verify effect and supersession first.,00c11a64de646cb58c6d45854988c31f201b17b185b4e3f7183aa56fd8ecc81b
+99,0,20261214092200_customer_refund_history.sql,Local only,,,,Historical dependency. Verify effect and supersession first.,6429ac97d02c634138d89ee7d7d06d416db1751f8e27f9b152ab213ea261c08c
+100,0,20261214092300_moyasar_bounded_recovery.sql,Local only,,,,Historical dependency. Verify effect and supersession first.,8e3ed92b1dacfb9eb253abc31875c8a22f8a8a140098682114893a3532e1d2ce
+101,0,20261214092400_moyasar_refund_review.sql,Local only,,,,Historical dependency. Verify effect and supersession first.,42229852ec1dcd263a1fbab889d9d496b27b6834aa41f1ef7cad619378a70d8a
+102,0,20261214092500_admin_payment_report.sql,Local only,,,,Historical dependency. Verify effect and supersession first.,18a2f8f49aa8e3a28045fba03bb0d895ecec7e1600381b9e74101140d902b447
+103,0,20261215120000_customer_contact_phone_signup.sql,Local only,,,20261216162554,Compare equivalent object. Do not replay.,8a24a7d4820c8ada5c58cab55c3907655e364079dcee29cfd9866e0ac1674b3c
+104,0,20261215130000_customer_verification_policy.sql,Local only,,,20261216162603,Compare equivalent object. Do not replay.,143c7162d11a36265fb6ff4a8a98ab30e200ec2b8cd01d084aa6e078cd1e5bbc
+105,0,20261215140000_sms_hook_delivery_deduplication.sql,Local only,,,,Historical dependency. Verify effect and supersession first.,5691446072218c939e0a8ae9dce892ace1806b4d20c361f30cf52e1ecac9c121
+106,0,20261216100000_sms_operational_controls.sql,Local only,,,,Historical dependency. Verify effect and supersession first.,fdac997986369003b2c66726a5d77213202e7e3c8302f848a4471001d0174cf3
+107,0,20261216110000_enforce_sensitive_customer_reauthentication.sql,Local only,,,,Historical dependency. Verify effect and supersession first.,2ad86030852fb0260a5dffc15344645ff2774e490fb9f49fa092f605583a964d
+108,0,20261216120000_isolated_customer_demo_workflows.sql,Local only,,,20261216162613,Compare equivalent object. Do not replay.,1d77ba04aa25d1b0252b709518c4956db78e3e65d300b379bfcb89df25b86760
+109,0,20261216165456_customer_workflow_phone_verification_policy.sql,Local only,,,20261216170755,Compare equivalent object. Do not replay.,f8912dd54c6aa8be28e25eeacae98bba5b82fa1f0b37f675c1b3af56b1ebade3
+110,0,20261216181504_route_legacy_orders_through_customer_verification_policy.sql,Name differs,20261216181504,customer_phone_policy_legacy_order_gate_repair,,Resolve occupied version. Forward delta only.,552dabfbc8d1087c50d54c67b2bfdd62760a7fdc4d5a3b9da89db35fd1de1ba8
+111,0,20261217100000_moyasar_checkout_reuse_by_cart_identity.sql,Local only,,,20261217095649,Compare equivalent object. Do not replay.,310a2882e43917dbb54bc5659d1ab27fa6e691c785ce5c24eb41039ae2bfbc70
+112,0,20261217130000_admin_refund_retry_idempotency.sql,Local only,,,20261217123642,Compare equivalent object. Do not replay.,9f67b766cea6356f30fc565e3ac05bdacd20ff679e227de0e60bcde77be91435
+113,0,20261219210615_restore_customer_verification_policy_seed.sql,Local only,,,20261219210702,Compare equivalent object. Do not replay.,a76be73a7a1d3a28104eeb6667c0ba374b9aa5cd026f2dd5bcb91f5fa4adb0bb
+114,0,20261219211500_restore_moyasar_payment_control_seed.sql,Local only,,,20261219211225,Compare equivalent object. Do not replay.,e50f5ae284904581c53240062448aa786ad3bd1eebacece498d13e43ee4e34ff
+115,0,20261220072616_moyasar_checkout_reuse_after_cart_revision.sql,Local only,,,20261220072713,Compare equivalent object. Do not replay.,6cf4cca4a87d6efcc4b9488c78b02b4ff5f454063cadcdebff99f79b1c77f2c8
+116,0,20261220081634_customer_bundle_optional_image.sql,Local only,,,20261220085319,Compare equivalent object. Do not replay.,a1639a5455cc8dee01640526dcc2ccc8d2b32dd43614cece1d30ec307a0d9e8f
+117,0,20261220083430_customer_bundle_optional_bilingual_content.sql,Local only,,,20261220085329,Compare equivalent object. Do not replay.,a4d228680f14fa367cf3d834c06f5eb66289a948645fce39c349820f9b60ee68
+118,0,20261221133000_fix_coupon_checkout_quote.sql,Local only,,,20261221191235,Compare equivalent object. Do not replay.,295a35982ffbbc6dc04ea187b27a95e5551db07b11931702e161acb784883be6
+119,0,20261221140619_customer_self_account_deletion.sql,Local only,,,,Historical dependency. Verify effect and supersession first.,c3d7746bba54b6ee17dde03c032d049afd41a8b5203e7f0ae2ca0198e5568753
+120,10,20261207192800_coupon_redemptions_branch_scope.sql,Local only,,,,Candidate if object drift confirmed and preconditions met.,3cb8b7261050e0ffc7d5cf20bdb2ae0f002d72982c07872743dba5f7a82a0925
+121,10,20261213110000_secure_public_bundle_view.sql,Local only,,,,Candidate if object drift confirmed and preconditions met.,13d9e7954b5c6fe3bb30ea78c6e462f0dbb2e349ea521cf5138dd57a645d07c2
+122,10,20261221145002_fix_ambiguous_pickup_slot_capacity_lookup.sql,Local only,,,,Candidate if object drift confirmed and preconditions met.,c220389b547df949d4cf8d00c7c05f4a422f46f2baa7a1fffe09c89c4d488afa
+123,10,20261222073903_customer_coupon_breakdown_read_only.sql,Local only,,,,Candidate if object drift confirmed and preconditions met.,b9f19672a0f2a7a2d45852cdb8b5d9d4e9aaab82b2806e298aa17034eb49f034
+124,10,20261222210000_guard_admin_payment_confirmation.sql,Local only,,,,Candidate if object drift confirmed and preconditions met.,a3ce41769c31f88ac06fa99f24a09f8702eb743271af365af66f9364f32013f2
+125,10,20261222211000_checkout_payment_and_coupon_guards.sql,Local only,,,,Candidate if object drift confirmed and preconditions met.,8312163cc20b4d84287f6556980aebf236605f4e3be1ac0f0e845d936690b333
+126,10,20261222212000_coupon_cart_pricing_integrity.sql,Local only,,,,Candidate if object drift confirmed and preconditions met.,ef4828c492b4e107ef8de47df3506eb127ad8948e95fb3fb635732e4243ecc52
+127,10,20261223113000_isolate_order_and_loyalty_notifications.sql,New since capture,,,,Candidate if object drift confirmed and preconditions met.,58c6db7fd20c4d7cb09c215c1ddfff8de7630216a54a5d53ad47a55fdb8582bf
+128,10,20261223114000_restore_role_permission_grant_guard.sql,New since capture,,,,Candidate if object drift confirmed and preconditions met.,87f233e6438753764ec6844c2e552ea35d1de1de55e671e963cc316467e73eb9
+129,10,20261223120000_restore_private_pickup_and_function_boundaries.sql,New since capture,,,,Candidate if object drift confirmed and preconditions met.,35ba4193ff2788568d0e3a56c70f67ad1b764607a71839bf53e94b4080045bf0
+130,10,20261223121000_customer_verified_phone_and_profile_writes.sql,New since capture,,,,Candidate if object drift confirmed and preconditions met.,06e51347678956c39f0f348cdd6b6f1f362d9f8a6fd34299b602e0fcd37228f4
+131,30,313_admin_hr_attendance_manual_entries.sql,Local only,,,20261220131450,Compare equivalent object. Do not replay.,54ee27ea829a7a8349a7599b57377186e95c41cd98e42ad63af161b4d8e67d81
+132,30,314_hr_payroll_missing_employment_preview.sql,Local only,,,20261220132902,Compare equivalent object. Do not replay.,47a4422839abfe3a92c57c90171c24043eafdd90241d08cbe232567d07c3c416
+133,30,20261207092731_gate_hr_dashboard_headcount.sql,Local only,,,,Check captured HR shape and bridge. Apply only missing compatible DDL.,3f0d22e415c3de6969235fda8a9708161e27e9555ac5094138548bcc12718a1f
+134,30,20261220092506_admin_hr_recurring_schedules.sql,Local only,,,20261220093409,Compare equivalent object. Do not replay.,7c56ffa8fcadeadb42db133a8974571be5e875a05f6d8d87e549589f1ab913f6
+135,30,20261220102950_hr_shift_templates_local_baseline_reconciliation.sql,Local only,,,,Check captured HR shape and bridge. Apply only missing compatible DDL.,b4380013db726344111872f4a9f2c84835b9e3429b950d45b024e86501530873
+136,30,20261220103000_admin_hr_schedule_patterns.sql,Local only,,,20261220095428,Compare equivalent object. Do not replay.,ce0339490fc1ddda0a258d9bab09ef62a4008663409768966d1921cd4fd4fd26
+137,30,20261221101500_fix_hr_payroll_adjustment_claims.sql,Local only,,,,Check captured HR shape and bridge. Apply only missing compatible DDL.,91870bfb1660952ef614c5510b433c63651e8e0f7c191d1c287e9253f8e87c17
+138,30,20261221133620_hr_payroll_claim_concurrency.sql,Local only,,,,Check captured HR shape and bridge. Apply only missing compatible DDL.,a882534221274f380b54524ab5a69274c1d945e56e2346fe3b512e41a9daeb32
+139,30,20261221134441_hr_payroll_period_proration.sql,Local only,,,,Check captured HR shape and bridge. Apply only missing compatible DDL.,0079120cf0bad8962052c3c4313e603bdbf6974afd7318ef8a06682dd129c8a2
+140,30,20261221140000_hr_payroll_preview_additions_net.sql,Local only,,,,Check captured HR shape and bridge. Apply only missing compatible DDL.,50c94060d5e2e3cf2643832ff6f2419aac2d322154c9fef794397e22e1bae962
+141,30,20261221150000_hr_employee_branch_metadata_scope.sql,Local only,,,,Check captured HR shape and bridge. Apply only missing compatible DDL.,846c66fdb3f12db9c94794b436473523f94fa4ec5e8314358a586362d62d271b
+142,30,20261221160000_hr_payroll_period_eligibility_boundary.sql,Local only,,,,Check captured HR shape and bridge. Apply only missing compatible DDL.,7352b24240028e14902d32e8837289e120f34aee4df93876c0d5dc5f779bbc22
+143,30,20261221170000_hr_payroll_advance_claim_serialization.sql,Local only,,,,Check captured HR shape and bridge. Apply only missing compatible DDL.,e1c3ab0d6973fa47154dedd20b5d60ebcdb78bbc4273de5ca54a5e7cdef6ebdc
+144,30,20261221180000_hr_proration_policy_rls.sql,Local only,,,,Check captured HR shape and bridge. Apply only missing compatible DDL.,dfb4495bbd0ae0738cc8c544c14d1f316a4b120f4dde07c38921cb3ecdbdad29
+145,30,20261221190000_hr_proration_policy_actor_names.sql,Local only,,,,Check captured HR shape and bridge. Apply only missing compatible DDL.,83d60bdb318afc61385d36d675a023740c883d74f29cdde90f3e5014b4b337c8
+146,30,20261221200000_hr_private_employee_documents.sql,Local only,,,,Check captured HR shape and bridge. Apply only missing compatible DDL.,20accefd50429158fb608cb23cb4ba0fc92cbf480c9d91f01f77ec53c3ce1d91
+147,30,20261221210000_hr_employment_change_history.sql,Local only,,,,Check captured HR shape and bridge. Apply only missing compatible DDL.,7cb3dd63befe3e173a11dbc556afec56744509c36a15cf6c16ffa530d8bbbcfa
+148,30,20261221220000_revoke_hr_employment_history_trigger_execute.sql,Local only,,,,Check captured HR shape and bridge. Apply only missing compatible DDL.,cf83226f6092a724eca94c2b12a7d2cc964fa808adbc4d113c4164e8515ce91f
+149,30,20261221230000_hr_leave_policy_accrual_workflow.sql,Local only,,,,Check captured HR shape and bridge. Apply only missing compatible DDL.,cddd536a7379dd5846be677dc91aad440bc59fd6d40c6138c96543087976b1bb
+150,30,20261221240000_hr_leave_cross_year_snapshot.sql,Local only,,,,Check captured HR shape and bridge. Apply only missing compatible DDL.,59b2f9bf567dc2cce4435f06954ce526c7a1541616fb1d2bcef6c72db0fbacc8
+151,30,20261221250000_hr_employee_case_records.sql,Local only,,,,Check captured HR shape and bridge. Apply only missing compatible DDL.,0421ae03580bc2afc14a516399400fbcdde24e12eee5fee250a7cbacb3af55f4
+152,30,20261221260000_hr_versioned_manual_settlement_workflow.sql,Local only,,,,Check captured HR shape and bridge. Apply only missing compatible DDL.,49a62181c3c13f67577afc04e2ee19389e21e7b9d2748833a22d95fc8d17f024
+153,30,20261221270000_hr_offboarding_settlement_gate.sql,Local only,,,,Check captured HR shape and bridge. Apply only missing compatible DDL.,265bcea0e426bfad2f77241ac536f9a71269e1e09c6ff20011e1c63d025e75a9
+154,30,20261222010000_hr_settlement_subject_separation.sql,Local only,,,,Check captured HR shape and bridge. Apply only missing compatible DDL.,8811d672c3de6ad9e8a17da36cc6f289ee82084b0f074c1c512c2560658c7222
+155,30,20261222025000_hr_schedule_leave_conflicts.sql,Local only,,,,Check captured HR shape and bridge. Apply only missing compatible DDL.,e17601f18617cbfb3c83153e426414679084d3c7f6e58ee947b5eba9f24d0bf0
+156,30,20261222035000_hr_schedule_leave_conflict_diagnostics.sql,Local only,,,,Check captured HR shape and bridge. Apply only missing compatible DDL.,55567d599fa90617f44bf52739d819b85f3e00a2560b7d3357502ef60d4158f3
+157,30,20261222040000_hr_attendance_and_payroll_preview_guards.sql,Local only,,,,Check captured HR shape and bridge. Apply only missing compatible DDL.,95c62545d7baaa991ce0621b1de0b011a2a8863f87cd851b320afcc920b526d6
+158,30,20261222050000_hr_attendance_correction_session_link.sql,Local only,,,,Check captured HR shape and bridge. Apply only missing compatible DDL.,9ea998be82da3d4b2b817003926fb3266a522dc45d3095a81d302a0bf6a601a5
+159,30,20261222110000_hr_employee_documents_deployed_contract_bridge.sql,Local only,,,,Check captured HR shape and bridge. Apply only missing compatible DDL.,0396d9148f8a1ba7188018bad4799feae05a59ca2a1c9b5053cba63f3667f052
+160,30,20261222120000_hr_schedule_templates_rpc_grants.sql,Local only,,,,Check captured HR shape and bridge. Apply only missing compatible DDL.,f22aa65c03bf194acd34ccd6cf99fc3bf637f5b751ab97fdf9b4c141911884e1
+161,30,20261222120538_hr_self_service_request_history.sql,Local only,,,,Check captured HR shape and bridge. Apply only missing compatible DDL.,856a40c8690dafa2a1cd429ef5b7c5f14ff9ef3c35ae1f3d2d42e7e1fe2d28ce
+162,30,20261222140000_hr_self_service_missing_attendance_branch.sql,Local only,,,,Check captured HR shape and bridge. Apply only missing compatible DDL.,366d6adbca8eb6297c3895393e150247bf0e20c2d983ff5f9f3561d02ab632ca
+163,30,20261222160000_hr_self_service_active_attendance_branch.sql,Local only,,,,Check captured HR shape and bridge. Apply only missing compatible DDL.,8ef2a397630218bd4ab3a76c199c6e5c0ea104c4f0c5553464e2bc4c880904a2
+164,40,20261201010000_admin_ai_conversation_delete.sql,Local only,,,20261202092326,Compare equivalent object. Do not replay.,d478dda94f74eb5331899dcb9128c476c11d30e6e4b7b9600fb481a4ba49a7ae
+165,40,20261201030000_admin_ai_task_trace.sql,Local only,,,20261202090637,Compare equivalent object. Do not replay.,16f485dc31f6dff908af6e11ef9ca1489f9a73837466bf229c58b895e7812b4f
+166,40,20261201050000_admin_ai_execution_receipts.sql,Local only,,,,Check hosted AI signatures and leases. Apply only missing delta.,e4c1f3ce6f2cf7d1162e6ace698b196a71040be9327a261c15450d5b287f7310
+167,40,20261201070000_admin_ai_conversation_task_runs.sql,Local only,,,20261202090718,Compare equivalent object. Do not replay.,ef955f969cf6e4a3aa10bf59305eac89388f0e9e8630556082e44c81f81bbf6d
+168,40,20261202090552_admin_ai_conversations.sql,Name differs,20261202090552,20261202120001_admin_ai_conversations,,Resolve occupied version. Forward delta only.,7c67218e1e112ca40358bd49b0f0b964f722915c5a1080e1b53b4494f452a454
+169,40,20261202090637_admin_ai_task_trace.sql,Name differs,20261202090637,20261202120002_admin_ai_task_trace,,Resolve occupied version. Forward delta only.,16f485dc31f6dff908af6e11ef9ca1489f9a73837466bf229c58b895e7812b4f
+170,40,20261202120003_admin_ai_conversation_task_runs.sql,Local only,,,20261202090718,Compare equivalent object. Do not replay.,ef955f969cf6e4a3aa10bf59305eac89388f0e9e8630556082e44c81f81bbf6d
+171,40,20261203110000_admin_ai_provider_policy_history.sql,Local only,,,,Check hosted AI signatures and leases. Apply only missing delta.,f60340df20734f472e2943a40bdc7648d4b1ffd2297862982b8ba3ea8e64442f
+172,40,20261222000000_admin_ai_preserve_task_traces.sql,Local only,,,,Check hosted AI signatures and leases. Apply only missing delta.,e1f80ed74875099d15227e1f1a6b218760b0b7611b3862b8f37b90597e53d369
+173,40,20261222020000_admin_ai_authoritative_action_tasks.sql,Local only,,,20261222095036,Compare equivalent object. Do not replay.,05d195c10b07ccc545f980195809396bb869317e5e04d5c0294674d520d09664
+174,40,20261222030000_admin_ai_agent_task_checkpoints.sql,Local only,,,20261222094028,Compare equivalent object. Do not replay.,6e2dbb65f9b15f3fde33573591e6a7bdb945a6286ba2b5a3ddaa678a5df94cca
+175,40,20261222060000_admin_ai_agent_task_run_cancellation.sql,Local only,,,20261222094031,Compare equivalent object. Do not replay.,e113c9550fcb18e6fc4acc6c35eb6994d3aec2e29a191c37fb8a31b7b2d8a428
+176,40,20261222070000_admin_ai_agent_read_plan_resume.sql,Local only,,,20261222094034,Compare equivalent object. Do not replay.,b86d73378a55bbe2a5eb0e9bfcbe6a3ca1e7d25ce03945381e5cb3616174cc08
+177,40,20261222080000_admin_ai_agent_execution_leases.sql,Local only,,,20261222094036,Compare equivalent object. Do not replay.,3d861028134260922626e02ace6e4ae96b96b8c08772538c69ac17f20360f4e2
+178,40,20261222080050_admin_ai_learning_corpus_v2.sql,Local only,,,20261222094039,Compare equivalent object. Do not replay.,8ff57d19c379ea14f763624dc03c8bacd5c94d5b186f78c09eca3757491a53fe
+179,40,20261222090000_admin_ai_execution_cancel_confirmation_fence.sql,Local only,,,20261222094041,Compare equivalent object. Do not replay.,0d5b9302443aec0c93791451bb66a916c3bcf0c3b778e18262d09d5a007df50f
+180,40,20261222100000_admin_ai_operational_learning.sql,Local only,,,20261222094044,Compare equivalent object. Do not replay.,28f0ddd2a5c0bb452149d12646db3a9f963c8e9c9bc4ef70751292d14df93958
+181,40,20261222100050_admin_ai_execution_cancel_fence_acl_forward.sql,Local only,,,20261222095038,Compare equivalent object. Do not replay.,0eedc7812e6830f7e0f85e9eb10861cb4927b817fa0ceb9dd8c905c2ddca9b54
+182,40,20261222152440_admin_ai_learning_continuous_dispatch.sql,Local only,,,20261222155938,Compare equivalent object. Do not replay.,47da7ca516c501ba61066c57907514c78c6912951e2649fc9387563b49a140e2
+183,40,20261222160242_admin_ai_learning_scheduler_url_binding.sql,Local only,,,20261222160354,Compare equivalent object. Do not replay.,b3c2b273eb5b32563e8bf1d162c49aeae096288ef0d21926cc876be0c4685d37
+184,40,20261222165009_admin_ai_learning_index_capacity.sql,Name and ID match,20261222165009,admin_ai_learning_index_capacity,,Compare equivalent object. Do not replay.,4459d886a16b0fe86a682098ea20c88d9af07f3c6d6dabb8c1faf9c8df4608fc
+185,40,20261222171023_admin_ai_learning_ingest_capacity_fence.sql,Local only,,,,Check hosted AI signatures and leases. Apply only missing delta.,b0fa3f0e33093438159ea8939702d097dfe211a71ca42136edc996248323b11a
+186,50,20261222130000_admin_dashboard_realtime_dependencies.sql,Local only,,,,Candidate if object drift confirmed and preconditions met.,5aae61982ecfd9e841145833fef2290c5b48b5b2e59457d290c303fc965519aa
+187,50,20261222150000_admin_branch_scope_and_catalog_realtime.sql,Local only,,,,Candidate if object drift confirmed and preconditions met.,8f666fbb3d36595b2d7b79175a14123c6786584aed2d4ea55dfe902aa1ea2aad
+188,50,20261222170000_delivery_branch_revision_invalidation.sql,Local only,,,,Candidate if object drift confirmed and preconditions met.,bb889b19a2ae01cde5c71da3604dab9d2575333b6a6154895f804a455d10afde
+189,50,20261222171819_customer_shell_realtime_dependencies.sql,Local only,,,,Candidate if object drift confirmed and preconditions met.,426642c4cb88a098f7004fe2ae474052637fb8385a8f261add56976c9821bb7b
+190,50,20261222180100_admin_inventory_revision_invalidation.sql,Local only,,,,Candidate if object drift confirmed and preconditions met.,143aed83ccebccd96d08f371f25192eb4eba58e37827190d722f1496b17f3156
+191,50,20261222180525_customer_subscription_realtime_dependencies.sql,Local only,,,,Candidate if object drift confirmed and preconditions met.,e2fb756feae42f8ecbe59700eac6a4a73a79ad754aadfdabafc0818e2e6be0cd
+192,50,20261222190000_admin_catalog_realtime_dependencies.sql,Local only,,,,Candidate if object drift confirmed and preconditions met.,02c5e7b85a400455503d5dfbd95419508998b11e0faffeb8b3517ada0b8933bc
