@@ -1,6 +1,6 @@
 # Final deployment checkpoint · 2026-12-23
 
-Resume from this file. Do not repeat the Customer/Admin suite, initial SQL passes, initial build, checkout audit or credential attempts. The latest committed and pushed source is `84a34c96adf5b96fff7aa71b206590077361ad7c` on `codex/backend-final-closure`. Confirm local and remote hashes before continuing.
+Resume from this file. Do not repeat the Customer/Admin suite, initial SQL passes, initial build, checkout audit or credential attempts. The latest committed and pushed source is `04fa53970cd1f710daf8831b23ad9a128bafd508`. The immediately preceding implementation commit is `84a34c96adf5b96fff7aa71b206590077361ad7c` on `codex/backend-final-closure`. Confirm local and remote hashes before continuing.
 
 ## Priority and access state
 
