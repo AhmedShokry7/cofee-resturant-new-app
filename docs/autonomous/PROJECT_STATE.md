@@ -1,5 +1,7 @@
 # Project State
 
+**Purchasing release remains NO-GO.** See [the current recovery evidence](PURCHASE_RECOVERY.md).
+
 **As of:** 2026-12-22 UTC
 **Repository:** `D:\final app\new_cofee`  
 **Branch:** `codex/backend-final-closure` tracking `origin/codex/backend-final-closure`

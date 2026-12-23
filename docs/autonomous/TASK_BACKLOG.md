@@ -1,5 +1,7 @@
 # Task Backlog
 
+Purchasing P0 work takes priority. Follow [the recovery checklist](PURCHASE_RECOVERY.md).
+
 ## P0 — Security and data integrity
 
 - [x] Prepare the forward-only local migration making `public.bundles` a

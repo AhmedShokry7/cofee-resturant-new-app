@@ -1,5 +1,9 @@
 # Resume Point
 
+## Critical purchasing recovery
+
+Resume from [the execution log and checklist](PURCHASE_RECOVERY.md). The authorized production deployment is blocked until a fresh backup is restored and the [release gates](PURCHASE_CONTRACT_MATRIX.md) pass. Earlier green results below predate this recovery.
+
 **Updated:** 2026-12-22 UTC
 
 ## Customer bundle image, Settings layout and checkout retry loop (2026-12-22)
