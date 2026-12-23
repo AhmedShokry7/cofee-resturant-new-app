@@ -2392,6 +2392,16 @@ async function handleCorrelatedRequest(
   deps: AssistantDeps,
   correlationId: string,
 ): Promise<Response> {
+  const cors = {
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Headers":
+      "authorization, x-client-info, apikey, content-type, x-correlation-id, x-ai-evaluation-authorization",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "X-Correlation-ID": correlationId,
+  };
+  if (req.method === "OPTIONS") {
+    return new Response(null, { status: 204, headers: cors });
+  }
   let response: Response;
   try {
     response = await handleRequestInternal(req, deps, correlationId);
@@ -2411,7 +2421,7 @@ async function handleCorrelatedRequest(
   }
 
   const headers = new Headers(response.headers);
-  headers.set("X-Correlation-ID", correlationId);
+  for (const [name, value] of Object.entries(cors)) headers.set(name, value);
   const bodyText = await response.text();
   let outputBody: unknown;
   try {

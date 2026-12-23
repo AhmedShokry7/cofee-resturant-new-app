@@ -7,11 +7,18 @@ import {
   userRpc,
 } from "../_shared/moyasar.ts";
 
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
-  status, headers: { "Content-Type": "application/json" },
+  status, headers: { ...cors, "Content-Type": "application/json" },
 });
 
 export async function handleRequest(req: Request): Promise<Response> {
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
   if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405);
   const user = await getUserFromRequest(req);
   if (!user) return json({ error: "unauthorized" }, 401);

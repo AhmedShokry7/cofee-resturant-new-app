@@ -60,6 +60,16 @@ Deno.test("admin request boundary gives unsupported methods a safe correlated co
   assertEquals(response.headers.get("X-Correlation-ID"), body.correlationId);
 });
 
+Deno.test("real admin assistant handler accepts the browser preflight", async () => {
+  const response = await handleAdminAgentRequest(
+    new Request("https://example.test/admin-ai-agent", { method: "OPTIONS" }),
+  );
+  assertEquals(response.status, 204);
+  assertEquals(response.body, null);
+  assertEquals(response.headers.get("Access-Control-Allow-Origin"), "*");
+  assertEquals(Boolean(response.headers.get("X-Correlation-ID")), true);
+});
+
 Deno.test("admin request CORS allows the isolated evaluation session header", async () => {
   const response = await handleAdminAgentRequest(
     new Request("https://example.test/admin-ai-agent", { method: "OPTIONS" }),

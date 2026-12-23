@@ -1,17 +1,39 @@
+import { handleRequest as refund } from "./index.ts";
+import { handleRequest as partial } from "../moyasar-partial-refund/index.ts";
+import { handleRequest as save } from "../moyasar-save-card/index.ts";
+import { handleRequest as remove } from "../moyasar-delete-card/index.ts";
+import { handleRequest as verify } from "../moyasar-verify-payment/index.ts";
+
+for (const [name, handler] of Object.entries({ refund, partial, save, remove, verify })) {
+  Deno.test(`${name} supports browser preflight but denies unauthenticated POST`, async () => {
+    const url = "https://example.invalid/" + name;
+    const headers = {
+      Origin: "https://admin.example.invalid",
+      "Access-Control-Request-Method": "POST",
+      "Access-Control-Request-Headers": "authorization,apikey,x-client-info,content-type",
+    };
+    const response = await handler(new Request(url, { method: "OPTIONS", headers }));
+    if (response.status !== 204 || response.body !== null) throw Error("Preflight refused");
+    const allowed = response.headers.get("access-control-allow-headers")?.toLowerCase().split(/,\s*/);
+    for (const header of headers["Access-Control-Request-Headers"].split(",")) {
+      if (!allowed?.includes(header)) throw Error("Missing allowed header " + header);
+    }
+    if (!response.headers.get("access-control-allow-methods")?.includes("POST")) {
+      throw Error("POST missing");
+    }
+    const denied = await handler(new Request(url, { method: "POST", body: "{}" }));
+    if (denied.status !== 401 || denied.headers.get("access-control-allow-origin") !== "*") {
+      throw Error("Must return a readable authentication error");
+    }
+    if (denied.headers.has("access-control-allow-credentials")) throw Error("Unexpected cookies");
+  });
+}
+
 const orderId = "22222222-2222-4222-8222-222222222222";
 const user = { id: "11111111-1111-4111-8111-111111111111" };
 const envNames = ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "MOYASAR_MODE", "MOYASAR_SECRET_KEY"];
 
-type RefundHandler = (request: Request) => Response | Promise<Response>;
-let handler: RefundHandler | undefined;
-const deno = Deno as unknown as { serve: typeof Deno.serve };
-const originalServe = deno.serve;
-deno.serve = ((serveHandler: RefundHandler) => {
-  handler = serveHandler;
-  return { shutdown: async () => {} } as Deno.HttpServer;
-}) as typeof Deno.serve;
-await import("./index.ts");
-deno.serve = originalServe;
+const handler = refund;
 
 function request(refundMethod = "moyasar") {
   return new Request("https://local.test", {
