@@ -68,11 +68,14 @@ Studio Customer run configuration and development scripts pass the same file.
 Standard `flutter run` and installed APKs still open if the file or payment
 settings are absent; in that case COD works and online methods remain disabled.
 
-Production releases use a separate ignored `.env.production` source and emit
-`.env.production.flutter.json`. `tools/build_apk.ps1` (release default) and
-`tools/build_admin_web.ps1` require that production file and reject Dart define
-overrides; they strictly require production mode, a `pk_live_` key, Card, and
-Mada, and never reuse development settings. Do not pass server
+Production builds read ignored `.env.production` files and emit
+`.env.production.flutter.json` in the corresponding app directory. Neither
+build reuses development settings or accepts Dart define overrides.
+`tools/build_apk.ps1` (release default) requires the root production file
+with production mode, a `pk_live_` key, Card and Mada.
+`tools/build_admin_web.ps1` reads only the approved `SUPABASE_URL` and
+`SUPABASE_PUBLISHABLE_KEY` from `app/admin_app/.env.production`. Admin
+operates through server-side payment contracts. Do not pass server
 secrets such as service-role keys, access tokens, database passwords, or
 Moyasar secret keys to Flutter.
 

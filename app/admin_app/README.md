@@ -21,7 +21,10 @@ command line:
 .\tools\run_admin_flutter.ps1 -d chrome
 ```
 
-Build the production web release with:
+For a production web build, put the production `SUPABASE_URL` and
+`SUPABASE_PUBLISHABLE_KEY` in the ignored file `app/admin_app/.env.production`.
+The web dashboard uses authenticated backend operations and does not consume
+the Customer checkout SDK key. Run the build from the repository root.
 
 ```powershell
 .\tools\build_admin_web.ps1

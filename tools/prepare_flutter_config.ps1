@@ -1,7 +1,8 @@
 param(
   [string]$ProjectRoot = (Split-Path -Parent $PSScriptRoot),
   [ValidateSet('development', 'production')]
-  [string]$Environment = 'development'
+  [string]$Environment = 'development',
+  [switch]$AdminWeb
 )
 
 $ErrorActionPreference = 'Stop'
@@ -12,10 +13,15 @@ $configFileName = if ($isDevelopment) {
 } else {
   '.env.production.flutter.json'
 }
-$envPath = Join-Path $ProjectRoot $envFileName
+if ($AdminWeb -and $isDevelopment) {
+  throw 'AdminWeb is reserved for the standalone production web build.'
+}
+$adminRoot = Join-Path $ProjectRoot 'app/admin_app'
+$configRoot = if ($AdminWeb) { $adminRoot } else { $ProjectRoot }
+$envPath = Join-Path $configRoot $envFileName
 $configPaths = @(
-  (Join-Path $ProjectRoot $configFileName),
-  (Join-Path $ProjectRoot "app/admin_app/$configFileName")
+  (Join-Path $configRoot $configFileName)
+  if ($isDevelopment) { Join-Path $adminRoot $configFileName }
 )
 
 if (-not (Test-Path -LiteralPath $envPath -PathType Leaf) -and -not $isDevelopment) {
@@ -30,6 +36,11 @@ $publicKeys = @(
   'MOYASAR_APPLE_PAY_MERCHANT_ID', 'MOYASAR_SAMSUNG_PAY_SERVICE_ID',
   'MOYASAR_MERCHANT_NAME', 'MOYASAR_MODE', 'USE_MOYASAR'
 )
+if ($AdminWeb) {
+  # Admin payment actions go through authenticated server RPCs. The browser
+  # has no checkout SDK and must not receive Customer payment configuration.
+  $publicKeys = @('SUPABASE_URL', 'SUPABASE_PUBLISHABLE_KEY')
+}
 $values = @{}
 if (Test-Path -LiteralPath $envPath -PathType Leaf) {
 foreach ($line in Get-Content -LiteralPath $envPath) {
@@ -50,10 +61,23 @@ if ($url -or $key -or -not $isDevelopment) {
   if ($url -notmatch '^https://[a-z0-9-]+\.supabase\.co$') {
     throw "SUPABASE_URL in $envFileName is missing or invalid."
   }
-  if ($key -notmatch '^sb_publishable_[A-Za-z0-9_-]+$') {
+  if ($key -cnotmatch '^sb_publishable_[A-Za-z0-9_-]+$') {
     throw "SUPABASE_PUBLISHABLE_KEY in $envFileName is missing or is not a publishable key. Refusing to pass a secret key to Flutter."
   }
   $includeSupabase = $true
+}
+if ($AdminWeb) {
+  if ($url -cne 'https://webzzasosevzymftgszn.supabase.co') {
+    throw 'Admin production builds must use the approved Supabase project.'
+  }
+  $adminJson = [ordered]@{
+    FLUTTER_BUILD_ENV = 'production'
+    SUPABASE_URL = $url
+    SUPABASE_PUBLISHABLE_KEY = $key
+  } | ConvertTo-Json
+  [IO.File]::WriteAllText($configPaths[0], $adminJson, [Text.UTF8Encoding]::new($false))
+  Write-Output 'Generated Admin Web production config from app/admin_app/.env.production.'
+  return
 }
 if ($values['SUPABASE_READ_URL'] -and $values['SUPABASE_READ_URL'] -notmatch '^https://[a-z0-9-]+\.supabase\.co$') {
   throw "SUPABASE_READ_URL in $envFileName is invalid."
@@ -143,10 +167,10 @@ foreach ($configPath in $configPaths) {
     [System.Text.UTF8Encoding]::new($false)
   )
 }
-$safeModeLabel = if ($isDevelopment) { 'development config' } else { 'production config from separate .env.production' }
-Write-Output "Generated client-safe $safeModeLabel for customer and admin Flutter apps."
+$safeModeLabel = if ($isDevelopment) { 'development config for Customer and Admin' } else { 'Customer production config from separate .env.production' }
+Write-Output "Generated client-safe $safeModeLabel."
 if ($moyasarReady) {
-  Write-Output 'Sandbox Card and Mada configuration is ready.'
+  Write-Output "Card and Mada configuration is ready for $expectedMode."
 } else {
   Write-Output 'Online payment configuration is unavailable; the app can launch and Cash on Delivery remains available.'
 }

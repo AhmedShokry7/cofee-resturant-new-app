@@ -14,7 +14,7 @@ $projectRoot = Split-Path -Parent $PSScriptRoot
 $environment = if ($DebugBuild) { 'development' } else { 'production' }
 $configFileName = if ($DebugBuild) { '.env.flutter.json' } else { '.env.production.flutter.json' }
 foreach ($argument in $FlutterArgs) {
-  if ($argument -match '^--dart-define(?:-from-file)?(?:=|$)') {
+  if ($argument -match '^--dart-define(?:-from-file)?(?:=|$)' -or $argument -clike '-D*') {
     throw 'Do not override Flutter compile-time environment values. Use the matching environment file selected by this build script.'
   }
 }

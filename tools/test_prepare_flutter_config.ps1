@@ -12,6 +12,17 @@ function Assert-ConfigTest([bool]$Condition, [string]$Name) {
 try {
   New-Item -ItemType Directory -Force -Path (Join-Path $tempRoot 'ios/Flutter'), (Join-Path $tempRoot 'app/admin_app') | Out-Null
   $envPath = Join-Path $tempRoot '.env'
+  foreach ($wrapperName in @('build_apk.ps1', 'build_admin_web.ps1')) {
+    $wrapper = Join-Path $tempRoot $wrapperName
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot $wrapperName) -Destination $wrapper
+    foreach ($override in @('-DUSE_MOYASAR=false', '--dart-define=USE_MOYASAR=false', '--dart-define-from-file=.env')) {
+      $rejected = $false
+      try { & $wrapper $override 2>$null | Out-Null } catch {
+        $rejected = $_.Exception.Message -like 'Do not override Flutter compile-time*'
+      }
+      Assert-ConfigTest $rejected "$wrapperName rejects a compile-time override"
+    }
+  }
   $baseline = @(
     'SUPABASE_URL=https://sample-project.supabase.co',
     'SUPABASE_PUBLISHABLE_KEY=sb_publishable_sample_value',
@@ -80,6 +91,31 @@ try {
   $failed = $false
   try { & $scriptPath -ProjectRoot $tempRoot -Environment production 2>$null | Out-Null } catch { $failed = $true }
   Assert-ConfigTest $failed 'production build rejects Sandbox payment credentials'
+
+  $adminInput = Join-Path $tempRoot 'app/admin_app/.env.production'
+  $adminOutput = Join-Path $tempRoot 'app/admin_app/.env.production.flutter.json'
+  Assert-ConfigTest (-not (Test-Path -LiteralPath $adminOutput)) 'Customer production preparation never writes Admin production settings'
+  $failed = $false
+  try { & $scriptPath -ProjectRoot $tempRoot -Environment production -AdminWeb 2>$null | Out-Null } catch { $failed = $true }
+  Assert-ConfigTest $failed 'Admin production cannot reuse the root or development environment'
+  $approvedUrl = 'SUPABASE_URL=https://webzzasosevzymftgszn.supabase.co'
+  $adminKey = 'SUPABASE_PUBLISHABLE_KEY=sb_publishable_admin_fixture'
+  [IO.File]::WriteAllLines($adminInput, @($approvedUrl, $adminKey, 'MOYASAR_PUBLISHABLE_KEY=pk_test_disallowed', 'SUPABASE_SERVICE_ROLE_KEY=server_only_sentinel'))
+  & $scriptPath -ProjectRoot $tempRoot -Environment production -AdminWeb | Out-Null
+  $adminConfig = Get-Content -LiteralPath $adminOutput -Raw | ConvertFrom-Json
+  Assert-ConfigTest (($adminConfig.PSObject.Properties.Name -join ',') -eq 'FLUTTER_BUILD_ENV,SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY') 'Admin Web only receives the approved public allowlist'
+  Assert-ConfigTest ($adminConfig.FLUTTER_BUILD_ENV -eq 'production' -and $adminConfig.SUPABASE_PUBLISHABLE_KEY -eq 'sb_publishable_admin_fixture' -and $adminConfig.SUPABASE_URL -eq $approvedUrl.Split('=')[1]) 'Admin Web reads its own production target'
+  Assert-ConfigTest ((Get-Content -LiteralPath (Join-Path $tempRoot '.env.production.flutter.json') -Raw | ConvertFrom-Json).MOYASAR_MODE -eq 'production') 'Admin preparation preserves Customer production settings'
+  foreach ($invalid in @(
+    @('SUPABASE_URL=https://other.supabase.co', $adminKey),
+    @($approvedUrl, 'SUPABASE_PUBLISHABLE_KEY=sb_secret_not_allowed'),
+    @($approvedUrl, $adminKey, $adminKey)
+  )) {
+    [IO.File]::WriteAllLines($adminInput, $invalid)
+    $failed = $false
+    try { & $scriptPath -ProjectRoot $tempRoot -Environment production -AdminWeb 2>$null | Out-Null } catch { $failed = $true }
+    Assert-ConfigTest $failed 'Admin production rejects an unrelated project, privileged key or duplicate declaration'
+  }
 
   [IO.File]::WriteAllLines($envPath, @('SUPABASE_URL=https://sample-project.supabase.co','SUPABASE_PUBLISHABLE_KEY=service_role_not_allowed','USE_MOYASAR=true','MOYASAR_MODE=sandbox','MOYASAR_PUBLISHABLE_KEY=pk_test_sandbox_fixture_key','MOYASAR_ENABLED_PAYMENT_METHODS=card,mada'))
   $failed = $false
