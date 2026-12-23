@@ -2,8 +2,6 @@ import 'package:new_coffee/features/assistant/data/assistant_engine.dart';
 import 'package:new_coffee/features/assistant/data/assistant_language.dart';
 import 'package:new_coffee/features/assistant/data/assistant_memory.dart';
 import 'package:new_coffee/features/assistant/data/assistant_snapshot.dart';
-import 'package:new_coffee/features/assistant/data/knowledge/coffee_knowledge.dart';
-import 'package:new_coffee/features/assistant/data/knowledge/faq_knowledge.dart';
 import 'package:new_coffee/features/assistant/data/model/chat_message.dart';
 import 'package:new_coffee/features/weather/data/model/weather_model.dart';
 
@@ -91,13 +89,13 @@ Customer: كام سعر اللاتيه؟
 Assistant: سعر اللاتيه حسب السعر الظاهر في المنيو الحالي.
 
 Customer: امتى بتقفلوا؟
-Assistant: بنفتح كل يوم من 9:00 الصبح لحد 10:00 بالليل.
+Assistant: ما عنديش معلومة موثقة وحديثة عن مواعيد الفرع.
 
 Customer: ايه احلى مشروب؟
 Assistant: أحلى مشروب عندنا حسب التفضيلات الشخصية، عندنا أنواع كتيرة من القهوة والمشروبات الساخنة والباردة.
 
 Customer: عندكم حاجه بالمكسرات؟
-Assistant: أيوه، لاتيه الفستق فيه فستق.
+Assistant: ما عنديش معلومة موثقة عن مكونات المنتجات الحالية.
 
 Customer: ايه الفرق بين اللاتيه والكابتشينو؟
 Assistant: اللاتيه لبن أكتر ورغوة خفيفة، والكابتشينو رغوة أكتر وأقوى في الطعم.
@@ -126,11 +124,8 @@ List<Map<String, String>> buildHistory(
   ];
 }
 
-/// The shop's own knowledge for this question, in the customer's language.
-///
-/// The ranking has to run in Arabic: an Arabic question matches the Arabic
-/// keywords, and without them the model got no knowledge at all and invented
-/// the opening hours and the delivery policy.
+/// App navigation directions and general coffee education for this question.
+/// Current business facts must come from a retrieved server article.
 String buildLocalContext(
   String query,
   AssistantMemory memory, {
@@ -146,7 +141,9 @@ String buildLocalContext(
   );
   final buffer = StringBuffer();
   if (ranked.isNotEmpty) {
-    buffer.writeln('Local knowledge (most relevant first):');
+    buffer.writeln(
+      'App help and general coffee knowledge (most relevant first):',
+    );
     for (final entry in ranked) {
       var body = entry.$1.bodyFor(arabic: inArabic);
       if (body.length > 700) body = '${body.substring(0, 700)}…';
@@ -156,34 +153,7 @@ String buildLocalContext(
     buffer.writeln('No local knowledge matched this question.');
   }
 
-  // The facts every answer needs, whether the question matched them or not.
-  // The model invents an opening time and a delivery policy when it is not
-  // told what they are.
-  buffer.writeln('');
-  buffer.writeln('The shop, in short:');
-  for (final id in _alwaysUsefulArticles) {
-    final article = _articleById(id);
-    if (article == null) continue;
-    var body = article.bodyFor(arabic: inArabic);
-    if (body.length > 300) body = '${body.substring(0, 300)}…';
-    buffer.writeln('- ${article.titleFor(arabic: inArabic)}: $body');
-  }
   return buffer.toString();
-}
-
-/// The articles that are true whatever the customer asks.
-const List<String> _alwaysUsefulArticles = [
-  'faq-hours',
-  'faq-delivery',
-  'faq-payment',
-  'faq-coupon',
-];
-
-KnowledgeArticle? _articleById(String id) {
-  for (final article in [...faqKnowledge, ...coffeeKnowledge]) {
-    if (article.id == id) return article;
-  }
-  return null;
 }
 
 /// Live app data grounding for the backend LLM: real menu (names, prices,

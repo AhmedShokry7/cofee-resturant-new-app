@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/features/addresses/presentation/views/widgets/address_form_body.dart';
 import 'package:new_coffee/features/addresses/data/model/address_model.dart';
+import 'package:new_coffee/features/addresses/presentation/views/address_form_route_args.dart';
 import 'package:new_coffee/features/checkout/presentation/manager/checkout/checkout_cubit.dart';
 import 'package:new_coffee/shared/widgets/app_back_button.dart';
 
@@ -20,7 +21,14 @@ class AddAddressPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final argument = ModalRoute.of(context)?.settings.arguments;
-    final existing = argument is AddressModel ? argument : null;
+    final existing = switch (argument) {
+      AddressModel address => address,
+      AddressFormRouteArgs args => args.address,
+      _ => null,
+    };
+    final tileProvider = argument is AddressFormRouteArgs
+        ? argument.tileProvider
+        : null;
     return Scaffold(
       appBar: AppBar(
         leading: const AppBackButton(),
@@ -28,6 +36,7 @@ class AddAddressPage extends StatelessWidget {
       ),
       body: AddressFormBody(
         address: existing,
+        tileProvider: tileProvider,
         onSave: (draft) async {
           final cubit = context.read<CheckoutCubit>();
           // The editor waits for this answer, so a write the server refused

@@ -54,6 +54,7 @@ class LocationPicker extends StatefulWidget {
     this.onLocationFailure,
     this.initialPoint,
     this.initialZoom = 14,
+    this.tileProvider,
   });
 
   final PlaceSearchRepository repository;
@@ -78,6 +79,9 @@ class LocationPicker extends StatefulWidget {
   final LatLng? initialPoint;
 
   final double initialZoom;
+
+  /// Optional offline provider for controlled rendering and tests.
+  final TileProvider? tileProvider;
 
   @override
   State<LocationPicker> createState() => _LocationPickerState();
@@ -619,9 +623,11 @@ class _LocationPickerState extends State<LocationPicker> {
             TileLayer(
               urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
               userAgentPackageName: 'com.example.new_cofee',
-              tileProvider: NetworkTileProvider(
-                cachingProvider: DisabledMapCachingProvider(),
-              ),
+              tileProvider:
+                  widget.tileProvider ??
+                  NetworkTileProvider(
+                    cachingProvider: DisabledMapCachingProvider(),
+                  ),
             ),
             if (_point != null)
               MarkerLayer(

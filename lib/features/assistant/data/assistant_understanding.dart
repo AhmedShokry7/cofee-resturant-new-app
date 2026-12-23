@@ -36,9 +36,8 @@ enum SentenceSubject {
   /// The basket on the screen.
   cart,
 
-  /// An ingredient nothing on the menu has. The shop knows its own recipe
-  /// exactly, and a guessed answer to an allergy question is not a wording
-  /// problem.
+  /// An ingredient/allergen question. Missing catalogue labels are treated as
+  /// unverified; the app must not infer that the ingredient is absent.
   ingredient,
 
   /// A product that is on the menu.
@@ -46,6 +45,9 @@ enum SentenceSubject {
 
   /// A fact the shop wrote down: the hours, delivery, payment, refunds.
   shopFact,
+
+  /// Stable directions to customer screens, such as My Orders or Help.
+  appHelp,
 
   /// A request the menu can be searched for.
   recommendation,
@@ -228,6 +230,92 @@ class AssistantUnderstanding {
     'loyalty',
   ];
 
+  /// Query terms that identify a shop fact without asserting its answer.
+  /// The answer must come from a current server article or be marked unknown.
+  static const List<String> shopFactWords = [
+    'hours',
+    'opening time',
+    'closing time',
+    'open',
+    'close',
+    'مواعيد العمل',
+    'ساعات العمل',
+    'مفتوح',
+    'بتفتحوا',
+    'تفتحوا',
+    'بتقفلوا',
+    'تقفلوا',
+    'delivery time',
+    'how long delivery',
+    'delivery zone',
+    'delivery fee',
+    'delivery fees',
+    'shipping fee',
+    'deliver to',
+    'delivery',
+    'توصيل',
+    'دليفري',
+    'منطقة التوصيل',
+    'رسوم التوصيل',
+    'تكلفة التوصيل',
+    'بتوصل',
+    'توصل',
+    'بياخد وقت',
+    'كم وقت',
+    'كم يستغرق',
+    'payment method',
+    'payment methods',
+    'payment options',
+    'cash on delivery',
+    'cash payment',
+    'do you accept cash',
+    'do you take cash',
+    'accept cash',
+    'accept cards',
+    'pay cash',
+    'pay with cash',
+    'pay by card',
+    'cash',
+    'card',
+    'cards',
+    'apple pay',
+    'google pay',
+    'visa',
+    'mastercard',
+    'كيف ادفع',
+    'كيف بدفع',
+    'وسيلة الدفع',
+    'طرق الدفع',
+    'الدفع عند الاستلام',
+    'كاش',
+    'هل بتقبلوا كاش',
+    'تقبلون كاش',
+    'هل تقبلوا كاش',
+    'استرجاع',
+    'استرجع',
+    'استرداد',
+    'refund',
+    'return policy',
+    'refund policy',
+    'refund my money',
+    'service fee',
+    'minimum order',
+    'رسوم الخدمة',
+    'الحد الادنى للطلب',
+    'هتردوا امتى',
+    'متى تردون',
+    'وقت رد الدعم',
+    'response time',
+    'when will support reply',
+    'price',
+    'prices',
+    'cost',
+    'how much are drinks',
+    'اسعار',
+    'الاسعار',
+    'بكام',
+  ];
+
   /// Words about the app itself rather than what it sells. The screen is not
   /// something the menu can be searched for, and the assistant has no idea what
   /// the customer is looking at.
@@ -361,10 +449,14 @@ class AssistantUnderstanding {
     final intent = ranked.isEmpty || ranked.first.value == 0
         ? AssistantIntent.unknown
         : ranked.first.key;
+    final asksByQuestionForm =
+        mentionsWord(query, interrogativeWords) ||
+        RegExp(r'[?؟]').hasMatch(query);
 
     final mentioned = AssistantEngine.mentionedProducts(query);
     final namesMenuItem = mentioned.wanted.isNotEmpty;
     final fact = AssistantEngine.factMatch(query, memory, arabic: arabic);
+    final appHelp = fact?.article.topic == 'app-help';
     // The menu is the only authority for "what should I have", and the app is
     // the only place that can put the drinks on screen to tap. A sentence is
     // still a menu question only while it is really about the menu: a limit
@@ -382,9 +474,17 @@ class AssistantUnderstanding {
       query,
       intent: intent,
       namesMenuItem: namesMenuItem,
-      menuLacksIngredient: AssistantEngine.statesMissingIngredient(query),
+      ingredientInformationUnverified:
+          AssistantEngine.ingredientInformationIsUnverified(query),
       mentionsCategory: mentioned.categories.isNotEmpty,
       matchesFact: fact != null,
+      matchesAppHelp: appHelp,
+      asksShopFact:
+          mentionsWord(query, shopFactWords) &&
+          !(namesMenuItem && AssistantEngine.asksPrice(query)) &&
+          (!(intent == AssistantIntent.payNow ||
+                  intent == AssistantIntent.payCash) ||
+              asksByQuestionForm),
       asksAboutMenu: asksAboutMenu,
     );
 
@@ -438,6 +538,9 @@ class AssistantUnderstanding {
     // no answer at all: only the shop's own recipe may reply.
     if (subject == SentenceSubject.ingredient) {
       return decide(AnswerOwner.liveData, 'ingredient-fact');
+    }
+    if (subject == SentenceSubject.appHelp) {
+      return decide(AnswerOwner.liveData, 'app-help');
     }
     if (isWeatherQuestion(query)) {
       return decide(AnswerOwner.languageModel, 'coffee-weather-expertise');
@@ -616,16 +719,22 @@ class AssistantUnderstanding {
     String query, {
     required AssistantIntent intent,
     required bool namesMenuItem,
-    required bool menuLacksIngredient,
+    required bool ingredientInformationUnverified,
     required bool mentionsCategory,
     required bool matchesFact,
+    required bool matchesAppHelp,
+    required bool asksShopFact,
     required bool asksAboutMenu,
   }) {
     if (mentionsWord(query, ownOrderWords)) return SentenceSubject.ownOrder;
     if (mentionsWord(query, AssistantPhrases.cartWords)) {
       return SentenceSubject.cart;
     }
-    if (menuLacksIngredient) return SentenceSubject.ingredient;
+    if (ingredientInformationUnverified) return SentenceSubject.ingredient;
+    if (asksShopFact && intent != AssistantIntent.suggestDrink) {
+      return SentenceSubject.shopFact;
+    }
+    if (matchesAppHelp) return SentenceSubject.appHelp;
     if (namesMenuItem && mentionsFragment(query, generalInformationPhrases)) {
       return matchesFact ? SentenceSubject.shopFact : SentenceSubject.none;
     }

@@ -10,6 +10,7 @@ import 'package:new_coffee/features/categories/presentation/views/widgets/catego
 import 'package:new_coffee/features/categories/presentation/views/widgets/category_body.dart';
 import 'package:new_coffee/features/categories/presentation/views/widgets/category_scoped_header.dart';
 import 'package:new_coffee/features/categories/presentation/views/widgets/category_tabs.dart';
+import 'package:new_coffee/features/categories/presentation/views/widgets/categories_stale_notice.dart';
 import 'package:new_coffee/features/design/presentation/manager/design/design_cubit.dart';
 import 'package:new_coffee/shared/widgets/page_title.dart';
 
@@ -49,7 +50,9 @@ class CategoriesPage extends StatelessWidget {
     // The page asks for the data and never waits for it: the body reads the
     // cubit's current state, so a page opened for a category that is already
     // loaded shows it in the first frame.
-    context.read<CategoriesCubit>().ensureLoaded();
+    final cubit = context.read<CategoriesCubit>();
+    cubit.ensureLoaded();
+    final categoryState = context.watch<CategoriesCubit>().state;
     final isAllCategories = showAllCategories;
     final isOneCategory = !isAllCategories && initialCategoryId != null;
     final document = isAllCategories || isOneCategory
@@ -74,6 +77,11 @@ class CategoriesPage extends StatelessWidget {
               const CategoryTabs(),
               ...buildCategoriesDocumentSections(document),
             ],
+            if (!isAllCategories && categoryState.isStale)
+              CategoriesStaleNotice(
+                isRefreshing: categoryState.isLoading,
+                onRetry: cubit.load,
+              ),
             Expanded(
               child: isAllCategories
                   ? AllCategoriesView(

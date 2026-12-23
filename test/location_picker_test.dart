@@ -11,6 +11,8 @@ import 'package:new_coffee/features/location/data/model/place_suggestion.dart';
 import 'package:new_coffee/features/location/data/repositories/place_search_repository.dart';
 import 'package:new_coffee/features/location/presentation/widgets/location_picker.dart';
 
+import 'support/no_network_tile_provider.dart';
+
 class _FakePlaceSearch implements PlaceSearchRepository {
   _FakePlaceSearch({this.results = const [], this.failSearch = false});
 
@@ -89,6 +91,7 @@ Future<void> _pumpPicker(
           repository: repository,
           controller: controller,
           initialPoint: initialPoint,
+          tileProvider: NoNetworkTileProvider(),
           onPicked: onPicked ?? (_) {},
         ),
       ),

@@ -7,6 +7,7 @@ import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/core/navigation/notification_routes.dart';
 import 'package:new_coffee/features/auth/data/model/auth_user.dart';
 import 'package:new_coffee/features/auth/data/repositories/auth_repository.dart';
+import 'package:new_coffee/features/auth/presentation/manager/current_user/current_user_cubit.dart';
 import 'package:new_coffee/features/branch/data/model/branch_model.dart';
 import 'package:new_coffee/features/branch/data/repositories/branch_repository.dart';
 import 'package:new_coffee/features/cart/presentation/views/cart_page.dart';
@@ -93,6 +94,7 @@ void main() {
       favorites: FavoritesRepositoryImpl(userIdProvider: () => null),
     );
     final branch = BranchCubit(repository: _FakeBranchRepository());
+    final currentUser = CurrentUserCubit(repository: _FakeAuthRepository());
 
     PushService.setPendingRoute(
       const NotificationOpen(
@@ -107,6 +109,7 @@ void main() {
     addTearDown(cart.close);
     addTearDown(favorites.close);
     addTearDown(branch.close);
+    addTearDown(currentUser.close);
 
     await tester.pumpWidget(
       MaterialApp(
@@ -123,6 +126,7 @@ void main() {
             BlocProvider.value(value: weather),
             BlocProvider.value(value: home),
             BlocProvider.value(value: categories),
+            BlocProvider.value(value: currentUser),
             BlocProvider(
               create: (_) => DesignCubit(repository: FakeDesignRepository()),
             ),

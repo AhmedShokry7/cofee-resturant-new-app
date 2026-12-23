@@ -41,9 +41,15 @@ class RetrievedSource {
 
   static RetrievedSource? fromRow(Map<String, dynamic> row) {
     final id = Db.textOrNull(row['source_id']);
-    if (id == null || id.isEmpty) return null;
+    final sourceType = Db.textOrNull(row['source_type']);
+    if (id == null ||
+        id.isEmpty ||
+        sourceType == null ||
+        !const {'article', 'product', 'web'}.contains(sourceType)) {
+      return null;
+    }
     return RetrievedSource(
-      sourceType: Db.text(row['source_type'], 'article'),
+      sourceType: sourceType,
       sourceId: id,
       title: Db.text(row['title'], ''),
       body: Db.text(row['body'], ''),

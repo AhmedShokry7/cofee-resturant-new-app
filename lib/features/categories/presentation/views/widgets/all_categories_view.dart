@@ -7,6 +7,7 @@ import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
 import 'package:new_coffee/features/categories/data/model/category_model.dart';
 import 'package:new_coffee/features/categories/presentation/manager/categories/categories_cubit.dart';
+import 'package:new_coffee/features/categories/presentation/views/widgets/categories_stale_notice.dart';
 import 'package:new_coffee/features/home/presentation/views/widgets/category_circle_item.dart';
 import 'package:new_coffee/shared/widgets/custom_btn.dart';
 import 'package:new_coffee/shared/widgets/empty_state.dart';
@@ -65,16 +66,25 @@ class AllCategoriesView extends StatelessWidget {
           padding: AppLayout.pageBody,
           child: Directionality(
             textDirection: AppLocale.instance.textDirection,
-            child: Wrap(
-              alignment: WrapAlignment.center,
-              spacing: AppSpacing.lg,
-              runSpacing: AppSpacing.lg,
+            child: Column(
               children: [
-                for (final category in roots)
-                  CategoryCircleItem(
-                    category: category,
-                    onTap: () => onCategoryTap(category),
+                if (state.isStale)
+                  CategoriesStaleNotice(
+                    isRefreshing: state.isLoading,
+                    onRetry: cubit.load,
                   ),
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: AppSpacing.lg,
+                  runSpacing: AppSpacing.lg,
+                  children: [
+                    for (final category in roots)
+                      CategoryCircleItem(
+                        category: category,
+                        onTap: () => onCategoryTap(category),
+                      ),
+                  ],
+                ),
               ],
             ),
           ),

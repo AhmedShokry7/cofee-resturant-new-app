@@ -14,7 +14,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:new_coffee/core/locale/app_locale.dart';
-import 'package:new_coffee/features/assistant/data/assistant_catalog.dart';
 import 'package:new_coffee/features/assistant/data/assistant_engine.dart';
 import 'package:new_coffee/features/assistant/data/assistant_intents.dart';
 import 'package:new_coffee/features/assistant/data/assistant_memory.dart';
@@ -31,7 +30,6 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     AppLocale.instance.debugSet(AppLanguage.arabic);
-    await AssistantCatalog.load();
     snapshot = await AssistantSnapshot.load(
       catalog: const MockProductRepository(),
       activeOrders: () async => const <OrderItemModel>[],
@@ -74,7 +72,7 @@ void main() {
       expect(reading.owner, AnswerOwner.liveData);
     });
 
-    test('an allergy question is answered by the shop recipe, never guessed', () {
+    test('an allergy question stays out of order intent and is never guessed', () {
       final reading = read('اللاتيه فيه مكسرات؟ عندي حساسية');
       expect(reading.subject, SentenceSubject.ingredient);
       expect(reading.owner, AnswerOwner.liveData);
@@ -92,22 +90,38 @@ void main() {
     });
   });
 
-  group('the shop written facts', () {
+  group('shop facts require a current server source', () {
     const facts = <String>[
       'انتم بتقفلوا امتى؟',
       'ايزي الدفع عند الاستلام؟',
       'نقطة التوصيل توصل حي النرجس؟',
-      'عندكم حليب شوفان؟',
+      'هل أقدر أسترجع فلوسي؟',
+      'الاسعار كام',
+      'هل بتقبلوا كاش؟',
     ];
 
-    test('the hours, payment, delivery and milk are the shop facts', () {
-      for (final question in facts) {
-        expect(
-          read(question).owner,
-          AnswerOwner.shopKnowledge,
-          reason: '$question is answered from an article the shop wrote',
-        );
-      }
+    test(
+      'hours, payment, delivery, refunds and general prices are shop facts',
+      () {
+        for (final question in facts) {
+          expect(
+            read(question).owner,
+            AnswerOwner.shopKnowledge,
+            reason: '$question is answered from an article the shop wrote',
+          );
+        }
+      },
+    );
+
+    test('app navigation guidance stays on the device', () {
+      final reading = read('نسيت كلمة المرور');
+      expect(reading.subject, SentenceSubject.appHelp);
+      expect(reading.owner, AnswerOwner.liveData);
+    });
+
+    test('a payment command does not become a store policy question', () {
+      final reading = read('ادفع بالكارت الحين');
+      expect(reading.subject, isNot(SentenceSubject.shopFact));
     });
   });
 

@@ -34,6 +34,8 @@ const Map<String, String> knownSkippedFiles = <String, String>{
       '189_replay_catchup_for_cli_skipped_files.sql',
   '012b_inventory_02_variant_key_validation.sql':
       '189_replay_catchup_for_cli_skipped_files.sql',
+  '304b_delivery_legacy_service_rpc_compatibility.sql':
+      '305_delivery_status_security_completion.sql',
   'legacy_222_admin_notification_campaign_directory.sql':
       '20261207192000_admin_notification_campaign_directory_reconciled.sql',
   'legacy_223_admin_notification_campaign_filters.sql':

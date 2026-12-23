@@ -308,6 +308,9 @@ class S {
       : 'Products in $label will appear here';
   static String get couldNotLoadCategories =>
       _ar ? 'تعذر تحميل التصنيفات' : 'Could not load categories';
+  static String get categoriesDataMayBeOutdated => _ar
+      ? 'قد تكون معلومات التصنيفات قديمة. الأسعار والتوفر يحتاجان إلى تحديث من الخادم.'
+      : 'Category information may be out of date. Prices and availability need a server refresh.';
   static String get couldNotLoadBranches =>
       _ar ? 'تعذر تحميل الفروع' : 'Could not load branches';
 

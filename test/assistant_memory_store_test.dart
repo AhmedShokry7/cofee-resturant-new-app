@@ -367,6 +367,46 @@ void main() {
   });
 
   group('what the model is shown', () {
+    test('a current shop article answers a business fact directly', () async {
+      final client = _RecordingClient();
+      final cubit = await openChat(
+        _FakeStore(),
+        retrieval: _FakeRetrieval(const [_hoursSource]),
+        llmClient: client,
+      );
+
+      await cubit.sendMessage('انتم بتقفلوا امتى؟');
+      await settle();
+
+      final answer = cubit.state.messages.lastWhere(
+        (message) => message.role == MessageRole.assistant,
+      );
+      expect(answer.text, contains('الحادية عشرة'));
+      expect(answer.sources.map((source) => source.sourceId), ['faq-hours']);
+      expect(client.lastSystem, isEmpty, reason: 'the provider is not needed');
+    });
+
+    test('a business fact without a shop article stays unverified', () async {
+      final client = _RecordingClient();
+      final cubit = await openChat(_FakeStore(), llmClient: client);
+
+      await cubit.sendMessage('انتم بتقفلوا امتى؟');
+      await settle();
+
+      final answer = cubit.state.messages.lastWhere(
+        (message) => message.role == MessageRole.assistant,
+      );
+      expect(answer.sourceId, 'shop-fact-unverified');
+      expect(answer.text, contains('موثقة'));
+      expect(answer.text, isNot(contains('9:00')));
+      expect(answer.text, isNot(contains('10:00')));
+      expect(
+        client.lastSystem,
+        isEmpty,
+        reason: 'the model cannot fill the gap',
+      );
+    });
+
     test('retrieved documents replace the whole-catalogue dump', () async {
       final client = _RecordingClient();
       final cubit = await openChat(

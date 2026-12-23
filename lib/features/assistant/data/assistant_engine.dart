@@ -9,7 +9,7 @@ import 'package:new_coffee/features/assistant/data/assistant_memory.dart';
 import 'package:new_coffee/features/assistant/data/assistant_order.dart';
 import 'package:new_coffee/features/assistant/data/assistant_phrases.dart';
 import 'package:new_coffee/features/assistant/data/knowledge/coffee_knowledge.dart';
-import 'package:new_coffee/features/assistant/data/knowledge/faq_knowledge.dart';
+import 'package:new_coffee/features/assistant/data/knowledge/app_help_knowledge.dart';
 import 'package:new_coffee/features/assistant/data/product_knowledge.dart';
 import 'package:new_coffee/core/locale/app_locale.dart';
 import 'package:new_coffee/features/home/data/greeting.dart';
@@ -207,15 +207,15 @@ class AssistantEngine {
       cartProductIds: cartProductIds,
     );
     if (cartAnswer != null) return cartAnswer;
-    // "Do you have anything with nuts?" - the shop's ingredients are known
-    // exactly, so "we have none" is a fact the local engine can give. Letting
-    // the language model answer it would be a guess.
-    final missingIngredient = _missingIngredientAnswer(
+    // Ingredient and allergen questions must use current catalogue facts. If
+    // the server has no matching product detail, give a bounded uncertainty
+    // answer instead of making a claim from a compiled recipe or an LLM guess.
+    final ingredientInfo = _unverifiedIngredientAnswer(
       query,
       memory,
       arabic: arabic,
     );
-    if (missingIngredient != null) return missingIngredient;
+    if (ingredientInfo != null) return ingredientInfo;
     if (memory.pendingQuestion == 'order_clarify') {
       final resolved = AssistantDraftFlow.resolveClarify(
         query,
@@ -325,10 +325,10 @@ class AssistantEngine {
         memory.pendingQuestion = null;
         return AssistantAnswer(
           text: arabic
-              ? 'في عروض شغالة الحين. افتح صفحة العروض وانسخ الكود واستخدمه عند الدفع.'
-              : 'We have active coupons right now. Open the Coupon page to copy a code and apply it at checkout.',
-          topic: 'faq',
-          sourceId: 'faq-coupon',
+              ? 'افتح صفحة العروض لمراجعة المتاح في التطبيق.'
+              : 'Open the Coupons page to review what is available in the app.',
+          topic: 'app-help',
+          sourceId: 'app-help-coupons',
           destination: AssistantDestination.coupons,
           navigateLabel: arabic ? 'العروض' : 'Open Coupons',
         );
@@ -581,17 +581,12 @@ class AssistantEngine {
               score += historyBoost[categoryKey] ?? 0;
               if (expanded.categories.contains(categoryKey)) score += 2;
               // Ingredient overlap: "the one with chocolate" finds Mocha.
-              if (ingredientHits.isNotEmpty) {
-                final row = AssistantCatalog.current.knowledgeOfProduct(
-                  product,
-                );
-                if (row != null) {
-                  var matched = 0;
-                  for (final ingredient in ingredientHits) {
-                    if (row.ingredients.contains(ingredient)) matched++;
-                  }
-                  score += matched * 1.5;
-                }
+              if (ingredientHits.isNotEmpty &&
+                  AssistantCatalog.current.productMatchesIngredients(
+                    product,
+                    ingredientHits,
+                  )) {
+                score += 1.5;
               }
               if (favoriteIds.contains(product.id)) score += 0.5;
               if (wantedProducts.contains(canonicalName)) score += 3;
@@ -814,6 +809,16 @@ class AssistantEngine {
     bool arabic = false,
   }) => factMatch(query, memory, arabic: arabic) != null;
 
+  /// Safe response when no current shop document verifies a business fact.
+  static AssistantAnswer unverifiedShopFactAnswer({required bool arabic}) =>
+      AssistantAnswer(
+        text: arabic
+            ? 'ما عنديش معلومة موثقة وحديثة عن النقطة دي. راجع صفحة المساعدة أو اسأل الفرع مباشرة.'
+            : 'I do not have verified current information about that. Please check the Help page or ask the branch directly.',
+        topic: 'shop-fact-unverified',
+        sourceId: 'shop-fact-unverified',
+      );
+
   static const double factFloor = 3;
   static const double factFloorForAction = 5;
 
@@ -984,58 +989,58 @@ class AssistantEngine {
 
   /// "Do you have anything with nuts?" — nothing does.
   ///
-  /// Returns null when the ingredient is on the menu, or when the question is
-  /// not about an ingredient at all.
-  /// True when the sentence names an ingredient that nothing on the menu has.
-  ///
-  /// "مفيش حاجة عندنا فيها مكسرات" is a fact the shop knows exactly, and it is
-  /// the fact an allergy question turns on — the language model may only guess
-  /// at it. Naming an ingredient that the menu does carry is a different case:
-  /// that is a search or an order, and the answer comes from the menu itself.
-  static bool statesMissingIngredient(String query) {
+  /// Whether a recognized ingredient query has no matching product row. This
+  /// means its details are unverified; it does not prove the shop does not
+  /// carry that ingredient.
+  static bool ingredientInformationIsUnverified(String query) {
+    if (_hasNegatedIngredientModifier(query)) return false;
     final hits = AssistantCatalog.current.detectIngredients(query);
     if (hits.isEmpty) return false;
     return AssistantCatalog.current.matchByIngredients(hits).isEmpty;
   }
 
-  static AssistantAnswer? _missingIngredientAnswer(
+  static AssistantAnswer? _unverifiedIngredientAnswer(
     String query,
     AssistantMemory memory, {
     required bool arabic,
   }) {
     final hits = AssistantCatalog.current.detectIngredients(query);
     if (hits.isEmpty) return null;
+    if (_hasNegatedIngredientModifier(query)) {
+      // A modifier such as "Latte without sugar" belongs to order parsing,
+      // not to an ingredient availability answer.
+      return null;
+    }
     final matches = AssistantCatalog.current.matchByIngredients(
       hits,
       excludeIds: memory.dismissedIds.toSet(),
     );
     if (matches.isNotEmpty) return null;
-    return _noSuchIngredientAnswer(hits.first, memory, arabic: arabic);
+    return _ingredientInfoUnavailableAnswer(hits.first, memory, arabic: arabic);
   }
 
-  /// "Do you have anything with nuts?" — nothing does.
-  ///
-  /// The shop's ingredients are known exactly, so the answer is a fact, not a
-  /// guess. The bot also offers what it does have.
-  static AssistantAnswer _noSuchIngredientAnswer(
+  static bool _hasNegatedIngredientModifier(String query) {
+    final normalized = normalizeText(query);
+    return normalized.contains('من غير') ||
+        normalized.contains('بدون') ||
+        normalized.contains('بلا') ||
+        RegExp(r'\b(without|no)\b').hasMatch(normalized);
+  }
+
+  /// Does not assert absence when the database row has no verified detail.
+  static AssistantAnswer _ingredientInfoUnavailableAnswer(
     String ingredient,
     AssistantMemory memory, {
     required bool arabic,
   }) {
     memory.pendingQuestion = null;
-    final alternatives = AssistantSnapshot.current.products
-        .where((product) => !memory.dismissedIds.contains(product.id))
-        .take(3)
-        .toList();
-    final names = alternatives.map(AssistantSnapshot.canonicalName).join('، ');
     final label = IngredientLexicon.label(ingredient, arabic: arabic);
     return AssistantAnswer(
       text: arabic
-          ? 'ما عندنا شي فيه $label. بس عندنا $names.'
-          : 'We do not have anything with $label. But we do have $names.',
+          ? 'معلومات المكونات والحساسية عن $label غير موثقة بالكامل في القائمة. فضلاً تأكد من الفرع قبل الطلب.'
+          : 'Verified ingredient and allergen information for $label is incomplete. Please confirm with the branch before ordering.',
       topic: 'suggest',
-      sourceId: 'ingredient-none',
-      products: alternatives,
+      sourceId: 'ingredient-info-unavailable',
     );
   }
 
@@ -1708,7 +1713,7 @@ class AssistantEngine {
     final tokens = tokenize(query);
     final normalizedQuery = normalizeText(query);
     final scored = <(KnowledgeArticle, double)>[];
-    for (final article in [...faqKnowledge, ...coffeeKnowledge]) {
+    for (final article in [...appHelpKnowledge, ...coffeeKnowledge]) {
       var score = 0.0;
       // Both keyword sets are searched: the article is the same fact, and the
       // customer may write it in either language.
@@ -1789,9 +1794,9 @@ class AssistantEngine {
       if (matches.isNotEmpty) {
         return _ingredientAnswer(matches.first, memory, arabic: arabic);
       }
-      // The shop carries nothing with that ingredient. Saying so is honest and
-      // local; letting the language model guess would be neither.
-      return _noSuchIngredientAnswer(
+      // A missing tag does not prove the ingredient is absent. Stay local and
+      // explain that the database does not currently verify this detail.
+      return _ingredientInfoUnavailableAnswer(
         ingredientHits.first,
         memory,
         arabic: arabic,

@@ -24,10 +24,19 @@ Future<void> main() async {
 }
 
 class StartupGate extends StatefulWidget {
-  const StartupGate({super.key, this.load});
+  const StartupGate({
+    super.key,
+    this.load,
+    this.startupTimeout = const Duration(seconds: 15),
+    this.designReadTimeout = const Duration(seconds: 1),
+  });
 
   @visibleForTesting
   final Future<StartupTarget> Function()? load;
+  @visibleForTesting
+  final Duration startupTimeout;
+  @visibleForTesting
+  final Duration designReadTimeout;
 
   @override
   State<StartupGate> createState() => _StartupGateState();
@@ -36,6 +45,7 @@ class StartupGate extends StatefulWidget {
 class _StartupGateState extends State<StartupGate> {
   StartupTarget? _startup;
   bool _loading = true;
+  int _startGeneration = 0;
 
   /// آخر مستند منشور صالح على الجهاز: تُقرأ محليًا أولًا فتُرسم شاشة
   /// البدء بعلامة الافتتاحية المنشورة نفسها من أول إطار، لا بدوّار
@@ -49,23 +59,24 @@ class _StartupGateState extends State<StartupGate> {
   }
 
   Future<void> _start() async {
+    final generation = ++_startGeneration;
     setState(() {
       _startup = null;
       _loading = true;
       _initialDesign = null;
     });
     // One local read serves both the splash colours here and the startup
-    // target, so the design cache is decoded once per launch.
-    final designRead = SupabaseDesignRepository().lastKnown();
+    // target, so the design cache is decoded once per launch. Bound the Future
+    // itself because bootstrapApp awaits it again after this first frame.
+    final designRead = SupabaseDesignRepository().lastKnown().timeout(
+      widget.designReadTimeout,
+      onTimeout: () => null,
+    );
+    PublishedDesign? cachedDesign;
     try {
-      // مهلة ثانية: قراءة محلية تنتهي في ميلي ثوانٍ عادة، وتعليقها هنا
-      // يجب ألا يحبس تحميل التطبيق خلفها أبدًا.
-      final cached = await designRead.timeout(
-        const Duration(seconds: 1),
-        onTimeout: () => null,
-      );
-      if (mounted && cached != null) {
-        setState(() => _initialDesign = cached);
+      cachedDesign = await designRead;
+      if (mounted && generation == _startGeneration && cachedDesign != null) {
+        setState(() => _initialDesign = cachedDesign);
       }
     } catch (_) {
       // قراءة محلية فاشلة تعني علامة افتراضية كما هي، لا عطل إقلاع.
@@ -73,14 +84,25 @@ class _StartupGateState extends State<StartupGate> {
     try {
       final startup =
           await (widget.load ??
-              () => bootstrapApp(lastKnownDesign: designRead))();
-      if (!mounted) return;
+                  () => bootstrapApp(lastKnownDesign: designRead))()
+              .timeout(
+                widget.startupTimeout,
+                onTimeout: () => (
+                  currentRoute: null,
+                  onboardingDone: false,
+                  backendReady: false,
+                  initialDesign: cachedDesign,
+                ),
+              );
+      if (!mounted || generation != _startGeneration) return;
       setState(() => _startup = startup);
       if (startup.backendReady) unawaited(startBackgroundServices());
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted || generation != _startGeneration) return;
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && generation == _startGeneration) {
+        setState(() => _loading = false);
+      }
     }
   }
 
@@ -125,7 +147,11 @@ class _StartupGateState extends State<StartupGate> {
           body: SafeArea(
             child: Center(
               child: _loading
-                  ? const SizedBox.shrink()
+                  ? Semantics(
+                      label: S.startupConnecting,
+                      liveRegion: true,
+                      child: const CircularProgressIndicator(),
+                    )
                   : Padding(
                       padding: const EdgeInsets.all(AppSpacing.xl),
                       child: Column(

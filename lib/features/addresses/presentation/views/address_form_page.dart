@@ -5,6 +5,7 @@ import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/features/addresses/presentation/manager/addresses/addresses_cubit.dart';
 import 'package:new_coffee/features/addresses/presentation/views/widgets/address_form_body.dart';
 import 'package:new_coffee/features/addresses/data/model/address_model.dart';
+import 'package:new_coffee/features/addresses/presentation/views/address_form_route_args.dart';
 import 'package:new_coffee/shared/widgets/auth_guard.dart';
 import 'package:new_coffee/shared/widgets/app_back_button.dart';
 
@@ -20,7 +21,14 @@ class AddressFormPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final argument = ModalRoute.of(context)?.settings.arguments;
-    final existing = argument is AddressModel ? argument : null;
+    final existing = switch (argument) {
+      AddressModel address => address,
+      AddressFormRouteArgs args => args.address,
+      _ => null,
+    };
+    final tileProvider = argument is AddressFormRouteArgs
+        ? argument.tileProvider
+        : null;
     return AuthGuard(
       child: Scaffold(
         appBar: AppBar(
@@ -29,6 +37,7 @@ class AddressFormPage extends StatelessWidget {
         ),
         body: AddressFormBody(
           address: existing,
+          tileProvider: tileProvider,
           onSave: (draft) async {
             final cubit = context.read<AddressesCubit>();
             // An empty id means the server has never seen this address, so it

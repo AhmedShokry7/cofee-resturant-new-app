@@ -113,6 +113,7 @@ class AssistantConversations {
   static const int maxMessagesPerChat = 100;
 
   final List<AssistantConversation> _items;
+  Future<void> _writeTail = Future<void>.value();
 
   /// Newest first — the order the history drawer draws.
   List<AssistantConversation> get all => List.unmodifiable(_items);
@@ -147,15 +148,19 @@ class AssistantConversations {
   }
 
   Future<void> _persist() async {
-    try {
-      await SharedPref.setValue(
-        key: scope.keyFor(_storageKey),
-        value: jsonEncode(_items.map((item) => item.toJson()).toList()),
-      );
-    } catch (_) {
-      // Storage that fails must not stop the chat: the customer is talking to
-      // the assistant now, and that works without a disk write.
-    }
+    final value = jsonEncode(_items.map((item) => item.toJson()).toList());
+    final previous = _writeTail;
+    final write = () async {
+      try {
+        await previous;
+        await SharedPref.setValue(key: scope.keyFor(_storageKey), value: value);
+      } catch (_) {
+        // Storage failure must not stop the chat. Every later write still
+        // runs, so a remove that follows a save remains the final disk state.
+      }
+    }();
+    _writeTail = write;
+    await write;
   }
 
   /// Adds or replaces one conversation, newest first.

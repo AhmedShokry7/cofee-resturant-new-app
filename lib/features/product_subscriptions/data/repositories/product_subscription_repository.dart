@@ -2,9 +2,17 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:new_coffee/core/services/supabase_service.dart';
 import 'package:new_coffee/features/product_subscriptions/data/model/product_subscription.dart';
 
-class ProductSubscriptionRepository {
+abstract interface class ProductSubscriptionReader {
+  Future<List<ProductSubscription>> listMine();
+}
+
+class ProductSubscriptionRepository implements ProductSubscriptionReader {
   ProductSubscriptionRepository({SupabaseClient? client})
-    : _client = client ?? SupabaseService.client;
+    : _client =
+          client ?? (SupabaseService.isReady ? SupabaseService.client : null);
+
+  static const _requestTimeout = Duration(seconds: 15);
+
   final SupabaseClient? _client;
   SupabaseClient get _db {
     final c = _client;
@@ -12,8 +20,11 @@ class ProductSubscriptionRepository {
     return c;
   }
 
+  @override
   Future<List<ProductSubscription>> listMine() async {
-    final res = await _db.rpc('list_my_customer_product_subscriptions');
+    final res = await _db
+        .rpc('list_my_customer_product_subscriptions')
+        .timeout(_requestTimeout);
     final list = (res as List?) ?? const [];
     return list
         .whereType<Map>()

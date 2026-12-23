@@ -1,11 +1,15 @@
+import 'dart:async';
+
 import 'package:new_coffee/shared/widgets/custom_btn.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import 'package:new_coffee/core/services/supabase_service.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/features/checkout/presentation/views/widgets/order_item_card.dart';
+import 'package:new_coffee/features/orders/data/order_tracking_realtime_feed.dart';
 import 'package:new_coffee/features/orders/data/model/order_item_model.dart';
 import 'package:new_coffee/features/orders/data/model/order_tracking.dart';
 import 'package:new_coffee/features/orders/data/repositories/order_repository.dart';
@@ -29,10 +33,23 @@ class TrackOrderPageBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
-      create: (context) => OrderTrackingCubit(
-        repository: context.read<OrdersRepository>(),
-        orderId: _orderId,
-      )..load(),
+      create: (context) {
+        final cubit = OrderTrackingCubit(
+          repository: context.read<OrdersRepository>(),
+          orderId: _orderId,
+        );
+        if (SupabaseService.isReady &&
+            SupabaseService.client.auth.currentUser != null) {
+          cubit.startLiveUpdates(
+            OrderTrackingRealtimeFeed(
+              client: SupabaseService.client,
+              orderId: _orderId,
+            ),
+          );
+        }
+        unawaited(cubit.load());
+        return cubit;
+      },
       child: _TrackOrderView(order: order),
     );
   }
@@ -104,7 +121,9 @@ class _TrackOrderView extends StatelessWidget {
               );
             }
             final steps = OrderTrackingSteps.forOrder(
-              databaseStatus: order.databaseStatus,
+              databaseStatus: state.events?.isNotEmpty == true
+                  ? state.events!.last.toStatus
+                  : order.databaseStatus,
               fulfillmentType: order.fulfillmentType,
               events: state.events ?? const [],
               placedAt: order.placedAt,

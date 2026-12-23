@@ -17,22 +17,32 @@ class CurrentUserCubit extends Cubit<CurrentUserState> {
     : super(const CurrentUserState());
 
   final AuthRepository _repository;
+  int _loadGeneration = 0;
 
   /// Reads the session's customer.
   ///
-  /// A read that fails leaves [CurrentUserState.user] empty rather than
-  /// surfacing an error: both screens already know how to greet a customer
-  /// whose name is not there, and a session that cannot be read is not
-  /// something they can retry.
+  /// A stale read cannot replace a newer refresh, and a transient read failure
+  /// does not erase the last confirmed profile. A successful signed-out read
+  /// still clears the prior account's profile.
   Future<void> load() async {
+    if (isClosed) return;
+    final generation = ++_loadGeneration;
     emit(state.copyWith(isLoading: true));
     AuthUser? user;
+    var readSucceeded = false;
     try {
       user = await _repository.currentUser();
+      readSucceeded = true;
     } catch (_) {
-      user = null;
+      // A transient network failure must not erase the last confirmed profile.
     }
-    if (isClosed) return;
-    emit(state.copyWith(user: user, isLoading: false, clearUser: user == null));
+    if (isClosed || generation != _loadGeneration) return;
+    emit(
+      state.copyWith(
+        user: user,
+        isLoading: false,
+        clearUser: readSucceeded && user == null,
+      ),
+    );
   }
 }

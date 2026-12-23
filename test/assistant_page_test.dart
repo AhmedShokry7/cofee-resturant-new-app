@@ -26,6 +26,7 @@ import 'package:new_coffee/features/branch/presentation/manager/branch/branch_cu
 import 'package:new_coffee/features/cart/data/repositories/local_cart_repository.dart';
 import 'package:new_coffee/features/cart/presentation/manager/cart/cart_cubit.dart';
 import 'package:new_coffee/features/menu/data/repositories/product_repository.dart';
+import 'package:new_coffee/features/menu/data/model/product_model.dart';
 import 'package:new_coffee/features/orders/data/model/order_item_model.dart';
 import 'package:new_coffee/features/orders/data/model/order_status.dart';
 import 'package:new_coffee/features/orders/data/repositories/order_repository.dart';
@@ -51,6 +52,26 @@ class _FakeBranchRepository implements BranchRepository {
   Future<List<Branch>> activeBranches() async => const [];
 }
 
+class _CountingCatalog extends MockProductRepository {
+  int productReads = 0;
+
+  @override
+  Future<List<ProductModel>> getProducts({
+    String? branchId,
+    String? categoryId,
+    int limit = CatalogLimits.products,
+    int offset = 0,
+  }) {
+    productReads++;
+    return super.getProducts(
+      branchId: branchId,
+      categoryId: categoryId,
+      limit: limit,
+      offset: offset,
+    );
+  }
+}
+
 /// One conversation written the way the store writes it, so the page is read by
 /// the same shape a previous visit left on the device.
 String _storedChat({
@@ -70,7 +91,10 @@ String _storedChat({
   },
 ]);
 
-Future<void> _pumpPage(WidgetTester tester) async {
+Future<void> _pumpPage(
+  WidgetTester tester, {
+  CatalogRepository catalog = const MockProductRepository(),
+}) async {
   await tester.pumpWidget(
     ToastificationWrapper(
       child: MaterialApp(
@@ -79,9 +103,7 @@ Future<void> _pumpPage(WidgetTester tester) async {
             BlocProvider(
               create: (_) => BranchCubit(repository: _FakeBranchRepository()),
             ),
-            RepositoryProvider<CatalogRepository>(
-              create: (_) => const MockProductRepository(),
-            ),
+            RepositoryProvider<CatalogRepository>(create: (_) => catalog),
             RepositoryProvider<OrdersRepository>(create: (_) => _NoOrders()),
           ],
           child: const AssistantPage(),
@@ -135,6 +157,25 @@ void main() {
         await tester.pump();
       },
     );
+
+    testWidgets('refreshes the current catalogue when the app resumes', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({});
+      final catalog = _CountingCatalog();
+      await _pumpPage(tester, catalog: catalog);
+      expect(catalog.productReads, 1);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      await tester.pumpAndSettle();
+
+      expect(catalog.productReads, 2);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump();
+    });
 
     testWidgets(
       'every arrival is a new chat and keeps the old one in the drawer',

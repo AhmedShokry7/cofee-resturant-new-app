@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import 'package:new_coffee/features/orders/data/order_tracking_realtime_feed.dart';
 import 'package:new_coffee/features/orders/data/model/order_tracking.dart';
 import 'package:new_coffee/features/orders/data/repositories/order_repository.dart';
 
@@ -17,18 +18,63 @@ class OrderTrackingCubit extends Cubit<OrderTrackingState> {
 
   final OrdersRepository _repository;
   final String _orderId;
+  OrderTrackingLiveUpdates? _liveUpdates;
+  int _readGeneration = 0;
+
+  void startLiveUpdates(OrderTrackingLiveUpdates liveUpdates) {
+    if (isClosed || _liveUpdates != null) return;
+    _liveUpdates = liveUpdates;
+    liveUpdates.start(onChanged: refresh, onIdentityChanged: _identityChanged);
+  }
 
   Future<void> load() async {
-    emit(state.copyWith(isLoading: true, clearEvents: true));
+    await _readHistory(clearOnStart: true);
+  }
+
+  /// Refreshes the timeline while retaining its last successful history.
+  Future<void> refresh() async {
+    await _readHistory(clearOnStart: false);
+  }
+
+  Future<void> _readHistory({required bool clearOnStart}) async {
+    final generation = ++_readGeneration;
+    final hasHistory = state.events != null;
+    emit(
+      state.copyWith(
+        isLoading: clearOnStart || !hasHistory,
+        failed: false,
+        clearEvents: clearOnStart,
+      ),
+    );
     try {
       final events = await _repository.orderHistory(_orderId);
-      if (isClosed) return;
+      if (isClosed || generation != _readGeneration) return;
       emit(state.copyWith(events: events, isLoading: false, failed: false));
     } catch (_) {
-      if (isClosed) return;
+      if (isClosed || generation != _readGeneration) return;
       // The provider's text is English and technical, and the screen has a
       // retry to offer, so the state only records that the read failed.
-      emit(state.copyWith(isLoading: false, failed: true));
+      emit(
+        state.copyWith(
+          isLoading: false,
+          failed: !hasHistory,
+          clearEvents: false,
+        ),
+      );
     }
+  }
+
+  void _identityChanged() {
+    if (isClosed) return;
+    _readGeneration++;
+    emit(const OrderTrackingState(isLoading: false, failed: true));
+  }
+
+  @override
+  Future<void> close() async {
+    final liveUpdates = _liveUpdates;
+    _liveUpdates = null;
+    await liveUpdates?.dispose();
+    return super.close();
   }
 }

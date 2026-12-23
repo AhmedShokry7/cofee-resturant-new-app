@@ -16,7 +16,19 @@
     "ar",
     "en"
   ],
-  "argument_routes_not_captured": [
+  "argument_routes_captured": [
+    {
+      "route": "emailOtpRoute",
+      "fixture": "EmailOtpPageArgs"
+    },
+    {
+      "route": "addressFormRoute",
+      "fixture": "AddressFormRouteArgs"
+    },
+    {
+      "route": "addAddressRoute",
+      "fixture": "AddressFormRouteArgs"
+    },
     {
       "route": "assistantRoute",
       "fixture": "AssistantPageArgs"
@@ -30,12 +42,12 @@
       "fixture": "BundleModel"
     },
     {
-      "route": "subscriptionPlanDetailsRoute",
+      "route": "/subscription-plan-details",
       "fixture": "SubscriptionPlan"
     },
     {
       "route": "orderDetailsRoute",
-      "fixture": "OrderItemModel, OrderGroup, or order ID"
+      "fixture": "OrderItemModel"
     },
     {
       "route": "bannerDetailsRoute",
@@ -47,7 +59,7 @@
     },
     {
       "route": "otpRoute",
-      "fixture": "String or OtpPageArgs"
+      "fixture": "String"
     },
     {
       "route": "trackOrderRoute",
@@ -58,21 +70,25 @@
       "fixture": "OrderItemModel"
     }
   ],
-  "skipped_screens": [
-    {
-      "route": "addressFormRoute",
-      "reason": "The address form embeds FlutterMap with a public OpenStreetMap tile URL. This pass avoids external network requests; no offline tile fixture is wired into the production widget."
-    },
-    {
-      "route": "addAddressRoute",
-      "reason": "The address form embeds FlutterMap with a public OpenStreetMap tile URL. This pass avoids external network requests; no offline tile fixture is wired into the production widget."
-    },
-    {
-      "route": "/my-subscriptions",
-      "reason": "This page directly constructs a Supabase-backed repository instead of using the preview repository provider. It is omitted to keep the harness backend-free."
-    }
-  ],
+  "argument_routes_not_captured": [],
+  "skipped_screens": [],
   "routes": [
+    {
+      "route": "/splash",
+      "screenshots": [
+        "test/screenshots/customer-routes/splash-ar.png",
+        "test/screenshots/customer-routes/splash-en.png",
+        "test/screenshots/customer-routes/splash-ar-wide.png",
+        "test/screenshots/customer-routes/splash-en-wide.png"
+      ],
+      "errors": [
+        "ar/phone golden: Expected: one widget whose rasterized image matches golden image \"screenshots/customer-routes/splash-ar.png\"\n  Actual: _KeyWidgetFinder:<Found 1 widget with key [<'customer-screen-audit-capture'>]: [\n            RepaintBoundary-[<'customer-screen-audit-capture'>](renderObject: RenderRepaintBoundary#<id>),\n          ]>\n   Which: Could not be compared against non-existent file: \"screenshots/customer-routes/splash-ar.png\"\n",
+        "en/phone golden: Expected: one widget whose rasterized image matches golden image \"screenshots/customer-routes/splash-en.png\"\n  Actual: _KeyWidgetFinder:<Found 1 widget with key [<'customer-screen-audit-capture'>]: [\n            RepaintBoundary-[<'customer-screen-audit-capture'>](renderObject: RenderRepaintBoundary#<id>),\n          ]>\n   Which: Could not be compared against non-existent file: \"screenshots/customer-routes/splash-en.png\"\n",
+        "ar/wide golden: Expected: one widget whose rasterized image matches golden image \"screenshots/customer-routes/splash-ar-wide.png\"\n  Actual: _KeyWidgetFinder:<Found 1 widget with key [<'customer-screen-audit-capture'>]: [\n            RepaintBoundary-[<'customer-screen-audit-capture'>](renderObject: RenderRepaintBoundary#<id>),\n          ]>\n   Which: Could not be compared against non-existent file: \"screenshots/customer-routes/splash-ar-wide.png\"\n",
+        "en/wide golden: Expected: one widget whose rasterized image matches golden image \"screenshots/customer-routes/splash-en-wide.png\"\n  Actual: _KeyWidgetFinder:<Found 1 widget with key [<'customer-screen-audit-capture'>]: [\n            RepaintBoundary-[<'customer-screen-audit-capture'>](renderObject: RenderRepaintBoundary#<id>),\n          ]>\n   Which: Could not be compared against non-existent file: \"screenshots/customer-routes/splash-en-wide.png\"\n"
+      ],
+      "status": "captured Arabic and English at phone and wide viewports; one or more baselines differ"
+    },
     {
       "route": "welcomeView",
       "screenshots": [
@@ -82,10 +98,10 @@
         "test/screenshots/customer-routes/welcomeview-en-wide.png"
       ],
       "errors": [
-        "ar/phone golden: Golden \"screenshots/customer-routes/welcomeview-ar.png\": Pixel test failed, 0.20%, 666px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "en/phone golden: Golden \"screenshots/customer-routes/welcomeview-en.png\": Pixel test failed, 59.03%, 194297px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "ar/wide golden: Golden \"screenshots/customer-routes/welcomeview-ar-wide.png\": Pixel test failed, 58.65%, 600544px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "en/wide golden: Golden \"screenshots/customer-routes/welcomeview-en-wide.png\": Pixel test failed, 58.65%, 600544px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
+        "ar/phone golden: Golden \"screenshots/customer-routes/welcomeview-ar.png\": Pixel test failed, 1.25%, 4109px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/phone golden: Golden \"screenshots/customer-routes/welcomeview-en.png\": Pixel test failed, 60.92%, 200532px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "ar/wide golden: Golden \"screenshots/customer-routes/welcomeview-ar-wide.png\": Pixel test failed, 58.99%, 604007px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/wide golden: Golden \"screenshots/customer-routes/welcomeview-en-wide.png\": Pixel test failed, 59.26%, 606803px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
       ],
       "status": "captured Arabic and English at phone and wide viewports; one or more baselines differ"
     },
@@ -97,8 +113,13 @@
         "test/screenshots/customer-routes/onboardingview-ar-wide.png",
         "test/screenshots/customer-routes/onboardingview-en-wide.png"
       ],
-      "errors": [],
-      "status": "captured Arabic and English at phone and wide viewports"
+      "errors": [
+        "ar/phone golden: Golden \"screenshots/customer-routes/onboardingview-ar.png\": Pixel test failed, 1.06%, 3495px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/phone golden: Golden \"screenshots/customer-routes/onboardingview-en.png\": Pixel test failed, 16.76%, 55178px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "ar/wide golden: Golden \"screenshots/customer-routes/onboardingview-ar-wide.png\": Pixel test failed, 7.22%, 73944px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/wide golden: Golden \"screenshots/customer-routes/onboardingview-en-wide.png\": Pixel test failed, 7.37%, 75453px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
+      ],
+      "status": "captured Arabic and English at phone and wide viewports; one or more baselines differ"
     },
     {
       "route": "authRoute",
@@ -109,10 +130,10 @@
         "test/screenshots/customer-routes/authroute-en-wide.png"
       ],
       "errors": [
-        "ar/phone golden: Golden \"screenshots/customer-routes/authroute-ar.png\": Pixel test failed, 0.20%, 666px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "en/phone golden: Golden \"screenshots/customer-routes/authroute-en.png\": Pixel test failed, 0.20%, 666px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "ar/wide golden: Golden \"screenshots/customer-routes/authroute-ar-wide.png\": Pixel test failed, 0.07%, 671px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "en/wide golden: Golden \"screenshots/customer-routes/authroute-en-wide.png\": Pixel test failed, 0.07%, 671px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
+        "ar/phone golden: Golden \"screenshots/customer-routes/authroute-ar.png\": Pixel test failed, 2.15%, 7076px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/phone golden: Golden \"screenshots/customer-routes/authroute-en.png\": Pixel test failed, 2.38%, 7845px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "ar/wide golden: Golden \"screenshots/customer-routes/authroute-ar-wide.png\": Pixel test failed, 0.70%, 7156px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/wide golden: Golden \"screenshots/customer-routes/authroute-en-wide.png\": Pixel test failed, 0.79%, 8101px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
       ],
       "status": "captured Arabic and English at phone and wide viewports; one or more baselines differ"
     },
@@ -125,10 +146,10 @@
         "test/screenshots/customer-routes/signuproute-en-wide.png"
       ],
       "errors": [
-        "ar/phone golden: Golden \"screenshots/customer-routes/signuproute-ar.png\": Pixel test failed, 0.49%, 1610px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "en/phone golden: Golden \"screenshots/customer-routes/signuproute-en.png\": Pixel test failed, 0.49%, 1612px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "ar/wide golden: Golden \"screenshots/customer-routes/signuproute-ar-wide.png\": Pixel test failed, 0.16%, 1615px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "en/wide golden: Golden \"screenshots/customer-routes/signuproute-en-wide.png\": Pixel test failed, 0.16%, 1618px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
+        "ar/phone golden: Golden \"screenshots/customer-routes/signuproute-ar.png\": Pixel test failed, 2.75%, 9052px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/phone golden: Golden \"screenshots/customer-routes/signuproute-en.png\": Pixel test failed, 3.19%, 10514px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "ar/wide golden: Golden \"screenshots/customer-routes/signuproute-ar-wide.png\": Pixel test failed, 0.92%, 9385px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/wide golden: Golden \"screenshots/customer-routes/signuproute-en-wide.png\": Pixel test failed, 1.06%, 10843px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
       ],
       "status": "captured Arabic and English at phone and wide viewports; one or more baselines differ"
     },
@@ -141,10 +162,10 @@
         "test/screenshots/customer-routes/forgetpasswordroute-en-wide.png"
       ],
       "errors": [
-        "ar/phone golden: Golden \"screenshots/customer-routes/forgetpasswordroute-ar.png\": Pixel test failed, 0.20%, 666px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "en/phone golden: Golden \"screenshots/customer-routes/forgetpasswordroute-en.png\": Pixel test failed, 0.20%, 666px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "ar/wide golden: Golden \"screenshots/customer-routes/forgetpasswordroute-ar-wide.png\": Pixel test failed, 0.07%, 671px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "en/wide golden: Golden \"screenshots/customer-routes/forgetpasswordroute-en-wide.png\": Pixel test failed, 0.07%, 671px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
+        "ar/phone golden: Golden \"screenshots/customer-routes/forgetpasswordroute-ar.png\": Pixel test failed, 1.59%, 5243px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/phone golden: Golden \"screenshots/customer-routes/forgetpasswordroute-en.png\": Pixel test failed, 1.89%, 6218px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "ar/wide golden: Golden \"screenshots/customer-routes/forgetpasswordroute-ar-wide.png\": Pixel test failed, 0.53%, 5415px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/wide golden: Golden \"screenshots/customer-routes/forgetpasswordroute-en-wide.png\": Pixel test failed, 0.63%, 6415px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
       ],
       "status": "captured Arabic and English at phone and wide viewports; one or more baselines differ"
     },
@@ -157,10 +178,10 @@
         "test/screenshots/customer-routes/resetpasswordroute-en-wide.png"
       ],
       "errors": [
-        "ar/phone golden: Golden \"screenshots/customer-routes/resetpasswordroute-ar.png\": Pixel test failed, 0.20%, 666px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "en/phone golden: Golden \"screenshots/customer-routes/resetpasswordroute-en.png\": Pixel test failed, 0.20%, 666px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "ar/wide golden: Golden \"screenshots/customer-routes/resetpasswordroute-ar-wide.png\": Pixel test failed, 0.07%, 671px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "en/wide golden: Golden \"screenshots/customer-routes/resetpasswordroute-en-wide.png\": Pixel test failed, 0.07%, 671px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
+        "ar/phone golden: Golden \"screenshots/customer-routes/resetpasswordroute-ar.png\": Pixel test failed, 1.69%, 5558px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/phone golden: Golden \"screenshots/customer-routes/resetpasswordroute-en.png\": Pixel test failed, 1.71%, 5637px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "ar/wide golden: Golden \"screenshots/customer-routes/resetpasswordroute-ar-wide.png\": Pixel test failed, 0.56%, 5750px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/wide golden: Golden \"screenshots/customer-routes/resetpasswordroute-en-wide.png\": Pixel test failed, 0.57%, 5832px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
       ],
       "status": "captured Arabic and English at phone and wide viewports; one or more baselines differ"
     },
@@ -173,10 +194,10 @@
         "test/screenshots/customer-routes/phoneauthroute-en-wide.png"
       ],
       "errors": [
-        "ar/phone golden: Golden \"screenshots/customer-routes/phoneauthroute-ar.png\": Pixel test failed, 1.50%, 4937px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "en/phone golden: Golden \"screenshots/customer-routes/phoneauthroute-en.png\": Pixel test failed, 1.75%, 5753px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "ar/wide golden: Golden \"screenshots/customer-routes/phoneauthroute-ar-wide.png\": Pixel test failed, 0.48%, 4941px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "en/wide golden: Golden \"screenshots/customer-routes/phoneauthroute-en-wide.png\": Pixel test failed, 0.56%, 5765px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
+        "ar/phone golden: Golden \"screenshots/customer-routes/phoneauthroute-ar.png\": Pixel test failed, 1.38%, 4543px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/phone golden: Golden \"screenshots/customer-routes/phoneauthroute-en.png\": Pixel test failed, 1.60%, 5275px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "ar/wide golden: Golden \"screenshots/customer-routes/phoneauthroute-ar-wide.png\": Pixel test failed, 0.44%, 4547px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/wide golden: Golden \"screenshots/customer-routes/phoneauthroute-en-wide.png\": Pixel test failed, 0.52%, 5287px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
       ],
       "status": "captured Arabic and English at phone and wide viewports; one or more baselines differ"
     },
@@ -189,10 +210,10 @@
         "test/screenshots/customer-routes/phonesignupentryroute-en-wide.png"
       ],
       "errors": [
-        "ar/phone golden: Expected: one widget whose rasterized image matches golden image \"screenshots/customer-routes/phonesignupentryroute-ar.png\"\n  Actual: _KeyWidgetFinder:<Found 1 widget with key [<'customer-screen-audit-capture'>]: [\n            RepaintBoundary-[<'customer-screen-audit-capture'>](renderObject: RenderRepaintBoundary#38e5a),\n          ]>\n   Which: Could not be compared against non-existent file: \"screenshots/customer-routes/phonesignupentryroute-ar.png\"\n",
-        "en/phone golden: Expected: one widget whose rasterized image matches golden image \"screenshots/customer-routes/phonesignupentryroute-en.png\"\n  Actual: _KeyWidgetFinder:<Found 1 widget with key [<'customer-screen-audit-capture'>]: [\n            RepaintBoundary-[<'customer-screen-audit-capture'>](renderObject: RenderRepaintBoundary#38e5a),\n          ]>\n   Which: Could not be compared against non-existent file: \"screenshots/customer-routes/phonesignupentryroute-en.png\"\n",
-        "ar/wide golden: Expected: one widget whose rasterized image matches golden image \"screenshots/customer-routes/phonesignupentryroute-ar-wide.png\"\n  Actual: _KeyWidgetFinder:<Found 1 widget with key [<'customer-screen-audit-capture'>]: [\n            RepaintBoundary-[<'customer-screen-audit-capture'>](renderObject: RenderRepaintBoundary#38e5a),\n          ]>\n   Which: Could not be compared against non-existent file: \"screenshots/customer-routes/phonesignupentryroute-ar-wide.png\"\n",
-        "en/wide golden: Expected: one widget whose rasterized image matches golden image \"screenshots/customer-routes/phonesignupentryroute-en-wide.png\"\n  Actual: _KeyWidgetFinder:<Found 1 widget with key [<'customer-screen-audit-capture'>]: [\n            RepaintBoundary-[<'customer-screen-audit-capture'>](renderObject: RenderRepaintBoundary#38e5a),\n          ]>\n   Which: Could not be compared against non-existent file: \"screenshots/customer-routes/phonesignupentryroute-en-wide.png\"\n"
+        "ar/phone golden: Expected: one widget whose rasterized image matches golden image \"screenshots/customer-routes/phonesignupentryroute-ar.png\"\n  Actual: _KeyWidgetFinder:<Found 1 widget with key [<'customer-screen-audit-capture'>]: [\n            RepaintBoundary-[<'customer-screen-audit-capture'>](renderObject: RenderRepaintBoundary#<id>),\n          ]>\n   Which: Could not be compared against non-existent file: \"screenshots/customer-routes/phonesignupentryroute-ar.png\"\n",
+        "en/phone golden: Expected: one widget whose rasterized image matches golden image \"screenshots/customer-routes/phonesignupentryroute-en.png\"\n  Actual: _KeyWidgetFinder:<Found 1 widget with key [<'customer-screen-audit-capture'>]: [\n            RepaintBoundary-[<'customer-screen-audit-capture'>](renderObject: RenderRepaintBoundary#<id>),\n          ]>\n   Which: Could not be compared against non-existent file: \"screenshots/customer-routes/phonesignupentryroute-en.png\"\n",
+        "ar/wide golden: Expected: one widget whose rasterized image matches golden image \"screenshots/customer-routes/phonesignupentryroute-ar-wide.png\"\n  Actual: _KeyWidgetFinder:<Found 1 widget with key [<'customer-screen-audit-capture'>]: [\n            RepaintBoundary-[<'customer-screen-audit-capture'>](renderObject: RenderRepaintBoundary#<id>),\n          ]>\n   Which: Could not be compared against non-existent file: \"screenshots/customer-routes/phonesignupentryroute-ar-wide.png\"\n",
+        "en/wide golden: Expected: one widget whose rasterized image matches golden image \"screenshots/customer-routes/phonesignupentryroute-en-wide.png\"\n  Actual: _KeyWidgetFinder:<Found 1 widget with key [<'customer-screen-audit-capture'>]: [\n            RepaintBoundary-[<'customer-screen-audit-capture'>](renderObject: RenderRepaintBoundary#<id>),\n          ]>\n   Which: Could not be compared against non-existent file: \"screenshots/customer-routes/phonesignupentryroute-en-wide.png\"\n"
       ],
       "status": "captured Arabic and English at phone and wide viewports; one or more baselines differ"
     },
@@ -205,15 +226,16 @@
         "test/screenshots/customer-routes/emailauthroute-en-wide.png"
       ],
       "errors": [
-        "ar/phone golden: Golden \"screenshots/customer-routes/emailauthroute-ar.png\": Pixel test failed, 0.20%, 666px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "en/phone golden: Golden \"screenshots/customer-routes/emailauthroute-en.png\": Pixel test failed, 0.20%, 666px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "ar/wide golden: Golden \"screenshots/customer-routes/emailauthroute-ar-wide.png\": Pixel test failed, 0.07%, 671px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "en/wide golden: Golden \"screenshots/customer-routes/emailauthroute-en-wide.png\": Pixel test failed, 0.07%, 671px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
+        "ar/phone golden: Golden \"screenshots/customer-routes/emailauthroute-ar.png\": Pixel test failed, 1.59%, 5228px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/phone golden: Golden \"screenshots/customer-routes/emailauthroute-en.png\": Pixel test failed, 1.77%, 5813px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "ar/wide golden: Golden \"screenshots/customer-routes/emailauthroute-ar-wide.png\": Pixel test failed, 0.53%, 5400px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/wide golden: Golden \"screenshots/customer-routes/emailauthroute-en-wide.png\": Pixel test failed, 0.58%, 5913px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
       ],
       "status": "captured Arabic and English at phone and wide viewports; one or more baselines differ"
     },
     {
       "route": "emailOtpRoute",
+      "argumentFixture": "EmailOtpPageArgs",
       "screenshots": [
         "test/screenshots/customer-routes/emailotproute-ar.png",
         "test/screenshots/customer-routes/emailotproute-en.png",
@@ -221,10 +243,10 @@
         "test/screenshots/customer-routes/emailotproute-en-wide.png"
       ],
       "errors": [
-        "ar/phone golden: Golden \"screenshots/customer-routes/emailotproute-ar.png\": Pixel test failed, 0.20%, 666px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "en/phone golden: Golden \"screenshots/customer-routes/emailotproute-en.png\": Pixel test failed, 0.20%, 666px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "ar/wide golden: Golden \"screenshots/customer-routes/emailotproute-ar-wide.png\": Pixel test failed, 0.07%, 671px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "en/wide golden: Golden \"screenshots/customer-routes/emailotproute-en-wide.png\": Pixel test failed, 0.07%, 671px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
+        "ar/phone golden: Golden \"screenshots/customer-routes/emailotproute-ar.png\": Pixel test failed, 1.37%, 4522px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/phone golden: Golden \"screenshots/customer-routes/emailotproute-en.png\": Pixel test failed, 1.77%, 5822px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "ar/wide golden: Golden \"screenshots/customer-routes/emailotproute-ar-wide.png\": Pixel test failed, 0.49%, 4985px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/wide golden: Golden \"screenshots/customer-routes/emailotproute-en-wide.png\": Pixel test failed, 0.62%, 6302px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
       ],
       "status": "captured Arabic and English at phone and wide viewports; one or more baselines differ"
     },
@@ -237,10 +259,10 @@
         "test/screenshots/customer-routes/mainroute-en-wide.png"
       ],
       "errors": [
-        "ar/phone golden: Golden \"screenshots/customer-routes/mainroute-ar.png\": Pixel test failed, 49.63%, 163368px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "en/phone golden: Golden \"screenshots/customer-routes/mainroute-en.png\": Pixel test failed, 49.75%, 163757px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "ar/wide golden: Golden \"screenshots/customer-routes/mainroute-ar-wide.png\": Pixel test failed, 43.33%, 443668px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "en/wide golden: Golden \"screenshots/customer-routes/mainroute-en-wide.png\": Pixel test failed, 43.31%, 443543px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
+        "ar/phone golden: Golden \"screenshots/customer-routes/mainroute-ar.png\": Pixel test failed, 50.23%, 165336px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/phone golden: Golden \"screenshots/customer-routes/mainroute-en.png\": Pixel test failed, 50.62%, 166634px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "ar/wide golden: Golden \"screenshots/customer-routes/mainroute-ar-wide.png\": Pixel test failed, 43.87%, 449221px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/wide golden: Golden \"screenshots/customer-routes/mainroute-en-wide.png\": Pixel test failed, 43.87%, 449253px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
       ],
       "status": "captured Arabic and English at phone and wide viewports; one or more baselines differ"
     },
@@ -252,8 +274,13 @@
         "test/screenshots/customer-routes/checkoutroute-ar-wide.png",
         "test/screenshots/customer-routes/checkoutroute-en-wide.png"
       ],
-      "errors": [],
-      "status": "captured Arabic and English at phone and wide viewports"
+      "errors": [
+        "ar/phone golden: Golden \"screenshots/customer-routes/checkoutroute-ar.png\": Pixel test failed, 0.72%, 2381px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/phone golden: Golden \"screenshots/customer-routes/checkoutroute-en.png\": Pixel test failed, 1.03%, 3399px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "ar/wide golden: Golden \"screenshots/customer-routes/checkoutroute-ar-wide.png\": Pixel test failed, 0.23%, 2381px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/wide golden: Golden \"screenshots/customer-routes/checkoutroute-en-wide.png\": Pixel test failed, 0.33%, 3399px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
+      ],
+      "status": "captured Arabic and English at phone and wide viewports; one or more baselines differ"
     },
     {
       "route": "shippingAddressesRoute",
@@ -264,10 +291,10 @@
         "test/screenshots/customer-routes/shippingaddressesroute-en-wide.png"
       ],
       "errors": [
-        "ar/phone golden: Golden \"screenshots/customer-routes/shippingaddressesroute-ar.png\": Pixel test failed, 0.21%, 677px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "en/phone golden: Golden \"screenshots/customer-routes/shippingaddressesroute-en.png\": Pixel test failed, 0.21%, 677px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "ar/wide golden: Golden \"screenshots/customer-routes/shippingaddressesroute-ar-wide.png\": Pixel test failed, 0.07%, 681px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "en/wide golden: Golden \"screenshots/customer-routes/shippingaddressesroute-en-wide.png\": Pixel test failed, 0.07%, 681px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
+        "ar/phone golden: Golden \"screenshots/customer-routes/shippingaddressesroute-ar.png\": Pixel test failed, 8.56%, 28170px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/phone golden: Golden \"screenshots/customer-routes/shippingaddressesroute-en.png\": Pixel test failed, 8.41%, 27691px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "ar/wide golden: Golden \"screenshots/customer-routes/shippingaddressesroute-ar-wide.png\": Pixel test failed, 7.53%, 77121px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/wide golden: Golden \"screenshots/customer-routes/shippingaddressesroute-en-wide.png\": Pixel test failed, 7.48%, 76642px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
       ],
       "status": "captured Arabic and English at phone and wide viewports; one or more baselines differ"
     },
@@ -280,10 +307,10 @@
         "test/screenshots/customer-routes/paymentmethodroute-en-wide.png"
       ],
       "errors": [
-        "ar/phone golden: Golden \"screenshots/customer-routes/paymentmethodroute-ar.png\": Pixel test failed, 0.21%, 677px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "en/phone golden: Golden \"screenshots/customer-routes/paymentmethodroute-en.png\": Pixel test failed, 0.21%, 677px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "ar/wide golden: Golden \"screenshots/customer-routes/paymentmethodroute-ar-wide.png\": Pixel test failed, 0.07%, 681px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "en/wide golden: Golden \"screenshots/customer-routes/paymentmethodroute-en-wide.png\": Pixel test failed, 0.07%, 681px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
+        "ar/phone golden: Golden \"screenshots/customer-routes/paymentmethodroute-ar.png\": Pixel test failed, 17.25%, 56787px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/phone golden: Golden \"screenshots/customer-routes/paymentmethodroute-en.png\": Pixel test failed, 17.35%, 57123px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "ar/wide golden: Golden \"screenshots/customer-routes/paymentmethodroute-ar-wide.png\": Pixel test failed, 16.67%, 170708px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/wide golden: Golden \"screenshots/customer-routes/paymentmethodroute-en-wide.png\": Pixel test failed, 16.70%, 171038px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
       ],
       "status": "captured Arabic and English at phone and wide viewports; one or more baselines differ"
     },
@@ -296,10 +323,10 @@
         "test/screenshots/customer-routes/addcardroute-en-wide.png"
       ],
       "errors": [
-        "ar/phone golden: Golden \"screenshots/customer-routes/addcardroute-ar.png\": Pixel test failed, 0.21%, 677px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "en/phone golden: Golden \"screenshots/customer-routes/addcardroute-en.png\": Pixel test failed, 0.21%, 677px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "ar/wide golden: Golden \"screenshots/customer-routes/addcardroute-ar-wide.png\": Pixel test failed, 0.07%, 681px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "en/wide golden: Golden \"screenshots/customer-routes/addcardroute-en-wide.png\": Pixel test failed, 0.07%, 681px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
+        "ar/phone golden: Golden \"screenshots/customer-routes/addcardroute-ar.png\": Pixel test failed, 51.91%, 170875px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/phone golden: Golden \"screenshots/customer-routes/addcardroute-en.png\": Pixel test failed, 51.94%, 170954px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "ar/wide golden: Golden \"screenshots/customer-routes/addcardroute-ar-wide.png\": Pixel test failed, 85.40%, 874521px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/wide golden: Golden \"screenshots/customer-routes/addcardroute-en-wide.png\": Pixel test failed, 85.39%, 874401px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
       ],
       "status": "captured Arabic and English at phone and wide viewports; one or more baselines differ"
     },
@@ -312,10 +339,10 @@
         "test/screenshots/customer-routes/paymentsuccessroute-en-wide.png"
       ],
       "errors": [
-        "ar/phone golden: Golden \"screenshots/customer-routes/paymentsuccessroute-ar.png\": Pixel test failed, 0.20%, 666px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "en/phone golden: Golden \"screenshots/customer-routes/paymentsuccessroute-en.png\": Pixel test failed, 0.20%, 666px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "ar/wide golden: Golden \"screenshots/customer-routes/paymentsuccessroute-ar-wide.png\": Pixel test failed, 0.07%, 671px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "en/wide golden: Golden \"screenshots/customer-routes/paymentsuccessroute-en-wide.png\": Pixel test failed, 0.07%, 671px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
+        "ar/phone golden: Golden \"screenshots/customer-routes/paymentsuccessroute-ar.png\": Pixel test failed, 1.53%, 5032px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/phone golden: Golden \"screenshots/customer-routes/paymentsuccessroute-en.png\": Pixel test failed, 2.04%, 6730px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "ar/wide golden: Golden \"screenshots/customer-routes/paymentsuccessroute-ar-wide.png\": Pixel test failed, 0.49%, 5064px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/wide golden: Golden \"screenshots/customer-routes/paymentsuccessroute-en-wide.png\": Pixel test failed, 0.65%, 6688px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
       ],
       "status": "captured Arabic and English at phone and wide viewports; one or more baselines differ"
     },
@@ -327,8 +354,13 @@
         "test/screenshots/customer-routes/ereceiptroute-ar-wide.png",
         "test/screenshots/customer-routes/ereceiptroute-en-wide.png"
       ],
-      "errors": [],
-      "status": "captured Arabic and English at phone and wide viewports"
+      "errors": [
+        "ar/phone golden: Golden \"screenshots/customer-routes/ereceiptroute-ar.png\": Pixel test failed, 0.73%, 2405px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/phone golden: Golden \"screenshots/customer-routes/ereceiptroute-en.png\": Pixel test failed, 0.92%, 3034px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "ar/wide golden: Golden \"screenshots/customer-routes/ereceiptroute-ar-wide.png\": Pixel test failed, 0.23%, 2403px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/wide golden: Golden \"screenshots/customer-routes/ereceiptroute-en-wide.png\": Pixel test failed, 0.30%, 3034px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
+      ],
+      "status": "captured Arabic and English at phone and wide viewports; one or more baselines differ"
     },
     {
       "route": "couponRoute",
@@ -338,8 +370,13 @@
         "test/screenshots/customer-routes/couponroute-ar-wide.png",
         "test/screenshots/customer-routes/couponroute-en-wide.png"
       ],
-      "errors": [],
-      "status": "captured Arabic and English at phone and wide viewports"
+      "errors": [
+        "ar/phone golden: Golden \"screenshots/customer-routes/couponroute-ar.png\": Pixel test failed, 0.80%, 2624px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/phone golden: Golden \"screenshots/customer-routes/couponroute-en.png\": Pixel test failed, 1.08%, 3547px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "ar/wide golden: Golden \"screenshots/customer-routes/couponroute-ar-wide.png\": Pixel test failed, 0.26%, 2625px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/wide golden: Golden \"screenshots/customer-routes/couponroute-en-wide.png\": Pixel test failed, 0.35%, 3547px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
+      ],
+      "status": "captured Arabic and English at phone and wide viewports; one or more baselines differ"
     },
     {
       "route": "loyaltyRoute",
@@ -350,10 +387,10 @@
         "test/screenshots/customer-routes/loyaltyroute-en-wide.png"
       ],
       "errors": [
-        "ar/phone golden: Golden \"screenshots/customer-routes/loyaltyroute-ar.png\": Pixel test failed, 28.41%, 93526px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "en/phone golden: Golden \"screenshots/customer-routes/loyaltyroute-en.png\": Pixel test failed, 29.35%, 96611px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "ar/wide golden: Golden \"screenshots/customer-routes/loyaltyroute-ar-wide.png\": Pixel test failed, 19.92%, 204004px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "en/wide golden: Golden \"screenshots/customer-routes/loyaltyroute-en-wide.png\": Pixel test failed, 20.24%, 207264px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
+        "ar/phone golden: Golden \"screenshots/customer-routes/loyaltyroute-ar.png\": Pixel test failed, 28.40%, 93469px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/phone golden: Golden \"screenshots/customer-routes/loyaltyroute-en.png\": Pixel test failed, 29.34%, 96570px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "ar/wide golden: Golden \"screenshots/customer-routes/loyaltyroute-ar-wide.png\": Pixel test failed, 19.93%, 204104px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/wide golden: Golden \"screenshots/customer-routes/loyaltyroute-en-wide.png\": Pixel test failed, 20.24%, 207269px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
       ],
       "status": "captured Arabic and English at phone and wide viewports; one or more baselines differ"
     },
@@ -365,8 +402,13 @@
         "test/screenshots/customer-routes/ordersroute-ar-wide.png",
         "test/screenshots/customer-routes/ordersroute-en-wide.png"
       ],
-      "errors": [],
-      "status": "captured Arabic and English at phone and wide viewports"
+      "errors": [
+        "ar/phone golden: Golden \"screenshots/customer-routes/ordersroute-ar.png\": Pixel test failed, 0.93%, 3051px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/phone golden: Golden \"screenshots/customer-routes/ordersroute-en.png\": Pixel test failed, 1.31%, 4309px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "ar/wide golden: Golden \"screenshots/customer-routes/ordersroute-ar-wide.png\": Pixel test failed, 0.30%, 3038px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/wide golden: Golden \"screenshots/customer-routes/ordersroute-en-wide.png\": Pixel test failed, 0.42%, 4321px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
+      ],
+      "status": "captured Arabic and English at phone and wide viewports; one or more baselines differ"
     },
     {
       "route": "editProfileRoute",
@@ -377,10 +419,10 @@
         "test/screenshots/customer-routes/editprofileroute-en-wide.png"
       ],
       "errors": [
-        "ar/phone golden: Golden \"screenshots/customer-routes/editprofileroute-ar.png\": Pixel test failed, 0.21%, 677px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "en/phone golden: Golden \"screenshots/customer-routes/editprofileroute-en.png\": Pixel test failed, 0.21%, 677px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "ar/wide golden: Golden \"screenshots/customer-routes/editprofileroute-ar-wide.png\": Pixel test failed, 0.07%, 681px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "en/wide golden: Golden \"screenshots/customer-routes/editprofileroute-en-wide.png\": Pixel test failed, 0.07%, 681px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
+        "ar/phone golden: Golden \"screenshots/customer-routes/editprofileroute-ar.png\": Pixel test failed, 9.16%, 30156px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/phone golden: Golden \"screenshots/customer-routes/editprofileroute-en.png\": Pixel test failed, 9.38%, 30868px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "ar/wide golden: Golden \"screenshots/customer-routes/editprofileroute-ar-wide.png\": Pixel test failed, 8.43%, 86289px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/wide golden: Golden \"screenshots/customer-routes/editprofileroute-en-wide.png\": Pixel test failed, 8.54%, 87487px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
       ],
       "status": "captured Arabic and English at phone and wide viewports; one or more baselines differ"
     },
@@ -393,10 +435,10 @@
         "test/screenshots/customer-routes/identitymethodsroute-en-wide.png"
       ],
       "errors": [
-        "ar/phone golden: Golden \"screenshots/customer-routes/identitymethodsroute-ar.png\": Pixel test failed, 0.21%, 677px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "en/phone golden: Golden \"screenshots/customer-routes/identitymethodsroute-en.png\": Pixel test failed, 0.21%, 677px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "ar/wide golden: Golden \"screenshots/customer-routes/identitymethodsroute-ar-wide.png\": Pixel test failed, 0.07%, 681px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "en/wide golden: Golden \"screenshots/customer-routes/identitymethodsroute-en-wide.png\": Pixel test failed, 0.07%, 681px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
+        "ar/phone golden: Golden \"screenshots/customer-routes/identitymethodsroute-ar.png\": Pixel test failed, 2.84%, 9363px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/phone golden: Golden \"screenshots/customer-routes/identitymethodsroute-en.png\": Pixel test failed, 2.74%, 9003px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "ar/wide golden: Golden \"screenshots/customer-routes/identitymethodsroute-ar-wide.png\": Pixel test failed, 0.91%, 9364px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/wide golden: Golden \"screenshots/customer-routes/identitymethodsroute-en-wide.png\": Pixel test failed, 0.88%, 9023px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
       ],
       "status": "captured Arabic and English at phone and wide viewports; one or more baselines differ"
     },
@@ -409,10 +451,10 @@
         "test/screenshots/customer-routes/savedcardsroute-en-wide.png"
       ],
       "errors": [
-        "ar/phone golden: Golden \"screenshots/customer-routes/savedcardsroute-ar.png\": Pixel test failed, 0.21%, 677px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "en/phone golden: Golden \"screenshots/customer-routes/savedcardsroute-en.png\": Pixel test failed, 0.21%, 677px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "ar/wide golden: Golden \"screenshots/customer-routes/savedcardsroute-ar-wide.png\": Pixel test failed, 0.07%, 681px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "en/wide golden: Golden \"screenshots/customer-routes/savedcardsroute-en-wide.png\": Pixel test failed, 0.07%, 681px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
+        "ar/phone golden: Golden \"screenshots/customer-routes/savedcardsroute-ar.png\": Pixel test failed, 3.70%, 12184px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/phone golden: Golden \"screenshots/customer-routes/savedcardsroute-en.png\": Pixel test failed, 3.34%, 10986px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "ar/wide golden: Golden \"screenshots/customer-routes/savedcardsroute-ar-wide.png\": Pixel test failed, 1.36%, 13916px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/wide golden: Golden \"screenshots/customer-routes/savedcardsroute-en-wide.png\": Pixel test failed, 1.24%, 12700px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
       ],
       "status": "captured Arabic and English at phone and wide viewports; one or more baselines differ"
     },
@@ -424,8 +466,13 @@
         "test/screenshots/customer-routes/helproute-ar-wide.png",
         "test/screenshots/customer-routes/helproute-en-wide.png"
       ],
-      "errors": [],
-      "status": "captured Arabic and English at phone and wide viewports"
+      "errors": [
+        "ar/phone golden: Golden \"screenshots/customer-routes/helproute-ar.png\": Pixel test failed, 0.26%, 865px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/phone golden: Golden \"screenshots/customer-routes/helproute-en.png\": Pixel test failed, 0.28%, 931px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "ar/wide golden: Golden \"screenshots/customer-routes/helproute-ar-wide.png\": Pixel test failed, 0.08%, 865px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/wide golden: Golden \"screenshots/customer-routes/helproute-en-wide.png\": Pixel test failed, 0.09%, 931px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
+      ],
+      "status": "captured Arabic and English at phone and wide viewports; one or more baselines differ"
     },
     {
       "route": "privacyPolicyRoute",
@@ -435,8 +482,13 @@
         "test/screenshots/customer-routes/privacypolicyroute-ar-wide.png",
         "test/screenshots/customer-routes/privacypolicyroute-en-wide.png"
       ],
-      "errors": [],
-      "status": "captured Arabic and English at phone and wide viewports"
+      "errors": [
+        "ar/phone golden: Golden \"screenshots/customer-routes/privacypolicyroute-ar.png\": Pixel test failed, 0.44%, 1445px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/phone golden: Golden \"screenshots/customer-routes/privacypolicyroute-en.png\": Pixel test failed, 0.52%, 1710px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "ar/wide golden: Golden \"screenshots/customer-routes/privacypolicyroute-ar-wide.png\": Pixel test failed, 0.14%, 1446px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/wide golden: Golden \"screenshots/customer-routes/privacypolicyroute-en-wide.png\": Pixel test failed, 0.17%, 1710px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
+      ],
+      "status": "captured Arabic and English at phone and wide viewports; one or more baselines differ"
     },
     {
       "route": "notificationsRoute",
@@ -446,8 +498,13 @@
         "test/screenshots/customer-routes/notificationsroute-ar-wide.png",
         "test/screenshots/customer-routes/notificationsroute-en-wide.png"
       ],
-      "errors": [],
-      "status": "captured Arabic and English at phone and wide viewports"
+      "errors": [
+        "ar/phone golden: Golden \"screenshots/customer-routes/notificationsroute-ar.png\": Pixel test failed, 0.68%, 2233px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/phone golden: Golden \"screenshots/customer-routes/notificationsroute-en.png\": Pixel test failed, 0.95%, 3112px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "ar/wide golden: Golden \"screenshots/customer-routes/notificationsroute-ar-wide.png\": Pixel test failed, 0.22%, 2233px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/wide golden: Golden \"screenshots/customer-routes/notificationsroute-en-wide.png\": Pixel test failed, 0.30%, 3112px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
+      ],
+      "status": "captured Arabic and English at phone and wide viewports; one or more baselines differ"
     },
     {
       "route": "notificationSettingsRoute",
@@ -457,8 +514,13 @@
         "test/screenshots/customer-routes/notificationsettingsroute-ar-wide.png",
         "test/screenshots/customer-routes/notificationsettingsroute-en-wide.png"
       ],
-      "errors": [],
-      "status": "captured Arabic and English at phone and wide viewports"
+      "errors": [
+        "ar/phone golden: Golden \"screenshots/customer-routes/notificationsettingsroute-ar.png\": Pixel test failed, 0.67%, 2206px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/phone golden: Golden \"screenshots/customer-routes/notificationsettingsroute-en.png\": Pixel test failed, 0.98%, 3215px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "ar/wide golden: Golden \"screenshots/customer-routes/notificationsettingsroute-ar-wide.png\": Pixel test failed, 0.22%, 2206px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/wide golden: Golden \"screenshots/customer-routes/notificationsettingsroute-en-wide.png\": Pixel test failed, 0.32%, 3241px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
+      ],
+      "status": "captured Arabic and English at phone and wide viewports; one or more baselines differ"
     },
     {
       "route": "searchRoute",
@@ -468,8 +530,13 @@
         "test/screenshots/customer-routes/searchroute-ar-wide.png",
         "test/screenshots/customer-routes/searchroute-en-wide.png"
       ],
-      "errors": [],
-      "status": "captured Arabic and English at phone and wide viewports"
+      "errors": [
+        "ar/phone golden: Golden \"screenshots/customer-routes/searchroute-ar.png\": Pixel test failed, 0.91%, 2990px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/phone golden: Golden \"screenshots/customer-routes/searchroute-en.png\": Pixel test failed, 1.27%, 4171px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "ar/wide golden: Golden \"screenshots/customer-routes/searchroute-ar-wide.png\": Pixel test failed, 0.31%, 3165px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/wide golden: Golden \"screenshots/customer-routes/searchroute-en-wide.png\": Pixel test failed, 0.42%, 4346px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
+      ],
+      "status": "captured Arabic and English at phone and wide viewports; one or more baselines differ"
     },
     {
       "route": "addressesRoute",
@@ -480,10 +547,10 @@
         "test/screenshots/customer-routes/addressesroute-en-wide.png"
       ],
       "errors": [
-        "ar/phone golden: Golden \"screenshots/customer-routes/addressesroute-ar.png\": Pixel test failed, 0.21%, 677px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "en/phone golden: Golden \"screenshots/customer-routes/addressesroute-en.png\": Pixel test failed, 0.21%, 677px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "ar/wide golden: Golden \"screenshots/customer-routes/addressesroute-ar-wide.png\": Pixel test failed, 0.07%, 681px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "en/wide golden: Golden \"screenshots/customer-routes/addressesroute-en-wide.png\": Pixel test failed, 0.07%, 681px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
+        "ar/phone golden: Golden \"screenshots/customer-routes/addressesroute-ar.png\": Pixel test failed, 3.40%, 11187px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/phone golden: Golden \"screenshots/customer-routes/addressesroute-en.png\": Pixel test failed, 3.40%, 11184px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "ar/wide golden: Golden \"screenshots/customer-routes/addressesroute-ar-wide.png\": Pixel test failed, 1.09%, 11192px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/wide golden: Golden \"screenshots/customer-routes/addressesroute-en-wide.png\": Pixel test failed, 1.09%, 11186px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
       ],
       "status": "captured Arabic and English at phone and wide viewports; one or more baselines differ"
     },
@@ -495,8 +562,13 @@
         "test/screenshots/customer-routes/assistantmemoryroute-ar-wide.png",
         "test/screenshots/customer-routes/assistantmemoryroute-en-wide.png"
       ],
-      "errors": [],
-      "status": "captured Arabic and English at phone and wide viewports"
+      "errors": [
+        "ar/phone golden: Golden \"screenshots/customer-routes/assistantmemoryroute-ar.png\": Pixel test failed, 0.81%, 2651px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/phone golden: Golden \"screenshots/customer-routes/assistantmemoryroute-en.png\": Pixel test failed, 1.15%, 3777px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "ar/wide golden: Golden \"screenshots/customer-routes/assistantmemoryroute-ar-wide.png\": Pixel test failed, 0.26%, 2651px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/wide golden: Golden \"screenshots/customer-routes/assistantmemoryroute-en-wide.png\": Pixel test failed, 0.37%, 3776px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
+      ],
+      "status": "captured Arabic and English at phone and wide viewports; one or more baselines differ"
     },
     {
       "route": "/subscriptions",
@@ -507,10 +579,10 @@
         "test/screenshots/customer-routes/subscriptions-en-wide.png"
       ],
       "errors": [
-        "ar/phone golden: Golden \"screenshots/customer-routes/subscriptions-ar.png\": Pixel test failed, 0.21%, 677px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "en/phone golden: Golden \"screenshots/customer-routes/subscriptions-en.png\": Pixel test failed, 0.21%, 677px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "ar/wide golden: Golden \"screenshots/customer-routes/subscriptions-ar-wide.png\": Pixel test failed, 0.07%, 681px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "en/wide golden: Golden \"screenshots/customer-routes/subscriptions-en-wide.png\": Pixel test failed, 0.07%, 681px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
+        "ar/phone golden: Golden \"screenshots/customer-routes/subscriptions-ar.png\": Pixel test failed, 2.71%, 8905px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/phone golden: Golden \"screenshots/customer-routes/subscriptions-en.png\": Pixel test failed, 2.55%, 8402px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "ar/wide golden: Golden \"screenshots/customer-routes/subscriptions-ar-wide.png\": Pixel test failed, 0.87%, 8906px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/wide golden: Golden \"screenshots/customer-routes/subscriptions-en-wide.png\": Pixel test failed, 0.82%, 8403px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
       ],
       "status": "captured Arabic and English at phone and wide viewports; one or more baselines differ"
     },
@@ -523,10 +595,10 @@
         "test/screenshots/customer-routes/my-bundles-en-wide.png"
       ],
       "errors": [
-        "ar/phone golden: Golden \"screenshots/customer-routes/my-bundles-ar.png\": Pixel test failed, 0.21%, 677px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "en/phone golden: Golden \"screenshots/customer-routes/my-bundles-en.png\": Pixel test failed, 0.21%, 677px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "ar/wide golden: Golden \"screenshots/customer-routes/my-bundles-ar-wide.png\": Pixel test failed, 0.07%, 681px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "en/wide golden: Golden \"screenshots/customer-routes/my-bundles-en-wide.png\": Pixel test failed, 0.07%, 681px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
+        "ar/phone golden: Golden \"screenshots/customer-routes/my-bundles-ar.png\": Pixel test failed, 4.21%, 13869px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/phone golden: Golden \"screenshots/customer-routes/my-bundles-en.png\": Pixel test failed, 3.89%, 12799px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "ar/wide golden: Golden \"screenshots/customer-routes/my-bundles-ar-wide.png\": Pixel test failed, 1.35%, 13875px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/wide golden: Golden \"screenshots/customer-routes/my-bundles-en-wide.png\": Pixel test failed, 1.25%, 12801px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
       ],
       "status": "captured Arabic and English at phone and wide viewports; one or more baselines differ"
     },
@@ -539,10 +611,10 @@
         "test/screenshots/customer-routes/customer-bundle-editor-en-wide.png"
       ],
       "errors": [
-        "ar/phone golden: Golden \"screenshots/customer-routes/customer-bundle-editor-ar.png\": Pixel test failed, 0.21%, 677px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "en/phone golden: Golden \"screenshots/customer-routes/customer-bundle-editor-en.png\": Pixel test failed, 0.21%, 677px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "ar/wide golden: Golden \"screenshots/customer-routes/customer-bundle-editor-ar-wide.png\": Pixel test failed, 0.07%, 681px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "en/wide golden: Golden \"screenshots/customer-routes/customer-bundle-editor-en-wide.png\": Pixel test failed, 0.07%, 681px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
+        "ar/phone golden: Golden \"screenshots/customer-routes/customer-bundle-editor-ar.png\": Pixel test failed, 7.30%, 24013px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/phone golden: Golden \"screenshots/customer-routes/customer-bundle-editor-en.png\": Pixel test failed, 7.32%, 24081px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "ar/wide golden: Golden \"screenshots/customer-routes/customer-bundle-editor-ar-wide.png\": Pixel test failed, 6.95%, 71184px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/wide golden: Golden \"screenshots/customer-routes/customer-bundle-editor-en-wide.png\": Pixel test failed, 6.96%, 71252px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
       ],
       "status": "captured Arabic and English at phone and wide viewports; one or more baselines differ"
     },
@@ -555,10 +627,10 @@
         "test/screenshots/customer-routes/my-reservations-en-wide.png"
       ],
       "errors": [
-        "ar/phone golden: Golden \"screenshots/customer-routes/my-reservations-ar.png\": Pixel test failed, 0.21%, 677px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "en/phone golden: Golden \"screenshots/customer-routes/my-reservations-en.png\": Pixel test failed, 0.21%, 677px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "ar/wide golden: Golden \"screenshots/customer-routes/my-reservations-ar-wide.png\": Pixel test failed, 0.07%, 681px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "en/wide golden: Golden \"screenshots/customer-routes/my-reservations-en-wide.png\": Pixel test failed, 0.07%, 681px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
+        "ar/phone golden: Golden \"screenshots/customer-routes/my-reservations-ar.png\": Pixel test failed, 5.97%, 19645px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/phone golden: Golden \"screenshots/customer-routes/my-reservations-en.png\": Pixel test failed, 5.97%, 19660px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "ar/wide golden: Golden \"screenshots/customer-routes/my-reservations-ar-wide.png\": Pixel test failed, 1.92%, 19646px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/wide golden: Golden \"screenshots/customer-routes/my-reservations-en-wide.png\": Pixel test failed, 1.92%, 19661px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
       ],
       "status": "captured Arabic and English at phone and wide viewports; one or more baselines differ"
     },
@@ -571,10 +643,10 @@
         "test/screenshots/customer-routes/reservation-form-en-wide.png"
       ],
       "errors": [
-        "ar/phone golden: Golden \"screenshots/customer-routes/reservation-form-ar.png\": Pixel test failed, 0.21%, 677px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "en/phone golden: Golden \"screenshots/customer-routes/reservation-form-en.png\": Pixel test failed, 0.21%, 677px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "ar/wide golden: Golden \"screenshots/customer-routes/reservation-form-ar-wide.png\": Pixel test failed, 0.07%, 681px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "en/wide golden: Golden \"screenshots/customer-routes/reservation-form-en-wide.png\": Pixel test failed, 0.07%, 681px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
+        "ar/phone golden: Golden \"screenshots/customer-routes/reservation-form-ar.png\": Pixel test failed, 7.36%, 24219px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/phone golden: Golden \"screenshots/customer-routes/reservation-form-en.png\": Pixel test failed, 7.55%, 24857px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "ar/wide golden: Golden \"screenshots/customer-routes/reservation-form-ar-wide.png\": Pixel test failed, 6.88%, 70500px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/wide golden: Golden \"screenshots/customer-routes/reservation-form-en-wide.png\": Pixel test failed, 6.95%, 71138px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
       ],
       "status": "captured Arabic and English at phone and wide viewports; one or more baselines differ"
     },
@@ -587,10 +659,10 @@
         "test/screenshots/customer-routes/event-request-form-en-wide.png"
       ],
       "errors": [
-        "ar/phone golden: Golden \"screenshots/customer-routes/event-request-form-ar.png\": Pixel test failed, 0.21%, 677px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "en/phone golden: Golden \"screenshots/customer-routes/event-request-form-en.png\": Pixel test failed, 0.21%, 677px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "ar/wide golden: Golden \"screenshots/customer-routes/event-request-form-ar-wide.png\": Pixel test failed, 0.07%, 681px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "en/wide golden: Golden \"screenshots/customer-routes/event-request-form-en-wide.png\": Pixel test failed, 0.07%, 681px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
+        "ar/phone golden: Golden \"screenshots/customer-routes/event-request-form-ar.png\": Pixel test failed, 4.83%, 15887px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/phone golden: Golden \"screenshots/customer-routes/event-request-form-en.png\": Pixel test failed, 5.21%, 17134px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "ar/wide golden: Golden \"screenshots/customer-routes/event-request-form-ar-wide.png\": Pixel test failed, 1.55%, 15888px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/wide golden: Golden \"screenshots/customer-routes/event-request-form-en-wide.png\": Pixel test failed, 1.67%, 17135px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
       ],
       "status": "captured Arabic and English at phone and wide viewports; one or more baselines differ"
     },
@@ -603,10 +675,10 @@
         "test/screenshots/customer-routes/my-product-subscriptions-en-wide.png"
       ],
       "errors": [
-        "ar/phone golden: Golden \"screenshots/customer-routes/my-product-subscriptions-ar.png\": Pixel test failed, 0.21%, 677px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "en/phone golden: Golden \"screenshots/customer-routes/my-product-subscriptions-en.png\": Pixel test failed, 0.21%, 677px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "ar/wide golden: Golden \"screenshots/customer-routes/my-product-subscriptions-ar-wide.png\": Pixel test failed, 0.07%, 681px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "en/wide golden: Golden \"screenshots/customer-routes/my-product-subscriptions-en-wide.png\": Pixel test failed, 0.07%, 681px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
+        "ar/phone golden: Golden \"screenshots/customer-routes/my-product-subscriptions-ar.png\": Pixel test failed, 6.48%, 21314px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/phone golden: Golden \"screenshots/customer-routes/my-product-subscriptions-en.png\": Pixel test failed, 7.92%, 26061px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "ar/wide golden: Golden \"screenshots/customer-routes/my-product-subscriptions-ar-wide.png\": Pixel test failed, 2.08%, 21315px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/wide golden: Golden \"screenshots/customer-routes/my-product-subscriptions-en-wide.png\": Pixel test failed, 2.55%, 26063px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
       ],
       "status": "captured Arabic and English at phone and wide viewports; one or more baselines differ"
     },
@@ -619,10 +691,10 @@
         "test/screenshots/customer-routes/product-subscription-form-en-wide.png"
       ],
       "errors": [
-        "ar/phone golden: Golden \"screenshots/customer-routes/product-subscription-form-ar.png\": Pixel test failed, 0.21%, 677px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "en/phone golden: Golden \"screenshots/customer-routes/product-subscription-form-en.png\": Pixel test failed, 0.21%, 677px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "ar/wide golden: Golden \"screenshots/customer-routes/product-subscription-form-ar-wide.png\": Pixel test failed, 0.07%, 681px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "en/wide golden: Golden \"screenshots/customer-routes/product-subscription-form-en-wide.png\": Pixel test failed, 0.07%, 681px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
+        "ar/phone golden: Golden \"screenshots/customer-routes/product-subscription-form-ar.png\": Pixel test failed, 4.20%, 13839px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/phone golden: Golden \"screenshots/customer-routes/product-subscription-form-en.png\": Pixel test failed, 3.52%, 11585px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "ar/wide golden: Golden \"screenshots/customer-routes/product-subscription-form-ar-wide.png\": Pixel test failed, 1.35%, 13840px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/wide golden: Golden \"screenshots/customer-routes/product-subscription-form-en-wide.png\": Pixel test failed, 1.13%, 11586px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
       ],
       "status": "captured Arabic and English at phone and wide viewports; one or more baselines differ"
     },
@@ -635,10 +707,26 @@
         "test/screenshots/customer-routes/subscription-details-en-wide.png"
       ],
       "errors": [
-        "ar/phone golden: Golden \"screenshots/customer-routes/subscription-details-ar.png\": Pixel test failed, 0.21%, 677px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "en/phone golden: Golden \"screenshots/customer-routes/subscription-details-en.png\": Pixel test failed, 0.21%, 677px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "ar/wide golden: Golden \"screenshots/customer-routes/subscription-details-ar-wide.png\": Pixel test failed, 0.07%, 681px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "en/wide golden: Golden \"screenshots/customer-routes/subscription-details-en-wide.png\": Pixel test failed, 0.07%, 681px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
+        "ar/phone golden: Golden \"screenshots/customer-routes/subscription-details-ar.png\": Pixel test failed, 3.13%, 10315px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/phone golden: Golden \"screenshots/customer-routes/subscription-details-en.png\": Pixel test failed, 3.21%, 10554px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "ar/wide golden: Golden \"screenshots/customer-routes/subscription-details-ar-wide.png\": Pixel test failed, 1.01%, 10316px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/wide golden: Golden \"screenshots/customer-routes/subscription-details-en-wide.png\": Pixel test failed, 1.03%, 10555px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
+      ],
+      "status": "captured Arabic and English at phone and wide viewports; one or more baselines differ"
+    },
+    {
+      "route": "/my-subscriptions",
+      "screenshots": [
+        "test/screenshots/customer-routes/my-subscriptions-ar.png",
+        "test/screenshots/customer-routes/my-subscriptions-en.png",
+        "test/screenshots/customer-routes/my-subscriptions-ar-wide.png",
+        "test/screenshots/customer-routes/my-subscriptions-en-wide.png"
+      ],
+      "errors": [
+        "ar/phone golden: Expected: one widget whose rasterized image matches golden image \"screenshots/customer-routes/my-subscriptions-ar.png\"\n  Actual: _KeyWidgetFinder:<Found 1 widget with key [<'customer-screen-audit-capture'>]: [\n            RepaintBoundary-[<'customer-screen-audit-capture'>](renderObject: RenderRepaintBoundary#<id>),\n          ]>\n   Which: Could not be compared against non-existent file: \"screenshots/customer-routes/my-subscriptions-ar.png\"\n",
+        "en/phone golden: Expected: one widget whose rasterized image matches golden image \"screenshots/customer-routes/my-subscriptions-en.png\"\n  Actual: _KeyWidgetFinder:<Found 1 widget with key [<'customer-screen-audit-capture'>]: [\n            RepaintBoundary-[<'customer-screen-audit-capture'>](renderObject: RenderRepaintBoundary#<id>),\n          ]>\n   Which: Could not be compared against non-existent file: \"screenshots/customer-routes/my-subscriptions-en.png\"\n",
+        "ar/wide golden: Expected: one widget whose rasterized image matches golden image \"screenshots/customer-routes/my-subscriptions-ar-wide.png\"\n  Actual: _KeyWidgetFinder:<Found 1 widget with key [<'customer-screen-audit-capture'>]: [\n            RepaintBoundary-[<'customer-screen-audit-capture'>](renderObject: RenderRepaintBoundary#<id>),\n          ]>\n   Which: Could not be compared against non-existent file: \"screenshots/customer-routes/my-subscriptions-ar-wide.png\"\n",
+        "en/wide golden: Expected: one widget whose rasterized image matches golden image \"screenshots/customer-routes/my-subscriptions-en-wide.png\"\n  Actual: _KeyWidgetFinder:<Found 1 widget with key [<'customer-screen-audit-capture'>]: [\n            RepaintBoundary-[<'customer-screen-audit-capture'>](renderObject: RenderRepaintBoundary#<id>),\n          ]>\n   Which: Could not be compared against non-existent file: \"screenshots/customer-routes/my-subscriptions-en-wide.png\"\n"
       ],
       "status": "captured Arabic and English at phone and wide viewports; one or more baselines differ"
     },
@@ -651,10 +739,214 @@
         "test/screenshots/customer-routes/cashier-subscription-consume-en-wide.png"
       ],
       "errors": [
-        "ar/phone golden: Golden \"screenshots/customer-routes/cashier-subscription-consume-ar.png\": Pixel test failed, 0.20%, 666px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "en/phone golden: Golden \"screenshots/customer-routes/cashier-subscription-consume-en.png\": Pixel test failed, 0.20%, 666px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "ar/wide golden: Golden \"screenshots/customer-routes/cashier-subscription-consume-ar-wide.png\": Pixel test failed, 0.07%, 671px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "en/wide golden: Golden \"screenshots/customer-routes/cashier-subscription-consume-en-wide.png\": Pixel test failed, 0.07%, 671px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
+        "ar/phone golden: Golden \"screenshots/customer-routes/cashier-subscription-consume-ar.png\": Pixel test failed, 0.88%, 2890px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/phone golden: Golden \"screenshots/customer-routes/cashier-subscription-consume-en.png\": Pixel test failed, 1.19%, 3927px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "ar/wide golden: Golden \"screenshots/customer-routes/cashier-subscription-consume-ar-wide.png\": Pixel test failed, 0.30%, 3034px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/wide golden: Golden \"screenshots/customer-routes/cashier-subscription-consume-en-wide.png\": Pixel test failed, 0.40%, 4070px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
+      ],
+      "status": "captured Arabic and English at phone and wide viewports; one or more baselines differ"
+    },
+    {
+      "route": "addressFormRoute",
+      "argumentFixture": "AddressFormRouteArgs",
+      "screenshots": [
+        "test/screenshots/customer-routes/addressformroute-ar.png",
+        "test/screenshots/customer-routes/addressformroute-en.png",
+        "test/screenshots/customer-routes/addressformroute-ar-wide.png",
+        "test/screenshots/customer-routes/addressformroute-en-wide.png"
+      ],
+      "errors": [
+        "ar/phone golden: Expected: one widget whose rasterized image matches golden image \"screenshots/customer-routes/addressformroute-ar.png\"\n  Actual: _KeyWidgetFinder:<Found 1 widget with key [<'customer-screen-audit-capture'>]: [\n            RepaintBoundary-[<'customer-screen-audit-capture'>](renderObject: RenderRepaintBoundary#<id>),\n          ]>\n   Which: Could not be compared against non-existent file: \"screenshots/customer-routes/addressformroute-ar.png\"\n",
+        "en/phone golden: Expected: one widget whose rasterized image matches golden image \"screenshots/customer-routes/addressformroute-en.png\"\n  Actual: _KeyWidgetFinder:<Found 1 widget with key [<'customer-screen-audit-capture'>]: [\n            RepaintBoundary-[<'customer-screen-audit-capture'>](renderObject: RenderRepaintBoundary#<id>),\n          ]>\n   Which: Could not be compared against non-existent file: \"screenshots/customer-routes/addressformroute-en.png\"\n",
+        "ar/wide golden: Expected: one widget whose rasterized image matches golden image \"screenshots/customer-routes/addressformroute-ar-wide.png\"\n  Actual: _KeyWidgetFinder:<Found 1 widget with key [<'customer-screen-audit-capture'>]: [\n            RepaintBoundary-[<'customer-screen-audit-capture'>](renderObject: RenderRepaintBoundary#<id>),\n          ]>\n   Which: Could not be compared against non-existent file: \"screenshots/customer-routes/addressformroute-ar-wide.png\"\n",
+        "en/wide golden: Expected: one widget whose rasterized image matches golden image \"screenshots/customer-routes/addressformroute-en-wide.png\"\n  Actual: _KeyWidgetFinder:<Found 1 widget with key [<'customer-screen-audit-capture'>]: [\n            RepaintBoundary-[<'customer-screen-audit-capture'>](renderObject: RenderRepaintBoundary#<id>),\n          ]>\n   Which: Could not be compared against non-existent file: \"screenshots/customer-routes/addressformroute-en-wide.png\"\n"
+      ],
+      "status": "captured Arabic and English at phone and wide viewports; one or more baselines differ"
+    },
+    {
+      "route": "addAddressRoute",
+      "argumentFixture": "AddressFormRouteArgs",
+      "screenshots": [
+        "test/screenshots/customer-routes/addaddressroute-ar.png",
+        "test/screenshots/customer-routes/addaddressroute-en.png",
+        "test/screenshots/customer-routes/addaddressroute-ar-wide.png",
+        "test/screenshots/customer-routes/addaddressroute-en-wide.png"
+      ],
+      "errors": [
+        "ar/phone golden: Expected: one widget whose rasterized image matches golden image \"screenshots/customer-routes/addaddressroute-ar.png\"\n  Actual: _KeyWidgetFinder:<Found 1 widget with key [<'customer-screen-audit-capture'>]: [\n            RepaintBoundary-[<'customer-screen-audit-capture'>](renderObject: RenderRepaintBoundary#<id>),\n          ]>\n   Which: Could not be compared against non-existent file: \"screenshots/customer-routes/addaddressroute-ar.png\"\n",
+        "en/phone golden: Expected: one widget whose rasterized image matches golden image \"screenshots/customer-routes/addaddressroute-en.png\"\n  Actual: _KeyWidgetFinder:<Found 1 widget with key [<'customer-screen-audit-capture'>]: [\n            RepaintBoundary-[<'customer-screen-audit-capture'>](renderObject: RenderRepaintBoundary#<id>),\n          ]>\n   Which: Could not be compared against non-existent file: \"screenshots/customer-routes/addaddressroute-en.png\"\n",
+        "ar/wide golden: Expected: one widget whose rasterized image matches golden image \"screenshots/customer-routes/addaddressroute-ar-wide.png\"\n  Actual: _KeyWidgetFinder:<Found 1 widget with key [<'customer-screen-audit-capture'>]: [\n            RepaintBoundary-[<'customer-screen-audit-capture'>](renderObject: RenderRepaintBoundary#<id>),\n          ]>\n   Which: Could not be compared against non-existent file: \"screenshots/customer-routes/addaddressroute-ar-wide.png\"\n",
+        "en/wide golden: Expected: one widget whose rasterized image matches golden image \"screenshots/customer-routes/addaddressroute-en-wide.png\"\n  Actual: _KeyWidgetFinder:<Found 1 widget with key [<'customer-screen-audit-capture'>]: [\n            RepaintBoundary-[<'customer-screen-audit-capture'>](renderObject: RenderRepaintBoundary#<id>),\n          ]>\n   Which: Could not be compared against non-existent file: \"screenshots/customer-routes/addaddressroute-en-wide.png\"\n"
+      ],
+      "status": "captured Arabic and English at phone and wide viewports; one or more baselines differ"
+    },
+    {
+      "route": "assistantRoute",
+      "argumentFixture": "AssistantPageArgs",
+      "screenshots": [
+        "test/screenshots/customer-routes/assistantroute-ar.png",
+        "test/screenshots/customer-routes/assistantroute-en.png",
+        "test/screenshots/customer-routes/assistantroute-ar-wide.png",
+        "test/screenshots/customer-routes/assistantroute-en-wide.png"
+      ],
+      "errors": [
+        "ar/phone golden: Expected: one widget whose rasterized image matches golden image \"screenshots/customer-routes/assistantroute-ar.png\"\n  Actual: _KeyWidgetFinder:<Found 1 widget with key [<'customer-screen-audit-capture'>]: [\n            RepaintBoundary-[<'customer-screen-audit-capture'>](renderObject: RenderRepaintBoundary#<id>),\n          ]>\n   Which: Could not be compared against non-existent file: \"screenshots/customer-routes/assistantroute-ar.png\"\n",
+        "en/phone golden: Expected: one widget whose rasterized image matches golden image \"screenshots/customer-routes/assistantroute-en.png\"\n  Actual: _KeyWidgetFinder:<Found 1 widget with key [<'customer-screen-audit-capture'>]: [\n            RepaintBoundary-[<'customer-screen-audit-capture'>](renderObject: RenderRepaintBoundary#<id>),\n          ]>\n   Which: Could not be compared against non-existent file: \"screenshots/customer-routes/assistantroute-en.png\"\n",
+        "ar/wide golden: Expected: one widget whose rasterized image matches golden image \"screenshots/customer-routes/assistantroute-ar-wide.png\"\n  Actual: _KeyWidgetFinder:<Found 1 widget with key [<'customer-screen-audit-capture'>]: [\n            RepaintBoundary-[<'customer-screen-audit-capture'>](renderObject: RenderRepaintBoundary#<id>),\n          ]>\n   Which: Could not be compared against non-existent file: \"screenshots/customer-routes/assistantroute-ar-wide.png\"\n",
+        "en/wide golden: Expected: one widget whose rasterized image matches golden image \"screenshots/customer-routes/assistantroute-en-wide.png\"\n  Actual: _KeyWidgetFinder:<Found 1 widget with key [<'customer-screen-audit-capture'>]: [\n            RepaintBoundary-[<'customer-screen-audit-capture'>](renderObject: RenderRepaintBoundary#<id>),\n          ]>\n   Which: Could not be compared against non-existent file: \"screenshots/customer-routes/assistantroute-en-wide.png\"\n"
+      ],
+      "status": "captured Arabic and English at phone and wide viewports; one or more baselines differ"
+    },
+    {
+      "route": "productDetailsRoute",
+      "argumentFixture": "ProductModel",
+      "screenshots": [
+        "test/screenshots/customer-routes/productdetailsroute-ar.png",
+        "test/screenshots/customer-routes/productdetailsroute-en.png",
+        "test/screenshots/customer-routes/productdetailsroute-ar-wide.png",
+        "test/screenshots/customer-routes/productdetailsroute-en-wide.png"
+      ],
+      "errors": [
+        "ar/phone golden: Expected: one widget whose rasterized image matches golden image \"screenshots/customer-routes/productdetailsroute-ar.png\"\n  Actual: _KeyWidgetFinder:<Found 1 widget with key [<'customer-screen-audit-capture'>]: [\n            RepaintBoundary-[<'customer-screen-audit-capture'>](renderObject: RenderRepaintBoundary#<id>),\n          ]>\n   Which: Could not be compared against non-existent file: \"screenshots/customer-routes/productdetailsroute-ar.png\"\n",
+        "en/phone golden: Expected: one widget whose rasterized image matches golden image \"screenshots/customer-routes/productdetailsroute-en.png\"\n  Actual: _KeyWidgetFinder:<Found 1 widget with key [<'customer-screen-audit-capture'>]: [\n            RepaintBoundary-[<'customer-screen-audit-capture'>](renderObject: RenderRepaintBoundary#<id>),\n          ]>\n   Which: Could not be compared against non-existent file: \"screenshots/customer-routes/productdetailsroute-en.png\"\n",
+        "ar/wide golden: Expected: one widget whose rasterized image matches golden image \"screenshots/customer-routes/productdetailsroute-ar-wide.png\"\n  Actual: _KeyWidgetFinder:<Found 1 widget with key [<'customer-screen-audit-capture'>]: [\n            RepaintBoundary-[<'customer-screen-audit-capture'>](renderObject: RenderRepaintBoundary#<id>),\n          ]>\n   Which: Could not be compared against non-existent file: \"screenshots/customer-routes/productdetailsroute-ar-wide.png\"\n",
+        "en/wide golden: Expected: one widget whose rasterized image matches golden image \"screenshots/customer-routes/productdetailsroute-en-wide.png\"\n  Actual: _KeyWidgetFinder:<Found 1 widget with key [<'customer-screen-audit-capture'>]: [\n            RepaintBoundary-[<'customer-screen-audit-capture'>](renderObject: RenderRepaintBoundary#<id>),\n          ]>\n   Which: Could not be compared against non-existent file: \"screenshots/customer-routes/productdetailsroute-en-wide.png\"\n"
+      ],
+      "status": "captured Arabic and English at phone and wide viewports; one or more baselines differ"
+    },
+    {
+      "route": "bundleDetailsRoute",
+      "argumentFixture": "BundleModel",
+      "screenshots": [
+        "test/screenshots/customer-routes/bundledetailsroute-ar.png",
+        "test/screenshots/customer-routes/bundledetailsroute-en.png",
+        "test/screenshots/customer-routes/bundledetailsroute-ar-wide.png",
+        "test/screenshots/customer-routes/bundledetailsroute-en-wide.png"
+      ],
+      "errors": [
+        "ar/phone golden: Expected: one widget whose rasterized image matches golden image \"screenshots/customer-routes/bundledetailsroute-ar.png\"\n  Actual: _KeyWidgetFinder:<Found 1 widget with key [<'customer-screen-audit-capture'>]: [\n            RepaintBoundary-[<'customer-screen-audit-capture'>](renderObject: RenderRepaintBoundary#<id>),\n          ]>\n   Which: Could not be compared against non-existent file: \"screenshots/customer-routes/bundledetailsroute-ar.png\"\n",
+        "en/phone golden: Expected: one widget whose rasterized image matches golden image \"screenshots/customer-routes/bundledetailsroute-en.png\"\n  Actual: _KeyWidgetFinder:<Found 1 widget with key [<'customer-screen-audit-capture'>]: [\n            RepaintBoundary-[<'customer-screen-audit-capture'>](renderObject: RenderRepaintBoundary#<id>),\n          ]>\n   Which: Could not be compared against non-existent file: \"screenshots/customer-routes/bundledetailsroute-en.png\"\n",
+        "ar/wide golden: Expected: one widget whose rasterized image matches golden image \"screenshots/customer-routes/bundledetailsroute-ar-wide.png\"\n  Actual: _KeyWidgetFinder:<Found 1 widget with key [<'customer-screen-audit-capture'>]: [\n            RepaintBoundary-[<'customer-screen-audit-capture'>](renderObject: RenderRepaintBoundary#<id>),\n          ]>\n   Which: Could not be compared against non-existent file: \"screenshots/customer-routes/bundledetailsroute-ar-wide.png\"\n",
+        "en/wide golden: Expected: one widget whose rasterized image matches golden image \"screenshots/customer-routes/bundledetailsroute-en-wide.png\"\n  Actual: _KeyWidgetFinder:<Found 1 widget with key [<'customer-screen-audit-capture'>]: [\n            RepaintBoundary-[<'customer-screen-audit-capture'>](renderObject: RenderRepaintBoundary#<id>),\n          ]>\n   Which: Could not be compared against non-existent file: \"screenshots/customer-routes/bundledetailsroute-en-wide.png\"\n"
+      ],
+      "status": "captured Arabic and English at phone and wide viewports; one or more baselines differ"
+    },
+    {
+      "route": "/subscription-plan-details",
+      "argumentFixture": "SubscriptionPlan",
+      "screenshots": [
+        "test/screenshots/customer-routes/subscription-plan-details-ar.png",
+        "test/screenshots/customer-routes/subscription-plan-details-en.png",
+        "test/screenshots/customer-routes/subscription-plan-details-ar-wide.png",
+        "test/screenshots/customer-routes/subscription-plan-details-en-wide.png"
+      ],
+      "errors": [
+        "ar/phone golden: Expected: one widget whose rasterized image matches golden image \"screenshots/customer-routes/subscription-plan-details-ar.png\"\n  Actual: _KeyWidgetFinder:<Found 1 widget with key [<'customer-screen-audit-capture'>]: [\n            RepaintBoundary-[<'customer-screen-audit-capture'>](renderObject: RenderRepaintBoundary#<id>),\n          ]>\n   Which: Could not be compared against non-existent file: \"screenshots/customer-routes/subscription-plan-details-ar.png\"\n",
+        "en/phone golden: Expected: one widget whose rasterized image matches golden image \"screenshots/customer-routes/subscription-plan-details-en.png\"\n  Actual: _KeyWidgetFinder:<Found 1 widget with key [<'customer-screen-audit-capture'>]: [\n            RepaintBoundary-[<'customer-screen-audit-capture'>](renderObject: RenderRepaintBoundary#<id>),\n          ]>\n   Which: Could not be compared against non-existent file: \"screenshots/customer-routes/subscription-plan-details-en.png\"\n",
+        "ar/wide golden: Expected: one widget whose rasterized image matches golden image \"screenshots/customer-routes/subscription-plan-details-ar-wide.png\"\n  Actual: _KeyWidgetFinder:<Found 1 widget with key [<'customer-screen-audit-capture'>]: [\n            RepaintBoundary-[<'customer-screen-audit-capture'>](renderObject: RenderRepaintBoundary#<id>),\n          ]>\n   Which: Could not be compared against non-existent file: \"screenshots/customer-routes/subscription-plan-details-ar-wide.png\"\n",
+        "en/wide golden: Expected: one widget whose rasterized image matches golden image \"screenshots/customer-routes/subscription-plan-details-en-wide.png\"\n  Actual: _KeyWidgetFinder:<Found 1 widget with key [<'customer-screen-audit-capture'>]: [\n            RepaintBoundary-[<'customer-screen-audit-capture'>](renderObject: RenderRepaintBoundary#<id>),\n          ]>\n   Which: Could not be compared against non-existent file: \"screenshots/customer-routes/subscription-plan-details-en-wide.png\"\n"
+      ],
+      "status": "captured Arabic and English at phone and wide viewports; one or more baselines differ"
+    },
+    {
+      "route": "orderDetailsRoute",
+      "argumentFixture": "OrderItemModel",
+      "screenshots": [
+        "test/screenshots/customer-routes/orderdetailsroute-ar.png",
+        "test/screenshots/customer-routes/orderdetailsroute-en.png",
+        "test/screenshots/customer-routes/orderdetailsroute-ar-wide.png",
+        "test/screenshots/customer-routes/orderdetailsroute-en-wide.png"
+      ],
+      "errors": [
+        "ar/phone golden: Expected: one widget whose rasterized image matches golden image \"screenshots/customer-routes/orderdetailsroute-ar.png\"\n  Actual: _KeyWidgetFinder:<Found 1 widget with key [<'customer-screen-audit-capture'>]: [\n            RepaintBoundary-[<'customer-screen-audit-capture'>](renderObject: RenderRepaintBoundary#<id>),\n          ]>\n   Which: Could not be compared against non-existent file: \"screenshots/customer-routes/orderdetailsroute-ar.png\"\n",
+        "en/phone golden: Expected: one widget whose rasterized image matches golden image \"screenshots/customer-routes/orderdetailsroute-en.png\"\n  Actual: _KeyWidgetFinder:<Found 1 widget with key [<'customer-screen-audit-capture'>]: [\n            RepaintBoundary-[<'customer-screen-audit-capture'>](renderObject: RenderRepaintBoundary#<id>),\n          ]>\n   Which: Could not be compared against non-existent file: \"screenshots/customer-routes/orderdetailsroute-en.png\"\n",
+        "ar/wide golden: Expected: one widget whose rasterized image matches golden image \"screenshots/customer-routes/orderdetailsroute-ar-wide.png\"\n  Actual: _KeyWidgetFinder:<Found 1 widget with key [<'customer-screen-audit-capture'>]: [\n            RepaintBoundary-[<'customer-screen-audit-capture'>](renderObject: RenderRepaintBoundary#<id>),\n          ]>\n   Which: Could not be compared against non-existent file: \"screenshots/customer-routes/orderdetailsroute-ar-wide.png\"\n",
+        "en/wide golden: Expected: one widget whose rasterized image matches golden image \"screenshots/customer-routes/orderdetailsroute-en-wide.png\"\n  Actual: _KeyWidgetFinder:<Found 1 widget with key [<'customer-screen-audit-capture'>]: [\n            RepaintBoundary-[<'customer-screen-audit-capture'>](renderObject: RenderRepaintBoundary#<id>),\n          ]>\n   Which: Could not be compared against non-existent file: \"screenshots/customer-routes/orderdetailsroute-en-wide.png\"\n"
+      ],
+      "status": "captured Arabic and English at phone and wide viewports; one or more baselines differ"
+    },
+    {
+      "route": "bannerDetailsRoute",
+      "argumentFixture": "BannerModel",
+      "screenshots": [
+        "test/screenshots/customer-routes/bannerdetailsroute-ar.png",
+        "test/screenshots/customer-routes/bannerdetailsroute-en.png",
+        "test/screenshots/customer-routes/bannerdetailsroute-ar-wide.png",
+        "test/screenshots/customer-routes/bannerdetailsroute-en-wide.png"
+      ],
+      "errors": [
+        "ar/phone golden: Expected: one widget whose rasterized image matches golden image \"screenshots/customer-routes/bannerdetailsroute-ar.png\"\n  Actual: _KeyWidgetFinder:<Found 1 widget with key [<'customer-screen-audit-capture'>]: [\n            RepaintBoundary-[<'customer-screen-audit-capture'>](renderObject: RenderRepaintBoundary#<id>),\n          ]>\n   Which: Could not be compared against non-existent file: \"screenshots/customer-routes/bannerdetailsroute-ar.png\"\n",
+        "en/phone golden: Expected: one widget whose rasterized image matches golden image \"screenshots/customer-routes/bannerdetailsroute-en.png\"\n  Actual: _KeyWidgetFinder:<Found 1 widget with key [<'customer-screen-audit-capture'>]: [\n            RepaintBoundary-[<'customer-screen-audit-capture'>](renderObject: RenderRepaintBoundary#<id>),\n          ]>\n   Which: Could not be compared against non-existent file: \"screenshots/customer-routes/bannerdetailsroute-en.png\"\n",
+        "ar/wide golden: Expected: one widget whose rasterized image matches golden image \"screenshots/customer-routes/bannerdetailsroute-ar-wide.png\"\n  Actual: _KeyWidgetFinder:<Found 1 widget with key [<'customer-screen-audit-capture'>]: [\n            RepaintBoundary-[<'customer-screen-audit-capture'>](renderObject: RenderRepaintBoundary#<id>),\n          ]>\n   Which: Could not be compared against non-existent file: \"screenshots/customer-routes/bannerdetailsroute-ar-wide.png\"\n",
+        "en/wide golden: Expected: one widget whose rasterized image matches golden image \"screenshots/customer-routes/bannerdetailsroute-en-wide.png\"\n  Actual: _KeyWidgetFinder:<Found 1 widget with key [<'customer-screen-audit-capture'>]: [\n            RepaintBoundary-[<'customer-screen-audit-capture'>](renderObject: RenderRepaintBoundary#<id>),\n          ]>\n   Which: Could not be compared against non-existent file: \"screenshots/customer-routes/bannerdetailsroute-en-wide.png\"\n"
+      ],
+      "status": "captured Arabic and English at phone and wide viewports; one or more baselines differ"
+    },
+    {
+      "route": "seeAllProductsRoute",
+      "argumentFixture": "SeeAllProductsArgs",
+      "screenshots": [
+        "test/screenshots/customer-routes/seeallproductsroute-ar.png",
+        "test/screenshots/customer-routes/seeallproductsroute-en.png",
+        "test/screenshots/customer-routes/seeallproductsroute-ar-wide.png",
+        "test/screenshots/customer-routes/seeallproductsroute-en-wide.png"
+      ],
+      "errors": [
+        "ar/phone golden: Expected: one widget whose rasterized image matches golden image \"screenshots/customer-routes/seeallproductsroute-ar.png\"\n  Actual: _KeyWidgetFinder:<Found 1 widget with key [<'customer-screen-audit-capture'>]: [\n            RepaintBoundary-[<'customer-screen-audit-capture'>](renderObject: RenderRepaintBoundary#<id>),\n          ]>\n   Which: Could not be compared against non-existent file: \"screenshots/customer-routes/seeallproductsroute-ar.png\"\n",
+        "en/phone golden: Expected: one widget whose rasterized image matches golden image \"screenshots/customer-routes/seeallproductsroute-en.png\"\n  Actual: _KeyWidgetFinder:<Found 1 widget with key [<'customer-screen-audit-capture'>]: [\n            RepaintBoundary-[<'customer-screen-audit-capture'>](renderObject: RenderRepaintBoundary#<id>),\n          ]>\n   Which: Could not be compared against non-existent file: \"screenshots/customer-routes/seeallproductsroute-en.png\"\n",
+        "ar/wide golden: Expected: one widget whose rasterized image matches golden image \"screenshots/customer-routes/seeallproductsroute-ar-wide.png\"\n  Actual: _KeyWidgetFinder:<Found 1 widget with key [<'customer-screen-audit-capture'>]: [\n            RepaintBoundary-[<'customer-screen-audit-capture'>](renderObject: RenderRepaintBoundary#<id>),\n          ]>\n   Which: Could not be compared against non-existent file: \"screenshots/customer-routes/seeallproductsroute-ar-wide.png\"\n",
+        "en/wide golden: Expected: one widget whose rasterized image matches golden image \"screenshots/customer-routes/seeallproductsroute-en-wide.png\"\n  Actual: _KeyWidgetFinder:<Found 1 widget with key [<'customer-screen-audit-capture'>]: [\n            RepaintBoundary-[<'customer-screen-audit-capture'>](renderObject: RenderRepaintBoundary#<id>),\n          ]>\n   Which: Could not be compared against non-existent file: \"screenshots/customer-routes/seeallproductsroute-en-wide.png\"\n"
+      ],
+      "status": "captured Arabic and English at phone and wide viewports; one or more baselines differ"
+    },
+    {
+      "route": "otpRoute",
+      "argumentFixture": "String",
+      "screenshots": [
+        "test/screenshots/customer-routes/otproute-ar.png",
+        "test/screenshots/customer-routes/otproute-en.png",
+        "test/screenshots/customer-routes/otproute-ar-wide.png",
+        "test/screenshots/customer-routes/otproute-en-wide.png"
+      ],
+      "errors": [
+        "ar/phone golden: Expected: one widget whose rasterized image matches golden image \"screenshots/customer-routes/otproute-ar.png\"\n  Actual: _KeyWidgetFinder:<Found 1 widget with key [<'customer-screen-audit-capture'>]: [\n            RepaintBoundary-[<'customer-screen-audit-capture'>](renderObject: RenderRepaintBoundary#<id>),\n          ]>\n   Which: Could not be compared against non-existent file: \"screenshots/customer-routes/otproute-ar.png\"\n",
+        "en/phone golden: Expected: one widget whose rasterized image matches golden image \"screenshots/customer-routes/otproute-en.png\"\n  Actual: _KeyWidgetFinder:<Found 1 widget with key [<'customer-screen-audit-capture'>]: [\n            RepaintBoundary-[<'customer-screen-audit-capture'>](renderObject: RenderRepaintBoundary#<id>),\n          ]>\n   Which: Could not be compared against non-existent file: \"screenshots/customer-routes/otproute-en.png\"\n",
+        "ar/wide golden: Expected: one widget whose rasterized image matches golden image \"screenshots/customer-routes/otproute-ar-wide.png\"\n  Actual: _KeyWidgetFinder:<Found 1 widget with key [<'customer-screen-audit-capture'>]: [\n            RepaintBoundary-[<'customer-screen-audit-capture'>](renderObject: RenderRepaintBoundary#<id>),\n          ]>\n   Which: Could not be compared against non-existent file: \"screenshots/customer-routes/otproute-ar-wide.png\"\n",
+        "en/wide golden: Expected: one widget whose rasterized image matches golden image \"screenshots/customer-routes/otproute-en-wide.png\"\n  Actual: _KeyWidgetFinder:<Found 1 widget with key [<'customer-screen-audit-capture'>]: [\n            RepaintBoundary-[<'customer-screen-audit-capture'>](renderObject: RenderRepaintBoundary#<id>),\n          ]>\n   Which: Could not be compared against non-existent file: \"screenshots/customer-routes/otproute-en-wide.png\"\n"
+      ],
+      "status": "captured Arabic and English at phone and wide viewports; one or more baselines differ"
+    },
+    {
+      "route": "trackOrderRoute",
+      "argumentFixture": "OrderItemModel",
+      "screenshots": [
+        "test/screenshots/customer-routes/trackorderroute-ar.png",
+        "test/screenshots/customer-routes/trackorderroute-en.png",
+        "test/screenshots/customer-routes/trackorderroute-ar-wide.png",
+        "test/screenshots/customer-routes/trackorderroute-en-wide.png"
+      ],
+      "errors": [
+        "ar/phone golden: Expected: one widget whose rasterized image matches golden image \"screenshots/customer-routes/trackorderroute-ar.png\"\n  Actual: _KeyWidgetFinder:<Found 1 widget with key [<'customer-screen-audit-capture'>]: [\n            RepaintBoundary-[<'customer-screen-audit-capture'>](renderObject: RenderRepaintBoundary#<id>),\n          ]>\n   Which: Could not be compared against non-existent file: \"screenshots/customer-routes/trackorderroute-ar.png\"\n",
+        "en/phone golden: Expected: one widget whose rasterized image matches golden image \"screenshots/customer-routes/trackorderroute-en.png\"\n  Actual: _KeyWidgetFinder:<Found 1 widget with key [<'customer-screen-audit-capture'>]: [\n            RepaintBoundary-[<'customer-screen-audit-capture'>](renderObject: RenderRepaintBoundary#<id>),\n          ]>\n   Which: Could not be compared against non-existent file: \"screenshots/customer-routes/trackorderroute-en.png\"\n",
+        "ar/wide golden: Expected: one widget whose rasterized image matches golden image \"screenshots/customer-routes/trackorderroute-ar-wide.png\"\n  Actual: _KeyWidgetFinder:<Found 1 widget with key [<'customer-screen-audit-capture'>]: [\n            RepaintBoundary-[<'customer-screen-audit-capture'>](renderObject: RenderRepaintBoundary#<id>),\n          ]>\n   Which: Could not be compared against non-existent file: \"screenshots/customer-routes/trackorderroute-ar-wide.png\"\n",
+        "en/wide golden: Expected: one widget whose rasterized image matches golden image \"screenshots/customer-routes/trackorderroute-en-wide.png\"\n  Actual: _KeyWidgetFinder:<Found 1 widget with key [<'customer-screen-audit-capture'>]: [\n            RepaintBoundary-[<'customer-screen-audit-capture'>](renderObject: RenderRepaintBoundary#<id>),\n          ]>\n   Which: Could not be compared against non-existent file: \"screenshots/customer-routes/trackorderroute-en-wide.png\"\n"
+      ],
+      "status": "captured Arabic and English at phone and wide viewports; one or more baselines differ"
+    },
+    {
+      "route": "leaveReviewRoute",
+      "argumentFixture": "OrderItemModel",
+      "screenshots": [
+        "test/screenshots/customer-routes/leavereviewroute-ar.png",
+        "test/screenshots/customer-routes/leavereviewroute-en.png",
+        "test/screenshots/customer-routes/leavereviewroute-ar-wide.png",
+        "test/screenshots/customer-routes/leavereviewroute-en-wide.png"
+      ],
+      "errors": [
+        "ar/phone golden: Expected: one widget whose rasterized image matches golden image \"screenshots/customer-routes/leavereviewroute-ar.png\"\n  Actual: _KeyWidgetFinder:<Found 1 widget with key [<'customer-screen-audit-capture'>]: [\n            RepaintBoundary-[<'customer-screen-audit-capture'>](renderObject: RenderRepaintBoundary#<id>),\n          ]>\n   Which: Could not be compared against non-existent file: \"screenshots/customer-routes/leavereviewroute-ar.png\"\n",
+        "en/phone golden: Expected: one widget whose rasterized image matches golden image \"screenshots/customer-routes/leavereviewroute-en.png\"\n  Actual: _KeyWidgetFinder:<Found 1 widget with key [<'customer-screen-audit-capture'>]: [\n            RepaintBoundary-[<'customer-screen-audit-capture'>](renderObject: RenderRepaintBoundary#<id>),\n          ]>\n   Which: Could not be compared against non-existent file: \"screenshots/customer-routes/leavereviewroute-en.png\"\n",
+        "ar/wide golden: Expected: one widget whose rasterized image matches golden image \"screenshots/customer-routes/leavereviewroute-ar-wide.png\"\n  Actual: _KeyWidgetFinder:<Found 1 widget with key [<'customer-screen-audit-capture'>]: [\n            RepaintBoundary-[<'customer-screen-audit-capture'>](renderObject: RenderRepaintBoundary#<id>),\n          ]>\n   Which: Could not be compared against non-existent file: \"screenshots/customer-routes/leavereviewroute-ar-wide.png\"\n",
+        "en/wide golden: Expected: one widget whose rasterized image matches golden image \"screenshots/customer-routes/leavereviewroute-en-wide.png\"\n  Actual: _KeyWidgetFinder:<Found 1 widget with key [<'customer-screen-audit-capture'>]: [\n            RepaintBoundary-[<'customer-screen-audit-capture'>](renderObject: RenderRepaintBoundary#<id>),\n          ]>\n   Which: Could not be compared against non-existent file: \"screenshots/customer-routes/leavereviewroute-en-wide.png\"\n"
       ],
       "status": "captured Arabic and English at phone and wide viewports; one or more baselines differ"
     }

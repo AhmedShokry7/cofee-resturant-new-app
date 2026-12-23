@@ -10,42 +10,38 @@ import 'package:new_coffee/features/assistant/data/llm/rag_context.dart';
 import 'package:new_coffee/features/assistant/data/llm/llm_reply_sanitizer.dart';
 
 void main() {
-  group('the shop knowledge reaches the model', () {
-    test('an Arabic question finds the Arabic article', () {
+  group('local context has no compiled business facts', () {
+    test('a business question receives no hardcoded hours or policy', () {
       final context = buildLocalContext(
         'امتى بتقفلوا',
         AssistantMemory(replyArabic: true),
       );
 
-      expect(
-        context,
-        contains('9:00'),
-        reason: 'the opening hours are the answer to this question',
-      );
-      expect(context, isNot(contains('No local knowledge matched')));
+      expect(context, isNot(contains('9:00')));
+      expect(context, isNot(contains('10:00')));
+      expect(context, isNot(contains('25')));
+      expect(context, isNot(contains('كاش')));
     });
 
-    test('the facts every answer needs are always there', () {
+    test('app help still explains where to find current offers', () {
       final context = buildLocalContext(
-        'ايه رأيك في الطقس؟',
+        'صفحة الكوبونات',
         AssistantMemory(replyArabic: true),
       );
 
-      // Nothing matched this question, but the model must still know the
-      // hours, the delivery and the payment instead of inventing them.
-      expect(context, contains('9:00'));
-      expect(context, contains('25'));
-      expect(context, contains('كاش'));
+      expect(context, contains('صفحة الكوبونات'));
+      expect(context, isNot(contains('عروض شغالة')));
+      expect(context, isNot(contains('كود خصم')));
     });
 
-    test('the knowledge is written in the customer language', () {
+    test('app help is written in the customer language', () {
       final context = buildLocalContext(
-        'امتى بتقفلوا',
-        AssistantMemory(replyArabic: false),
+        'نسيت كلمة المرور',
+        AssistantMemory(replyArabic: true),
       );
 
-      expect(context, contains('بنفتح كل يوم'));
-      expect(context, isNot(contains('We are open every day')));
+      expect(context, contains('تسجيل الدخول'));
+      expect(context, isNot(contains('Forgot Password on the Sign In screen')));
     });
   });
 
@@ -64,7 +60,8 @@ void main() {
       // The examples are what actually teach the style.
       expect(prompt, contains('سعر اللاتيه حسب السعر الظاهر في المنيو الحالي'));
       expect(prompt, isNot(contains('سعر اللاتيه 15.00 SAR')));
-      expect(prompt, contains('بنفتح كل يوم من 9:00 الصبح'));
+      expect(prompt, contains('ما عنديش معلومة موثقة وحديثة عن مواعيد الفرع'));
+      expect(prompt, isNot(contains('9:00')));
     });
 
     test('forbids the markdown a model writes for documents', () {

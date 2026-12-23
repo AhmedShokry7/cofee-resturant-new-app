@@ -35,6 +35,8 @@ CategoryModel _cat(
 /// can assert which branch the request was made for.
 class _Catalog extends MockProductRepository {
   List<CategoryModel> categories = [];
+  List<ProductModel> products = [];
+  List<BundleModel> bundles = [];
   Object? failWith;
   Completer<void>? gate;
   final List<String?> productBranches = [];
@@ -58,14 +60,14 @@ class _Catalog extends MockProductRepository {
     bool withReviewSummaries = true,
   }) async {
     productBranches.add(branchId);
-    return const [];
+    return products;
   }
 
   @override
   Future<List<BundleModel>> getBundles({
     String? branchId,
     int limit = 100,
-  }) async => const [];
+  }) async => bundles;
 }
 
 /// Real SharedPreferences adapter, so persistence and scope keys are exercised
@@ -159,24 +161,118 @@ void main() {
       },
     );
 
-    test('a failed refresh keeps the stored snapshot on screen', () async {
-      final cache = await _realCache(DateTime.now);
-      final online = _Catalog()..categories = [_cat('c1', 'Coffee')];
-      final first = CategoriesCubit(repository: online, persistentCache: cache);
-      await first.load();
-      await first.close();
+    test(
+      'a failed refresh keeps only stale category labels on screen',
+      () async {
+        final cache = await _realCache(DateTime.now);
+        final online = _Catalog()
+          ..categories = [_cat('c1', 'Coffee')]
+          ..products = [ProductModel(id: 'p1', price: 20, image: '')]
+          ..bundles = [
+            BundleModel(
+              id: 'b1',
+              title: 'Bundle',
+              productIds: const [],
+              price: 35,
+            ),
+          ];
+        final first = CategoriesCubit(
+          repository: online,
+          persistentCache: cache,
+        );
+        await first.load();
+        await first.close();
 
-      final offline = _Catalog()..failWith = StateError('offline');
-      final second = CategoriesCubit(
-        repository: offline,
-        persistentCache: cache,
-      );
-      addTearDown(second.close);
-      await second.load();
+        final offline = _Catalog()..failWith = StateError('offline');
+        final second = CategoriesCubit(
+          repository: offline,
+          persistentCache: cache,
+        );
+        addTearDown(second.close);
+        await second.load();
 
-      expect(second.state.categories.map((c) => c.id), ['c1']);
-      expect(second.state.error, isNotNull);
-    });
+        expect(second.state.categories.map((c) => c.id), ['c1']);
+        expect(second.state.products, isEmpty);
+        expect(second.state.bundles, isEmpty);
+        expect(second.state.isStale, isTrue);
+        expect(second.state.error, isNotNull);
+      },
+    );
+
+    test(
+      'legacy commercial cache fields are scrubbed before offline display',
+      () async {
+        final cache = await _realCache(DateTime.now);
+        final scope = '${AppLocale.instance.language.code}|base';
+        await cache.write(
+          name: 'categories_upload_order_v3',
+          scope: scope,
+          value: <String, dynamic>{
+            'categories': [_cat('c1', 'Coffee').toJson()],
+            'products': [
+              {'id': 'p1', 'price': 20, 'discount_percentage': 50},
+            ],
+            'bundles': [
+              {'id': 'b1', 'bundle_price': 35},
+            ],
+          },
+          encode: (value) => value,
+        );
+
+        final offline = _Catalog()..failWith = StateError('offline');
+        final cubit = CategoriesCubit(
+          repository: offline,
+          persistentCache: cache,
+        );
+        addTearDown(cubit.close);
+        await cubit.load();
+
+        final scrubbed = await cache.read<Map<String, dynamic>>(
+          name: 'categories_upload_order_v3',
+          scope: scope,
+          decode: (value) => Map<String, dynamic>.from(value as Map),
+        );
+        expect(cubit.state.categories.single.id, 'c1');
+        expect(cubit.state.products, isEmpty);
+        expect(cubit.state.bundles, isEmpty);
+        expect(cubit.state.isStale, isTrue);
+        expect(scrubbed?.value.keys, ['categories']);
+      },
+    );
+
+    test(
+      'expired cache does not leave the cubit previous commercial response',
+      () async {
+        var now = DateTime.utc(2026, 12, 22);
+        final cache = await _realCache(() => now);
+        final repo = _Catalog()
+          ..categories = [_cat('c1', 'Coffee')]
+          ..products = [ProductModel(id: 'p1', price: 20, image: '')]
+          ..bundles = [
+            BundleModel(
+              id: 'b1',
+              title: 'Bundle',
+              productIds: const [],
+              price: 35,
+            ),
+          ];
+        final cubit = CategoriesCubit(repository: repo, persistentCache: cache);
+        addTearDown(cubit.close);
+        await cubit.load();
+        expect(cubit.state.products, hasLength(1));
+        expect(cubit.state.bundles, hasLength(1));
+
+        now = now.add(const Duration(hours: 25));
+        repo.failWith = StateError('offline');
+        await cubit.load();
+
+        expect(cubit.state.categories.single.id, 'c1');
+        expect(cubit.state.products, isEmpty);
+        expect(cubit.state.bundles, isEmpty);
+        expect(cubit.state.isStale, isTrue);
+        expect(cubit.state.error, isNotNull);
+      },
+    );
   });
 
   group('branch and locale isolation', () {

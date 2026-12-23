@@ -14,6 +14,7 @@ import 'package:new_coffee/features/location/data/repositories/place_search_repo
 import 'package:new_coffee/shared/widgets/custom_btn.dart';
 
 import 'support/toastification_test_setup.dart';
+import 'support/no_network_tile_provider.dart';
 
 class _FakePlaceSearch implements PlaceSearchRepository {
   List<PlaceSuggestion> results = [];
@@ -81,6 +82,7 @@ void main() {
               child: Scaffold(
                 body: AddressFormBody(
                   address: address,
+                  tileProvider: NoNetworkTileProvider(),
                   onSave: (draft) async {
                     captured?.call(draft);
                     return save == null ? null : await save(draft);

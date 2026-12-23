@@ -53,7 +53,30 @@ void main() {
 
     test('without an identity is dropped, not cited as nothing', () {
       expect(
-        RetrievedSource.fromRow({'source_type': 'article', 'title': 'بلا عنوان'}),
+        RetrievedSource.fromRow({
+          'source_type': 'article',
+          'title': 'بلا عنوان',
+        }),
+        isNull,
+      );
+    });
+
+    test('a missing or unknown source type cannot become a shop article', () {
+      expect(
+        RetrievedSource.fromRow({
+          'source_id': 'product-1',
+          'title': 'Product',
+          'body': 'Coffee with milk',
+        }),
+        isNull,
+      );
+      expect(
+        RetrievedSource.fromRow({
+          'source_type': 'unknown',
+          'source_id': 'source-1',
+          'title': 'Unknown',
+          'body': 'Unclassified content',
+        }),
         isNull,
       );
     });
@@ -103,7 +126,8 @@ void main() {
 
     test('the order they were read in is kept', () {
       expect(
-        dedupeSources(const [_article, _product, _webPage]).map((s) => s.sourceId),
+        dedupeSources(const [_article, _product, _webPage])
+            .map((s) => s.sourceId),
         ['faq-hours', 'p-7', 'https://news.test/story'],
       );
     });
@@ -131,18 +155,15 @@ void main() {
     });
 
     test('a long article is cut instead of spending the whole turn', () {
-      final prompt = buildRetrievedContext(
-        [
-          RetrievedSource(
-            sourceType: 'article',
-            sourceId: 'long',
-            title: 'حكاية طويلة',
-            body: 'ك' * 900,
-            score: 0.9,
-          ),
-        ],
-        maxChars: 40,
-      );
+      final prompt = buildRetrievedContext([
+        RetrievedSource(
+          sourceType: 'article',
+          sourceId: 'long',
+          title: 'حكاية طويلة',
+          body: 'ك' * 900,
+          score: 0.9,
+        ),
+      ], maxChars: 40);
 
       expect(prompt, contains('ك' * 40));
       expect(prompt, isNot(contains('ك' * 41)));

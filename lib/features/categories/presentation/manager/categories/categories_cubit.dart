@@ -25,10 +25,10 @@ part 'categories_state.dart';
 /// matched products to categories by display name, which breaks the moment a
 /// category is renamed or translated.
 ///
-/// Categories, products and bundles are one [CategoriesSnapshot] stored per
-/// locale and branch. A stored snapshot is shown first and the network refresh
-/// replaces it. A failed refresh keeps what is on screen. Only one load runs
-/// per scope at a time, and a response from a superseded request is dropped.
+/// Only category labels are cached per locale and branch. Cached labels are
+/// marked stale while the live product and bundle reads run; commercial values
+/// always come from Supabase. Only one load runs per scope at a time, and a
+/// response from a superseded request is dropped.
 class CategoriesCubit extends Cubit<CategoriesState> {
   CategoriesCubit({
     required this._repository,
@@ -100,9 +100,33 @@ class CategoriesCubit extends Cubit<CategoriesState> {
     final cached = await _readCache(scope);
     if (isClosed || generation != _loadGeneration) return;
     if (cached != null) {
-      _publish(cached, isLoading: false);
+      if (cached.hadLegacyCommercialData) {
+        // Rewrite the previous envelope without product prices, discounts, or
+        // bundle amounts, including when the device is offline.
+        await _persistentCache.write(
+          name: _cacheName,
+          scope: scope,
+          value: cached,
+          encode: (value) => value.toJson(),
+          epoch: epoch,
+        );
+        if (isClosed || generation != _loadGeneration) return;
+      }
+      _publish(cached, isLoading: true, isStale: true);
     } else {
-      emit(state.copyWith(isLoading: true, error: null));
+      // A cache miss can mean an entry expired while this Cubit still holds
+      // the last successful response. Keep category labels as presentation
+      // context, but never carry that response's branch prices or availability
+      // through a failed revalidation.
+      emit(
+        state.copyWith(
+          products: const [],
+          bundles: const [],
+          isLoading: true,
+          isStale: true,
+          clearError: true,
+        ),
+      );
     }
     try {
       // All three queries resolve before isLoading drops. Emitting the
@@ -116,27 +140,28 @@ class CategoriesCubit extends Cubit<CategoriesState> {
       ]);
       final categories = (results[0] as List<CategoryModel>).toList()
         ..sort(compareCategoriesByCreatedAt);
-      final snapshot = CategoriesSnapshot(
-        categories: categories,
-        products: results[1] as List<ProductModel>,
-        bundles: results[2] as List<BundleModel>,
-      );
+      final products = results[1] as List<ProductModel>;
+      final bundles = results[2] as List<BundleModel>;
 
       if (isClosed || generation != _loadGeneration) return;
-      _publish(snapshot, isLoading: false);
+      _publishLive(
+        categories: categories,
+        products: products,
+        bundles: bundles,
+      );
       unawaited(
         _persistentCache.write(
           name: _cacheName,
           scope: scope,
-          value: snapshot,
+          value: CategoriesSnapshot(categories: categories),
           encode: (value) => value.toJson(),
           epoch: epoch,
         ),
       );
     } catch (error, stackTrace) {
       if (isClosed || generation != _loadGeneration) return;
-      // The views show the error only when nothing is on screen, so a failed
-      // refresh keeps a stored snapshot instead of replacing it with an error.
+      // Stale category labels may remain visible, but cached commercial data
+      // is never retained when the server refresh fails.
       emit(state.copyWith(isLoading: false, error: S.couldNotLoadCategories));
       addError(error, stackTrace);
     }
@@ -156,7 +181,11 @@ class CategoriesCubit extends Cubit<CategoriesState> {
     return hit?.value;
   }
 
-  void _publish(CategoriesSnapshot snapshot, {required bool isLoading}) {
+  void _publish(
+    CategoriesSnapshot snapshot, {
+    required bool isLoading,
+    required bool isStale,
+  }) {
     // Keep the selected tab valid. The old code did
     // `index.clamp(0, categories.length - 1)`, which throws when the list is
     // empty, and kept rendering a stale tab if the backend returned fewer
@@ -167,10 +196,34 @@ class CategoriesCubit extends Cubit<CategoriesState> {
     emit(
       state.copyWith(
         categories: categories,
-        products: snapshot.products,
-        bundles: snapshot.bundles,
+        products: const [],
+        bundles: const [],
         index: state.index.clamp(0, maxIndex),
         isLoading: isLoading,
+        isStale: isStale,
+        clearError: true,
+      ),
+    );
+  }
+
+  void _publishLive({
+    required List<CategoryModel> categories,
+    required List<ProductModel> products,
+    required List<BundleModel> bundles,
+  }) {
+    final orderedCategories = categories.toList()
+      ..sort(compareCategoriesByCreatedAt);
+    final maxIndex = orderedCategories.isEmpty
+        ? 0
+        : orderedCategories.length - 1;
+    emit(
+      state.copyWith(
+        categories: orderedCategories,
+        products: products,
+        bundles: bundles,
+        index: state.index.clamp(0, maxIndex),
+        isLoading: false,
+        isStale: false,
         clearError: true,
       ),
     );
@@ -188,6 +241,7 @@ class CategoriesCubit extends Cubit<CategoriesState> {
         products: const [],
         bundles: const [],
         isLoading: true,
+        isStale: true,
         clearError: true,
       ),
     );

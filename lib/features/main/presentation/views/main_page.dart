@@ -3,6 +3,11 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/features/main/presentation/manager/main/main_cubit.dart';
 import 'package:new_coffee/features/main/presentation/views/widgets/main_scaffold.dart';
+import 'package:new_coffee/features/categories/presentation/manager/categories/categories_cubit.dart';
+import 'package:new_coffee/features/home/presentation/manager/home/home_cubit.dart';
+import 'package:new_coffee/features/cart/presentation/manager/cart/cart_cubit.dart';
+import 'package:new_coffee/features/favorites/presentation/manager/favorites/favorites_cubit.dart';
+import 'package:new_coffee/features/auth/presentation/manager/current_user/current_user_cubit.dart';
 
 /// The screen the customer lands on: one tab of the app at a time, with the
 /// bar that moves between them.
@@ -26,7 +31,14 @@ class MainPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
-      create: (context) => MainCubit(initialTab: initialTab),
+      create: (context) => MainCubit(
+        initialTab: initialTab,
+        refreshCategories: context.read<CategoriesCubit>().load,
+        refreshHome: () => context.read<HomeCubit>().load(forceRefresh: true),
+        refreshCart: context.read<CartCubit>().load,
+        refreshFavorites: context.read<FavoritesCubit>().load,
+        refreshSettings: context.read<CurrentUserCubit>().load,
+      ),
       child: const MainScaffold(),
     );
   }

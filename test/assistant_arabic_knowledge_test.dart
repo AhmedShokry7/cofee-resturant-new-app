@@ -7,12 +7,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:new_coffee/core/locale/app_locale.dart';
-import 'package:new_coffee/features/assistant/data/assistant_catalog.dart';
 import 'package:new_coffee/features/assistant/data/assistant_engine.dart';
 import 'package:new_coffee/features/assistant/data/assistant_memory.dart';
 import 'package:new_coffee/features/assistant/data/assistant_snapshot.dart';
 import 'package:new_coffee/features/assistant/data/knowledge/coffee_knowledge.dart';
-import 'package:new_coffee/features/assistant/data/knowledge/faq_knowledge.dart';
+import 'package:new_coffee/features/assistant/data/knowledge/app_help_knowledge.dart';
 import 'package:new_coffee/features/menu/data/model/product_model.dart';
 
 import 'support/mock_product_repository.dart';
@@ -28,7 +27,6 @@ void main() {
   late AssistantSnapshot snapshot;
 
   setUpAll(() async {
-    await AssistantCatalog.load();
     snapshot = await AssistantSnapshot.load(
       catalog: const MockProductRepository(),
       activeOrders: () async => const <OrderItemModel>[],
@@ -42,56 +40,55 @@ void main() {
     now: DateTime.now(),
   );
 
-  group('Arabic shop facts', () {
-    test('the hours are answered from the shop, in Arabic', () {
+  group('business facts without a current shop article', () {
+    test('hours are not answered from compiled values', () {
       final answer = ask('امتى بتقفلوا؟');
 
-      expect(answer.sourceId, 'faq-hours');
-      expect(answer.text, contains('9:00'));
-      expect(
-        answer.text,
-        isNot(contains('We are open')),
-        reason: 'an Arabic customer must not read the English article',
-      );
+      expect(answer.sourceId, isNot('faq-hours'));
+      expect(answer.text, isNot(contains('9:00')));
+      expect(answer.text, isNot(contains('10:00')));
     });
 
-    test('the delivery question is not mistaken for an order status', () {
+    test('delivery time is not answered from a compiled range', () {
       final answer = ask('بتعملوا توصيل؟');
 
-      expect(answer.sourceId, 'faq-delivery');
-      expect(answer.text, contains('25'));
+      expect(answer.sourceId, isNot('faq-delivery'));
+      expect(answer.text, isNot(contains('25')));
+      expect(answer.text, isNot(contains('45')));
     });
 
-    test('the payment question is not mistaken for a greeting', () {
+    test('payment methods are not asserted from a compiled list', () {
       final answer = ask('كيف بدفع؟');
 
-      expect(answer.sourceId, 'faq-payment');
-      expect(answer.text, contains('كاش'));
+      expect(answer.sourceId, isNot('faq-payment'));
+      expect(answer.text, isNot(contains('كاش')));
     });
 
-    test('the tracking question points at the orders page', () {
-      final answer = ask('ازاي اتابع طلبي؟');
+    test('refund policy is not asserted from a compiled answer', () {
+      final answer = ask('هل أقدر أسترجع فلوسي؟');
 
-      expect(answer.sourceId, 'faq-track');
-      expect(answer.text, contains('طلباتي'));
+      expect(answer.sourceId, isNot('faq-refund'));
+      expect(answer.text, isNot(contains('إعادة تحضير')));
     });
 
-    test('a late order is a refund answer, not a suggestion', () {
-      final answer = ask('الطلب اتأخر');
+    test('coupon wording does not claim offers are active', () {
+      final answer = ask('عندكم عروض؟');
 
-      expect(answer.sourceId, 'faq-refund');
+      expect(answer.text, isNot(contains('عروض شغالة')));
+      expect(answer.text, isNot(contains('active coupons')));
+    });
+  });
+
+  group('stable app navigation help', () {
+    test('the account page can explain its reset route', () {
+      final answer = ask('نسيت كلمة المرور');
+      expect(answer.sourceId, 'app-help-account');
+      expect(answer.text, contains('تسجيل الدخول'));
     });
 
-    test('the contact question reaches a person', () {
-      final answer = ask('بتكلم حد؟');
-
-      expect(answer.sourceId, 'faq-contact');
-    });
-
-    test('the favourites question explains the heart', () {
-      final answer = ask('ازاي احفظ المفضلة؟');
-
-      expect(answer.sourceId, 'faq-favorites');
+    test('support and favorites point to app destinations', () {
+      expect(ask('بتكلم حد؟').sourceId, 'app-help-contact');
+      expect(ask('ازاي احفظ المفضلة؟').sourceId, 'app-help-favorites');
     });
   });
 
@@ -128,30 +125,29 @@ void main() {
     );
   });
 
-  group('an ingredient the shop does not carry', () {
-    test('is refused honestly, in Arabic', () {
+  group('ingredient data not verified by the database', () {
+    test('does not claim an ingredient is absent, in Arabic', () {
       final answer = ask('عايز حاجه بالمكسرات');
 
-      expect(answer.sourceId, 'ingredient-none');
+      expect(answer.sourceId, 'ingredient-info-unavailable');
       expect(
         answer.text,
         contains('مكسرات'),
         reason: 'the ingredient is named in the customer language',
       );
       expect(answer.text, isNot(contains('nuts')));
+      expect(answer.text, isNot(contains('ما عندنا')));
     });
 
-    test('an ingredient the shop does carry still matches', () {
+    test('a server product description can support a positive match', () {
       final answer = ask('عايز حاجه بالشوكولاتة');
 
-      expect(answer.sourceId, isNot('ingredient-none'));
+      expect(answer.sourceId, isNot('ingredient-info-unavailable'));
     });
   });
 
   group('a nut allergen the shop does carry', () {
-    // Production carries pistachio lattes while catalog.products.allergens is
-    // empty, so the local knowledge table is the only allergen source. A
-    // generic "nuts" question must match the pistachio family, not deny it.
+    // A synthetic backend row with an explicit, verified nut allergen.
     const pistachioMenu = AssistantSnapshot(
       products: [
         ProductModel(
@@ -162,6 +158,7 @@ void main() {
           category: 'Hot Coffee',
           price: 18,
           image: '',
+          allergens: ['nuts'],
         ),
       ],
     );
@@ -175,23 +172,26 @@ void main() {
 
     test('a generic nuts question is not falsely denied', () {
       final answer = askWithMenu('عايز حاجه بالمكسرات');
-      expect(answer.sourceId, isNot('ingredient-none'));
+      expect(answer.products.map((product) => product.id), contains('p1'));
+      expect(answer.sourceId, isNot('ingredient-info-unavailable'));
     });
 
     test('pistachio by name matches the pistachio latte', () {
       final answer = askWithMenu('عايز حاجه بالفستق');
-      expect(answer.sourceId, isNot('ingredient-none'));
+      expect(answer.products.map((product) => product.id), contains('p1'));
+      expect(answer.sourceId, isNot('ingredient-info-unavailable'));
     });
 
-    test('an ingredient genuinely absent is still refused', () {
+    test('an unmatched ingredient is described as unverified', () {
       final answer = askWithMenu('عايز حاجه بالفراولة');
-      expect(answer.sourceId, 'ingredient-none');
+      expect(answer.sourceId, 'ingredient-info-unavailable');
+      expect(answer.text, isNot(contains('ما عندنا')));
     });
   });
 
   group('the knowledge base itself', () {
     test('every article has an Arabic body and Arabic keywords', () {
-      final articles = [...faqKnowledge, ...coffeeKnowledge];
+      final articles = [...appHelpKnowledge, ...coffeeKnowledge];
       for (final article in articles) {
         expect(
           article.bodyAr,
@@ -212,7 +212,7 @@ void main() {
     });
 
     test('the Arabic bodies have no English left in them', () {
-      final articles = [...faqKnowledge, ...coffeeKnowledge];
+      final articles = [...appHelpKnowledge, ...coffeeKnowledge];
       for (final article in articles) {
         final body = article.bodyAr.replaceAll(RegExp(r'https?://\S+'), '');
         // A stray Latin word reads as broken to a customer. Product and menu
@@ -234,9 +234,6 @@ void main() {
           'Masala',
           'Espresso',
           'Americano',
-          'Apple',
-          'Pay',
-          'Google',
           'Shot',
           'French',
           'press',

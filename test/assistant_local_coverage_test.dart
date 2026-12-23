@@ -11,7 +11,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:new_coffee/core/locale/app_locale.dart';
 import 'package:new_coffee/features/assistant/data/assistant_actions.dart';
-import 'package:new_coffee/features/assistant/data/assistant_catalog.dart';
 import 'package:new_coffee/features/assistant/data/assistant_engine.dart';
 import 'package:new_coffee/features/assistant/data/assistant_memory.dart';
 import 'package:new_coffee/features/assistant/data/assistant_snapshot.dart';
@@ -29,7 +28,6 @@ void main() {
   late AssistantSnapshot snapshot;
 
   setUpAll(() async {
-    await AssistantCatalog.load();
     snapshot = await AssistantSnapshot.load(
       catalog: const MockProductRepository(),
       activeOrders: () async => const <OrderItemModel>[],
@@ -104,10 +102,7 @@ void main() {
     'ممكن توضحلي',
     'ايه الخيارات',
     'فيه انواع تانية؟',
-    // The shop's facts
-    'امتى بتقفلوا',
-    'بتعملوا توصيل',
-    'كيف بدفع',
+    // Stable navigation help
     'ازاي اتابع طلبي',
     'نسيت كلمه المرور',
     'بتكلم حد',
@@ -127,8 +122,6 @@ void main() {
     'ماشي يلا',
     'تمام كده',
     'يلا نطلب',
-    'عايز اعرف مواعيد العمل',
-    'بتعملوا توصيل ولا لأ',
   ];
 
   test('almost every everyday question is answered on the device', () {
@@ -153,7 +146,7 @@ void main() {
     );
   });
 
-  test('the shop facts are answered from the shop', () {
+  test('business facts are not guessed from compiled values', () {
     final memory = AssistantMemory(replyArabic: true);
     final answer = AssistantEngine.answer(
       'امتى بتقفلوا',
@@ -162,8 +155,9 @@ void main() {
       now: DateTime.now(),
     );
 
-    expect(answer.sourceId, 'faq-hours');
-    expect(answer.topic, isNot('fallback'));
+    expect(answer.sourceId, isNot('faq-hours'));
+    expect(answer.text, isNot(contains('9:00')));
+    expect(answer.text, isNot(contains('10:00')));
   });
 
   test('a request about the customer memory opens the review page', () {

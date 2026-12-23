@@ -11,7 +11,8 @@ import 'package:new_coffee/shared/utils/idempotency_key.dart';
 
 class CustomerReservationRepository {
   CustomerReservationRepository({SupabaseClient? client})
-    : _client = client ?? SupabaseService.client;
+    : _client =
+          client ?? (SupabaseService.isReady ? SupabaseService.client : null);
   final SupabaseClient? _client;
   SupabaseClient get _db {
     final c = _client;

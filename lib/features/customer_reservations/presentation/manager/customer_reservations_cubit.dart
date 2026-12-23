@@ -1,5 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
+import 'package:new_coffee/features/customer_reservations/data/model/customer_event_request.dart';
+import 'package:new_coffee/features/customer_reservations/data/model/customer_reservation.dart';
 import 'package:new_coffee/features/customer_reservations/data/repositories/customer_reservation_repository.dart';
 
 import 'customer_reservations_state.dart';
@@ -26,12 +28,16 @@ class CustomerReservationsCubit extends Cubit<CustomerReservationsState> {
       ),
     );
     try {
-      final reservationsFuture = _repo.listMine();
-      final eventsFuture = _repo.listMyEventRequests();
-      final items = await reservationsFuture;
+      // Attach error handlers to both concurrent reads immediately. Awaiting
+      // the first future before the second left the latter's rejection
+      // unobserved whenever both reservation endpoints failed together.
+      final results = await Future.wait<Object>([
+        _repo.listMine(),
+        _repo.listMyEventRequests(),
+      ]);
       if (isClosed || generation != _loadGeneration) return;
-      final events = await eventsFuture;
-      if (isClosed || generation != _loadGeneration) return;
+      final items = results[0] as List<CustomerReservation>;
+      final events = results[1] as List<CustomerEventRequest>;
       emit(
         state.copyWith(
           status: CustomerReservationsStatus.loaded,

@@ -9,7 +9,7 @@ class _FakeAuthRepository implements AuthRepository {
   _FakeAuthRepository({this.user, this.error});
 
   AuthUser? user;
-  final Object? error;
+  Object? error;
 
   @override
   Future<AuthUser?> currentUser() async {
@@ -77,6 +77,46 @@ void main() {
       },
     );
 
+    test('a failed refresh preserves the last confirmed profile', () async {
+      final repository = _FakeAuthRepository(
+        user: const AuthUser(id: 'u1', name: 'Ahmed'),
+      );
+      final cubit = CurrentUserCubit(repository: repository);
+      addTearDown(cubit.close);
+      await cubit.load();
+
+      repository.error = StateError('offline');
+      await cubit.load();
+
+      expect(cubit.state.user?.id, 'u1');
+      expect(cubit.state.name, 'Ahmed');
+      expect(cubit.state.isLoading, isFalse);
+    });
+
+    test('an older profile read cannot overwrite a newer one', () async {
+      final first = Completer<AuthUser?>();
+      final second = Completer<AuthUser?>();
+      var calls = 0;
+      final repository = _SequencedAuthRepository(
+        () => switch (calls++) {
+          0 => first.future,
+          _ => second.future,
+        },
+      );
+      final cubit = CurrentUserCubit(repository: repository);
+      addTearDown(cubit.close);
+
+      final firstLoad = cubit.load();
+      final secondLoad = cubit.load();
+      second.complete(const AuthUser(id: 'u2', name: 'New profile'));
+      await secondLoad;
+      first.complete(const AuthUser(id: 'u1', name: 'Old profile'));
+      await firstLoad;
+
+      expect(cubit.state.user?.id, 'u2');
+      expect(cubit.state.name, 'New profile');
+    });
+
     test('a read that lands after the tab closed is dropped', () async {
       final gate = Completer<AuthUser?>();
       final cubit = CurrentUserCubit(repository: _GatedAuthRepository(gate));
@@ -89,4 +129,16 @@ void main() {
       expect(cubit.state.user, isNull);
     });
   });
+}
+
+class _SequencedAuthRepository implements AuthRepository {
+  _SequencedAuthRepository(this.read);
+
+  final Future<AuthUser?> Function() read;
+
+  @override
+  Future<AuthUser?> currentUser() => read();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
 }

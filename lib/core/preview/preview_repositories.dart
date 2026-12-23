@@ -30,6 +30,8 @@ import 'package:new_coffee/features/notifications/data/repositories/notification
 import 'package:new_coffee/features/payment/data/repositories/payment_repository.dart';
 import 'package:new_coffee/features/profile/data/model/profile_photo_exception.dart';
 import 'package:new_coffee/features/profile/data/repositories/profile_photo_repository.dart';
+import 'package:new_coffee/features/product_subscriptions/data/model/product_subscription.dart';
+import 'package:new_coffee/features/product_subscriptions/data/repositories/product_subscription_repository.dart';
 import 'package:new_coffee/features/weather/data/model/weather_model.dart';
 import 'package:new_coffee/features/weather/data/repositories/weather_repository.dart';
 import 'package:new_coffee/features/loyalty/data/repositories/loyalty_repository.dart';
@@ -189,6 +191,13 @@ class PreviewSubscriptionRepository implements SubscriptionRepository {
     int quantity = 1,
     required String idempotencyKey,
   }) async => throw _blocked;
+}
+
+class PreviewProductSubscriptionReader implements ProductSubscriptionReader {
+  const PreviewProductSubscriptionReader();
+
+  @override
+  Future<List<ProductSubscription>> listMine() async => const [];
 }
 
 /// Explicit no-network dependencies used by the preview dependency scope.

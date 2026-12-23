@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:new_coffee/shared/widgets/custom_btn.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -136,12 +138,27 @@ class _AssistantView extends StatefulWidget {
   State<_AssistantView> createState() => _AssistantViewState();
 }
 
-class _AssistantViewState extends State<_AssistantView> {
+class _AssistantViewState extends State<_AssistantView>
+    with WidgetsBindingObserver {
   final _scroll = ScrollController();
   bool _showConversationNotice = true;
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState lifecycleState) {
+    if (lifecycleState == AppLifecycleState.resumed) {
+      unawaited(context.read<AssistantCubit>().refreshSnapshot());
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _scroll.dispose();
     super.dispose();
   }

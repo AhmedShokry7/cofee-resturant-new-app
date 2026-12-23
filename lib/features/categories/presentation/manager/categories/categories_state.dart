@@ -8,6 +8,7 @@ class CategoriesState {
     this.bundles = const [],
     this.index = 0,
     this.isLoading = true,
+    this.isStale = false,
     this.error,
   });
 
@@ -22,6 +23,7 @@ class CategoriesState {
   final int index;
 
   final bool isLoading;
+  final bool isStale;
   final String? error;
 
   bool get isEmpty => !isLoading && categories.isEmpty;
@@ -32,6 +34,7 @@ class CategoriesState {
     List<BundleModel>? bundles,
     int? index,
     bool? isLoading,
+    bool? isStale,
     String? error,
     bool clearError = false,
   }) => CategoriesState(
@@ -40,6 +43,7 @@ class CategoriesState {
     bundles: bundles ?? this.bundles,
     index: index ?? this.index,
     isLoading: isLoading ?? this.isLoading,
+    isStale: isStale ?? this.isStale,
     error: clearError ? null : (error ?? this.error),
   );
 }

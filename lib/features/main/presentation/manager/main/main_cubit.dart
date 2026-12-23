@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -28,7 +30,26 @@ class MainCubit extends Cubit<MainState> {
   /// التبويب الابتدائي يُعدّ مزورًا في المقابلة من اللحظة الأولى، وإلا رسم
   /// الهيكل خانة فارغة والشريط مُبرزًا التبويب — وهي الشاشة البيضاء التي
   /// ظهرت في محاكي المحرّر لصفحة التصنيفات.
-  MainCubit({int? initialTab}) : super(_initialState(initialTab));
+  MainCubit({
+    int? initialTab,
+    this.refreshCategories,
+    this.refreshHome,
+    this.refreshCart,
+    this.refreshFavorites,
+    this.refreshSettings,
+    this.onRefreshError,
+  }) : super(_initialState(initialTab));
+
+  final Future<void> Function()? refreshCategories;
+  final Future<void> Function()? refreshHome;
+  final Future<void> Function()? refreshCart;
+  final Future<void> Function()? refreshFavorites;
+  final Future<void> Function()? refreshSettings;
+  final void Function(MainTab tab, Object error, StackTrace stackTrace)?
+  onRefreshError;
+
+  final Set<MainTab> _refreshing = <MainTab>{};
+  final Set<MainTab> _refreshAgain = <MainTab>{};
 
   static MainState _initialState(int? requestedTab) {
     final tab = requestedTab ?? initialTab;
@@ -37,7 +58,89 @@ class MainCubit extends Cubit<MainState> {
   }
 
   void changeTab(int index) {
-    if (index == state.index) return;
+    if (index < 0 || index >= MainTab.values.length || isClosed) return;
+    final tab = MainTab.values[index];
+    if (index == state.index) {
+      // Re-selecting Categories is a deliberate way to return to its latest
+      // catalogue snapshot. Other tabs keep their current scroll position and
+      // refresh when the customer leaves and comes back.
+      if (tab == MainTab.categories) _requestRefresh(tab);
+      return;
+    }
+
+    if (index == MainTab.home.index && index != state.index) {
+      _requestRefresh(MainTab.home);
+    }
+    if (tab != MainTab.home) _requestRefresh(tab);
     emit(state.withTab(index));
+  }
+
+  /// Revalidates tab data only while its screen is visible.
+  void refreshVisibleTab() {
+    if (isClosed || state.index < 0 || state.index >= MainTab.values.length) {
+      return;
+    }
+    _requestRefresh(MainTab.values[state.index]);
+  }
+
+  /// Revalidates a specific tab after a scoped server-side invalidation.
+  ///
+  /// Realtime callers use this instead of refreshing the full shell. The
+  /// existing per-tab in-flight fence still coalesces bursts into one trailing
+  /// authoritative read.
+  void refreshTab(MainTab tab) {
+    if (isClosed) return;
+    _requestRefresh(tab);
+  }
+
+  Future<void> Function()? _refreshFor(MainTab tab) => switch (tab) {
+    MainTab.home => refreshHome,
+    MainTab.categories => refreshCategories,
+    MainTab.cart => refreshCart,
+    MainTab.favorites => refreshFavorites,
+    MainTab.settings => refreshSettings,
+  };
+
+  void _requestRefresh(MainTab tab) {
+    final refresh = _refreshFor(tab);
+    if (refresh == null || isClosed) return;
+    if (!_refreshing.add(tab)) {
+      // The current request may have started just before a resume, a reconnect,
+      // or a successful write. Keep one trailing read so that request cannot
+      // hide a newer server snapshot.
+      _refreshAgain.add(tab);
+      return;
+    }
+    unawaited(_runRefresh(tab, refresh));
+  }
+
+  Future<void> _runRefresh(MainTab tab, Future<void> Function() refresh) async {
+    try {
+      do {
+        _refreshAgain.remove(tab);
+        try {
+          await refresh();
+        } catch (error, stackTrace) {
+          // Cubits that own visible loading/error state handle their own
+          // failures. This catches callback failures too, so shell-triggered
+          // fire-and-forget refreshes never become unhandled futures.
+          if (!isClosed) {
+            final report = onRefreshError;
+            if (report == null) {
+              addError(error, stackTrace);
+            } else {
+              try {
+                report(tab, error, stackTrace);
+              } catch (reportError, reportStackTrace) {
+                addError(reportError, reportStackTrace);
+              }
+            }
+          }
+        }
+      } while (!isClosed && _refreshAgain.remove(tab));
+    } finally {
+      _refreshing.remove(tab);
+      _refreshAgain.remove(tab);
+    }
   }
 }

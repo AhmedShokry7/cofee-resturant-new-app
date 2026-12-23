@@ -60,6 +60,28 @@ class CategoryBody extends StatelessWidget {
     if (state.isLoading && state.categories.isEmpty) {
       return const CategoriesLoadingView();
     }
+    // Cached category labels are presentational only. Keep the products and
+    // bundles behind the live read so a stale cache cannot paint old prices or
+    // branch availability as current data.
+    if (state.isStale) {
+      if (state.isLoading) return const CategoriesLoadingView();
+      return Center(
+        child: SingleChildScrollView(
+          padding: EdgeInsets.all(AppSpacing.lg),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              EmptyState(
+                icon: AppIcons.offline,
+                title: S.couldNotLoadCategories,
+              ),
+              SizedBox(height: AppSpacing.md),
+              CustomBtn(text: S.retry, onPressed: () => cubit.load()),
+            ],
+          ),
+        ),
+      );
+    }
     // A failed load is not an empty list. Reporting "no categories" after an
     // error claimed the catalogue was empty when it was in fact unreachable.
     if (state.error != null && state.categories.isEmpty) {

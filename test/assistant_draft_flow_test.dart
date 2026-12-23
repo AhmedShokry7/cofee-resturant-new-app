@@ -9,7 +9,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:new_coffee/core/locale/app_locale.dart';
 import 'package:new_coffee/features/assistant/data/assistant_actions.dart';
-import 'package:new_coffee/features/assistant/data/assistant_catalog.dart';
 import 'package:new_coffee/features/assistant/data/assistant_draft_flow.dart';
 import 'package:new_coffee/features/assistant/data/assistant_memory.dart';
 import 'package:new_coffee/features/assistant/data/assistant_order.dart';
@@ -30,7 +29,6 @@ void main() {
   });
 
   setUpAll(() async {
-    await AssistantCatalog.load();
     _snapshot = await AssistantSnapshot.load(
       catalog: const MockProductRepository(),
       activeOrders: () async => const <OrderItemModel>[],

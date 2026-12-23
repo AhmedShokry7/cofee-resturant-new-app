@@ -1,13 +1,18 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/locale/app_locale.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
+import 'package:new_coffee/core/services/supabase_service.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
 import 'package:new_coffee/features/product_subscriptions/data/model/product_subscription.dart';
 import 'package:new_coffee/features/product_subscriptions/data/repositories/product_subscription_repository.dart';
 import 'package:new_coffee/features/product_subscriptions/presentation/views/my_product_subscriptions_page.dart';
 import 'package:new_coffee/features/product_subscriptions/presentation/views/product_subscription_form_page.dart';
 import 'package:new_coffee/features/subscriptions/data/model/customer_subscription.dart';
+import 'package:new_coffee/features/subscriptions/data/customer_subscription_realtime_feed.dart';
 import 'package:new_coffee/features/subscriptions/data/repositories/subscription_repository.dart';
 import 'package:new_coffee/features/subscriptions/presentation/views/subscription_details_page.dart';
 import 'package:new_coffee/features/subscriptions/presentation/views/subscription_plans_page.dart';
@@ -18,33 +23,87 @@ import 'package:new_coffee/shared/widgets/custom_btn.dart';
 
 /// One customer entry point for plan entitlements and recurring product orders.
 class MySubscriptionsPage extends StatefulWidget {
-  const MySubscriptionsPage({super.key});
+  const MySubscriptionsPage({
+    super.key,
+    this.requestTimeout = const Duration(seconds: 15),
+  });
 
   static const routeName = '/my-subscriptions';
+
+  final Duration requestTimeout;
 
   @override
   State<MySubscriptionsPage> createState() => _MySubscriptionsPageState();
 }
 
-class _MySubscriptionsPageState extends State<MySubscriptionsPage> {
+class _MySubscriptionsPageState extends State<MySubscriptionsPage>
+    with WidgetsBindingObserver {
   late Future<
     ({List<CustomerSubscription> plans, List<ProductSubscription> products})
   >
   _load;
+  CustomerSubscriptionRealtimeFeed? _liveUpdates;
+  Future<void>? _refreshInFlight;
+  bool _refreshQueued = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _load = _read();
+    _bindLiveUpdates();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) unawaited(_refresh());
+  }
+
+  void _bindLiveUpdates() {
+    if (!SupabaseService.isReady ||
+        SupabaseService.client.auth.currentUser == null ||
+        _liveUpdates != null) {
+      return;
+    }
+    final feed = CustomerSubscriptionRealtimeFeed(
+      client: SupabaseService.client,
+    );
+    _liveUpdates = feed;
+    feed.start(
+      onChanged: () => unawaited(_refresh()),
+      onIdentityChanged: () => unawaited(_handleIdentityChange()),
+    );
+  }
+
+  Future<void> _handleIdentityChange() async {
+    await _discardLiveUpdates();
+    if (!mounted) return;
+    _bindLiveUpdates();
+    await _refresh();
+  }
+
+  Future<void> _discardLiveUpdates() async {
+    final feed = _liveUpdates;
+    _liveUpdates = null;
+    await feed?.dispose();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    unawaited(_discardLiveUpdates());
+    super.dispose();
   }
 
   Future<
     ({List<CustomerSubscription> plans, List<ProductSubscription> products})
   >
   _read() async {
+    final plansRepository = context.read<SubscriptionRepository>();
+    final productsRepository = context.read<ProductSubscriptionReader>();
     final result = await Future.wait<Object>([
-      SubscriptionRepositoryImpl().mySubscriptions(),
-      ProductSubscriptionRepository().listMine(),
+      plansRepository.mySubscriptions().timeout(widget.requestTimeout),
+      productsRepository.listMine().timeout(widget.requestTimeout),
     ]);
     return (
       plans: result[0] as List<CustomerSubscription>,
@@ -52,15 +111,46 @@ class _MySubscriptionsPageState extends State<MySubscriptionsPage> {
     );
   }
 
-  Future<void> _refresh() async {
-    final next = _read();
-    setState(() => _load = next);
-    await next;
+  Future<void> _refresh() {
+    _refreshQueued = true;
+    final running = _refreshInFlight;
+    if (running != null) return running;
+    final next = _drainRefreshes();
+    _refreshInFlight = next;
+    return next.whenComplete(() {
+      if (identical(_refreshInFlight, next)) _refreshInFlight = null;
+      if (_refreshQueued && mounted) unawaited(_refresh());
+    });
+  }
+
+  Future<void> _drainRefreshes() async {
+    while (_refreshQueued && mounted) {
+      _refreshQueued = false;
+      final next = _read();
+      setState(() => _load = next);
+      // FutureBuilder displays the localized failure/retry state. Returning
+      // the same failed Future to RefreshIndicator would surface an uncaught
+      // navigation-level error on top of that state.
+      try {
+        await next;
+      } catch (_) {
+        // The body remains responsible for the customer-facing error.
+      }
+    }
   }
 
   Future<void> _open(String route, {Object? arguments}) async {
-    await Navigator.of(context).pushNamed(route, arguments: arguments);
-    if (mounted) await _refresh();
+    final navigator = Navigator.of(context);
+    await _discardLiveUpdates();
+    if (!mounted) return;
+    try {
+      await navigator.pushNamed(route, arguments: arguments);
+    } finally {
+      if (mounted) {
+        _bindLiveUpdates();
+        await _refresh();
+      }
+    }
   }
 
   @override

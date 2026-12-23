@@ -12,7 +12,8 @@ class CustomerBundleRepository {
   static const int _signedImageLifetimeSeconds = 24 * 60 * 60;
 
   CustomerBundleRepository({SupabaseClient? client})
-    : _client = client ?? SupabaseService.client;
+    : _client =
+          client ?? (SupabaseService.isReady ? SupabaseService.client : null);
 
   final SupabaseClient? _client;
 
@@ -281,24 +282,6 @@ class CustomerBundleRepository {
         .where((path) => path.isNotEmpty)
         .toSet()
         .toList(growable: false);
-    final imageUrls = <String, String>{};
-    if (imagePaths.isNotEmpty) {
-      try {
-        final signedUrls = await _db.storage
-            .from(_imageBucket)
-            .createSignedUrlsResult(imagePaths, _signedImageLifetimeSeconds);
-        for (final signedResult in signedUrls) {
-          if (signedResult case SignedUrlSuccess(
-            :final path,
-            :final signedUrl,
-          )) {
-            imageUrls[path] = signedUrl;
-          }
-        }
-      } catch (_) {
-        // A missing image must not prevent its saved bundle from loading.
-      }
-    }
     final productIds = bundles
         .expand(
           (bundle) =>
@@ -310,22 +293,49 @@ class CustomerBundleRepository {
         .where((id) => id.isNotEmpty)
         .toSet()
         .toList();
-    final productsById = <String, Map<String, dynamic>>{};
-    if (productIds.isNotEmpty) {
-      final products = await _db
-          .from('products')
-          .select('id,name_ar,name_en,image_url,base_price')
-          .inFilter('id', productIds);
-      for (final product in (products as List).whereType<Map>()) {
-        final row = Map<String, dynamic>.from(product);
-        productsById[row['id'].toString()] = row;
-      }
-    }
+    // These reads are independent. Starting them together removes one full
+    // network round trip before the private bundle image can be requested.
+    final imageUrlsFuture = _signedImageUrls(imagePaths);
+    // Signing is best effort and catches its own errors. Observe the required
+    // product lookup immediately so a failed read is delivered to the caller.
+    final productsById = await _bundleProductsById(productIds);
+    final imageUrls = await imageUrlsFuture;
     return bundles.map((bundle) {
       final imagePath = bundle['image_path']?.toString();
       bundle['image_url'] = imagePath == null ? null : imageUrls[imagePath];
       return _mapBundle(bundle, productsById);
     }).toList();
+  }
+
+  Future<Map<String, String>> _signedImageUrls(List<String> imagePaths) async {
+    if (imagePaths.isEmpty) return const {};
+    try {
+      final signedUrls = await _db.storage
+          .from(_imageBucket)
+          .createSignedUrlsResult(imagePaths, _signedImageLifetimeSeconds);
+      return {
+        for (final result in signedUrls)
+          if (result case SignedUrlSuccess(:final path, :final signedUrl))
+            path: signedUrl,
+      };
+    } catch (_) {
+      // A missing image must not prevent its saved bundle from loading.
+      return const {};
+    }
+  }
+
+  Future<Map<String, Map<String, dynamic>>> _bundleProductsById(
+    List<String> productIds,
+  ) async {
+    if (productIds.isEmpty) return const {};
+    final products = await _db
+        .from('products')
+        .select('id,name_ar,name_en,image_url,base_price')
+        .inFilter('id', productIds);
+    return {
+      for (final product in (products as List).whereType<Map>())
+        product['id'].toString(): Map<String, dynamic>.from(product),
+    };
   }
 
   Future<String> _uploadImage(Uint8List bytes) async {

@@ -5,7 +5,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/navigation/assistant_routes.dart';
 import 'package:new_coffee/features/assistant/data/assistant_actions.dart';
-import 'package:new_coffee/features/assistant/data/assistant_catalog.dart';
 import 'package:new_coffee/features/assistant/data/assistant_conversation_log.dart';
 import 'package:new_coffee/features/assistant/data/assistant_conversations.dart';
 import 'package:new_coffee/features/assistant/data/assistant_engine.dart';
@@ -96,8 +95,9 @@ class AssistantCubit extends Cubit<AssistantState> {
     this.branchId = branchId;
     // The prices changed, so the catalogue has to be read again.
     _snapshotFuture = null;
+    final generation = _snapshotGeneration + 1;
     final loaded = await _ensureSnapshot();
-    if (!_isCurrentScope(scope)) return;
+    if (!_isCurrentScope(scope) || generation != _snapshotGeneration) return;
     _snapshot = loaded;
   }
 
@@ -113,6 +113,7 @@ class AssistantCubit extends Cubit<AssistantState> {
   /// question that arrives before the catalogue does waits for it, because an
   /// answer computed against an empty menu would be worse than a short wait.
   Future<AssistantSnapshot>? _snapshotFuture;
+  int _snapshotGeneration = 0;
   int _scopeRevision = 0;
   AssistantStorageScope _storageScope = const AssistantStorageScope.guest();
   StreamSubscription<String?>? _userIdSubscription;
@@ -125,6 +126,7 @@ class AssistantCubit extends Cubit<AssistantState> {
     final pending = _snapshotFuture;
     if (pending != null) return pending;
     final scope = _captureScope();
+    final generation = ++_snapshotGeneration;
     final future = AssistantSnapshot.load(
       catalog: _catalog,
       activeOrders: () => _orders.listOrders(status: OrderStatus.active),
@@ -133,7 +135,7 @@ class AssistantCubit extends Cubit<AssistantState> {
     _snapshotFuture = future;
     future
         .then((loaded) {
-          if (_isCurrentScope(scope)) {
+          if (_isCurrentScope(scope) && generation == _snapshotGeneration) {
             _snapshot = loaded;
           }
         })
@@ -141,7 +143,7 @@ class AssistantCubit extends Cubit<AssistantState> {
           // A catalogue that cannot be read is not an empty shop: mark the
           // sources failed so the answer says "unavailable", not "we have
           // nothing".
-          if (_isCurrentScope(scope)) {
+          if (_isCurrentScope(scope) && generation == _snapshotGeneration) {
             _snapshot = const AssistantSnapshot(
               products: [],
               productsState: DataState.failed,
@@ -150,6 +152,31 @@ class AssistantCubit extends Cubit<AssistantState> {
           }
         });
     return future;
+  }
+
+  /// Re-reads branch-scoped catalogue and active orders when the customer
+  /// returns to the app. Older overlapping reads cannot replace newer data.
+  Future<void> refreshSnapshot() async {
+    final scope = _captureScope();
+    if (!_isCurrentScope(scope)) return;
+    _snapshotFuture = null;
+    final generation = _snapshotGeneration + 1;
+    try {
+      final loaded = await _ensureSnapshot().timeout(
+        const Duration(seconds: 8),
+      );
+      if (!_isCurrentScope(scope) || generation != _snapshotGeneration) return;
+      final productIds = loaded.products.map((product) => product.id).toSet();
+      emit(
+        state.copyWith(
+          products: state.products
+              .where((product) => productIds.contains(product.id))
+              .toList(growable: false),
+        ),
+      );
+    } catch (_) {
+      // Preserve the last visible product cards on a transient read failure.
+    }
   }
 
   AssistantMemory _memory = AssistantMemory();
@@ -215,6 +242,7 @@ class AssistantCubit extends Cubit<AssistantState> {
     // start is stale even if the same account is still signed in.
     ++_scopeRevision;
     _turn++;
+    _snapshotFuture = null;
     _isReturning = isReturning;
     _firstName = firstName;
     _storageScope = AssistantStorageScope.user(currentUserId?.call() ?? '');
@@ -245,7 +273,6 @@ class AssistantCubit extends Cubit<AssistantState> {
     _improvementLog = loaded[2] as AssistantImprovementLog;
     _learned = loaded[3] as AssistantLearnedIntents;
     _chats = loaded[4] as AssistantConversations;
-    await AssistantCatalog.load();
     if (!_isCurrentScope(scope)) return;
 
     // Every arrival opens an empty chat. The conversations already had are in
@@ -302,7 +329,6 @@ class AssistantCubit extends Cubit<AssistantState> {
     _improvementLog = loaded[2] as AssistantImprovementLog;
     _learned = loaded[3] as AssistantLearnedIntents;
     _chats = loaded[4] as AssistantConversations;
-    await AssistantCatalog.load();
     if (!_isCurrentScope(lease) || revision != _scopeRevision) return;
     _beginChat();
     unawaited(_ensureSnapshot());
@@ -458,6 +484,9 @@ class AssistantCubit extends Cubit<AssistantState> {
     if (!_isCurrentScope(scope)) return null;
     final conversation = scope.chats.byId(chatId);
     if (conversation == null) return null;
+    // Invalidate a reply or save already in flight before the asynchronous disk
+    // removal starts. Otherwise that continuation can put the active chat back.
+    if (_chatId == chatId) _turn++;
     await scope.chats.remove(chatId);
     if (!_isCurrentScope(scope)) return conversation;
     emit(state.copyWith(chats: scope.chats.all));
@@ -630,6 +659,13 @@ class AssistantCubit extends Cubit<AssistantState> {
       firstName: _firstName,
       deviceIntent: learned ?? reading.deviceIntent,
     );
+    if (reading.subject == SentenceSubject.shopFact) {
+      // This is only a fallback while current, branch-scoped retrieval runs.
+      // A compiled string must never stand in for a shop policy or schedule.
+      answer = AssistantEngine.unverifiedShopFactAnswer(
+        arabic: AssistantEngine.arabicReplyFor(text),
+      );
+    }
     if (answer.topic == 'prices') {
       answer = await _answerWithCanonicalPrices(
         text,
@@ -701,7 +737,9 @@ class AssistantCubit extends Cubit<AssistantState> {
           AssistantIntent.cancelOrder => true,
           _ => false,
         };
-    if (apiOwnsInformationalReply && _llmAvailable && !isSensitiveAction) {
+    if (apiOwnsInformationalReply &&
+        (reading.subject == SentenceSubject.shopFact || _llmAvailable) &&
+        !isSensitiveAction) {
       // The canned line is kept in the pocket: it answers this question only
       // when the model cannot be reached. Showing it first is what made the
       // assistant look like it was answering a different sentence.
@@ -719,7 +757,16 @@ class AssistantCubit extends Cubit<AssistantState> {
           // its normal null failure result. Keep the current chat usable and
           // answer from the already-computed local result in that case.
           if (_isCurrentOperation(scope, turn)) {
-            await _emitLocalAnswer(text, answer, turn, scope);
+            await _emitLocalAnswer(
+              text,
+              reading.subject == SentenceSubject.shopFact
+                  ? AssistantEngine.unverifiedShopFactAnswer(
+                      arabic: AssistantEngine.arabicReplyFor(text),
+                    )
+                  : answer,
+              turn,
+              scope,
+            );
           }
         }),
       );
@@ -882,8 +929,9 @@ class AssistantCubit extends Cubit<AssistantState> {
     String text,
     AssistantAnswer answer,
     int turn,
-    _AssistantScopeLease scope,
-  ) async {
+    _AssistantScopeLease scope, {
+    List<RetrievedSource> sources = const [],
+  }) async {
     if (!_isCurrentOperation(scope, turn)) return;
     // Only an explicitly authorised write may reach the cart. A proposal that
     // somehow still carries actions is dropped, never executed.
@@ -926,6 +974,7 @@ class AssistantCubit extends Cubit<AssistantState> {
             role: MessageRole.assistant,
             text: shownText,
             sourceId: sourceId,
+            sources: sources,
           ),
         ]),
         typing: false,
@@ -944,6 +993,7 @@ class AssistantCubit extends Cubit<AssistantState> {
         assistantMessageId: assistantMessageId,
         scope: scope,
         turn: turn,
+        sources: sources.map((source) => source.sourceId).toList(),
       ),
     );
     // And the device copy, which is what the history drawer lists tomorrow.
@@ -1143,6 +1193,44 @@ class AssistantCubit extends Cubit<AssistantState> {
           onTimeout: () => const <RetrievedSource>[],
         );
     if (!_isCurrentOperation(scope, turn)) return;
+    if (reading.subject == SentenceSubject.shopFact) {
+      final articles = sources
+          .where(
+            (source) =>
+                source.sourceType == 'article' && source.body.trim().isNotEmpty,
+          )
+          .toList();
+      if (articles.isEmpty) {
+        await _emitLocalAnswer(
+          text,
+          AssistantEngine.unverifiedShopFactAnswer(
+            arabic: AssistantEngine.arabicReplyFor(text),
+          ),
+          turn,
+          scope,
+        );
+        return;
+      }
+      final article = articles.first;
+      final verifiedText = sanitizeLlmReply(article.body).trim();
+      final answer = verifiedText.isEmpty
+          ? AssistantEngine.unverifiedShopFactAnswer(
+              arabic: AssistantEngine.arabicReplyFor(text),
+            )
+          : AssistantAnswer(
+              text: verifiedText,
+              topic: 'shop-fact',
+              sourceId: article.sourceId,
+            );
+      await _emitLocalAnswer(
+        text,
+        answer,
+        turn,
+        scope,
+        sources: verifiedText.isEmpty ? const [] : [article],
+      );
+      return;
+    }
     // The retrieved rows replace the whole-catalogue dump when they exist.
     // With nothing found the dump stays: a model shown the menu still beats a
     // model shown nothing.

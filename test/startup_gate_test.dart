@@ -3,9 +3,11 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:material_ui/material_ui.dart' show CircularProgressIndicator;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
+import 'package:new_coffee/core/startup/app_bootstrap.dart' show StartupTarget;
 import 'package:new_coffee/core/startup/backend_health_check.dart';
 import 'package:new_coffee/features/design/data/model/published_design.dart';
 import 'package:new_coffee/features/splash/presentation/views/widgets/splash_brand_mark.dart';
@@ -83,11 +85,11 @@ void main() {
       ),
     );
     await tester.pump();
-    await tester.pumpAndSettle();
     // أثناء الإقلاع: خلفية فارغة بلون الافتتاحية، بلا علامة مكررة
     // (تظهر مرة واحدة في شاشة الافتتاحية) وبلا نص تحميل وسيط.
     expect(find.byType(SplashBrandMark), findsNothing);
     expect(find.text(S.startupConnecting), findsNothing);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
 
     attempts.single.complete((
       currentRoute: null,
@@ -100,9 +102,85 @@ void main() {
 
     await tester.tap(find.text(S.retry));
     await tester.pump();
-    await tester.pumpAndSettle();
     expect(loadCount, 2);
     expect(find.byType(SplashBrandMark), findsNothing);
     expect(find.text(S.startupConnecting), findsNothing);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    attempts.last.complete((
+      currentRoute: null,
+      onboardingDone: false,
+      backendReady: false,
+      initialDesign: null,
+    ));
+    await tester.pumpAndSettle();
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.text(S.startupOffline), findsOneWidget);
+  });
+
+  testWidgets('a stalled startup times out into the retry state', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(
+      StartupGate(
+        load: () => Completer<StartupTarget>().future,
+        startupTimeout: const Duration(milliseconds: 100),
+      ),
+    );
+    await tester.pump();
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump();
+
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.text(S.startupOffline), findsOneWidget);
+    expect(find.text(S.retry), findsOneWidget);
+  });
+
+  testWidgets('a late startup cannot finish a newer retry', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final attempts = <Completer<StartupTarget>>[];
+    await tester.pumpWidget(
+      StartupGate(
+        load: () {
+          final attempt = Completer<StartupTarget>();
+          attempts.add(attempt);
+          return attempt.future;
+        },
+        startupTimeout: const Duration(milliseconds: 500),
+      ),
+    );
+    await tester.pump();
+    expect(attempts, hasLength(1));
+
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
+    expect(find.text(S.startupOffline), findsOneWidget);
+
+    await tester.tap(find.text(S.retry));
+    await tester.pump();
+    expect(attempts, hasLength(2));
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+    attempts.first.complete((
+      currentRoute: null,
+      onboardingDone: false,
+      backendReady: false,
+      initialDesign: null,
+    ));
+    await tester.pump();
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.text(S.startupOffline), findsNothing);
+
+    attempts.last.complete((
+      currentRoute: null,
+      onboardingDone: false,
+      backendReady: false,
+      initialDesign: null,
+    ));
+    await tester.pumpAndSettle();
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.text(S.startupOffline), findsOneWidget);
   });
 }
