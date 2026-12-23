@@ -1,0 +1,540 @@
+{
+  "metadata": {
+    "project_ref": "webzzasosevzymftgszn",
+    "captured_at": "same read-only catalog session as hr_remote_schema_snapshot_20261222.json",
+    "purpose": "Only referenced schema dependencies omitted from the HR/support table subset; all tables are empty synthetic structures."
+  },
+  "extensions": [
+    {
+      "name": "pg_trgm",
+      "schema": "extensions"
+    }
+  ],
+  "types": [
+    {
+      "schema": "storage",
+      "name": "buckettype",
+      "kind": "enum",
+      "labels": [
+        "STANDARD",
+        "ANALYTICS",
+        "VECTOR"
+      ]
+    }
+  ],
+  "sequences": [
+    {
+      "schema": "identity",
+      "name": "audit_log_id_seq",
+      "data_type": "bigint",
+      "start_value": 1,
+      "increment_by": 1,
+      "min_value": 1,
+      "max_value": "9223372036854775807",
+      "cache_size": 1,
+      "cycle": false
+    }
+  ],
+  "tables": [
+    {
+      "schema": "core",
+      "name": "brands",
+      "kind": "r",
+      "rls_enabled": true,
+      "rls_forced": false,
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false
+        }
+      ],
+      "primary_keys": [
+        "id"
+      ],
+      "source_note": "Minimal empty FK target stub; only core.branches.brand_id references it."
+    },
+    {
+      "schema": "auth",
+      "name": "users",
+      "kind": "r",
+      "rls_enabled": true,
+      "rls_forced": false,
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false
+        }
+      ],
+      "primary_keys": [
+        "id"
+      ],
+      "source_note": "Minimal empty FK target stub; no Auth records or PII are copied."
+    },
+    {
+      "kind": "r",
+      "name": "pos_shifts",
+      "schema": "payments",
+      "rls_forced": false,
+      "rls_enabled": true
+    }
+  ],
+  "columns": [
+    {
+      "name": "id",
+      "type": "uuid",
+      "table": "pos_shifts",
+      "schema": "payments",
+      "default": "extensions.gen_random_uuid()",
+      "ordinal": 1,
+      "identity": "NO",
+      "nullable": false,
+      "generated": "NEVER",
+      "identity_generation": null,
+      "generation_expression": null
+    },
+    {
+      "name": "branch_id",
+      "type": "uuid",
+      "table": "pos_shifts",
+      "schema": "payments",
+      "default": null,
+      "ordinal": 2,
+      "identity": "NO",
+      "nullable": false,
+      "generated": "NEVER",
+      "identity_generation": null,
+      "generation_expression": null
+    },
+    {
+      "name": "status",
+      "type": "text",
+      "table": "pos_shifts",
+      "schema": "payments",
+      "default": "'open'::text",
+      "ordinal": 3,
+      "identity": "NO",
+      "nullable": false,
+      "generated": "NEVER",
+      "identity_generation": null,
+      "generation_expression": null
+    },
+    {
+      "name": "opening_float",
+      "type": "numeric(12,2)",
+      "table": "pos_shifts",
+      "schema": "payments",
+      "default": "0",
+      "ordinal": 4,
+      "identity": "NO",
+      "nullable": false,
+      "generated": "NEVER",
+      "identity_generation": null,
+      "generation_expression": null
+    },
+    {
+      "name": "opened_by",
+      "type": "uuid",
+      "table": "pos_shifts",
+      "schema": "payments",
+      "default": null,
+      "ordinal": 5,
+      "identity": "NO",
+      "nullable": false,
+      "generated": "NEVER",
+      "identity_generation": null,
+      "generation_expression": null
+    },
+    {
+      "name": "opened_at",
+      "type": "timestamp with time zone",
+      "table": "pos_shifts",
+      "schema": "payments",
+      "default": "now()",
+      "ordinal": 6,
+      "identity": "NO",
+      "nullable": false,
+      "generated": "NEVER",
+      "identity_generation": null,
+      "generation_expression": null
+    },
+    {
+      "name": "closed_by",
+      "type": "uuid",
+      "table": "pos_shifts",
+      "schema": "payments",
+      "default": null,
+      "ordinal": 7,
+      "identity": "NO",
+      "nullable": true,
+      "generated": "NEVER",
+      "identity_generation": null,
+      "generation_expression": null
+    },
+    {
+      "name": "closed_at",
+      "type": "timestamp with time zone",
+      "table": "pos_shifts",
+      "schema": "payments",
+      "default": null,
+      "ordinal": 8,
+      "identity": "NO",
+      "nullable": true,
+      "generated": "NEVER",
+      "identity_generation": null,
+      "generation_expression": null
+    },
+    {
+      "name": "cash_sales",
+      "type": "numeric(12,2)",
+      "table": "pos_shifts",
+      "schema": "payments",
+      "default": null,
+      "ordinal": 9,
+      "identity": "NO",
+      "nullable": true,
+      "generated": "NEVER",
+      "identity_generation": null,
+      "generation_expression": null
+    },
+    {
+      "name": "card_sales",
+      "type": "numeric(12,2)",
+      "table": "pos_shifts",
+      "schema": "payments",
+      "default": null,
+      "ordinal": 10,
+      "identity": "NO",
+      "nullable": true,
+      "generated": "NEVER",
+      "identity_generation": null,
+      "generation_expression": null
+    },
+    {
+      "name": "sales_total",
+      "type": "numeric(12,2)",
+      "table": "pos_shifts",
+      "schema": "payments",
+      "default": null,
+      "ordinal": 11,
+      "identity": "NO",
+      "nullable": true,
+      "generated": "NEVER",
+      "identity_generation": null,
+      "generation_expression": null
+    },
+    {
+      "name": "order_count",
+      "type": "integer",
+      "table": "pos_shifts",
+      "schema": "payments",
+      "default": null,
+      "ordinal": 12,
+      "identity": "NO",
+      "nullable": true,
+      "generated": "NEVER",
+      "identity_generation": null,
+      "generation_expression": null
+    },
+    {
+      "name": "cash_in_total",
+      "type": "numeric(12,2)",
+      "table": "pos_shifts",
+      "schema": "payments",
+      "default": null,
+      "ordinal": 13,
+      "identity": "NO",
+      "nullable": true,
+      "generated": "NEVER",
+      "identity_generation": null,
+      "generation_expression": null
+    },
+    {
+      "name": "cash_out_total",
+      "type": "numeric(12,2)",
+      "table": "pos_shifts",
+      "schema": "payments",
+      "default": null,
+      "ordinal": 14,
+      "identity": "NO",
+      "nullable": true,
+      "generated": "NEVER",
+      "identity_generation": null,
+      "generation_expression": null
+    },
+    {
+      "name": "expected_cash",
+      "type": "numeric(12,2)",
+      "table": "pos_shifts",
+      "schema": "payments",
+      "default": null,
+      "ordinal": 15,
+      "identity": "NO",
+      "nullable": true,
+      "generated": "NEVER",
+      "identity_generation": null,
+      "generation_expression": null
+    },
+    {
+      "name": "counted_cash",
+      "type": "numeric(12,2)",
+      "table": "pos_shifts",
+      "schema": "payments",
+      "default": null,
+      "ordinal": 16,
+      "identity": "NO",
+      "nullable": true,
+      "generated": "NEVER",
+      "identity_generation": null,
+      "generation_expression": null
+    },
+    {
+      "name": "variance",
+      "type": "numeric(12,2)",
+      "table": "pos_shifts",
+      "schema": "payments",
+      "default": null,
+      "ordinal": 17,
+      "identity": "NO",
+      "nullable": true,
+      "generated": "NEVER",
+      "identity_generation": null,
+      "generation_expression": null
+    },
+    {
+      "name": "note",
+      "type": "text",
+      "table": "pos_shifts",
+      "schema": "payments",
+      "default": "''::text",
+      "ordinal": 18,
+      "identity": "NO",
+      "nullable": false,
+      "generated": "NEVER",
+      "identity_generation": null,
+      "generation_expression": null
+    },
+    {
+      "name": "close_note",
+      "type": "text",
+      "table": "pos_shifts",
+      "schema": "payments",
+      "default": "''::text",
+      "ordinal": 19,
+      "identity": "NO",
+      "nullable": false,
+      "generated": "NEVER",
+      "identity_generation": null,
+      "generation_expression": null
+    },
+    {
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "table": "pos_shifts",
+      "schema": "payments",
+      "default": "now()",
+      "ordinal": 20,
+      "identity": "NO",
+      "nullable": false,
+      "generated": "NEVER",
+      "identity_generation": null,
+      "generation_expression": null
+    },
+    {
+      "name": "updated_at",
+      "type": "timestamp with time zone",
+      "table": "pos_shifts",
+      "schema": "payments",
+      "default": "now()",
+      "ordinal": 21,
+      "identity": "NO",
+      "nullable": false,
+      "generated": "NEVER",
+      "identity_generation": null,
+      "generation_expression": null
+    }
+  ],
+  "constraints": [
+    {
+      "name": "ck_pos_shift_closed",
+      "type": "c",
+      "table": "pos_shifts",
+      "schema": "payments",
+      "validated": true,
+      "deferrable": false,
+      "definition": "CHECK (status = 'open'::text AND closed_at IS NULL AND closed_by IS NULL AND counted_cash IS NULL AND expected_cash IS NULL AND variance IS NULL OR status = 'closed'::text AND closed_at IS NOT NULL AND closed_by IS NOT NULL AND counted_cash IS NOT NULL AND expected_cash IS NOT NULL AND variance IS NOT NULL)",
+      "initially_deferred": false
+    },
+    {
+      "name": "ck_pos_shift_variance",
+      "type": "c",
+      "table": "pos_shifts",
+      "schema": "payments",
+      "validated": true,
+      "deferrable": false,
+      "definition": "CHECK (variance IS NULL OR variance = round(counted_cash - expected_cash, 2))",
+      "initially_deferred": false
+    },
+    {
+      "name": "pos_shifts_branch_id_fkey",
+      "type": "f",
+      "table": "pos_shifts",
+      "schema": "payments",
+      "validated": true,
+      "deferrable": false,
+      "definition": "FOREIGN KEY (branch_id) REFERENCES core.branches(id) ON DELETE RESTRICT",
+      "initially_deferred": false
+    },
+    {
+      "name": "pos_shifts_card_sales_check",
+      "type": "c",
+      "table": "pos_shifts",
+      "schema": "payments",
+      "validated": true,
+      "deferrable": false,
+      "definition": "CHECK (card_sales IS NULL OR card_sales >= 0::numeric)",
+      "initially_deferred": false
+    },
+    {
+      "name": "pos_shifts_cash_in_total_check",
+      "type": "c",
+      "table": "pos_shifts",
+      "schema": "payments",
+      "validated": true,
+      "deferrable": false,
+      "definition": "CHECK (cash_in_total IS NULL OR cash_in_total >= 0::numeric)",
+      "initially_deferred": false
+    },
+    {
+      "name": "pos_shifts_cash_out_total_check",
+      "type": "c",
+      "table": "pos_shifts",
+      "schema": "payments",
+      "validated": true,
+      "deferrable": false,
+      "definition": "CHECK (cash_out_total IS NULL OR cash_out_total >= 0::numeric)",
+      "initially_deferred": false
+    },
+    {
+      "name": "pos_shifts_cash_sales_check",
+      "type": "c",
+      "table": "pos_shifts",
+      "schema": "payments",
+      "validated": true,
+      "deferrable": false,
+      "definition": "CHECK (cash_sales IS NULL OR cash_sales >= 0::numeric)",
+      "initially_deferred": false
+    },
+    {
+      "name": "pos_shifts_closed_by_fkey",
+      "type": "f",
+      "table": "pos_shifts",
+      "schema": "payments",
+      "validated": true,
+      "deferrable": false,
+      "definition": "FOREIGN KEY (closed_by) REFERENCES identity.staff_members(id) ON DELETE SET NULL",
+      "initially_deferred": false
+    },
+    {
+      "name": "pos_shifts_counted_cash_check",
+      "type": "c",
+      "table": "pos_shifts",
+      "schema": "payments",
+      "validated": true,
+      "deferrable": false,
+      "definition": "CHECK (counted_cash IS NULL OR counted_cash >= 0::numeric)",
+      "initially_deferred": false
+    },
+    {
+      "name": "pos_shifts_expected_cash_check",
+      "type": "c",
+      "table": "pos_shifts",
+      "schema": "payments",
+      "validated": true,
+      "deferrable": false,
+      "definition": "CHECK (expected_cash IS NULL OR expected_cash >= 0::numeric)",
+      "initially_deferred": false
+    },
+    {
+      "name": "pos_shifts_opened_by_fkey",
+      "type": "f",
+      "table": "pos_shifts",
+      "schema": "payments",
+      "validated": true,
+      "deferrable": false,
+      "definition": "FOREIGN KEY (opened_by) REFERENCES identity.staff_members(id) ON DELETE RESTRICT",
+      "initially_deferred": false
+    },
+    {
+      "name": "pos_shifts_opening_float_check",
+      "type": "c",
+      "table": "pos_shifts",
+      "schema": "payments",
+      "validated": true,
+      "deferrable": false,
+      "definition": "CHECK (opening_float >= 0::numeric)",
+      "initially_deferred": false
+    },
+    {
+      "name": "pos_shifts_order_count_check",
+      "type": "c",
+      "table": "pos_shifts",
+      "schema": "payments",
+      "validated": true,
+      "deferrable": false,
+      "definition": "CHECK (order_count IS NULL OR order_count >= 0)",
+      "initially_deferred": false
+    },
+    {
+      "name": "pos_shifts_pkey",
+      "type": "p",
+      "table": "pos_shifts",
+      "schema": "payments",
+      "validated": true,
+      "deferrable": false,
+      "definition": "PRIMARY KEY (id)",
+      "initially_deferred": false
+    },
+    {
+      "name": "pos_shifts_sales_total_check",
+      "type": "c",
+      "table": "pos_shifts",
+      "schema": "payments",
+      "validated": true,
+      "deferrable": false,
+      "definition": "CHECK (sales_total IS NULL OR sales_total >= 0::numeric)",
+      "initially_deferred": false
+    },
+    {
+      "name": "pos_shifts_status_check",
+      "type": "c",
+      "table": "pos_shifts",
+      "schema": "payments",
+      "validated": true,
+      "deferrable": false,
+      "definition": "CHECK (status = ANY (ARRAY['open'::text, 'closed'::text]))",
+      "initially_deferred": false
+    }
+  ],
+  "indexes": [
+    {
+      "name": "ix_pos_shift_branch_time",
+      "table": "pos_shifts",
+      "schema": "payments",
+      "definition": "CREATE INDEX ix_pos_shift_branch_time ON payments.pos_shifts USING btree (branch_id, opened_at DESC)"
+    },
+    {
+      "name": "pos_shifts_pkey",
+      "table": "pos_shifts",
+      "schema": "payments",
+      "definition": "CREATE UNIQUE INDEX pos_shifts_pkey ON payments.pos_shifts USING btree (id)"
+    },
+    {
+      "name": "uq_pos_shift_open_branch",
+      "table": "pos_shifts",
+      "schema": "payments",
+      "definition": "CREATE UNIQUE INDEX uq_pos_shift_open_branch ON payments.pos_shifts USING btree (branch_id) WHERE (status = 'open'::text)"
+    }
+  ]
+}

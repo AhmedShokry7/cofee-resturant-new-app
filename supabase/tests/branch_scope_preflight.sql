@@ -51,8 +51,8 @@ select r.code,
 --    term keeps the shorter local-style names (004b, 176) grouped readably.
 --    (supabase_migrations.schema_migrations has no timestamp column: version,
 --     name, statements, created_by, idempotency_key, rollback.)
-select version, name, created_by
-  from supabase_migrations.schema_migrations
+select version, name, to_jsonb(m)->>'created_by' as created_by
+  from supabase_migrations.schema_migrations m
  order by length(version) desc, version desc
  limit 30;
 

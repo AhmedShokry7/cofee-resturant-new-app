@@ -65,10 +65,24 @@ from (values
   ('61110000-0000-4000-8000-000000000008')
 ) s(staff_id), identity.roles r where r.code = 'cashier';
 
--- A cashier whose role covers every branch, so they reach branches 2 and 3.
+-- Cashiers require explicit branches. The staff_roles PK permits one row per
+-- (staff,role), so use equivalent cashier roles for the other two branches.
+insert into identity.roles (code, name_ar, name_en, is_system)
+values ('tmp_cashier_b', 'كاشير ب', 'Test Cashier B', false),
+       ('tmp_cashier_c', 'كاشير ج', 'Test Cashier C', false);
+insert into identity.role_permissions (role_id, permission_id)
+select r.id, rp.permission_id
+  from identity.roles r
+  cross join identity.role_permissions rp
+  join identity.roles cashier on cashier.id = rp.role_id
+ where r.code in ('tmp_cashier_b', 'tmp_cashier_c') and cashier.code = 'cashier';
 insert into identity.staff_roles (staff_id, role_id, branch_id)
-select '61110000-0000-4000-8000-000000000004', r.id, null
-from identity.roles r where r.code = 'cashier';
+select '61110000-0000-4000-8000-000000000004', r.id, b.id
+  from identity.roles r join (values
+    ('cashier', '4d100000-0000-4000-8000-000000000001'::uuid),
+    ('tmp_cashier_b', '4d200000-0000-4000-8000-000000000002'),
+    ('tmp_cashier_c', '4d300000-0000-4000-8000-000000000003')
+  ) b(code,id) on b.code = r.code;
 
 -- A cashier of branch 2 only.
 insert into identity.staff_roles (staff_id, role_id, branch_id)

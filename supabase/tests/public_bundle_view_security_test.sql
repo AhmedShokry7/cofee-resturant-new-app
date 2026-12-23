@@ -33,15 +33,21 @@ begin
     from unnest(array[
       'public.banner_categories',
       'public.banner_products',
-      'public.delivery_zone_branches'
+      'public.delivery_zone_branches',
+      'public.loyalty_tier_thresholds'
     ]) as objects(object_name)
     where to_regclass(object_name) is not null
   loop
-    if not has_table_privilege('anon', v_relation.object_oid, 'SELECT')
+    if not coalesce((
+         select c.reloptions @> array['security_invoker=true']::text[]
+         from pg_class c where c.oid = v_relation.object_oid
+       ), false)
+       or not has_table_privilege('anon', v_relation.object_oid, 'SELECT')
+       or not has_table_privilege('authenticated', v_relation.object_oid, 'SELECT')
        or has_table_privilege('anon', v_relation.object_oid, 'INSERT')
        or has_table_privilege('anon', v_relation.object_oid, 'UPDATE')
        or has_table_privilege('anon', v_relation.object_oid, 'DELETE') then
-      raise exception 'FAIL: existing public relationship views must be SELECT-only for anon';
+      raise exception 'FAIL: existing public relationship views must be invoker-secure and SELECT-only for anon';
     end if;
   end loop;
 
@@ -115,6 +121,7 @@ begin
       'public.banner_categories',
       'public.banner_products',
       'public.delivery_zone_branches',
+      'public.loyalty_tier_thresholds',
       'public.customer_bundles',
       'public.customer_bundle_items',
       'public.assistant_rate_limit_counters'

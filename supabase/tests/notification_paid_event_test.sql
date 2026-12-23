@@ -1,17 +1,5 @@
--- notification_paid_event_test.sql
--- Behaviour test for supabase/proposals/217_notification_write_immunity_and_paid_event.PROPOSED.sql.
---
--- STATUS: WRITTEN, NOT RUN.
---   The CLI (`supabase db query`) and the direct query helper both answered
---   `401 Invalid access token` against webzzasosevzymftgszn on 2026-10-31, so
---   nothing below has been executed against any database. It is written from the
---   migration chain (011, 014, 016, 027, 030, 114, 159, 170, 175, 211) and from
---   supabase/functions/tap-webhook/index.ts. Do NOT treat 217 as applicable
---   until this file has been run whole, exactly as written, inside one
---   transaction that ends in `rollback;` and its report row has been read.
---   Run it with psql against an isolated, non-production database:
---     psql "$DATABASE_URL" -f supabase/tests/notification_paid_event_test.sql
---
+-- Rollback-only test for the isolated checkout notification migration.
+-- Local PostgreSQL only. Never run against production.
 -- WHAT 217 CLAIMS, AND HOW EACH CLAIM IS CHECKED HERE
 --   A  a notification that cannot be written does not roll back the business
 --      write it rides on — for the order status, the points ledger, the
@@ -103,25 +91,21 @@ values ('9e7d0000-0000-4000-8000-000000000004', 'TEST-NPE-WALKIN',
         'npe-walkin-1');
 
 -- ---------------------------------------------------------------------------
--- 1. 217's own body, verbatim: the three wrapped functions, the new event, the
---    trigger, the grants. Copy it from
---    supabase/proposals/217_notification_write_immunity_and_paid_event.PROPOSED.sql
---    between the two banner lines, or run this test through a wrapper that
---    includes the proposal file. Nothing in section 1 is repeated here so the
---    rehearsal cannot drift from the artifact it is rehearsing.
--- ---------------------------------------------------------------------------
+-- Record initial placement messages separately. They are part of the current
+-- INSERT contract and must survive subsequent failed notification attempts.
 do $$
 begin
-  perform set_config('test.npe_proposal_loaded',
-    case when exists (
-      select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-       where n.nspname = 'engagement' and p.proname = 'notify_order_paid'
-    ) then 'notify_order_paid exists — proposal body was applied in this transaction'
-      else 'ABORT THIS RUN: engagement.notify_order_paid() is missing, so 217 was not loaded before the assertions'
-    end, true);
+  if (select count(*) from engagement.notifications where
+        user_id = '9e7c0000-0000-4000-8000-000000000001'
+        and dedupe_key like 'order:%') <> 3 then
+    raise exception 'Placement must notify each of the three owned orders';
+  end if;
+  if to_regprocedure('engagement.notify_order_paid()') is null then
+    raise exception 'Missing paid notification trigger function';
+  end if;
+  perform set_config('test.npe_proposal_loaded', 'paid trigger installed', true);
 end $$;
 
--- ---------------------------------------------------------------------------
 -- 2. The blocker: the notification table refuses every row it is handed.
 --    Only sections 3-5 run under it; it is dropped before section 6.
 -- ---------------------------------------------------------------------------
@@ -361,7 +345,10 @@ begin
   end if;
 end $$;
 
--- The write path the webhook actually uses, replayed as that role.
+-- Rehearse the legacy service PATCH only within this rollback. Vanilla PG
+-- has the underlying table ACL but lacks schema USAGE. Do not extend any
+-- production grant. Current Moyasar uses its own definer RPC instead.
+grant usage on schema orders to service_role;
 set local role service_role;
 update orders.orders set payment_status = 'paid'
  where id = '9e7d0000-0000-4000-8000-000000000001';
@@ -393,7 +380,7 @@ do $$
 begin
   perform engagement.notify_order_paid();
   raise exception 'FAIL D: anon called the trigger function directly';
-exception when others then
+exception when insufficient_privilege then
   perform set_config('test.npe_anon_direct_call', sqlstate, true);
 end $$;
 reset role;
@@ -411,6 +398,11 @@ begin
       from engagement.notifications
      where user_id = '9e7c0000-0000-4000-8000-000000000001'
        and dedupe_key is not null
+       and dedupe_key not in (
+         'order:9e7d0000-0000-4000-8000-000000000001:pending',
+         'order:9e7d0000-0000-4000-8000-000000000002:pending',
+         'order:9e7d0000-0000-4000-8000-000000000003:preparing'
+       )
      group by 1
   ) f;
   -- Scoped to the fixture customer, so a shared rehearsal database with other
@@ -419,7 +411,7 @@ begin
   -- therefore does not exist, so the only family left is the new one.
   perform set_config('test.npe_fixture_dedupe_families', coalesce(v_families, 'none'), true);
 
-  if v_families <> 'payment' then
+  if v_families is distinct from 'payment' then
     raise exception 'FAIL E: the fixture customer''s dedupe families are %, expected payment only', v_families;
   end if;
 end $$;
@@ -464,15 +456,3 @@ begin
 end $$;
 
 rollback;
-
--- AFTER THE RUN, in a fresh session, the database must read as it did before:
---   select count(*) from engagement.notifications where dedupe_key like 'payment:%';  -- 0
---   select count(*) from orders.orders where order_number like 'TEST-NPE%';            -- 0
---   select tgname from pg_trigger t join pg_class c on c.oid = t.tgrelid
---     where c.relname = 'orders' and t.tgname = 'tr_order_paid_notification';          -- 0 rows
---   select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
---     where n.nspname = 'engagement' and p.proname = 'notify_order_paid';               -- 0
---   select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
---     where n.nspname = 'public' and p.proname = 'npe_block_notifications';             -- 0
--- If any of those is not empty, the rollback did not take and the rehearsal left
--- state behind — clean it by hand before saying anything about 217.

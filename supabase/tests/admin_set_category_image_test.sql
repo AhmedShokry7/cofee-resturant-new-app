@@ -62,8 +62,11 @@ insert into identity.staff_roles (staff_id, role_id, branch_id)
 select 'ac530000-0000-4000-8000-000000000001', r.id, null
 from identity.roles r where r.code = 'manager';
 
+insert into core.branches (id, brand_id, code, name_ar, name_en, address, is_active)
+values ('ac540000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000001',
+        'ACB-TEST', 'اختبار', 'ACB Test', 'Test', true);
 insert into identity.staff_roles (staff_id, role_id, branch_id)
-select 'ac530000-0000-4000-8000-000000000002', r.id, null
+select 'ac530000-0000-4000-8000-000000000002', r.id, 'ac540000-0000-4000-8000-000000000001'
 from identity.roles r where r.code = 'cashier';
 
 -- ---------------------------------------------------------------------------

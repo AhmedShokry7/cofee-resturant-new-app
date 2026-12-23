@@ -40,25 +40,19 @@ select case
        ilike '%identity.has_permission(''subscriptions.manage'')%'
    and pg_get_functiondef('public.admin_set_customer_product_subscription_status(uuid,text)'::regprocedure)
        ilike '%identity.has_permission(''subscriptions.manage'')%'
-   and pg_get_functiondef('public.admin_list_customer_product_subscriptions(text,integer,integer)'::regprocedure)
-       ilike '%sm.status = ''active''%'
-   and pg_get_functiondef('public.admin_set_customer_product_subscription_status(uuid,text)'::regprocedure)
-       ilike '%sm.status = ''active''%'
+   and pg_get_functiondef('identity.can_manage_customer_product_subscription_branch(uuid)'::regprocedure)
+       ilike '%sm.user_id = auth.uid()%and sm.status = ''active''%'
   then 'PASS'
   else 'FAIL: subscription admin RPC lacks its staff permission boundary'
 end as permission_contract;
 
 select case
   when pg_get_functiondef('public.admin_list_customer_product_subscriptions(text,integer,integer)'::regprocedure)
-       ilike '%sr.branch_id = s.branch_id%'
-   and pg_get_functiondef('public.admin_list_customer_product_subscriptions(text,integer,integer)'::regprocedure)
-       ilike '%rp.role_id = r.id%'
+       ilike '%and identity.can_manage_customer_product_subscription_branch(s.branch_id)%'
    and pg_get_functiondef('public.admin_set_customer_product_subscription_status(uuid,text)'::regprocedure)
-       ilike '%sr.branch_id = v_branch_id%'
-   and pg_get_functiondef('public.admin_set_customer_product_subscription_status(uuid,text)'::regprocedure)
-       ilike '%rp.role_id = r.id%'
-   and pg_get_functiondef('public.admin_list_customer_product_subscriptions(text,integer,integer)'::regprocedure)
-       ilike '%sr.branch_id is null%'
+       ilike '%if not identity.can_manage_customer_product_subscription_branch(v_branch_id) then%raise exception ''permission denied''%'
+   and pg_get_functiondef('identity.can_manage_customer_product_subscription_branch(uuid)'::regprocedure)
+       ilike '%sr.staff_id = sm.id%r.id = sr.role_id%sr.branch_id = p_branch_id%sr.branch_id is null and r.code <> ''branch_manager''%rp.role_id = r.id%p.code = ''subscriptions.manage''%'
   then 'PASS'
   else 'FAIL: permission and branch scope are not joined through the same staff role'
 end as same_role_branch_scope;

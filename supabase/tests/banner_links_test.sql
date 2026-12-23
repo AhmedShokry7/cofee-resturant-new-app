@@ -67,10 +67,10 @@ begin;
 -- Fixtures: two categories with three products, one published banner and one
 -- draft, each linked to one product and one category.
 -- ---------------------------------------------------------------------------
-insert into catalog.categories (id, name_ar, name_en, sort_order, is_active)
+insert into catalog.categories (id, name_ar, name_en, slug, sort_order, is_active)
 values
-  ('2d100000-0000-4000-8000-000000000001', 'حارة الروابط', 'Links Hot', 1, true),
-  ('2d100000-0000-4000-8000-000000000002', 'باردة الروابط', 'Links Cold', 2, true);
+  ('2d100000-0000-4000-8000-000000000001', 'حارة الروابط', 'Links Hot', 'links-hot', 1, true),
+  ('2d100000-0000-4000-8000-000000000002', 'باردة الروابط', 'Links Cold', 'links-cold', 2, true);
 
 insert into catalog.products
   (id, category_id, sku, slug, name_ar, name_en, base_price, sort_order, is_active)
@@ -116,8 +116,11 @@ insert into identity.staff_roles (staff_id, role_id, branch_id)
 select '2d500000-0000-4000-8000-000000000001', r.id, null
   from identity.roles r where r.code = 'manager';
 
+insert into core.branches (id, brand_id, code, name_ar, name_en, address, is_active)
+values ('2d600000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000001',
+        'BANNER-TEST', 'اختبار', 'Banner Test', 'Test', true);
 insert into identity.staff_roles (staff_id, role_id, branch_id)
-select '2d500000-0000-4000-8000-000000000002', r.id, null
+select '2d500000-0000-4000-8000-000000000002', r.id, '2d600000-0000-4000-8000-000000000001'
   from identity.roles r where r.code = 'cashier';
 
 select set_config('bl.published', '2d300000-0000-4000-8000-000000000001', true);

@@ -3,8 +3,8 @@
 
 \set ON_ERROR_STOP on
 
-select case when exists (
-  select 1 from identity.permissions
+select case when 7 = (
+  select count(distinct code) from identity.permissions
    where code in ('marketing.read','marketing.create','marketing.review','marketing.schedule','marketing.send','marketing.consent.read','marketing.consent.write')
 ) then 'PASS marketing permissions seeded'
 else 'FAIL marketing permissions missing' end as permissions;
@@ -20,12 +20,16 @@ select case when not exists (
 else 'FAIL manager holds consent write by default' end as manager_consent_write;
 
 -- Branch manager receives read only by default.
-select case when not exists (
-  select 1
+select case when (
+  select array_agg(p.code::text order by p.code) = array[
+    'marketing.abandoned_carts.read','marketing.analytics.read',
+    'marketing.audience.read','marketing.automation.read',
+    'marketing.integrations.read','marketing.read'
+  ]::text[]
   from identity.roles r
   join identity.role_permissions rp on rp.role_id = r.id
   join identity.permissions p on p.id = rp.permission_id
-   where r.code = 'branch_manager' and p.code like 'marketing.%' and p.code <> 'marketing.read'
+   where r.code = 'branch_manager' and p.code like 'marketing.%'
 ) then 'PASS branch_manager marketing defaults are read-only'
 else 'FAIL branch_manager has extra marketing permissions' end as branch_manager;
 

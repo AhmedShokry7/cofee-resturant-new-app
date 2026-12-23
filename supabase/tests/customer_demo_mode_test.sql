@@ -35,8 +35,13 @@ DO $admin_policy$
 DECLARE
   v_policy jsonb;
   v_new_version integer;
+  v_expected integer;
 BEGIN
   v_policy := public.customer_verification_policy();
+  v_expected := (v_policy->>'version')::integer;
+  IF v_expected IS NULL OR v_expected < 2 THEN
+    RAISE EXCEPTION 'invalid customer verification policy version';
+  END IF;
   v_policy := v_policy - 'mode' - 'version';
   v_policy := jsonb_set(v_policy,'{customer_phone_verification,required_for_customer_workflows}','true'::jsonb);
   v_policy := jsonb_set(v_policy,'{services,online_payment,requires_verified_phone}','true'::jsonb);
@@ -46,8 +51,8 @@ BEGIN
     '{"enabled":true,"authorized_customer_ids":["de000000-0000-4000-8000-000000000001"]}'::jsonb,
     true);
   v_new_version := public.admin_update_customer_verification_policy(
-    2,'email_first',v_policy,'restore verified phone requirement');
-  IF v_new_version <> 3 THEN
+    v_expected,'email_first',v_policy,'restore verified phone requirement');
+  IF v_new_version IS DISTINCT FROM v_expected + 1 THEN
     RAISE EXCEPTION 'Admin phone-requirement update did not advance the policy version';
   END IF;
   v_policy := jsonb_set(v_policy,'{customer_phone_verification,required_for_customer_workflows}','false'::jsonb);
@@ -55,8 +60,8 @@ BEGIN
   v_policy := jsonb_set(v_policy,'{services,reservation,requires_verified_phone}','false'::jsonb);
   v_policy := jsonb_set(v_policy,'{services,cash_on_delivery,requires_verified_phone}','false'::jsonb);
   v_new_version := public.admin_update_customer_verification_policy(
-    3,'email_first',v_policy,'temporary device demonstration');
-  IF v_new_version <> 4 THEN
+    v_new_version,'email_first',v_policy,'temporary device demonstration');
+  IF v_new_version IS DISTINCT FROM v_expected + 2 THEN
     RAISE EXCEPTION 'Admin phone-requirement update did not restore email-first operation';
   END IF;
 END;

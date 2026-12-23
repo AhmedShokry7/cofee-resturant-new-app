@@ -85,7 +85,7 @@ select 'afd00000-0000-4000-8000-000000000031', r.id, null
   from identity.roles r where r.code = 'manager';
 
 insert into identity.staff_roles (staff_id, role_id, branch_id)
-select 'afd00000-0000-4000-8000-000000000032', r.id, null
+select 'afd00000-0000-4000-8000-000000000032', r.id, 'afd00000-0000-4000-8000-000000000001'
   from identity.roles r where r.code = 'kitchen';
 
 -- The premise of case 1, parked before any call: does the staff account still
@@ -704,13 +704,26 @@ begin
     raise exception 'FAIL 11: floor.tables runs without row level security';
   end if;
 
-  select count(*) into v_policies from pg_policies where schemaname = 'floor';
+  -- The customer event module now exposes an owner-only request list.
+  -- No policy may expose tables, reservations or other floor data.
+  select count(*) into v_policies from pg_policies
+   where schemaname = 'floor'
+     and not (
+       tablename = 'customer_event_requests'
+       and policyname = 'customer_event_requests_select_own'
+       and cmd = 'SELECT'
+       and roles = array['authenticated']::name[]
+       and coalesce(qual, '') = '(user_id = auth.uid())'
+     );
   if v_policies <> 0 then
     raise exception 'FAIL 11: the floor now has % client policies; the RPCs were the only read path', v_policies;
   end if;
 
-  if pg_catalog.has_table_privilege('authenticated', 'floor.reservations', 'SELECT') then
-    raise exception 'FAIL 11: authenticated can select floor.reservations directly';
+  if pg_catalog.has_table_privilege('authenticated', 'floor.reservations', 'SELECT')
+     or pg_catalog.has_table_privilege('authenticated', 'floor.tables', 'SELECT')
+     or pg_catalog.has_table_privilege('anon', 'floor.reservations', 'SELECT')
+     or pg_catalog.has_table_privilege('anon', 'floor.tables', 'SELECT') then
+    raise exception 'FAIL 11: client can select floor tables or reservations directly';
   end if;
 end $$;
 

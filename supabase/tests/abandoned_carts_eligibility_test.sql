@@ -44,7 +44,7 @@ select r.id, p.id from identity.roles r
 
 insert into identity.staff_roles (staff_id, role_id, branch_id)
 select 'c3000000-0000-4000-8000-000000000001', r.id, null
-  from identity.roles r where r.code = 'tmp_cart_reader';
+  from identity.roles r where r.code = 'manager';
 
 insert into identity.staff_roles (staff_id, role_id, branch_id)
 select 'c3000000-0000-4000-8000-000000000002', r.id, 'c1000000-0000-4000-8000-000000000001'

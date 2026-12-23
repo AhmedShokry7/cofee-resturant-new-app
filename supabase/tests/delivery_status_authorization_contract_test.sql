@@ -9,6 +9,7 @@ declare
   v_definition text;
   v_has_legacy boolean;
   v_status text;
+  v_legacy_definition text;
 begin
   select pg_get_constraintdef(c.oid)
     into v_constraint
@@ -74,12 +75,26 @@ begin
   ) then
     raise exception 'FAIL: anon can execute the legacy RPC';
   end if;
+  if not v_has_legacy then
+    raise exception 'FAIL: clean install is missing the captured legacy service RPC';
+  end if;
   if v_has_legacy and not has_function_privilege(
     'service_role',
     'public.admin_delivery_set_status(uuid,text)',
     'EXECUTE'
   ) then
     raise exception 'FAIL: the repair removed the trusted service-role grant';
+  end if;
+
+  select pg_get_functiondef(p.oid)
+    into v_legacy_definition
+    from pg_proc p
+   where p.oid = 'public.admin_delivery_set_status(uuid,text)'::regprocedure;
+  if v_legacy_definition not like '%identity.is_staff()%'
+     or v_legacy_definition not like '%identity.has_permission(''delivery.manage'')%'
+     or v_legacy_definition not like '%identity.can_manage_branch(v_order.branch_id)%'
+     or v_legacy_definition not like '%invalid delivery status transition%' then
+    raise exception 'FAIL: legacy service RPC lost the observed authorization and transition guards';
   end if;
 end
 $test$;

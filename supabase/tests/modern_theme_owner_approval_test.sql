@@ -99,7 +99,7 @@ end as protected_settings_policies;
 select case
   when pg_get_functiondef(
          'public.admin_set_modern_theme_approval(boolean,text)'::regprocedure
-       ) ilike '%same lock order as admin_publish_app_design_pages%'
+       ) ilike '%where s.key = ''app_design_published''%for update%pg_advisory_xact_lock%hashtextextended(''core.app_design_modern_approval'', 0)%where s.key = ''app_design_published''%for update%if not p_approved%modern_theme_must_be_rolled_back_before_revoking_approval%'
    and pg_get_functiondef(
          'public.admin_set_modern_theme_approval(boolean,text)'::regprocedure
        ) ilike '%hashtextextended%'

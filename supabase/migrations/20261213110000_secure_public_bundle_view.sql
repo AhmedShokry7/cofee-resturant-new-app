@@ -19,9 +19,15 @@ begin
     to_regclass('public.bundles'),
     to_regclass('public.banner_categories'),
     to_regclass('public.banner_products'),
-    to_regclass('public.delivery_zone_branches')
+    to_regclass('public.delivery_zone_branches'),
+    to_regclass('public.loyalty_tier_thresholds')
   ] loop
     if v_object is not null then
+      if exists (
+        select 1 from pg_class c where c.oid = v_object and c.relkind = 'v'
+      ) then
+        execute format('alter view %s set (security_invoker = true)', v_object);
+      end if;
       execute format('revoke all on %s from anon', v_object);
       execute format('grant select on %s to anon', v_object);
     end if;

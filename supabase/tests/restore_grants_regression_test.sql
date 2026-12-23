@@ -45,8 +45,10 @@ select case when has_function_privilege('authenticated','identity.manages_all_br
 -- ---------------------------------------------------------------------------
 select case when has_function_privilege('anon','catalog.get_featured(uuid,integer)','EXECUTE')
        then 'PASS' else 'FAIL: anon cannot execute catalog.get_featured' end as t5;
-select case when has_function_privilege('anon','catalog.search_products(text,uuid,uuid,numeric,numeric,text,integer,integer)','EXECUTE')
-       then 'PASS' else 'FAIL: anon cannot execute catalog.search_products' end as t6;
+-- Rate-limited search now enters through Edge. Both SQL layers are service-only.
+select case when not has_function_privilege('anon','catalog.search_products(text,uuid,uuid,numeric,numeric,text,integer,integer)','EXECUTE')
+       and has_function_privilege('service_role','catalog.search_products(text,uuid,uuid,numeric,numeric,text,integer,integer)','EXECUTE')
+       then 'PASS' else 'FAIL: catalog search bypasses the Edge boundary or is unavailable to Edge' end as t6;
 select case when has_function_privilege('anon','catalog.get_best_sellers(uuid,interval,integer)','EXECUTE')
        then 'PASS' else 'FAIL: anon cannot execute catalog.get_best_sellers' end as t7;
 select case when has_function_privilege('anon','catalog.resolve_effective_price(uuid,uuid,uuid[])','EXECUTE')
@@ -55,8 +57,8 @@ select case when has_function_privilege('anon','core.active_branches()','EXECUTE
        then 'PASS' else 'FAIL: anon cannot execute core.active_branches' end as t9;
 select case when has_function_privilege('authenticated','catalog.get_featured(uuid,integer)','EXECUTE')
        then 'PASS' else 'FAIL: authenticated cannot execute catalog.get_featured' end as t10;
-select case when has_function_privilege('authenticated','catalog.search_products(text,uuid,uuid,numeric,numeric,text,integer,integer)','EXECUTE')
-       then 'PASS' else 'FAIL: authenticated cannot execute catalog.search_products' end as t11;
+select case when not has_function_privilege('authenticated','catalog.search_products(text,uuid,uuid,numeric,numeric,text,integer,integer)','EXECUTE')
+       then 'PASS' else 'FAIL: authenticated can bypass the catalog search boundary' end as t11;
 select case when has_function_privilege('authenticated','core.active_branches()','EXECUTE')
        then 'PASS' else 'FAIL: authenticated cannot execute core.active_branches' end as t12;
 
@@ -66,8 +68,10 @@ select case when has_function_privilege('authenticated','core.active_branches()'
 -- ---------------------------------------------------------------------------
 select case when has_function_privilege('anon','public.get_featured(uuid,integer)','EXECUTE')
        then 'PASS' else 'FAIL: anon cannot execute public.get_featured' end as t13;
-select case when has_function_privilege('anon','public.search_products(text,uuid,uuid,numeric,numeric,text,integer,integer)','EXECUTE')
-       then 'PASS' else 'FAIL: anon cannot execute public.search_products' end as t14;
+select case when not has_function_privilege('anon','public.search_products(text,uuid,uuid,numeric,numeric,text,integer,integer)','EXECUTE')
+       and not has_function_privilege('authenticated','public.search_products(text,uuid,uuid,numeric,numeric,text,integer,integer)','EXECUTE')
+       and has_function_privilege('service_role','public.search_products(text,uuid,uuid,numeric,numeric,text,integer,integer)','EXECUTE')
+       then 'PASS' else 'FAIL: public search must be service-only' end as t14;
 select case when has_function_privilege('anon','public.active_branches()','EXECUTE')
        then 'PASS' else 'FAIL: anon cannot execute public.active_branches' end as t15;
 
@@ -110,8 +114,12 @@ select case when has_function_privilege('authenticated','subscriptions.set_auto_
        then 'PASS' else 'FAIL: authenticated cannot execute subscriptions.set_auto_renew' end as t28;
 select case when has_function_privilege('authenticated','subscriptions.cancel_subscription(uuid)','EXECUTE')
        then 'PASS' else 'FAIL: authenticated cannot execute subscriptions.cancel_subscription' end as t29;
-select case when has_function_privilege('authenticated','subscriptions.activate_subscription(uuid,text)','EXECUTE')
-       then 'PASS' else 'FAIL: authenticated cannot execute subscriptions.activate_subscription' end as t30;
+select case when not exists (
+         select 1 from unnest(array['subscriptions.activate_subscription(uuid,text)','public.activate_subscription(uuid,text)']) as f(sig)
+          where has_function_privilege('authenticated',sig,'EXECUTE')
+             or has_function_privilege('anon',sig,'EXECUTE')
+             or not has_function_privilege('service_role',sig,'EXECUTE')
+       ) then 'PASS' else 'FAIL: subscription activation must be service-only' end as t30;
 select case when has_function_privilege('authenticated','subscriptions.usage_history(uuid)','EXECUTE')
        then 'PASS' else 'FAIL: authenticated cannot execute subscriptions.usage_history' end as t31;
 select case when has_function_privilege('authenticated','subscriptions.generate_qr_token(uuid)','EXECUTE')
@@ -187,8 +195,8 @@ select case when exists (
          select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
           where n.nspname in ('identity','core','catalog','orders','inventory',
                               'payments','loyalty','marketing','engagement','subscriptions')
-            and exists (select 1 from unnest(coalesce(p.proacl, '{}')) acl
-                         where acl::text like '=X/%')
+            and exists (select 1 from aclexplode(coalesce(p.proacl, acldefault('f',p.proowner))) acl
+                         where acl.grantee=0 and acl.privilege_type='EXECUTE')
        ) then 'FAIL: some function in the internal schemas still has PUBLIC EXECUTE'
        else 'PASS' end as t45;
 

@@ -33,13 +33,16 @@ select case when (
        ) then 'PASS' else 'FAIL: allowed_mime_types is not exactly jpeg/png/webp' end as t4;
 
 -- ---------------------------------------------------------------------------
--- 2. One policy per operation, all scoped to authenticated only.
+-- 2. Exactly one policy per operation for each of the two folder types.
 -- ---------------------------------------------------------------------------
 select case when (
-         select count(*) = 4 from pg_policies
+         select count(*) = 8
+            and count(distinct cmd) filter (where policyname = 'avatars_' || lower(cmd) || '_own_folder') = 4
+            and count(distinct cmd) filter (where policyname = 'avatars_' || lower(cmd) || '_staff_folder') = 4
+           from pg_policies
           where schemaname = 'storage' and tablename = 'objects'
             and policyname like 'avatars_%'
-       ) then 'PASS' else 'FAIL: expected exactly four avatars_* policies' end as t5;
+       ) then 'PASS' else 'FAIL: expected four customer and four staff folder policies' end as t5;
 
 select case when (
          select bool_and('{authenticated}' = roles::text) from pg_policies
@@ -70,20 +73,37 @@ select case when exists (
        else 'PASS' end as t8;
 
 -- ---------------------------------------------------------------------------
--- 4. Every avatars policy is folder-scoped to the caller.
+-- 4. Customer writes are folder-scoped to the caller. Staff avatars use
+--    an independent staff folder and explicit read/write permissions.
 --
 -- A policy without auth.uid() in it would let any signed-in customer read or
 -- overwrite any other customer's photo.
 -- ---------------------------------------------------------------------------
 select case when (
-         select bool_and(
-                  qual is not null and qual ~* 'auth\.uid\(\)'
-                  or with_check is not null and with_check ~* 'auth\.uid\(\)'
-                )
+         select count(*) = 4 and bool_and(
+           (cmd = 'INSERT' or coalesce(qual, '') ~* 'bucket_id.*avatars.*foldername.*auth\.uid\(\)')
+           and (cmd not in ('INSERT','UPDATE') or coalesce(with_check,'') ~* 'bucket_id.*avatars.*foldername.*auth\.uid\(\)')
+           and (cmd <> 'SELECT' or qual like '%identity.has_permission(''customers.read''%')
+           and (cmd = 'SELECT' or concat(qual,with_check) !~* '\mOR\M')
+         )
            from pg_policies
           where schemaname = 'storage' and tablename = 'objects'
-            and policyname like 'avatars_%'
+            and policyname like 'avatars_%_own_folder'
        ) then 'PASS' else 'FAIL: an avatars policy is not scoped to auth.uid()' end as t9;
+
+select case when (
+         select count(*) = 5 and bool_and(
+            expr like '%bucket_id = ''avatars''%storage.foldername(name)%= ''staff''%'
+            and expr !~* '\mOR\M'
+            and expr like case when cmd = 'SELECT'
+              then '%identity.has_permission(''admin.staff.read''%'
+              else '%identity.has_permission(''admin.staff.write''%' end
+         )
+           from pg_policies
+           cross join lateral (values (qual), (with_check)) x(expr)
+          where schemaname = 'storage' and tablename = 'objects'
+            and policyname like 'avatars_%_staff_folder' and expr is not null
+       ) then 'PASS' else 'FAIL: a staff avatar policy lacks an isolated folder or permission' end as t9_staff;
 
 select case when (
          select count(*) = 2 from pg_policies

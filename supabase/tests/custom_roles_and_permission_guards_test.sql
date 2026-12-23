@@ -44,8 +44,11 @@ insert into identity.staff_roles (staff_id, role_id, branch_id)
 select 'b1000000-0000-4000-8000-000000000001', r.id, null
   from identity.roles r where r.code = 'owner';
 
+insert into core.branches (id, brand_id, code, name_ar, name_en, address, is_active)
+values ('b1100000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000001',
+        'ROLE-TEST', 'اختبار', 'Role Test', 'Test', true);
 insert into identity.staff_roles (staff_id, role_id, branch_id)
-select 'b1000000-0000-4000-8000-000000000002', r.id, null
+select 'b1000000-0000-4000-8000-000000000002', r.id, 'b1100000-0000-4000-8000-000000000001'
   from identity.roles r where r.code = 'tmp_role_manager';
 
 set local role authenticated;
@@ -257,6 +260,28 @@ begin
   exception
     when others then
       if sqlstate <> '42501' then raise; end if;
+  end;
+  perform public.admin_set_role_permission(v_target, 'orders.status.update', false);
+  if exists (
+    select 1 from identity.role_permissions rp
+      join identity.permissions p on p.id = rp.permission_id
+     where rp.role_id = v_target and p.code = 'orders.status.update'
+  ) then
+    raise exception 'FAIL 4b: allowed revocation was ignored';
+  end if;
+  perform public.admin_set_role_permission(v_target, 'orders.status.update', true);
+  if not exists (
+    select 1 from identity.role_permissions rp
+      join identity.permissions p on p.id = rp.permission_id
+     where rp.role_id = v_target and p.code = 'orders.status.update'
+  ) then
+    raise exception 'FAIL 4c: manager could not grant a held permission';
+  end if;
+  begin
+    perform public.admin_set_role_permission(v_target, 'marketing.consent.write', false);
+    raise exception 'FAIL 4d: manager modified an owner-only permission';
+  exception when insufficient_privilege then
+    null;
   end;
 end $$;
 

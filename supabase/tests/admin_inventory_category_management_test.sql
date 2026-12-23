@@ -85,6 +85,12 @@ begin
 
   v := public.admin_rename_inventory_category('Test beans', 'Renamed beans');
   if v->>'ok' <> 'true' then raise exception 'FAIL rename category: %', v; end if;
+end $$;
+
+-- The RPC caller has no direct read access to the private ledger.
+reset role;
+do $$
+begin
   if not exists (select 1 from inventory.raw_materials where id = '7a400000-0000-4000-8000-000000000001' and category = 'Renamed beans') then
     raise exception 'FAIL rename did not update the linked material';
   end if;
@@ -93,8 +99,19 @@ begin
     raise exception 'FAIL rename changed stock or movement history';
   end if;
 
+end $$;
+
+set local role authenticated;
+do $$
+declare v jsonb;
+begin
   v := public.admin_delete_inventory_category('Renamed beans', 'Test dairy');
   if v->>'ok' <> 'true' then raise exception 'FAIL delete/reassign category: %', v; end if;
+end $$;
+
+reset role;
+do $$
+begin
   if not exists (select 1 from inventory.raw_materials where id = '7a400000-0000-4000-8000-000000000001' and category = 'Test dairy') then
     raise exception 'FAIL delete did not reassign the linked material';
   end if;
@@ -103,8 +120,19 @@ begin
     raise exception 'FAIL delete/reassign changed stock or movement history';
   end if;
 
+end $$;
+
+set local role authenticated;
+do $$
+declare v jsonb;
+begin
   v := public.admin_delete_inventory_category('Test empty', null);
   if v->>'ok' <> 'true' then raise exception 'FAIL delete to uncategorised: %', v; end if;
+end $$;
+
+reset role;
+do $$
+begin
   if not exists (select 1 from inventory.raw_materials where id = '7a400000-0000-4000-8000-000000000002' and category = '') then
     raise exception 'FAIL null reassignment did not preserve material as uncategorised';
   end if;

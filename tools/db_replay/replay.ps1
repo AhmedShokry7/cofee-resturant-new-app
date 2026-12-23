@@ -9,6 +9,7 @@ param(
   # behavior checks.
   [bool]$IncludeSeed = $false,
   [bool]$CapturedHostedStateFixture = $false,
+  [switch]$AllContracts,
   [string]$BehaviorTestFilter = ''
 )
 
@@ -68,7 +69,6 @@ for ($i = 0; $i -lt 90; $i++) {
 }
 if (-not $ready) { throw "postgres did not become ready" }
 Write-Host "   ready"
-
 $expectedDataDir = [System.IO.Path]::GetFullPath($dataDir).TrimEnd([System.IO.Path]::DirectorySeparatorChar, [System.IO.Path]::AltDirectorySeparatorChar)
 $connectedDataDir = (& $psql -At -d postgres -c 'show data_directory' 2>&1 | Select-Object -First 1).ToString().Trim()
 if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($connectedDataDir)) {
@@ -158,15 +158,16 @@ try {
     exit 1
   }
   # ---------------------------------------------------------------------------
-  # The chain, in the order the Supabase CLI applies it: the numeric prefix
-  # decides, and a file whose name does not start with digits is skipped.
+  # The chain is ordered by the migration version prefix. A trailing letter
+  # is supported for the repository's existing 304b compatibility version.
   # ---------------------------------------------------------------------------
   $files = Get-ChildItem -LiteralPath $migrations -Filter '*.sql' | Where-Object {
-    $_.Name -match '^([0-9]+)_(.*)\.sql$'
-  } | Sort-Object { [long]($_.Name -replace '^([0-9]+)_.*$', '$1') }, { $_.Name }
+    $_.Name -match '^([0-9]+[a-z]?)_(.*)\.sql$'
+  } | Sort-Object { [long]($_.Name -replace '^([0-9]+)[a-z]?_.*$', '$1') }, `
+      { $_.Name -replace '^[0-9]+([a-z]?)_.*$', '$1' }, { $_.Name }
 
   $skipped = Get-ChildItem -LiteralPath $migrations -Filter '*.sql' | Where-Object {
-    $_.Name -notmatch '^([0-9]+)_(.*)\.sql$'
+    $_.Name -notmatch '^([0-9]+[a-z]?)_(.*)\.sql$'
   } | Select-Object -ExpandProperty Name
 
   Add-Line "Files applied: $($files.Count)"
@@ -174,7 +175,7 @@ try {
 
   # Two files with the same version: the CLI would write the same row twice
   # and abort the whole push.
-  $duplicates = $files | Group-Object { $_.Name -replace '^([0-9]+)_.*$', '$1' } |
+  $duplicates = $files | Group-Object { $_.Name -replace '^([0-9]+[a-z]?)_.*$', '$1' } |
     Where-Object { $_.Count -gt 1 }
   if ($duplicates) {
     foreach ($group in $duplicates) {
@@ -192,12 +193,6 @@ try {
 
   $chainFailed = $false
   foreach ($file in $files) {
-    if ($CapturedHostedStateFixture -and $file.Name -eq '305_delivery_status_security_completion.sql') {
-      if (-not (Invoke-Script (Join-Path $PSScriptRoot 'legacy_delivery_305_fixture.sql') 'fixture/captured_legacy_delivery_rpc')) {
-        $chainFailed = $true
-        break
-      }
-    }
     if ($file.Name -eq '20261215120000_customer_contact_phone_signup.sql') {
       # Signup profile behavior is validated only against this disposable DB.
       # Run the post-migration contract after the trigger definition is applied.
@@ -205,7 +200,7 @@ try {
         $chainFailed = $true
         break
       }
-      $version = $file.Name -replace '^([0-9]+)_.*$', '$1'
+      $version = $file.Name -replace '^([0-9]+[a-z]?)_.*$', '$1'
       & $psql -d postgres -c "insert into supabase_migrations.schema_migrations (version, name, statements) values ('$version', '$($file.Name)', '{}') on conflict (version) do nothing" 2>&1 | Out-Null
       if (-not (Invoke-Script (Join-Path $repo 'supabase\tests\customer_signup_contact_phone_test.sql') 'tests/customer_signup_contact_phone_test.sql')) {
         $chainFailed = $true
@@ -218,7 +213,7 @@ try {
         $chainFailed = $true
         break
       }
-      $version = $file.Name -replace '^([0-9]+)_.*$', '$1'
+      $version = $file.Name -replace '^([0-9]+[a-z]?)_.*$', '$1'
       & $psql -d postgres -c "insert into supabase_migrations.schema_migrations (version, name, statements) values ('$version', '$($file.Name)', '{}') on conflict (version) do nothing" 2>&1 | Out-Null
       continue
     }
@@ -227,7 +222,7 @@ try {
         $chainFailed = $true
         break
       }
-      $version = $file.Name -replace '^([0-9]+)_.*$', '$1'
+      $version = $file.Name -replace '^([0-9]+[a-z]?)_.*$', '$1'
       & $psql -d postgres -c "insert into supabase_migrations.schema_migrations (version, name, statements) values ('$version', '$($file.Name)', '{}') on conflict (version) do nothing" 2>&1 | Out-Null
       if (-not (Invoke-Script (Join-Path $repo 'supabase\tests\sms_hook_delivery_claims_test.sql') 'tests/sms_hook_delivery_claims_test.sql')) {
         $chainFailed = $true
@@ -240,7 +235,7 @@ try {
         $chainFailed = $true
         break
       }
-      $version = $file.Name -replace '^([0-9]+)_.*$', '$1'
+      $version = $file.Name -replace '^([0-9]+[a-z]?)_.*$', '$1'
       & $psql -d postgres -c "insert into supabase_migrations.schema_migrations (version, name, statements) values ('$version', '$($file.Name)', '{}') on conflict (version) do nothing" 2>&1 | Out-Null
       if (-not (Invoke-Script (Join-Path $repo 'supabase\tests\sms_operational_controls_test.sql') 'tests/sms_operational_controls_test.sql')) {
         $chainFailed = $true
@@ -253,7 +248,7 @@ try {
         $chainFailed = $true
         break
       }
-      $version = $file.Name -replace '^([0-9]+)_.*$', '$1'
+      $version = $file.Name -replace '^([0-9]+[a-z]?)_.*$', '$1'
       & $psql -d postgres -c "insert into supabase_migrations.schema_migrations (version, name, statements) values ('$version', '$($file.Name)', '{}') on conflict (version) do nothing" 2>&1 | Out-Null
       continue
     }
@@ -290,8 +285,14 @@ try {
       Add-Line "STOP migration chain after $($file.Name); later migrations and assertions were not run."
       break
     }
-    $version = $file.Name -replace '^([0-9]+)_.*$', '$1'
+    $version = $file.Name -replace '^([0-9]+[a-z]?)_.*$', '$1'
     & $psql -d postgres -c "insert into supabase_migrations.schema_migrations (version, name, statements) values ('$version', '$($file.Name)', '{}') on conflict (version) do nothing" 2>&1 | Out-Null
+    if ($file.Name -eq '305_delivery_status_security_completion.sql') {
+      if (-not (Invoke-Script (Join-Path $repo 'supabase\tests\delivery_status_authorization_contract_test.sql') 'tests/delivery_status_authorization_contract_test.sql')) {
+        $chainFailed = $true
+        break
+      }
+    }
   }
 
   if ($chainFailed) {
@@ -300,7 +301,7 @@ try {
     exit 1
   }
   Add-Line ""
-  Add-Line "Skipped by the CLI (the name does not match ^([0-9]+)_(.*).sql$):"
+  Add-Line "Skipped by the CLI (the name does not match ^([0-9]+[a-z]?)_(.*).sql$):"
   foreach ($name in $skipped) { Add-Line "     $name" }
 
   if ($IncludeSeed -and (Test-Path -LiteralPath $seedDir)) {
@@ -330,6 +331,9 @@ try {
   }
 
   Add-Line ""
+  $inventory = & $psql -XAt -v ON_ERROR_STOP=1 -d postgres -f (Join-Path $PSScriptRoot 'public_rpc_inventory.sql')
+  if ($LASTEXITCODE -ne 0 -or -not $inventory) { throw 'Public RPC inventory failed' }
+  $inventory | Set-Content -LiteralPath (Join-Path $WorkDir 'public-rpcs.json') -Encoding utf8
   Add-Line "== the behaviour tests =="
   if ($CapturedHostedStateFixture) {
     if (-not (Invoke-Script (Join-Path $PSScriptRoot 'legacy_phone_test_fixture.sql') 'fixture/legacy_sql_test_profile_column')) {
@@ -343,8 +347,11 @@ try {
     'account_deletion_legacy_claim_backfill_test.sql',
     'account_deletion_claim_lease_test.sql',
     'customer_sensitive_reauthentication_test.sql',
+    'customer_account_deletion_claim_scope_test.sql',
     'customer_rpc_execute_privileges_test.sql',
     'public_bundle_view_security_test.sql',
+    'pickup_schedule_availability_test.sql',
+    'checkout_coupon_quote_test.sql',
     'app_settings_rpc_only_access_test.sql',
     'app_design_test.sql',
     'app_design_version_history_pagination_test.sql',
@@ -364,8 +371,6 @@ try {
     'customer_websites_admin_read_test.sql',
     'assistant_memory_privacy_runtime_test.sql',
     'trigger_function_grants_test.sql',
-    'pickup_schedule_availability_test.sql',
-    'checkout_coupon_quote_test.sql',
     'moyasar_card_method_eligibility_test.sql',
     'moyasar_checkout_finalization_test.sql',
     'moyasar_refund_allocation_test.sql',
@@ -381,6 +386,8 @@ try {
     'sms_operational_controls_test.sql',
     'customer_verification_policy_test.sql',
     'admin_ai_execution_receipt_test.sql',
+    'admin_ai_learning_continuous_dispatch_test.sql',
+    'admin_ai_learning_index_capacity_forward_test.sql',
     'admin_assistant_scoped_reads_test.sql',
     'update_order_status_authorization_test.sql',
     'set_default_address_test.sql',
@@ -392,7 +399,32 @@ try {
     'admin_scope_and_write_guards_test.sql',
     'revenue_target_direct_write_policy_test.sql',
     'admin_hr_dashboard_headcount_permission_test.sql',
+    'hr_advance_cancel_scope_test.sql',
+    'hr_attendance_manual_entry_test.sql',
+    'hr_employee_case_records_test.sql',
+    'hr_employee_documents_deployed_contract_test.sql',
+    'hr_employee_documents_test.sql',
+    'hr_employment_history_test.sql',
+    'hr_finance_exceptions_test.sql',
+    'hr_leave_attendance_test.sql',
+    'hr_leave_cancel_scope_test.sql',
+    'hr_leave_policy_test.sql',
+    'hr_offboarding_test.sql',
+    'hr_payroll_preview_eligibility_test.sql',
+    'hr_payroll_workflow_test.sql',
+    'hr_settlement_workflow_test.sql',
+    'hr_workforce_test.sql',
+    'hr_current_rpc_contracts_test.sql',
+    'hr_self_service_request_history_test.sql',
+    'hr_self_service_missing_attendance_branch_test.sql',
+    'hr_schedule_templates_test.sql',
     'admin_dashboard_metrics_test.sql',
+    'admin_branch_scope_contract_test.sql',
+    'delivery_feed_revision_scope_contract_test.sql',
+    'inventory_feed_revision_scope_contract_test.sql',
+    'catalog_feed_revision_scope_contract_test.sql',
+    'customer_shell_feed_scope_contract_test.sql',
+    'customer_subscription_feed_scope_contract_test.sql',
     'trusted_rate_limit_enforcement_test.sql',
     'trusted_rate_limit_enforcement_runtime_test.sql',
     'catalog_search_rate_limit_boundary_test.sql',
@@ -402,8 +434,23 @@ try {
     'admin_orders_branch_scope_test.sql',
     'customer_product_subscription_authorization_runtime_test.sql',
     'customer_bundle_atomic_mutations_test.sql',
-    'cancel_order_test.sql'
+    'cancel_order_test.sql',
+    'notification_paid_event_test.sql'
   )
+  if ($AllContracts) {
+    if ($BehaviorTestFilter) { throw 'AllContracts is incompatible with BehaviorTestFilter' }
+    # This historical proposal explicitly prohibits execution and assumes a
+    # zero-value order without an approved funding, VAT or accounting policy.
+    $proposal = 'subscription_preorder_acceptance_test.sql'
+    $proposalPath = Join-Path $repo "supabase/tests/$proposal"
+    if ((Get-Content -LiteralPath $proposalPath -First 1) -notmatch 'NOT RUNNABLE') {
+      throw 'Reconcile the subscription preorder test with the approved model'
+    }
+    Add-Line "BLOCKED historical proposal: $proposal (no deployed RPC or approved financial model)"
+    $alreadyRun = @($testFiles) + @('delivery_status_authorization_contract_test.sql', $proposal)
+    $testFiles += @(Get-ChildItem -LiteralPath (Join-Path $repo 'supabase/tests') -Filter '*.sql' -File |
+      Where-Object { $_.Name -notin $alreadyRun } | Sort-Object Name | ForEach-Object { $_.Name })
+  }
   if ($BehaviorTestFilter) {
     $testFiles = @($testFiles | Where-Object { $_ -match $BehaviorTestFilter })
     Add-Line "Focused behavior filter: $BehaviorTestFilter ($($testFiles.Count) test(s))"
@@ -419,7 +466,7 @@ try {
     $ErrorActionPreference = 'Continue'
     $out = & $psql -v ON_ERROR_STOP=1 -d postgres -f $testPath 2>&1
     $testFailures = @($out | ForEach-Object { "$_" } | Where-Object {
-      $_.Trim() -match '^FAIL(:|$)'
+      $_.Trim() -match '^(FAIL|BLOCKED)(:|\s|$)'
     })
     $ErrorActionPreference = $previous
     if ($LASTEXITCODE -ne 0 -or $testFailures.Count -gt 0) {
@@ -439,6 +486,23 @@ try {
   Add-Line "== multi-session transaction tests =="
   $previous = $ErrorActionPreference
   $ErrorActionPreference = 'Continue'
+  $learningDispatchConcurrencyFailed = $false
+  try {
+    $out = & (Join-Path $PSScriptRoot 'admin_ai_learning_dispatch_concurrency_test.ps1') -PgBin $PgBin -WorkDir $WorkDir -Port $Port 2>&1
+    if (-not $?) { $learningDispatchConcurrencyFailed = $true }
+  } catch {
+    $learningDispatchConcurrencyFailed = $true
+    $out = @($_.Exception.Message)
+  }
+  if ($learningDispatchConcurrencyFailed) {
+    $failures++
+    Add-Line 'FAIL Admin AI learning dispatch concurrency behavior'
+    $out | Select-Object -Last 20 | ForEach-Object { Add-Line "     $_" }
+  } else {
+    Add-Line 'ok   Admin AI learning dispatch concurrency behavior'
+    $out | ForEach-Object { Add-Line "     $_" }
+  }
+
   $concurrencyFailed = $false
   try {
     $out = & (Join-Path $PSScriptRoot 'coupon_concurrency_test.ps1') -PgBin $PgBin -WorkDir $WorkDir -Port $Port 2>&1

@@ -254,3 +254,33 @@ create table if not exists vault.secrets (
 create or replace view vault.decrypted_secrets with (security_invoker = true) as
   select id, name, description, decrypted_secret, created_at, updated_at
     from vault.secrets;
+
+-- Supabase Vault test-only API. These stand-ins keep migration contracts
+-- deterministic; they are never installed into any hosted database.
+create or replace function vault.create_secret(
+  new_secret text, new_name text default null, new_description text default '',
+  new_key_id uuid default null
+) returns uuid language plpgsql as $$
+declare v_id uuid;
+begin
+  insert into vault.secrets(name, description, secret, decrypted_secret)
+  values (new_name, new_description, new_secret, new_secret)
+  returning id into v_id;
+  return v_id;
+end;
+$$;
+
+create or replace function vault.update_secret(
+  secret_id uuid, new_secret text, new_name text default null,
+  new_description text default null, new_key_id uuid default null
+) returns void language plpgsql as $$
+begin
+  update vault.secrets
+     set secret = new_secret, decrypted_secret = new_secret,
+         name = coalesce(new_name, name),
+         description = coalesce(new_description, description),
+         updated_at = now()
+   where id = secret_id;
+  if not found then raise exception 'vault secret does not exist'; end if;
+end;
+$$;

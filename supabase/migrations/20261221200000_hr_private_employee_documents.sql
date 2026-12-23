@@ -32,6 +32,14 @@ create table if not exists hr.employee_documents (
   )
 );
 
+-- Production already has hr.employee_documents under the deployed category /
+-- object_path contract. CREATE TABLE IF NOT EXISTS does not add the local
+-- version fields when that table exists, so add only the two fields needed by
+-- the indexes and let the later deployed-contract bridge backfill metadata.
+alter table hr.employee_documents
+  add column if not exists document_key text,
+  add column if not exists version_no integer;
+
 create unique index if not exists uq_hr_employee_documents_active_key
   on hr.employee_documents(staff_id, document_key) where status = 'active';
 create index if not exists ix_hr_employee_documents_staff_history
