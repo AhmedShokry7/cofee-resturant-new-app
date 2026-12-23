@@ -1,22 +1,35 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../../core/services/supabase_service.dart';
+import 'hr_business_time.dart';
 
 abstract interface class HrSelfServiceRepository {
-  Future<List<Map<String, dynamic>>> loadBranches();
+  Future<Map<String, dynamic>> loadReference();
 
   Future<Map<String, dynamic>> loadAttendance();
 
   Future<List<Map<String, dynamic>>> loadSchedules(String staffId);
 
-  Future<List<Map<String, dynamic>>> loadLeaveTypes();
-
   Future<List<Map<String, dynamic>>> loadLeaveRequests(String staffId);
+
+  Future<List<Map<String, dynamic>>> loadRequestHistory();
+
+  Future<List<Map<String, dynamic>>> loadMyAttendanceBranches();
 
   Future<void> requestLeave({
     required String leaveTypeId,
     required DateTime startsOn,
     required DateTime endsOn,
+    required String reason,
+  });
+
+  Future<void> requestAttendanceCorrection({
+    required String staffId,
+    required String? sessionId,
+    required DateTime? clockInLocal,
+    required DateTime? clockOutLocal,
+    required String businessTimeZone,
+    required String? branchId,
     required String reason,
   });
 
@@ -38,10 +51,9 @@ class SupabaseHrSelfServiceRepository implements HrSelfServiceRepository {
   SupabaseClient get client => _client ?? SupabaseService.client;
 
   @override
-  Future<List<Map<String, dynamic>>> loadBranches() async {
+  Future<Map<String, dynamic>> loadReference() async {
     final result = await client.rpc('admin_hr_reference');
-    final payload = result is Map ? Map<String, dynamic>.from(result) : null;
-    return _rows(payload?['branches']);
+    return result is Map ? Map<String, dynamic>.from(result) : const {};
   }
 
   @override
@@ -73,18 +85,23 @@ class SupabaseHrSelfServiceRepository implements HrSelfServiceRepository {
   }
 
   @override
-  Future<List<Map<String, dynamic>>> loadLeaveTypes() async {
-    final result = await client.rpc('admin_hr_reference');
-    final payload = result is Map ? Map<String, dynamic>.from(result) : null;
-    return _rows(payload?['leave_types']);
-  }
-
-  @override
   Future<List<Map<String, dynamic>>> loadLeaveRequests(String staffId) async {
     final result = await client.rpc(
       'admin_hr_leave_requests',
       params: {'p_status': null, 'p_staff_id': staffId},
     );
+    return _rows(result);
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> loadRequestHistory() async {
+    final result = await client.rpc('hr_my_requests');
+    return _rows(result);
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> loadMyAttendanceBranches() async {
+    final result = await client.rpc('hr_my_attendance_branches');
     return _rows(result);
   }
 
@@ -112,6 +129,55 @@ class SupabaseHrSelfServiceRepository implements HrSelfServiceRepository {
     await client.rpc(
       'hr_cancel_leave_request',
       params: {'p_request_id': requestId, 'p_note': null},
+    );
+  }
+
+  @override
+  Future<void> requestAttendanceCorrection({
+    required String staffId,
+    required String? sessionId,
+    required DateTime? clockInLocal,
+    required DateTime? clockOutLocal,
+    required String businessTimeZone,
+    required String? branchId,
+    required String reason,
+  }) async {
+    if (sessionId == null) {
+      if (branchId == null || branchId.trim().isEmpty) {
+        throw ArgumentError.value(
+          branchId,
+          'branchId',
+          'Required for a missing attendance record.',
+        );
+      }
+      await client.rpc(
+        'hr_request_missing_attendance',
+        params: {
+          'p_branch_id': branchId,
+          'p_clock_in': clockInLocal == null
+              ? null
+              : businessWallTimeInput(clockInLocal, businessTimeZone),
+          'p_clock_out': clockOutLocal == null
+              ? null
+              : businessWallTimeInput(clockOutLocal, businessTimeZone),
+          'p_reason': reason.trim(),
+        },
+      );
+      return;
+    }
+    await client.rpc(
+      'admin_hr_request_attendance_correction',
+      params: {
+        'p_staff_id': staffId,
+        'p_session_id': sessionId,
+        'p_clock_in': clockInLocal == null
+            ? null
+            : businessWallTimeInput(clockInLocal, businessTimeZone),
+        'p_clock_out': clockOutLocal == null
+            ? null
+            : businessWallTimeInput(clockOutLocal, businessTimeZone),
+        'p_reason': reason.trim(),
+      },
     );
   }
 

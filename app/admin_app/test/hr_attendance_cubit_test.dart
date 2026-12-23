@@ -1,6 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:admin_app/features/hr/attendance/data/hr_attendance_repository.dart';
 import 'package:admin_app/features/hr/attendance/manager/hr_attendance_cubit.dart';
+import 'package:admin_app/features/hr/attendance/presentation/hr_attendance_page.dart';
+import 'package:admin_app/core/search/admin_search_controller.dart';
+
+import 'hr_compact_layout_support.dart';
 
 class _FakeAttendanceRepository implements HrAttendanceRepository {
   String? lastBranch;
@@ -95,6 +99,32 @@ void main() {
     expect(repository.reviewedId, 'correction-1');
     expect(repository.approved, isFalse);
     expect(cubit.state.reviewing, isFalse);
+    await cubit.close();
+  });
+
+  testWidgets('attendance page fits compact RTL with enlarged text', (
+    tester,
+  ) async {
+    useHrCompactViewport(tester);
+    final searchController = AdminSearchController();
+    addTearDown(searchController.dispose);
+    final cubit = HrAttendanceCubit(
+      repository: _FakeAttendanceRepository(),
+      canReview: true,
+    );
+    await cubit.load(branchId: 'branch-1');
+    await tester.pumpWidget(
+      hrCompactRtlTestApp(
+        HrAttendancePage(
+          searchController: searchController,
+          canReview: true,
+          cubit: cubit,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
     await cubit.close();
   });
 }

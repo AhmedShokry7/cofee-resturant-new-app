@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:admin_app/core/feedback/admin_toastification.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -11,39 +13,66 @@ import 'package:admin_app/features/inventory/presentation/widgets/inventory_move
 import 'package:admin_app/features/inventory/presentation/widgets/stock_movement_details_dialog.dart';
 import 'package:admin_app/features/inventory/presentation/widgets/stock_movements_page_body.dart';
 import 'package:admin_app/core/search/admin_search_controller.dart';
+import 'package:admin_app/core/services/postgres_changes_feed.dart';
+import 'package:admin_app/core/services/supabase_service.dart';
 import 'package:admin_app/shared/widgets/admin_state_view.dart';
+import 'package:admin_app/features/inventory/data/services/inventory_realtime_feed.dart';
 
 class StockMovementsPage extends StatefulWidget {
   const StockMovementsPage({
     super.key,
     required this.searchController,
     this.cubit,
+    this.liveFeed,
     this.canAdjust = false,
+    this.isShown = true,
   });
 
   static const String routeName = '/stock-movements';
 
   final AdminSearchController searchController;
   final AdminStockMovementsCubit? cubit;
+  final PostgresChangesFeed? liveFeed;
 
   /// Records movements against the stock of the branches in scope.
   final bool canAdjust;
+  final bool isShown;
 
   @override
   State<StockMovementsPage> createState() => _StockMovementsPageState();
 }
 
-class _StockMovementsPageState extends State<StockMovementsPage> {
+class _StockMovementsPageState extends State<StockMovementsPage>
+    with WidgetsBindingObserver {
   late final AdminStockMovementsCubit _cubit;
   late final bool _ownsCubit;
+  late final PostgresChangesFeed? _liveFeed;
 
   @override
   void initState() {
     super.initState();
     _ownsCubit = widget.cubit == null;
     _cubit = widget.cubit ?? AdminStockMovementsCubit();
-    if (_ownsCubit) _cubit.load();
+    _liveFeed =
+        widget.liveFeed ??
+        (SupabaseService.isReady ? InventoryRealtimeFeed() : null);
+    WidgetsBinding.instance.addObserver(this);
+    if (_ownsCubit) {
+      if (widget.isShown) {
+        _cubit.load();
+      } else {
+        _cubit.setShown(false);
+      }
+    }
+    if (widget.isShown) _startLiveUpdates();
     widget.searchController.bind(_onSearch);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (widget.isShown && state == AppLifecycleState.resumed) {
+      _refreshSafely();
+    }
   }
 
   /// The shell keeps this page alive: when it is shown again it
@@ -53,13 +82,46 @@ class _StockMovementsPageState extends State<StockMovementsPage> {
   void didUpdateWidget(StockMovementsPage oldWidget) {
     super.didUpdateWidget(oldWidget);
     widget.searchController.bind(_onSearch);
+    if (widget.isShown != oldWidget.isShown) {
+      if (_ownsCubit) _cubit.setShown(widget.isShown);
+      if (widget.isShown) {
+        _startLiveUpdates();
+      } else {
+        _stopLiveUpdates();
+      }
+    }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     widget.searchController.bind(null);
+    _stopLiveUpdates();
     if (_ownsCubit) _cubit.close();
     super.dispose();
+  }
+
+  void _startLiveUpdates() => _liveFeed?.start(_refreshSafely);
+
+  void _stopLiveUpdates() {
+    final feed = _liveFeed;
+    if (feed != null) unawaited(feed.dispose());
+  }
+
+  void _refreshSafely() => unawaited(_refreshSafelyAsync());
+
+  Future<void> _refreshSafelyAsync() async {
+    try {
+      await _cubit.refresh();
+    } catch (error, stackTrace) {
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: error,
+          stack: stackTrace,
+          library: 'admin stock movement live refresh',
+        ),
+      );
+    }
   }
 
   void _onSearch(String query) => _cubit.updateSearch(query);
@@ -135,6 +197,7 @@ class _StockMovementsPageState extends State<StockMovementsPage> {
             branchId: state.branchId,
             filters: state.filters,
             metrics: state.metrics,
+            showMetrics: state.hasMetrics,
             isRefreshingRows: state.isRefreshingRows,
             canAdjust: widget.canAdjust,
             onSearchChanged: _onDirectorySearch,

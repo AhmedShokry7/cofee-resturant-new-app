@@ -157,6 +157,7 @@ void main() {
       expect(storage.uploadedBucket, 'hr-private-documents');
       expect(storage.uploadedPath, _path);
       expect(storage.uploadedContentType, 'application/pdf');
+      expect(storage.uploadedCacheControl, '0');
       expect(storage.removedPath, isNull);
     },
   );
@@ -233,27 +234,30 @@ void main() {
     },
   );
 
-  test('keeps legacy local document objects in their original private bucket', () async {
-    const legacyPath = '$_staffId/$_documentId.pdf';
-    final client = StubSupabaseFunctions(
-      responses: {
-        'admin_hr_employee_document_path': {
-          'bucket': 'hr-employee-documents',
-          'object_path': legacyPath,
+  test(
+    'keeps legacy local document objects in their original private bucket',
+    () async {
+      const legacyPath = '$_staffId/$_documentId.pdf';
+      final client = StubSupabaseFunctions(
+        responses: {
+          'admin_hr_employee_document_path': {
+            'bucket': 'hr-employee-documents',
+            'object_path': legacyPath,
+          },
         },
-      },
-    );
-    final storage = _Storage();
-    final repository = SupabaseHrEmployeeDocumentsRepository(
-      client: client,
-      storage: storage,
-    );
+      );
+      final storage = _Storage();
+      final repository = SupabaseHrEmployeeDocumentsRepository(
+        client: client,
+        storage: storage,
+      );
 
-    await repository.access(_documentId);
+      await repository.access(_documentId);
 
-    expect(storage.signedBucket, 'hr-employee-documents');
-    expect(storage.signedPath, legacyPath);
-  });
+      expect(storage.signedBucket, 'hr-employee-documents');
+      expect(storage.signedPath, legacyPath);
+    },
+  );
 
   test('archives with the deployed p_id contract', () async {
     final client = StubSupabaseFunctions();
@@ -299,6 +303,7 @@ class _Storage implements HrEmployeeDocumentStorage {
   String? uploadedBucket;
   String? uploadedPath;
   String? uploadedContentType;
+  String? uploadedCacheControl;
   String? removedPath;
   String? signedBucket;
   String? signedPath;
@@ -311,10 +316,12 @@ class _Storage implements HrEmployeeDocumentStorage {
     required String path,
     required Uint8List bytes,
     required String contentType,
+    required String cacheControl,
   }) async {
     uploadedBucket = bucket;
     uploadedPath = path;
     uploadedContentType = contentType;
+    uploadedCacheControl = cacheControl;
   }
 
   @override

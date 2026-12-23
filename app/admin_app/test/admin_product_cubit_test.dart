@@ -222,6 +222,23 @@ const AdminProduct _product = AdminProduct(
 );
 
 void main() {
+  test(
+    'a retained product page refreshes when it becomes visible again',
+    () async {
+      final repository = _FakeProductRepository();
+      final cubit = AdminProductCubit(repository: repository);
+
+      await cubit.load();
+      expect(repository.offsets, [0]);
+      cubit.setShown(false);
+      cubit.setShown(true);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(repository.offsets, [0, 0]);
+      await cubit.close();
+    },
+  );
+
   testWidgets('product image dialog opens before its request finishes', (
     tester,
   ) async {

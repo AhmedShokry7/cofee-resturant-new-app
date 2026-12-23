@@ -2,10 +2,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:toastification/toastification.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
+import 'package:admin_app/core/locale/app_locale.dart';
 import 'package:admin_app/features/hr/settings/hr_settings_cubit.dart';
 import 'package:admin_app/features/hr/settings/hr_leave_policy_strings.dart';
 import 'package:admin_app/features/hr/settings/hr_settings_page.dart';
 import 'package:admin_app/features/hr/settings/hr_settings_repository.dart';
+
+import 'hr_compact_layout_support.dart';
 
 class _FakeHrSettingsRepository implements HrSettingsRepository {
   var loads = 0;
@@ -483,5 +486,26 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(repository.settlementDrafts, 1);
+  });
+
+  testWidgets('settings page fits compact RTL with enlarged text', (
+    tester,
+  ) async {
+    useHrCompactViewport(tester);
+    AppLocale.instance.debugSet(AppLanguage.arabic);
+    final cubit = HrSettingsCubit(repository: _FakeHrSettingsRepository());
+    await cubit.load();
+    await tester.pumpWidget(
+      ToastificationWrapper(
+        child: hrCompactRtlTestApp(
+          HrSettingsPage(canManage: true, cubit: cubit),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text(S.hrSettings), findsOneWidget);
+    await cubit.close();
   });
 }

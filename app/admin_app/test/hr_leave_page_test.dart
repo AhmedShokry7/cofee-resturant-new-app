@@ -7,6 +7,7 @@ import 'package:admin_app/features/hr/leave/domain/repositories/hr_leave_reposit
 import 'package:admin_app/features/hr/leave/presentation/hr_leave_strings.dart';
 import 'package:admin_app/features/hr/leave/presentation/manager/hr_leave_cubit.dart';
 import 'package:admin_app/features/hr/leave/presentation/pages/hr_leave_page.dart';
+import 'hr_compact_layout_support.dart';
 
 class _LeaveRepository implements HrLeaveRepository {
   _LeaveRepository({
@@ -204,5 +205,28 @@ void main() {
     );
     AppLocale.instance.debugSet(AppLanguage.arabic);
     expect(HrLeaveStrings.title, 'إدارة الإجازات');
+  });
+
+  testWidgets('leave page fits compact RTL with enlarged text', (tester) async {
+    useHrCompactViewport(tester);
+    AppLocale.instance.debugSet(AppLanguage.arabic);
+    final cubit = HrLeaveCubit(repository: _LeaveRepository());
+    await cubit.load();
+    await tester.pumpWidget(
+      ToastificationWrapper(
+        child: hrCompactRtlTestApp(
+          HrLeavePage(
+            canReview: true,
+            canManageTypes: true,
+            cubit: cubit,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text(HrLeaveStrings.title), findsOneWidget);
+    await cubit.close();
   });
 }

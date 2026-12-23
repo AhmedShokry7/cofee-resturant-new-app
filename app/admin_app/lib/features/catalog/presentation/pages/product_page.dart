@@ -22,6 +22,7 @@ class ProductPage extends StatefulWidget {
     this.cubit,
     this.canManage = false,
     this.canManageCategories = false,
+    this.isShown = true,
   });
 
   static const String routeName = '/products';
@@ -30,12 +31,13 @@ class ProductPage extends StatefulWidget {
   final AdminProductCubit? cubit;
   final bool canManage;
   final bool canManageCategories;
+  final bool isShown;
 
   @override
   State<ProductPage> createState() => _ProductPageState();
 }
 
-class _ProductPageState extends State<ProductPage> {
+class _ProductPageState extends State<ProductPage> with WidgetsBindingObserver {
   late final AdminProductCubit _cubit;
   late final bool _ownsCubit;
   late final ProductExcelController _excel;
@@ -48,9 +50,24 @@ class _ProductPageState extends State<ProductPage> {
     super.initState();
     _ownsCubit = widget.cubit == null;
     _cubit = widget.cubit ?? AdminProductCubit();
-    if (_ownsCubit) _cubit.load();
+    WidgetsBinding.instance.addObserver(this);
+    if (_ownsCubit) {
+      if (widget.isShown) {
+        _cubit.startLiveUpdates();
+        _cubit.load();
+      } else {
+        _cubit.setShown(false);
+      }
+    }
     _excel = ProductExcelController(cubit: _cubit, onProgress: _onProgress);
     widget.searchController.bind(_onSearch);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (_ownsCubit && widget.isShown && state == AppLifecycleState.resumed) {
+      unawaited(_cubit.refresh());
+    }
   }
 
   /// The shell keeps this page alive: when it is shown again it
@@ -60,12 +77,16 @@ class _ProductPageState extends State<ProductPage> {
   void didUpdateWidget(ProductPage oldWidget) {
     super.didUpdateWidget(oldWidget);
     widget.searchController.bind(_onSearch);
+    if (_ownsCubit && widget.isShown != oldWidget.isShown) {
+      _cubit.setShown(widget.isShown);
+    }
   }
 
   @override
   void dispose() {
     _searchDebounce?.cancel();
     widget.searchController.bind(null);
+    WidgetsBinding.instance.removeObserver(this);
     if (_ownsCubit) _cubit.close();
     super.dispose();
   }

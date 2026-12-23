@@ -11,6 +11,7 @@ class AdminStockMovementsState {
     this.movements = const <AdminStockMovement>[],
     this.total = 0,
     this.metrics = AdminStockMovementMetrics.empty,
+    this.hasMetrics = false,
     this.filters = AdminInventoryFilters.empty,
     this.search = '',
     this.type = StockMovementTypeFilter.all,
@@ -28,6 +29,7 @@ class AdminStockMovementsState {
   /// The number of movements the server matched, across every page.
   final int total;
   final AdminStockMovementMetrics metrics;
+  final bool hasMetrics;
   final AdminInventoryFilters filters;
   final String search;
   final StockMovementTypeFilter type;
@@ -60,6 +62,7 @@ class AdminStockMovementsState {
     List<AdminStockMovement>? movements,
     int? total,
     AdminStockMovementMetrics? metrics,
+    bool? hasMetrics,
     AdminInventoryFilters? filters,
     String? search,
     StockMovementTypeFilter? type,
@@ -76,6 +79,7 @@ class AdminStockMovementsState {
       movements: movements ?? this.movements,
       total: total ?? this.total,
       metrics: metrics ?? this.metrics,
+      hasMetrics: hasMetrics ?? this.hasMetrics,
       filters: filters ?? this.filters,
       search: search ?? this.search,
       type: type ?? this.type,

@@ -28,6 +28,7 @@ class BranchPageBody extends StatelessWidget {
     required this.onManageDelivery,
     required this.onToggleActive,
     required this.onDelete,
+    this.canCreateBranch = true,
     this.onManagePricing,
     this.errorMessage,
     this.onRefresh,
@@ -40,6 +41,7 @@ class BranchPageBody extends StatelessWidget {
   final String search;
   final ValueChanged<String> onSearchChanged;
   final bool canManage;
+  final bool canCreateBranch;
   final bool canManagePricing;
   final VoidCallback onAdd;
   final ValueChanged<AdminBranch> onEdit;
@@ -90,7 +92,7 @@ class BranchPageBody extends StatelessWidget {
                     label: S.reservationCancellationPolicy,
                     onPressed: onManageCancellationPolicy!,
                   ),
-                if (canManage)
+                if (canManage && canCreateBranch)
                   AdminCreateButton(
                     key: const Key('branch-add'),
                     label: S.addBranch,

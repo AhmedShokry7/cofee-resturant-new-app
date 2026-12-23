@@ -1,3 +1,4 @@
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -57,6 +58,72 @@ void main() {
     await tester.pumpAndSettle();
     expect(opened, 'staff');
     expect(openedBranch, 'branch-1');
+  });
+
+  testWidgets('metric cards expose a named tap action to screen readers', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    final cubit = HrDashboardCubit(repository: _DashboardRepository());
+    addTearDown(cubit.close);
+    await cubit.load();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: HrDashboardPage(cubit: cubit)),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final expectedLabel = '${S.hrActiveEmployees}: 4';
+    final metric = find.byWidgetPredicate(
+      (widget) =>
+          widget is Semantics && widget.properties.label == expectedLabel,
+    );
+    expect(metric, findsOneWidget);
+    final semanticsData = tester.getSemantics(metric).getSemanticsData();
+    expect(semanticsData.hasAction(SemanticsAction.tap), isTrue);
+    expect(semanticsData.flagsCollection.isButton, isTrue);
+    semantics.dispose();
+  });
+
+  testWidgets('dashboard remains usable at compact RTL with enlarged text', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    AppLocale.instance.debugSet(AppLanguage.arabic);
+
+    final cubit = HrDashboardCubit(repository: _DashboardRepository());
+    addTearDown(cubit.close);
+    await cubit.load();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(
+            context,
+          ).copyWith(textScaler: const TextScaler.linear(1.5)),
+          child: Directionality(
+            textDirection: TextDirection.rtl,
+            child: child!,
+          ),
+        ),
+        home: Scaffold(
+          body: HrDashboardPage(
+            cubit: cubit,
+            canOpenDestination: (_) => true,
+            onOpenDestination: (_, _) {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text(S.hrActiveEmployees).first, findsOneWidget);
   });
 
   testWidgets('dashboard hides destinations the session cannot open', (

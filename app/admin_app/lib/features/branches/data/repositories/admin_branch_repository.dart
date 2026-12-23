@@ -16,25 +16,65 @@ import 'package:admin_app/features/branches/domain/repositories/branch_repositor
 
 /// The branches of the brand the dashboard manages.
 class AdminBranchRepository implements BranchRepository {
-  AdminBranchRepository();
+  AdminBranchRepository([this._client]);
 
-  SupabaseClient get _supabase => SupabaseService.client;
+  final SupabaseClient? _client;
+
+  SupabaseClient get _supabase => _client ?? SupabaseService.client;
 
   /// Loads every branch with its staff, zone and order counters.
   @override
   Future<List<AdminBranch>> loadBranches() async {
     final response = await _supabase.rpc('admin_branches');
-    if (response is! List) return const <AdminBranch>[];
-    return response
-        .whereType<Map>()
-        .map((row) => AdminBranch.fromRow(Map<String, dynamic>.from(row)))
-        .toList(growable: false);
+    if (response is! List) {
+      throw const FormatException('Unexpected admin_branches response');
+    }
+    final branches = <AdminBranch>[];
+    for (final row in response) {
+      if (row is! Map || row.keys.any((key) => key is! String)) {
+        throw const FormatException('Unexpected admin_branches row response');
+      }
+      final mapped = Map<String, dynamic>.from(row);
+      const requiredFields = <String>[
+        'id',
+        'code',
+        'name_ar',
+        'name_en',
+        'address',
+        'is_active',
+        'staff_count',
+        'zone_count',
+        'orders_30d',
+      ];
+      if (requiredFields.any((field) => !mapped.containsKey(field)) ||
+          mapped['is_active'] is! bool ||
+          mapped['staff_count'] is! num ||
+          mapped['zone_count'] is! num ||
+          mapped['orders_30d'] is! num) {
+        throw const FormatException('Unexpected admin_branches row response');
+      }
+      branches.add(AdminBranch.fromRow(mapped));
+    }
+    return branches;
   }
 
   @override
   Future<AdminBranchMetrics> loadMetrics() async {
     final response = await _supabase.rpc('admin_branch_metrics');
-    if (response is! Map) return AdminBranchMetrics.empty;
+    const fields = <String>[
+      'total',
+      'active',
+      'inactive',
+      'without_location',
+      'zones_covered',
+      'orders_30d',
+      'staff_assigned',
+    ];
+    if (response is! Map ||
+        response.keys.any((key) => key is! String) ||
+        fields.any((field) => response[field] is! num)) {
+      throw const FormatException('Unexpected admin_branch_metrics response');
+    }
     return AdminBranchMetrics.fromJson(Map<String, dynamic>.from(response));
   }
 

@@ -29,6 +29,7 @@ class StockMovementsPageBody extends StatelessWidget {
     required this.branchId,
     required this.filters,
     required this.metrics,
+    this.showMetrics = true,
     required this.isRefreshingRows,
     required this.canAdjust,
     required this.onSearchChanged,
@@ -54,6 +55,7 @@ class StockMovementsPageBody extends StatelessWidget {
   final String? branchId;
   final AdminInventoryFilters filters;
   final AdminStockMovementMetrics metrics;
+  final bool showMetrics;
   final bool isRefreshingRows;
   final bool canAdjust;
   final ValueChanged<String> onSearchChanged;
@@ -116,8 +118,10 @@ class StockMovementsPageBody extends StatelessWidget {
             if (errorMessage != null)
               AdminInlineError(message: errorMessage!, onRetry: onRefresh),
             const SizedBox(height: AppSizes.px8),
-            StockMovementsMetricsCards(metrics: metrics),
-            const SizedBox(height: AppSizes.px16),
+            if (showMetrics) ...[
+              StockMovementsMetricsCards(metrics: metrics),
+              const SizedBox(height: AppSizes.px16),
+            ],
           ];
           return AdminDirectoryPageLayout(
             sections: sections,

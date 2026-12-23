@@ -5,6 +5,7 @@ import 'package:admin_app/features/hr/payroll/domain/hr_payroll_models.dart';
 import 'package:admin_app/features/hr/payroll/domain/hr_payroll_repository.dart';
 import 'package:admin_app/features/hr/payroll/manager/hr_payroll_cubit.dart';
 import 'package:admin_app/features/hr/payroll/presentation/hr_payroll_page.dart';
+import 'hr_compact_layout_support.dart';
 
 class _FakePayrollRepository implements HrPayrollRepository {
   _FakePayrollRepository({
@@ -194,6 +195,31 @@ void main() {
     expect(find.textContaining('No active employment record'), findsOneWidget);
     expect(find.textContaining('No eligible employees.'), findsOneWidget);
     expect(tester.takeException(), isNull);
+    await cubit.close();
+  });
+
+  testWidgets('payroll page fits compact RTL with enlarged text', (
+    tester,
+  ) async {
+    useHrCompactViewport(tester);
+    AppLocale.instance.debugSet(AppLanguage.arabic);
+    final cubit = HrPayrollCubit(repository: _FakePayrollRepository());
+    await cubit.load();
+    await tester.pumpWidget(
+      hrCompactRtlTestApp(
+        HrPayrollPage(
+          cubit: cubit,
+          canRead: true,
+          canPrepare: false,
+          canApprove: false,
+          canPay: false,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('الرواتب'), findsOneWidget);
     await cubit.close();
   });
 }

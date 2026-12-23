@@ -6,6 +6,8 @@ import 'package:admin_app/features/hr/schedules/presentation/hr_schedules_cubit.
 import 'package:admin_app/features/hr/schedules/presentation/hr_schedules_page.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
 
+import 'hr_compact_layout_support.dart';
+
 class _FakeScheduleRepository implements HrScheduleRepository {
   _FakeScheduleRepository({this.schedules = const []});
 
@@ -148,6 +150,29 @@ void main() {
     );
     expect(find.text(S.hrScheduleLeaveConflict), findsOneWidget);
     expect(tester.takeException(), isNull);
+    await cubit.close();
+  });
+
+  testWidgets('schedule page fits compact RTL with enlarged text', (
+    tester,
+  ) async {
+    useHrCompactViewport(tester);
+    final cubit = HrSchedulesCubit(repository: _FakeScheduleRepository());
+    final from = DateTime(2026, 12, 22);
+    await cubit.load(
+      from: from,
+      to: from.add(const Duration(days: 13)),
+      canReadEmployees: true,
+    );
+    await tester.pumpWidget(
+      hrCompactRtlTestApp(
+        HrSchedulesPage(canManage: true, canReadEmployees: true, cubit: cubit),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text(S.hrCreateOneOffShift), findsOneWidget);
     await cubit.close();
   });
 }

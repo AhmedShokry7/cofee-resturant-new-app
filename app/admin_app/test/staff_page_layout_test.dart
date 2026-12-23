@@ -54,9 +54,15 @@ Future<void> _pumpPage(
   VoidCallback? onInvite,
   VoidCallback? onShowInvitations,
   TextDirection direction = TextDirection.ltr,
+  double textScale = 1,
 }) async {
   await tester.pumpWidget(
     MaterialApp(
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context)
+            .copyWith(textScaler: TextScaler.linear(textScale)),
+        child: child!,
+      ),
       home: Directionality(
         textDirection: direction,
         child: Scaffold(
@@ -99,6 +105,20 @@ void main() {
     expect(find.text(S.staffRowsLabel(1, 8, 9)), findsOneWidget);
     expect(find.text('Staff 1'), findsOneWidget);
     expect(find.text('Staff 9'), findsNothing);
+  });
+
+  testWidgets('a compact Arabic page fits with enlarged text', (tester) async {
+    AppLocale.instance.debugSet(AppLanguage.arabic);
+    _setViewport(tester, 390, 844);
+    await _pumpPage(
+      tester,
+      staff: [for (var index = 1; index <= 3; index++) _member(index)],
+      direction: TextDirection.rtl,
+      textScale: 1.5,
+    );
+
+    expect(tester.takeException(), isNull);
+    expect(find.text(S.staffMetricTotal), findsOneWidget);
   });
 
   testWidgets('the search shows only the matching member', (tester) async {

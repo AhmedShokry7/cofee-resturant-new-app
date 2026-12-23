@@ -97,10 +97,58 @@ class _HrSchedulesPageState extends State<HrSchedulesPage> {
         final visibleSchedules = _visibleSchedules(state.schedules);
         final searchedSchedules = _searchSchedules(visibleSchedules, state);
         return AdminPageFrame(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              AdminPageHeader(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final compact =
+                  constraints.maxWidth < 480 ||
+                  MediaQuery.textScalerOf(context).scale(1) >= 1.3;
+              final resultCount = S.hrScheduleEmployeeResultCount(
+                _employeeGroups(searchedSchedules).length,
+              );
+              final searchAndCount = compact
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        AdminSearchField(
+                          controller: _employeeSearchController,
+                          hintText: S.hrScheduleEmployeeSearchHint,
+                          onChanged: (_) => setState(() => _employeePage = 0),
+                        ),
+                        const SizedBox(height: AppSpacing.xs),
+                        Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: Text(
+                            resultCount,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: adminMutedColor(Theme.of(context)),
+                              fontSize: AppFontSizes.size11,
+                            ),
+                          ),
+                        ),
+                      ],
+                    )
+                  : Row(
+                      children: [
+                        Expanded(
+                          child: AdminSearchField(
+                            controller: _employeeSearchController,
+                            hintText: S.hrScheduleEmployeeSearchHint,
+                            onChanged: (_) => setState(() => _employeePage = 0),
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.md),
+                        Text(
+                          resultCount,
+                          style: TextStyle(
+                            color: adminMutedColor(Theme.of(context)),
+                            fontSize: AppFontSizes.size11,
+                          ),
+                        ),
+                      ],
+                    );
+              final pageHeader = AdminPageHeader(
                 title: S.hrSchedules,
                 subtitle: S.hrSchedulesSubtitle,
                 actions: [
@@ -147,65 +195,59 @@ class _HrSchedulesPageState extends State<HrSchedulesPage> {
                       onPressed: () => _openRecurringSchedule(context, state),
                     ),
                 ],
-              ),
-              if (widget.canManage && !widget.canReadEmployees)
-                Padding(
-                  padding: const EdgeInsets.only(top: AppSpacing.md),
-                  child: _AccessNote(
-                    message: S.hrScheduleEmployeePickerRequired,
+              );
+              final beforeDirectory = <Widget>[
+                pageHeader,
+                if (widget.canManage && !widget.canReadEmployees)
+                  Padding(
+                    padding: const EdgeInsets.only(top: AppSpacing.md),
+                    child: _AccessNote(
+                      message: S.hrScheduleEmployeePickerRequired,
+                    ),
                   ),
+                const SizedBox(height: AppSpacing.md),
+                if (state.error != null)
+                  AdminInlineError(message: state.error!),
+                const SizedBox(height: AppSpacing.sm),
+                _summary(state.schedules),
+                const SizedBox(height: AppSpacing.md),
+                Wrap(
+                  spacing: AppSpacing.xs,
+                  runSpacing: AppSpacing.xs,
+                  children: [
+                    _scheduleFilter(null, S.hrAllSchedules),
+                    _scheduleFilter('published', S.hrSchedulePublished),
+                    _scheduleFilter('draft', S.hrScheduleDraft),
+                    _scheduleFilter('cancelled', S.hrScheduleCancelled),
+                  ],
                 ),
-              const SizedBox(height: AppSpacing.md),
-              if (state.error != null) AdminInlineError(message: state.error!),
-              const SizedBox(height: AppSpacing.sm),
-              _summary(state.schedules),
-              const SizedBox(height: AppSpacing.md),
-              Wrap(
-                spacing: AppSpacing.xs,
-                runSpacing: AppSpacing.xs,
-                children: [
-                  _scheduleFilter(null, S.hrAllSchedules),
-                  _scheduleFilter('published', S.hrSchedulePublished),
-                  _scheduleFilter('draft', S.hrScheduleDraft),
-                  _scheduleFilter('cancelled', S.hrScheduleCancelled),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              Row(
-                children: [
-                  Expanded(
-                    child: AdminSearchField(
-                      controller: _employeeSearchController,
-                      hintText: S.hrScheduleEmployeeSearchHint,
-                      onChanged: (_) => setState(() => _employeePage = 0),
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.md),
-                  Text(
-                    S.hrScheduleEmployeeResultCount(
-                      _employeeGroups(searchedSchedules).length,
-                    ),
-                    style: TextStyle(
-                      color: adminMutedColor(Theme.of(context)),
-                      fontSize: AppFontSizes.size11,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.md),
-              Expanded(
-                child: searchedSchedules.isEmpty
-                    ? AdminEmptyState(
-                        icon: AppIcons.calendar01,
-                        message: state.schedules.isEmpty
-                            ? S.hrScheduleNoRows
-                            : visibleSchedules.isEmpty
-                            ? S.hrScheduleNoFilterRows
-                            : S.hrScheduleNoEmployeeSearchResults,
-                      )
-                    : _employeeScheduleList(searchedSchedules),
-              ),
-            ],
+                const SizedBox(height: AppSpacing.sm),
+                searchAndCount,
+                const SizedBox(height: AppSpacing.md),
+              ];
+              final directory = searchedSchedules.isEmpty
+                  ? AdminEmptyState(
+                      icon: AppIcons.calendar01,
+                      message: state.schedules.isEmpty
+                          ? S.hrScheduleNoRows
+                          : visibleSchedules.isEmpty
+                          ? S.hrScheduleNoFilterRows
+                          : S.hrScheduleNoEmployeeSearchResults,
+                    )
+                  : _employeeScheduleList(searchedSchedules, compact: compact);
+              return compact
+                  ? ListView(
+                      padding: EdgeInsets.zero,
+                      children: [...beforeDirectory, directory],
+                    )
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        ...beforeDirectory,
+                        Expanded(child: directory),
+                      ],
+                    );
+            },
           ),
         );
       },
@@ -337,7 +379,10 @@ class _HrSchedulesPageState extends State<HrSchedulesPage> {
     return entries;
   }
 
-  Widget _employeeScheduleList(List<HrSchedule> schedules) {
+  Widget _employeeScheduleList(
+    List<HrSchedule> schedules, {
+    bool compact = false,
+  }) {
     final groups = _employeeGroups(schedules);
     final pageCount =
         (groups.length + _employeesPerPage - 1) ~/ _employeesPerPage;
@@ -348,46 +393,59 @@ class _HrSchedulesPageState extends State<HrSchedulesPage> {
         .skip(pageIndex * _employeesPerPage)
         .take(_employeesPerPage)
         .toList(growable: false);
+    final pageControls = <Widget>[
+      TextButton(
+        onPressed: pageIndex == 0
+            ? null
+            : () => setState(() => _employeePage = pageIndex - 1),
+        child: Text(S.hrSchedulePreviousPage),
+      ),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+        child: Text(
+          S.hrSchedulePageLabel(pageIndex + 1, pageCount),
+          style: TextStyle(
+            color: adminMutedColor(Theme.of(context)),
+            fontSize: AppFontSizes.size11,
+          ),
+        ),
+      ),
+      TextButton(
+        onPressed: pageIndex + 1 >= pageCount
+            ? null
+            : () => setState(() => _employeePage = pageIndex + 1),
+        child: Text(S.hrScheduleNextPage),
+      ),
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Expanded(
-          child: ListView.separated(
-            itemCount: pageGroups.length,
-            separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.sm),
-            itemBuilder: (context, index) =>
-                _employeeGroupCard(pageGroups[index]),
+        if (compact)
+          for (var index = 0; index < pageGroups.length; index++) ...[
+            if (index > 0) const SizedBox(height: AppSpacing.sm),
+            _employeeGroupCard(pageGroups[index]),
+          ]
+        else
+          Expanded(
+            child: ListView.separated(
+              itemCount: pageGroups.length,
+              separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.sm),
+              itemBuilder: (context, index) =>
+                  _employeeGroupCard(pageGroups[index]),
+            ),
           ),
-        ),
         if (pageCount > 1) ...[
           const SizedBox(height: AppSpacing.sm),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              TextButton(
-                onPressed: pageIndex == 0
-                    ? null
-                    : () => setState(() => _employeePage = pageIndex - 1),
-                child: Text(S.hrSchedulePreviousPage),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-                child: Text(
-                  S.hrSchedulePageLabel(pageIndex + 1, pageCount),
-                  style: TextStyle(
-                    color: adminMutedColor(Theme.of(context)),
-                    fontSize: AppFontSizes.size11,
-                  ),
+          compact
+              ? Wrap(
+                  alignment: WrapAlignment.center,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: pageControls,
+                )
+              : Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: pageControls,
                 ),
-              ),
-              TextButton(
-                onPressed: pageIndex + 1 >= pageCount
-                    ? null
-                    : () => setState(() => _employeePage = pageIndex + 1),
-                child: Text(S.hrScheduleNextPage),
-              ),
-            ],
-          ),
         ],
       ],
     );

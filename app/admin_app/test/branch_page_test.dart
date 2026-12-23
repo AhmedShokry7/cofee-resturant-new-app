@@ -66,6 +66,7 @@ Future<void> _pumpPage(
   AdminBranchMetrics metrics = _metrics,
   String search = '',
   bool canManage = true,
+  bool canCreateBranch = true,
   bool canManagePricing = true,
   bool dark = false,
   TextDirection direction = TextDirection.ltr,
@@ -82,6 +83,7 @@ Future<void> _pumpPage(
           search: search,
           onSearchChanged: (_) {},
           canManage: canManage,
+          canCreateBranch: canCreateBranch,
           canManagePricing: canManagePricing,
           onAdd: () {},
           onEdit: (_) {},
@@ -140,6 +142,23 @@ Future<void> _fillRequiredFields(WidgetTester tester) async {
 void main() {
   setUp(() => AppLocale.instance.debugSet(AppLanguage.english));
   tearDown(() => AppLocale.instance.debugSet(AppLanguage.english));
+
+  test(
+    'a retained branches page reloads when it becomes visible again',
+    () async {
+      final repository = _FakeBranchRepository();
+      final cubit = AdminBranchCubit(repository: repository);
+
+      await cubit.load();
+      expect(repository.loadCalls, 1);
+      cubit.setShown(false);
+      cubit.setShown(true);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(repository.loadCalls, 2);
+      await cubit.close();
+    },
+  );
 
   group('models', () {
     test('a branch row parses its operational counters', () {
@@ -497,6 +516,22 @@ void main() {
       expect(find.text('Branch 1'), findsOneWidget);
     });
 
+    testWidgets('a branch-scoped manager cannot create a global branch', (
+      tester,
+    ) async {
+      _setViewport(tester, 1280);
+      await _pumpPage(
+        tester,
+        branches: [_branch(1)],
+        canManage: true,
+        canCreateBranch: false,
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(const Key('branch-add')), findsNothing);
+      expect(find.byKey(const Key('branch-menu-b1')), findsOneWidget);
+    });
+
     testWidgets('the Arabic right-to-left narrow page fits', (tester) async {
       AppLocale.instance.debugSet(AppLanguage.arabic);
       _setViewport(tester, 360, 900);
@@ -664,28 +699,34 @@ void main() {
       expect(saved?.vatNumber, '300000000000003');
     });
 
-    testWidgets('VAT field blocks digits beyond 15 and validates while typing', (
-      tester,
-    ) async {
-      _setViewport(tester, 900, 1100);
-      await _openBranchDialog(
-        tester,
-        onSave: (_) async => BranchSaveOutcome.saved,
-      );
-      final field = _field(S.branchVatNumber);
+    testWidgets(
+      'VAT field blocks digits beyond 15 and validates while typing',
+      (tester) async {
+        _setViewport(tester, 900, 1100);
+        await _openBranchDialog(
+          tester,
+          onSave: (_) async => BranchSaveOutcome.saved,
+        );
+        final field = _field(S.branchVatNumber);
 
-      await tester.enterText(field, '300000000000003');
-      await tester.pump();
-      expect(tester.widget<TextField>(field).controller!.text, '300000000000003');
-      await tester.enterText(field, '3000000000000039');
-      await tester.pump();
-      expect(tester.widget<TextField>(field).controller!.text, '300000000000003');
+        await tester.enterText(field, '300000000000003');
+        await tester.pump();
+        expect(
+          tester.widget<TextField>(field).controller!.text,
+          '300000000000003',
+        );
+        await tester.enterText(field, '3000000000000039');
+        await tester.pump();
+        expect(
+          tester.widget<TextField>(field).controller!.text,
+          '300000000000003',
+        );
 
-      await tester.enterText(field, '100000000000003');
-      await tester.pump();
-      expect(find.text(S.branchInvalidVatNumber), findsOneWidget);
-    });
-
+        await tester.enterText(field, '100000000000003');
+        await tester.pump();
+        expect(find.text(S.branchInvalidVatNumber), findsOneWidget);
+      },
+    );
 
     testWidgets('VAT field stays LTR in Arabic layout and edits old values', (
       tester,

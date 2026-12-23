@@ -1428,6 +1428,12 @@ class S {
       _ar ? 'تعذر تحميل العملاء' : 'Could not load customers';
   static String get couldNotLoadInventory =>
       _ar ? 'تعذر تحميل المخزون' : 'Could not load inventory';
+  static String get inventorySummaryRefreshFailed => _ar
+      ? 'تعذر تحديث ملخص المخزون؛ قد تبقى آخر أرقام تم تحميلها ظاهرة'
+      : 'Could not refresh inventory summary; previously loaded values may remain visible';
+  static String get movementSummaryRefreshFailed => _ar
+      ? 'تعذر تحديث ملخص الحركات؛ قد تبقى آخر أرقام تم تحميلها ظاهرة'
+      : 'Could not refresh movement summary; previously loaded values may remain visible';
   static String get couldNotLoadOrders =>
       _ar ? 'تعذر تحميل الطلبات' : 'Could not load orders';
   static String get couldNotLoadStaff =>
@@ -2040,6 +2046,7 @@ class S {
       ? 'اضغط تسجيل الانصراف عند انتهاء دوامك.'
       : 'Tap Clock out when your shift ends.';
   static String get hrSelfLeave => _ar ? 'إجازاتي' : 'My leave';
+  static String get hrSelfRequests => _ar ? 'طلباتي' : 'Requests';
   static String get hrSelfAttendance => _ar ? 'حضوري' : 'My attendance';
   static String get hrSelfPayslips => _ar ? 'كشوف رواتبي' : 'My payslips';
   static String get hrSelfSchedules => _ar ? 'جدولي' : 'My schedule';
@@ -2138,10 +2145,67 @@ class S {
       _ar ? 'طلب تصحيح' : 'Request correction';
   static String get hrSelfCorrectionHistory =>
       _ar ? 'طلبات تصحيح الحضور' : 'Attendance correction requests';
+  static String get hrSelfRequestHistory =>
+      _ar ? 'سجل الطلبات' : 'Request history';
+  static String get hrSelfRequestHistoryHelp => _ar
+      ? 'تابع طلبات الإجازة وتصحيح الحضور وحالات مراجعتها.'
+      : 'Follow your leave and attendance correction requests and their review status.';
+  static String get hrSelfNoRequestHistory =>
+      _ar ? 'لا توجد طلبات حتى الآن' : 'No requests yet';
+  static String get hrSelfRequestHistoryError =>
+      _ar ? 'تعذر تحميل سجل الطلبات.' : 'Could not load request history.';
+  static String get hrSelfLeaveRequestType =>
+      _ar ? 'طلب إجازة' : 'Leave request';
+  static String get hrSelfCreatedAt => _ar ? 'تاريخ التقديم' : 'Submitted';
+  static String get hrSelfReviewedAt => _ar ? 'تاريخ المراجعة' : 'Reviewed';
+  static String get hrSelfReviewNote => _ar ? 'ملاحظة المراجعة' : 'Review note';
   static String get hrSelfNoCorrections =>
       _ar ? 'لا توجد طلبات تصحيح حضور' : 'No attendance correction requests';
   static String get hrSelfCorrectionTime =>
       _ar ? 'الوقت المقترح' : 'Proposed time';
+  static String get hrSelfCorrectionHelp => _ar
+      ? 'أرسل الوقت المصحح للمراجعة. لن يتغير سجل الحضور حتى يعتمد مسؤول مستقل الطلب.'
+      : 'Submit corrected times for review. Attendance changes only after an independent manager approves the request.';
+  static String get hrSelfCorrectionTimeZone =>
+      _ar ? 'المنطقة الزمنية للعمل' : 'Business time zone';
+  static String get hrSelfCorrectionBranch =>
+      _ar ? 'فرع الحضور' : 'Attendance branch';
+  static String get hrSelfCorrectionBranchRequired => _ar
+      ? 'اختر الفرع الذي حدث فيه الحضور.'
+      : 'Choose the branch where attendance occurred.';
+  static String get hrSelfNoAttendanceBranch => _ar
+      ? 'لا يوجد فرع مرتبط بحسابك لطلب سجل حضور مفقود.'
+      : 'No branch is assigned to your account for a missing attendance request.';
+  static String get hrSelfAttendanceBranchesError => _ar
+      ? 'تعذر تحميل فروع الحضور. حدّث الصفحة ثم حاول مجددًا.'
+      : 'Could not load your attendance branches. Refresh and try again.';
+  static String get hrSelfCorrectionReason =>
+      _ar ? 'سبب التصحيح' : 'Reason for correction';
+  static String get hrSelfCorrectionReasonRequired =>
+      _ar ? 'اكتب سبب التصحيح.' : 'Enter a reason for the correction.';
+  static String get hrSelfCorrectionCurrent =>
+      _ar ? 'المسجل حاليًا' : 'Currently recorded';
+  static String get hrSelfCorrectionChooseTime =>
+      _ar ? 'اختيار التاريخ والوقت' : 'Choose date and time';
+  static String get hrSelfCorrectionSetTime =>
+      _ar ? 'تحديد وقت الانصراف' : 'Set clock-out time';
+  static String get hrSelfCorrectionNoChange => _ar
+      ? 'غيّر وقتًا واحدًا على الأقل قبل الإرسال.'
+      : 'Change at least one time before submitting.';
+  static String get hrSelfCorrectionOrderInvalid => _ar
+      ? 'يجب أن يكون وقت الانصراف بعد وقت الحضور.'
+      : 'Clock-out must be later than clock-in.';
+  static String get hrSelfCorrectionTimeZoneUnavailable => _ar
+      ? 'تعذر التحقق من المنطقة الزمنية للعمل. حدّث الصفحة أو تواصل مع الموارد البشرية.'
+      : 'The business time zone is unavailable. Refresh or contact HR.';
+  static String get hrSelfCorrectionSubmit =>
+      _ar ? 'إرسال للمراجعة' : 'Submit for review';
+  static String get hrSelfMissingAttendance =>
+      _ar ? 'طلب إضافة سجل حضور مفقود' : 'Request missing attendance';
+  static String get hrSelfEditClockIn =>
+      _ar ? 'تعديل وقت الحضور' : 'Edit clock-in';
+  static String get hrSelfEditClockOut =>
+      _ar ? 'تعديل وقت الانصراف' : 'Edit clock-out';
   static String get hrSelfLoadError => _ar
       ? 'تعذر تحميل بياناتك الوظيفية'
       : 'Could not load your HR information';

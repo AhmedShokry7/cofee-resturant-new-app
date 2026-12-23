@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -10,18 +12,25 @@ import 'package:admin_app/shared/widgets/admin_state_view.dart';
 
 /// The categories of the catalogue, with their Excel import and export.
 class CategoryPage extends StatefulWidget {
-  const CategoryPage({super.key, required this.searchController, this.cubit});
+  const CategoryPage({
+    super.key,
+    required this.searchController,
+    this.cubit,
+    this.isShown = true,
+  });
 
   static const String routeName = '/categories';
 
   final AdminSearchController searchController;
   final AdminCategoryCubit? cubit;
+  final bool isShown;
 
   @override
   State<CategoryPage> createState() => _CategoryPageState();
 }
 
-class _CategoryPageState extends State<CategoryPage> {
+class _CategoryPageState extends State<CategoryPage>
+    with WidgetsBindingObserver {
   late final AdminCategoryCubit _cubit;
   late final bool _ownsCubit;
   late final CategoryExcelController _excel;
@@ -34,9 +43,24 @@ class _CategoryPageState extends State<CategoryPage> {
     super.initState();
     _ownsCubit = widget.cubit == null;
     _cubit = widget.cubit ?? AdminCategoryCubit();
-    if (_ownsCubit) _cubit.load();
+    WidgetsBinding.instance.addObserver(this);
+    if (_ownsCubit) {
+      if (widget.isShown) {
+        _cubit.startLiveUpdates();
+        _cubit.load();
+      } else {
+        _cubit.setShown(false);
+      }
+    }
     _excel = CategoryExcelController(cubit: _cubit, onProgress: _onProgress);
     widget.searchController.bind(_onSearch);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (_ownsCubit && widget.isShown && state == AppLifecycleState.resumed) {
+      unawaited(_cubit.load());
+    }
   }
 
   /// The shell keeps this page alive: when it is shown again it
@@ -46,11 +70,15 @@ class _CategoryPageState extends State<CategoryPage> {
   void didUpdateWidget(CategoryPage oldWidget) {
     super.didUpdateWidget(oldWidget);
     widget.searchController.bind(_onSearch);
+    if (_ownsCubit && widget.isShown != oldWidget.isShown) {
+      _cubit.setShown(widget.isShown);
+    }
   }
 
   @override
   void dispose() {
     widget.searchController.bind(null);
+    WidgetsBinding.instance.removeObserver(this);
     if (_ownsCubit) _cubit.close();
     super.dispose();
   }

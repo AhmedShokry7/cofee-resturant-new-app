@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:admin_app/core/feedback/admin_toastification.dart';
 
 import 'dart:math' as math;
@@ -33,7 +35,9 @@ class BranchPage extends StatefulWidget {
     required this.searchController,
     this.cubit,
     this.canManage = false,
+    this.canCreateBranch = false,
     this.canManagePricing = false,
+    this.isShown = true,
   });
 
   static const String routeName = '/branches';
@@ -41,13 +45,15 @@ class BranchPage extends StatefulWidget {
   final AdminSearchController searchController;
   final AdminBranchCubit? cubit;
   final bool canManage;
+  final bool canCreateBranch;
   final bool canManagePricing;
+  final bool isShown;
 
   @override
   State<BranchPage> createState() => _BranchPageState();
 }
 
-class _BranchPageState extends State<BranchPage> {
+class _BranchPageState extends State<BranchPage> with WidgetsBindingObserver {
   late final AdminBranchCubit _cubit;
   late final bool _ownsCubit;
   String _searchQuery = '';
@@ -58,8 +64,23 @@ class _BranchPageState extends State<BranchPage> {
     super.initState();
     _ownsCubit = widget.cubit == null;
     _cubit = widget.cubit ?? AdminBranchCubit();
-    if (_ownsCubit) _cubit.load();
+    WidgetsBinding.instance.addObserver(this);
+    if (_ownsCubit) {
+      if (widget.isShown) {
+        _cubit.startLiveUpdates();
+        _cubit.load();
+      } else {
+        _cubit.setShown(false);
+      }
+    }
     widget.searchController.bind(_onSearch);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (_ownsCubit && widget.isShown && state == AppLifecycleState.resumed) {
+      unawaited(_cubit.refresh());
+    }
   }
 
   /// The shell keeps this page alive: when it is shown again it
@@ -69,11 +90,15 @@ class _BranchPageState extends State<BranchPage> {
   void didUpdateWidget(BranchPage oldWidget) {
     super.didUpdateWidget(oldWidget);
     widget.searchController.bind(_onSearch);
+    if (_ownsCubit && widget.isShown != oldWidget.isShown) {
+      _cubit.setShown(widget.isShown);
+    }
   }
 
   @override
   void dispose() {
     widget.searchController.bind(null);
+    WidgetsBinding.instance.removeObserver(this);
     if (_ownsCubit) _cubit.close();
     super.dispose();
   }
@@ -84,6 +109,7 @@ class _BranchPageState extends State<BranchPage> {
 
   Future<void> _openEditor([AdminBranch? branch]) async {
     if (!widget.canManage) return;
+    if (branch == null && !widget.canCreateBranch) return;
     final saved = branch == null
         ? await showBranchCreateDialog(context: context, cubit: _cubit)
         : await showBranchEditDialog(
@@ -228,6 +254,7 @@ class _BranchPageState extends State<BranchPage> {
             search: _searchQuery,
             onSearchChanged: widget.searchController.update,
             canManage: widget.canManage,
+            canCreateBranch: widget.canCreateBranch,
             canManagePricing: widget.canManagePricing,
             onAdd: _openEditor,
             onEdit: _openEditor,

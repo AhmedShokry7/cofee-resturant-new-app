@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -29,17 +31,20 @@ class DeliveryZonesPage extends StatefulWidget {
     required this.searchController,
     this.repository,
     this.cubit,
+    this.isShown = true,
   });
 
   final AdminSearchController searchController;
   final BranchRepository? repository;
   final AdminBranchCubit? cubit;
+  final bool isShown;
 
   @override
   State<DeliveryZonesPage> createState() => _DeliveryZonesPageState();
 }
 
-class _DeliveryZonesPageState extends State<DeliveryZonesPage> {
+class _DeliveryZonesPageState extends State<DeliveryZonesPage>
+    with WidgetsBindingObserver {
   late final AdminBranchCubit _cubit;
   late final bool _ownsCubit;
   String _query = '';
@@ -53,19 +58,38 @@ class _DeliveryZonesPageState extends State<DeliveryZonesPage> {
         AdminBranchCubit(
           repository: widget.repository ?? BranchesDependencies.repository,
         );
-    if (_ownsCubit) _cubit.load();
+    WidgetsBinding.instance.addObserver(this);
+    if (_ownsCubit) {
+      if (widget.isShown) {
+        _cubit.startLiveUpdates();
+        _cubit.load();
+      } else {
+        _cubit.setShown(false);
+      }
+    }
     widget.searchController.bind(_onSearch);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (_ownsCubit && widget.isShown && state == AppLifecycleState.resumed) {
+      unawaited(_cubit.refresh());
+    }
   }
 
   @override
   void didUpdateWidget(DeliveryZonesPage oldWidget) {
     super.didUpdateWidget(oldWidget);
     widget.searchController.bind(_onSearch);
+    if (_ownsCubit && widget.isShown != oldWidget.isShown) {
+      _cubit.setShown(widget.isShown);
+    }
   }
 
   @override
   void dispose() {
     widget.searchController.bind(null);
+    WidgetsBinding.instance.removeObserver(this);
     if (_ownsCubit) _cubit.close();
     super.dispose();
   }

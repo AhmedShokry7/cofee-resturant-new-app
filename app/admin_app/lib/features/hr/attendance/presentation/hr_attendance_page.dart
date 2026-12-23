@@ -342,35 +342,75 @@ class _SessionTab extends StatelessWidget {
   final bool canReview;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      if (state.status == HrAttendanceStatus.loading && state.hasLoaded)
-        Expanded(
-          child: Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const SizedBox(
-                  width: AppSizes.px24,
-                  height: AppSizes.px24,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                Text(S.hrAttendanceLoading),
-              ],
+  Widget build(BuildContext context) {
+    final compact =
+        MediaQuery.sizeOf(context).width < 480 ||
+        MediaQuery.textScalerOf(context).scale(1) >= 1.3;
+    if (compact) {
+      if (state.status == HrAttendanceStatus.loading && state.hasLoaded) {
+        return ListView(
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(AppSpacing.xl),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const SizedBox(
+                    width: AppSizes.px24,
+                    height: AppSizes.px24,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(S.hrAttendanceLoading),
+                ],
+              ),
             ),
+          ],
+        );
+      }
+      return ListView(
+        padding: EdgeInsets.zero,
+        children: [
+          _AttendanceSummary(state: state, canReview: canReview),
+          const SizedBox(height: AppSpacing.sm),
+          _SessionList(
+            sessions: sessions,
+            hasSearch: hasSearch,
+            shrinkWrap: true,
           ),
-        )
-      else ...[
-        _AttendanceSummary(state: state, canReview: canReview),
-        const SizedBox(height: AppSpacing.sm),
-        Expanded(
-          child: _SessionList(sessions: sessions, hasSearch: hasSearch),
-        ),
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (state.status == HrAttendanceStatus.loading && state.hasLoaded)
+          Expanded(
+            child: Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const SizedBox(
+                    width: AppSizes.px24,
+                    height: AppSizes.px24,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(S.hrAttendanceLoading),
+                ],
+              ),
+            ),
+          )
+        else ...[
+          _AttendanceSummary(state: state, canReview: canReview),
+          const SizedBox(height: AppSpacing.sm),
+          Expanded(
+            child: _SessionList(sessions: sessions, hasSearch: hasSearch),
+          ),
+        ],
       ],
-    ],
-  );
+    );
+  }
 }
 
 class _SessionFilters extends StatelessWidget {
@@ -602,9 +642,14 @@ int _asInt(Object? value) =>
 /// جدول جلسات الحضور: رأس ملوّن بسيط وصفوف بارتفاع ثابت كما في جدول
 /// الطلبات، مع تمرير أفقي داخل اللوحة على الشاشات الضيقة والبطاقات تحتها.
 class _SessionList extends StatelessWidget {
-  const _SessionList({required this.sessions, required this.hasSearch});
+  const _SessionList({
+    required this.sessions,
+    required this.hasSearch,
+    this.shrinkWrap = false,
+  });
   final List<Map<String, dynamic>> sessions;
   final bool hasSearch;
+  final bool shrinkWrap;
 
   static const double _tableWidth = 1060;
 
@@ -618,6 +663,10 @@ class _SessionList extends StatelessWidget {
           builder: (context, constraints) => constraints.maxWidth < 760
               ? ListView.separated(
                   itemCount: sessions.length,
+                  shrinkWrap: shrinkWrap,
+                  physics: shrinkWrap
+                      ? const NeverScrollableScrollPhysics()
+                      : null,
                   separatorBuilder: (_, _) =>
                       const SizedBox(height: AppSpacing.sm),
                   itemBuilder: (context, index) =>

@@ -238,8 +238,13 @@ abstract final class AdminToastification {
 
 /// Transitional adapter for existing ScaffoldMessenger call sites.
 extension AdminToastificationMessenger on ScaffoldMessengerState {
-  ToastificationItem showAppToast(SnackBar snackBar) =>
-      AdminToastification.fromSnackBar(snackBar);
+  ToastificationItem? showAppToast(SnackBar snackBar) {
+    if (ToastificationConfigProvider.maybeOf(context) == null) {
+      showSnackBar(snackBar);
+      return null;
+    }
+    return AdminToastification.fromSnackBar(snackBar);
+  }
 
   void dismissAppToasts() => AdminToastification.dismissAll();
 }

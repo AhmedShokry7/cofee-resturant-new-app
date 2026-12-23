@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -5,6 +6,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:admin_app/core/error/admin_error_message.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/core/models/admin_branch.dart';
+import 'package:admin_app/core/services/postgres_changes_feed.dart';
 import 'package:admin_app/features/branches/di/branches_dependencies.dart';
 import 'package:admin_app/features/branches/domain/entities/admin_branch_draft.dart';
 import 'package:admin_app/features/branches/domain/entities/branch_mutation_outcome.dart';
@@ -21,10 +23,15 @@ import 'package:admin_app/features/branches/domain/usecases/upload_branch_image.
 import 'package:admin_app/features/branches/presentation/manager/admin_branch_state.dart';
 
 class AdminBranchCubit extends Cubit<AdminBranchState> {
-  AdminBranchCubit({BranchRepository? repository})
-    : this._withUseCases(repository ?? BranchesDependencies.repository);
+  AdminBranchCubit({
+    BranchRepository? repository,
+    PostgresChangesFeed? liveFeed,
+  }) : this._withUseCases(
+         repository ?? BranchesDependencies.repository,
+         liveFeed ?? BranchesDependencies.newLiveFeed(),
+       );
 
-  AdminBranchCubit._withUseCases(BranchRepository repository)
+  AdminBranchCubit._withUseCases(BranchRepository repository, this._liveFeed)
     : _loadBranches = LoadBranchesUseCase(repository),
       _loadBranchMetrics = LoadBranchMetricsUseCase(repository),
       _saveBranch = SaveBranchUseCase(repository),
@@ -43,7 +50,37 @@ class AdminBranchCubit extends Cubit<AdminBranchState> {
   final SetBranchImageUseCase _setBranchImage;
   final UploadBranchImageUseCase _uploadBranchImage;
   final DeleteBranchImageFileUseCase _deleteBranchImageFile;
+  final PostgresChangesFeed? _liveFeed;
   int _requestId = 0;
+  bool _liveStarted = false;
+  bool _isShown = true;
+
+  void startLiveUpdates() {
+    if (isClosed || _liveStarted) return;
+    _liveStarted = true;
+    _liveFeed?.start(() {
+      if (isClosed || !_isShown) return;
+      unawaited(refresh());
+    });
+  }
+
+  void stopLiveUpdates() {
+    if (!_liveStarted) return;
+    _liveStarted = false;
+    unawaited(_liveFeed?.dispose());
+  }
+
+  /// Reconcile retained branch data when the page is visible again.
+  void setShown(bool shown) {
+    if (isClosed || shown == _isShown) return;
+    _isShown = shown;
+    if (shown) {
+      startLiveUpdates();
+      unawaited(refresh());
+    } else {
+      stopLiveUpdates();
+    }
+  }
 
   Future<void> load() async {
     if (isClosed) return;
@@ -137,5 +174,12 @@ class AdminBranchCubit extends Cubit<AdminBranchState> {
 
   Future<void> deleteBranchImageFile(String? imageUrl) async {
     await _deleteBranchImageFile(imageUrl);
+  }
+
+  @override
+  Future<void> close() async {
+    _requestId++;
+    await _liveFeed?.dispose();
+    await super.close();
   }
 }

@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:admin_app/features/inventory/di/inventory_dependencies.dart';
 import 'package:admin_app/core/error/admin_error_message.dart';
+import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/features/inventory/domain/entities/admin_inventory_filters.dart';
 import 'package:admin_app/features/inventory/domain/entities/admin_inventory_material_option.dart';
 import 'package:admin_app/features/inventory/domain/entities/admin_stock_movement.dart';
@@ -38,6 +39,7 @@ class AdminStockMovementsCubit extends Cubit<AdminStockMovementsState> {
   final RecordMovementUseCase _recordMovement;
   Timer? _searchTimer;
   int _requestId = 0;
+  bool _isShown = true;
 
   Future<void> load() async {
     if (isClosed || state.isLoading) return;
@@ -45,6 +47,18 @@ class AdminStockMovementsCubit extends Cubit<AdminStockMovementsState> {
   }
 
   Future<void> refresh() => _fetch(withSummary: true);
+
+  /// Reconcile this retained page when the shell selects it again.
+  void setShown(bool shown) {
+    if (isClosed || shown == _isShown) return;
+    _isShown = shown;
+    if (!shown) return;
+    if (state.status == AdminStockMovementsStatus.initial) {
+      unawaited(load());
+    } else {
+      unawaited(refresh());
+    }
+  }
 
   void updateSearch(String value) {
     if (isClosed) return;
@@ -179,6 +193,7 @@ class AdminStockMovementsCubit extends Cubit<AdminStockMovementsState> {
               ? AdminStockMovementsStatus.ready
               : AdminStockMovementsStatus.failure,
           metrics: metrics,
+          hasMetrics: state.hasMetrics || metrics != null,
           filters: filters,
           isRefreshingRows: false,
           errorMessage: adminErrorMessage(pageFailure),
@@ -186,6 +201,8 @@ class AdminStockMovementsCubit extends Cubit<AdminStockMovementsState> {
       );
       return;
     }
+
+    final summaryFailure = withSummary && (metrics == null || filters == null);
 
     final pages = page.total <= 0
         ? 0
@@ -201,9 +218,11 @@ class AdminStockMovementsCubit extends Cubit<AdminStockMovementsState> {
         movements: page.rows,
         total: page.total,
         metrics: metrics,
+        hasMetrics: state.hasMetrics || metrics != null,
         filters: filters,
         isRefreshingRows: false,
-        clearError: true,
+        errorMessage: summaryFailure ? S.movementSummaryRefreshFailed : null,
+        clearError: !summaryFailure,
       ),
     );
   }

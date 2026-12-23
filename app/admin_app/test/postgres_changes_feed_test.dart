@@ -30,6 +30,41 @@ class _Client implements SupabaseClient {
 
 void main() {
   testWidgets(
+    'an explicit initial read skips the first join reload but reconnect still refreshes',
+    (tester) async {
+      final client = _Client();
+      final channels = <_Channel>[];
+      var refreshes = 0;
+      final feed = PostgresChangesFeed(
+        tables: const [],
+        channelPrefix: 'initial-read-test',
+        client: client,
+        refreshOnInitialSubscribe: false,
+        channelFactory: (_, _) {
+          final channel = _Channel();
+          channels.add(channel);
+          return channel;
+        },
+        channelRemover: (_, _) => Future<void>.value(),
+      );
+      addTearDown(feed.dispose);
+
+      feed.start(() => refreshes++);
+      channels.single.emit(RealtimeSubscribeStatus.subscribed);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(refreshes, 0);
+
+      channels.single.emit(RealtimeSubscribeStatus.channelError);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump();
+      expect(channels, hasLength(2));
+      channels.last.emit(RealtimeSubscribeStatus.subscribed);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(refreshes, 1);
+    },
+  );
+
+  testWidgets(
     'start during async reconnect reuses the pending reconnect instead of opening a duplicate channel',
     (tester) async {
       final client = _Client();

@@ -112,6 +112,10 @@ class _DeliveryCashCollectionControlState
           .showAppToast(SnackBar(content: Text(S.deliveryCashConfirmRecorded)));
       widget.onSaved();
     } catch (_) {
+      // The server may have committed before the response timed out or failed
+      // validation. Re-read the authoritative receipt before presenting the
+      // failure so a retry uses the server's idempotent duplicate path.
+      widget.onSaved();
       if (mounted) {
         ScaffoldMessenger.of(context)
             .showAppToast(SnackBar(content: Text(S.deliveryCashConfirmFailed)));

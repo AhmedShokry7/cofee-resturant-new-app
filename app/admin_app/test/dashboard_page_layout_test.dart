@@ -857,6 +857,46 @@ void main() {
       await cubit.close();
     });
 
+    testWidgets('resizing desktop dashboard to tablet keeps the same metrics', (
+      tester,
+    ) async {
+      _setViewport(tester, 1280, 900);
+      final repository = _FakeDashboardRepository();
+      final cubit = AdminDashboardCubit(repository: repository);
+      await cubit.load();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeClass.light(),
+          home: AdminNavigator(
+            onSelect: (_) {},
+            child: DashboardPage(
+              searchController: AdminSearchController(),
+              staffName: 'Ahmed',
+              canManageTarget: true,
+              canAddProduct: true,
+              cubit: cubit,
+            ),
+          ),
+        ),
+      );
+      await _reveal(tester);
+
+      expect(repository.loads, 1);
+      expect(find.text('26.46'), findsOneWidget);
+      expect(find.text('ORD-71'), findsOneWidget);
+
+      tester.view.physicalSize = const Size(800, 900);
+      await tester.pump();
+      await _reveal(tester);
+
+      expect(tester.takeException(), isNull);
+      expect(repository.loads, 1);
+      expect(find.text('26.46'), findsOneWidget);
+      expect(find.text('ORD-71'), findsOneWidget);
+      await cubit.close();
+    });
+
     testWidgets('returning to the dashboard reloads its metrics', (
       tester,
     ) async {

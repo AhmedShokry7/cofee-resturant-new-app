@@ -80,6 +80,7 @@ class _FakeInventoryRepository extends AdminInventoryRepository {
   bool failMetrics = false;
   bool failFilters = false;
   bool failMovementRows = false;
+  bool failMovementMetrics = false;
 
   Completer<InventoryCategoryMutationOutcome>? categoryMutationCompleter;
   Completer<InventoryMaterialSaveOutcome>? saveMaterialCompleter;
@@ -293,6 +294,7 @@ class _FakeInventoryRepository extends AdminInventoryRepository {
     movementMetricsCalls += 1;
     lastBranchId = branchId;
     lastPeriod = period;
+    if (failMovementMetrics) throw StateError('movement metrics failed');
     return movementMetrics;
   }
 }
@@ -374,6 +376,40 @@ void main() {
       expect(repository.filtersCalls, 1);
       expect(repository.lastPage, 0);
       expect(repository.lastPageSize, 10);
+    });
+
+    test(
+      'retained inventory refreshes when shown and reports stale summary',
+      () async {
+        final repository = _FakeInventoryRepository()
+          ..items = <AdminInventoryItem>[_item(1)]
+          ..total = 1
+          ..metrics = const AdminInventoryMetrics(total: 1, low: 1);
+        final cubit = AdminInventoryCubit(repository: repository);
+        addTearDown(cubit.close);
+
+        await cubit.load();
+        cubit.setShown(false);
+        cubit.setShown(true);
+        await _settle();
+        expect(repository.loadCalls, 2);
+
+        repository.failMetrics = true;
+        await cubit.refresh();
+        expect(cubit.state.metrics.low, 1);
+        expect(cubit.state.errorMessage, S.inventorySummaryRefreshFailed);
+      },
+    );
+
+    test('failed initial inventory metrics are not marked available', () async {
+      final repository = _FakeInventoryRepository()..failMetrics = true;
+      final cubit = AdminInventoryCubit(repository: repository);
+      addTearDown(cubit.close);
+
+      await cubit.load();
+
+      expect(cubit.state.hasMetrics, isFalse);
+      expect(cubit.state.errorMessage, S.inventorySummaryRefreshFailed);
     });
 
     test('category mutations refresh the managed filter options', () async {
@@ -670,6 +706,43 @@ void main() {
       expect(repository.movementLoadCalls, 1);
       expect(repository.movementMetricsCalls, 1);
       expect(repository.filtersCalls, 1);
+    });
+
+    test(
+      'retained movement ledger refreshes and reports stale summary',
+      () async {
+        final repository = _FakeInventoryRepository()
+          ..movements = <AdminStockMovement>[_movement(1)]
+          ..movementTotal = 1
+          ..movementMetrics = const AdminStockMovementMetrics(
+            total: 1,
+            receipts: 1,
+          );
+        final cubit = AdminStockMovementsCubit(repository: repository);
+        addTearDown(cubit.close);
+
+        await cubit.load();
+        cubit.setShown(false);
+        cubit.setShown(true);
+        await _settle();
+        expect(repository.movementLoadCalls, 2);
+
+        repository.failMovementMetrics = true;
+        await cubit.refresh();
+        expect(cubit.state.metrics.receipts, 1);
+        expect(cubit.state.errorMessage, S.movementSummaryRefreshFailed);
+      },
+    );
+
+    test('failed initial movement metrics are not marked available', () async {
+      final repository = _FakeInventoryRepository()..failMovementMetrics = true;
+      final cubit = AdminStockMovementsCubit(repository: repository);
+      addTearDown(cubit.close);
+
+      await cubit.load();
+
+      expect(cubit.state.hasMetrics, isFalse);
+      expect(cubit.state.errorMessage, S.movementSummaryRefreshFailed);
     });
 
     test(

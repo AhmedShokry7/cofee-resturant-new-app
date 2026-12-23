@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/core/services/postgres_changes_feed.dart';
+import 'package:admin_app/features/dashboard/di/dashboard_dependencies.dart';
 import 'package:admin_app/features/dashboard/domain/entities/admin_dashboard_metrics.dart';
 import 'package:admin_app/features/dashboard/domain/repositories/dashboard_repository.dart';
 import 'package:admin_app/features/dashboard/presentation/manager/admin_dashboard_cubit.dart';
@@ -73,6 +74,22 @@ class _FakeDashboardLiveFeed extends PostgresChangesFeed {
 }
 
 void main() {
+  test('dashboard watches scoped revisions for private metric sources', () {
+    final tables = DashboardDependencies.liveTables
+        .map((table) => '${table.schema}.${table.table}')
+        .toSet();
+
+    expect(tables, <String>{
+      'orders.orders',
+      'orders.dashboard_feed_revisions',
+      'core.app_settings',
+      'catalog.products',
+      'core.branches',
+    });
+    expect(tables, isNot(contains('identity.profiles')));
+    expect(tables, isNot(contains('orders.order_items')));
+  });
+
   group('dashboard cubit', () {
     test('load publishes what the database returned', () async {
       final cubit = AdminDashboardCubit(repository: _FakeDashboardRepository());

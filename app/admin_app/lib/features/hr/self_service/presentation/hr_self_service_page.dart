@@ -20,6 +20,7 @@ import '../../../../shared/widgets/admin_surface.dart';
 import '../../../../shared/widgets/app_icon.dart';
 import '../../leave/domain/models/hr_leave_models.dart';
 import '../../leave/presentation/hr_leave_strings.dart';
+import '../data/hr_business_time.dart';
 import '../manager/hr_self_service_cubit.dart';
 
 /// Employee-facing actions and personal attendance history.
@@ -111,6 +112,11 @@ class _HrSelfServicePageState extends State<HrSelfServicePage> {
                       S.hrSelfLeave,
                       AppIcons.calendar01,
                     ),
+                    _sectionChip(
+                      _SelfServiceSection.requests,
+                      S.hrSelfRequests,
+                      AppIcons.transactionHistory,
+                    ),
                   ],
                 ),
                 const SizedBox(height: AppSpacing.md),
@@ -118,6 +124,7 @@ class _HrSelfServicePageState extends State<HrSelfServicePage> {
                   _SelfServiceSection.attendance => _attendanceContent(state),
                   _SelfServiceSection.schedule => _scheduleContent(state),
                   _SelfServiceSection.leave => _leaveContent(state),
+                  _SelfServiceSection.requests => _requestHistoryContent(state),
                 },
               ],
             ),
@@ -197,7 +204,18 @@ class _HrSelfServicePageState extends State<HrSelfServicePage> {
         },
       ),
       const SizedBox(height: AppSpacing.md),
-      _AttendanceHistoryCard(state: state, branchName: _sessionBranchName),
+      _AttendanceHistoryCard(
+        state: state,
+        branchName: _sessionBranchName,
+        canRequestCorrection: state.businessTimeZone?.trim().isNotEmpty == true,
+        canRequestMissingCorrection:
+            !state.attendanceBranchesError &&
+            state.attendanceBranches.isNotEmpty,
+        missingCorrectionUnavailableMessage: state.attendanceBranchesError
+            ? S.hrSelfAttendanceBranchesError
+            : S.hrSelfNoAttendanceBranch,
+        onRequestCorrection: _openAttendanceCorrection,
+      ),
     ],
   );
 
@@ -217,6 +235,13 @@ class _HrSelfServicePageState extends State<HrSelfServicePage> {
     onRequest: _openLeaveRequest,
     onCancel: _confirmLeaveCancel,
   );
+
+  Widget _requestHistoryContent(HrSelfServiceState state) =>
+      _MyRequestHistoryCard(
+        requests: state.requestHistory,
+        failed: state.requestHistoryError,
+        onRetry: _cubit.load,
+      );
 
   Future<void> _openLeaveRequest(List<HrLeaveType> types) async {
     final type = await showDialog<_LeaveDraft>(
@@ -256,6 +281,38 @@ class _HrSelfServicePageState extends State<HrSelfServicePage> {
     final completed = await _cubit.cancelLeaveRequest(request.id);
     if (!mounted) return;
     _showActionResult(completed, S.hrSelfLeaveCancelled, S.hrSelfActionError);
+  }
+
+  Future<void> _openAttendanceCorrection(Map<String, dynamic> session) async {
+    final businessTimeZone = _cubit.state.businessTimeZone;
+    final attendanceBranches = _cubit.state.attendanceBranches;
+    if (businessTimeZone == null || businessTimeZone.trim().isEmpty) {
+      _showActionResult(
+        false,
+        S.hrCorrectionRequested,
+        S.hrSelfCorrectionTimeZoneUnavailable,
+      );
+      return;
+    }
+    final draft = await showDialog<_AttendanceCorrectionDraft>(
+      context: context,
+      builder: (context) => _AttendanceCorrectionDialog(
+        session: session,
+        businessTimeZone: businessTimeZone,
+        branches: attendanceBranches,
+        branchName: _branchName,
+      ),
+    );
+    if (draft == null || !mounted) return;
+    final completed = await _cubit.requestAttendanceCorrection(
+      sessionId: session['id']?.toString(),
+      clockInLocal: draft.clockInLocal,
+      clockOutLocal: draft.clockOutLocal,
+      branchId: draft.branchId,
+      reason: draft.reason,
+    );
+    if (!mounted) return;
+    _showActionResult(completed, S.hrCorrectionRequested, S.hrSelfActionError);
   }
 
   void _showActionResult(bool completed, String success, String error) {
@@ -510,10 +567,21 @@ class _InstructionLine extends StatelessWidget {
 }
 
 class _AttendanceHistoryCard extends StatelessWidget {
-  const _AttendanceHistoryCard({required this.state, required this.branchName});
+  const _AttendanceHistoryCard({
+    required this.state,
+    required this.branchName,
+    required this.canRequestCorrection,
+    required this.canRequestMissingCorrection,
+    required this.missingCorrectionUnavailableMessage,
+    required this.onRequestCorrection,
+  });
 
   final HrSelfServiceState state;
   final String Function(Map<String, dynamic>) branchName;
+  final bool canRequestCorrection;
+  final bool canRequestMissingCorrection;
+  final String missingCorrectionUnavailableMessage;
+  final ValueChanged<Map<String, dynamic>> onRequestCorrection;
 
   @override
   Widget build(BuildContext context) => AdminSectionCard(
@@ -525,23 +593,63 @@ class _AttendanceHistoryCard extends StatelessWidget {
       color: AppColor.primaryColor,
     ),
     count: state.sessions.length,
-    child: state.sessions.isEmpty
-        ? AdminEmptyState(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (state.sessions.isEmpty)
+          AdminEmptyState(
             icon: AppIcons.calendar01,
             message: S.hrSelfNoAttendance,
             compact: true,
           )
-        : Column(
-            children: [
-              for (var index = 0; index < state.sessions.length; index++) ...[
-                if (index > 0) const Divider(height: AppSpacing.lg),
-                _AttendanceSessionRow(
-                  session: state.sessions[index],
-                  branchName: branchName,
-                ),
-              ],
-            ],
+        else
+          for (var index = 0; index < state.sessions.length; index++) ...[
+            if (index > 0) const Divider(height: AppSpacing.lg),
+            _AttendanceSessionRow(
+              session: state.sessions[index],
+              branchName: branchName,
+              canRequestCorrection:
+                  canRequestCorrection &&
+                  state.sessions[index]['id']?.toString().isNotEmpty == true,
+              correctionBusy: state.correctionBusy,
+              onRequestCorrection: onRequestCorrection,
+            ),
+          ],
+        const SizedBox(height: AppSpacing.sm),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: OutlinedButton.icon(
+            onPressed:
+                canRequestCorrection &&
+                    canRequestMissingCorrection &&
+                    !state.correctionBusy
+                ? () => onRequestCorrection(const <String, dynamic>{})
+                : null,
+            icon: const AppIcon(AppIcons.calendarAdd01, size: 16),
+            label: Text(S.hrSelfMissingAttendance),
           ),
+        ),
+        if (canRequestCorrection && !canRequestMissingCorrection) ...[
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            missingCorrectionUnavailableMessage,
+            style: TextStyle(
+              color: adminMutedColor(Theme.of(context)),
+              fontSize: AppFontSizes.size10_5,
+            ),
+          ),
+        ],
+        if (state.correctionError || !canRequestCorrection) ...[
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            state.correctionError
+                ? S.hrSelfActionError
+                : S.hrSelfCorrectionTimeZoneUnavailable,
+            style: const TextStyle(color: AppColor.errorColor),
+          ),
+        ],
+      ],
+    ),
   );
 }
 
@@ -549,10 +657,16 @@ class _AttendanceSessionRow extends StatelessWidget {
   const _AttendanceSessionRow({
     required this.session,
     required this.branchName,
+    required this.canRequestCorrection,
+    required this.correctionBusy,
+    required this.onRequestCorrection,
   });
 
   final Map<String, dynamic> session;
   final String Function(Map<String, dynamic>) branchName;
+  final bool canRequestCorrection;
+  final bool correctionBusy;
+  final ValueChanged<Map<String, dynamic>> onRequestCorrection;
 
   @override
   Widget build(BuildContext context) {
@@ -617,11 +731,325 @@ class _AttendanceSessionRow extends StatelessWidget {
                   height: AppTextHeights.line1_5,
                 ),
               ),
+              const SizedBox(height: AppSpacing.sm),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: OutlinedButton.icon(
+                  onPressed: canRequestCorrection && !correctionBusy
+                      ? () => onRequestCorrection(session)
+                      : null,
+                  icon: correctionBusy
+                      ? const SizedBox.square(
+                          dimension: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const AppIcon(AppIcons.clock01, size: 16),
+                  label: Text(S.hrSelfRequestCorrection),
+                ),
+              ),
             ],
           ),
         ),
       ],
     );
+  }
+}
+
+class _AttendanceCorrectionDraft {
+  const _AttendanceCorrectionDraft({
+    required this.clockInLocal,
+    required this.clockOutLocal,
+    required this.branchId,
+    required this.reason,
+  });
+
+  final DateTime? clockInLocal;
+  final DateTime? clockOutLocal;
+  final String? branchId;
+  final String reason;
+}
+
+class _AttendanceCorrectionDialog extends StatefulWidget {
+  const _AttendanceCorrectionDialog({
+    required this.session,
+    required this.businessTimeZone,
+    required this.branches,
+    required this.branchName,
+  });
+
+  final Map<String, dynamic> session;
+  final String businessTimeZone;
+  final List<Map<String, dynamic>> branches;
+  final String Function(Map<String, dynamic>) branchName;
+
+  @override
+  State<_AttendanceCorrectionDialog> createState() =>
+      _AttendanceCorrectionDialogState();
+}
+
+class _AttendanceCorrectionDialogState
+    extends State<_AttendanceCorrectionDialog> {
+  final _formKey = GlobalKey<FormState>();
+  final _reason = TextEditingController();
+  late final DateTime? _currentClockIn;
+  late final DateTime? _currentClockOut;
+  DateTime? _proposedClockIn;
+  DateTime? _proposedClockOut;
+  String? _selectedBranchId;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _currentClockIn = parseBusinessWallTime(widget.session['clock_in_local']);
+    _currentClockOut = parseBusinessWallTime(widget.session['clock_out_local']);
+    if (widget.session['id'] == null && widget.branches.length == 1) {
+      _selectedBranchId = widget.branches.single['id']?.toString();
+    }
+  }
+
+  @override
+  void dispose() {
+    _reason.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(S.hrSelfRequestCorrection),
+    content: ConstrainedBox(
+      constraints: BoxConstraints(
+        maxWidth: 520,
+        maxHeight: MediaQuery.sizeOf(context).height * .68,
+      ),
+      child: SingleChildScrollView(
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                S.hrSelfCorrectionHelp,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: adminMutedColor(Theme.of(context)),
+                  height: AppTextHeights.line1_5,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                '${S.hrSelfCorrectionTimeZone}: ${widget.businessTimeZone}',
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: adminMutedColor(Theme.of(context))),
+              ),
+              if (widget.session['id'] == null) ...[
+                const SizedBox(height: AppSpacing.md),
+                DropdownButtonFormField<String>(
+                  initialValue: _selectedBranchId,
+                  isExpanded: true,
+                  decoration: InputDecoration(
+                    labelText: S.hrSelfCorrectionBranch,
+                    prefixIcon: const AppIcon(AppIcons.store01, size: 18),
+                  ),
+                  items: [
+                    for (final branch in widget.branches)
+                      DropdownMenuItem<String>(
+                        value: branch['id']?.toString(),
+                        child: Text(
+                          widget.branchName(branch),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                  ],
+                  onChanged: (value) =>
+                      setState(() => _selectedBranchId = value),
+                  validator: (value) => value == null || value.trim().isEmpty
+                      ? S.hrSelfCorrectionBranchRequired
+                      : null,
+                ),
+              ],
+              const SizedBox(height: AppSpacing.md),
+              _timeRow(
+                label: S.hrClockIn,
+                editLabel: S.hrSelfEditClockIn,
+                current: _currentClockIn,
+                proposed: _proposedClockIn,
+                onPressed: () => _pickDateAndTime(isClockIn: true),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              _timeRow(
+                label: S.hrClockOut,
+                editLabel: S.hrSelfEditClockOut,
+                current: _currentClockOut,
+                proposed: _proposedClockOut,
+                onPressed: () => _pickDateAndTime(isClockIn: false),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              TextFormField(
+                controller: _reason,
+                maxLength: 500,
+                minLines: 2,
+                maxLines: 4,
+                decoration: InputDecoration(
+                  labelText: S.hrSelfCorrectionReason,
+                  alignLabelWithHint: true,
+                  border: const OutlineInputBorder(),
+                ),
+                validator: (value) => value?.trim().isEmpty == true
+                    ? S.hrSelfCorrectionReasonRequired
+                    : null,
+              ),
+              if (_error != null) ...[
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  _error!,
+                  style: const TextStyle(color: AppColor.errorColor),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: Text(S.cancel),
+      ),
+      FilledButton.icon(
+        onPressed: _submit,
+        icon: const AppIcon(AppIcons.clock01, size: 16),
+        label: Text(S.hrSelfCorrectionSubmit),
+      ),
+    ],
+  );
+
+  Widget _timeRow({
+    required String label,
+    required String editLabel,
+    required DateTime? current,
+    required DateTime? proposed,
+    required VoidCallback onPressed,
+  }) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text(
+        '$label · ${S.hrSelfCorrectionCurrent}: ${_timeLabel(current)}',
+        style: TextStyle(
+          color: adminBodyColor(Theme.of(context)),
+          fontSize: AppFontSizes.size10_5,
+        ),
+      ),
+      if (proposed != null) ...[
+        const SizedBox(height: AppSpacing.xxs),
+        Text(
+          '${S.hrSelfCorrectionTime}: ${_timeLabel(proposed)}',
+          style: TextStyle(
+            color: AppColor.primaryColor,
+            fontSize: AppFontSizes.size10_5,
+            fontWeight: AppFontWeights.semiBold,
+          ),
+        ),
+      ],
+      const SizedBox(height: AppSpacing.xs),
+      Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: OutlinedButton.icon(
+          onPressed: onPressed,
+          icon: const AppIcon(AppIcons.calendar01, size: 16),
+          label: Text(
+            proposed == null && current == null
+                ? S.hrSelfCorrectionSetTime
+                : editLabel,
+          ),
+        ),
+      ),
+    ],
+  );
+
+  String _timeLabel(DateTime? value) {
+    if (value == null) return S.hrNotRecorded;
+    final date = MaterialLocalizations.of(context).formatMediumDate(value);
+    final time = MaterialLocalizations.of(context)
+        .formatTimeOfDay(TimeOfDay.fromDateTime(value));
+    return localizeDigits('$date · $time');
+  }
+
+  Future<void> _pickDateAndTime({required bool isClockIn}) async {
+    final current = isClockIn
+        ? (_proposedClockIn ?? _currentClockIn)
+        : (_proposedClockOut ?? _currentClockOut ?? _currentClockIn);
+    final initial = current ?? DateTime.now();
+    final date = await showDatePicker(
+      context: context,
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2100),
+      initialDate: DateTime.utc(initial.year, initial.month, initial.day),
+      helpText: S.hrAttendanceDate,
+    );
+    if (date == null || !mounted) return;
+    final time = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(initial),
+      helpText: isClockIn ? S.hrClockIn : S.hrClockOut,
+    );
+    if (time == null || !mounted) return;
+    final wallTime = DateTime.utc(
+      date.year,
+      date.month,
+      date.day,
+      time.hour,
+      time.minute,
+    );
+    setState(() {
+      if (isClockIn) {
+        _proposedClockIn = wallTime;
+      } else {
+        _proposedClockOut = wallTime;
+      }
+    });
+  }
+
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
+    final clockIn = _changed(_proposedClockIn, _currentClockIn);
+    final clockOut = _changed(_proposedClockOut, _currentClockOut);
+    if (clockIn == null && clockOut == null) {
+      setState(() => _error = S.hrSelfCorrectionNoChange);
+      return;
+    }
+    final effectiveClockIn = _proposedClockIn ?? _currentClockIn;
+    final effectiveClockOut = _proposedClockOut ?? _currentClockOut;
+    if (effectiveClockIn == null) {
+      setState(() => _error = S.hrSelfCorrectionNoChange);
+      return;
+    }
+    if (effectiveClockOut != null &&
+        !effectiveClockOut.isAfter(effectiveClockIn)) {
+      setState(() => _error = S.hrSelfCorrectionOrderInvalid);
+      return;
+    }
+    Navigator.of(context).pop(
+      _AttendanceCorrectionDraft(
+        clockInLocal: clockIn,
+        clockOutLocal: clockOut,
+        branchId: widget.session['id'] == null ? _selectedBranchId : null,
+        reason: _reason.text.trim(),
+      ),
+    );
+  }
+
+  DateTime? _changed(DateTime? proposed, DateTime? current) {
+    if (proposed == null) return null;
+    if (current == null) return proposed;
+    final same =
+        proposed.year == current.year &&
+        proposed.month == current.month &&
+        proposed.day == current.day &&
+        proposed.hour == current.hour &&
+        proposed.minute == current.minute;
+    return same ? null : proposed;
   }
 }
 
@@ -676,7 +1104,207 @@ String _dateOnly(String value) {
   return localizeDigits(separator < 0 ? value : value.substring(0, separator));
 }
 
-enum _SelfServiceSection { attendance, schedule, leave }
+enum _SelfServiceSection { attendance, schedule, leave, requests }
+
+class _MyRequestHistoryCard extends StatelessWidget {
+  const _MyRequestHistoryCard({
+    required this.requests,
+    required this.failed,
+    required this.onRetry,
+  });
+
+  final List<Map<String, dynamic>> requests;
+  final bool failed;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) => AdminSectionCard(
+    title: S.hrSelfRequestHistory,
+    subtitle: S.hrSelfRequestHistoryHelp,
+    leading: const AppIcon(
+      AppIcons.transactionHistory,
+      size: 18,
+      color: AppColor.primaryColor,
+    ),
+    count: requests.length,
+    child: failed
+        ? AdminInlineError(
+            message: S.hrSelfRequestHistoryError,
+            onRetry: onRetry,
+          )
+        : requests.isEmpty
+        ? AdminEmptyState(
+            icon: AppIcons.transactionHistory,
+            message: S.hrSelfNoRequestHistory,
+            compact: true,
+          )
+        : Column(
+            children: [
+              for (var index = 0; index < requests.length; index++) ...[
+                if (index > 0) const Divider(height: AppSpacing.lg),
+                _MyRequestHistoryRow(
+                  key: ValueKey(
+                    '${requests[index]['request_type']}_${requests[index]['id']}',
+                  ),
+                  request: requests[index],
+                ),
+              ],
+            ],
+          ),
+  );
+}
+
+class _MyRequestHistoryRow extends StatelessWidget {
+  const _MyRequestHistoryRow({super.key, required this.request});
+
+  final Map<String, dynamic> request;
+
+  @override
+  Widget build(BuildContext context) {
+    final arabic = AppLocale.instance.isArabic;
+    final type = request['request_type']?.toString() ?? '';
+    final isLeave = type == 'leave';
+    final title = isLeave
+        ? (request[arabic ? 'type_name_ar' : 'type_name_en']
+                      ?.toString()
+                      .trim()
+                      .isNotEmpty ==
+                  true
+              ? request[arabic ? 'type_name_ar' : 'type_name_en'].toString()
+              : S.hrSelfLeaveRequestType)
+        : S.hrSelfCorrectionHistory;
+    final detail = isLeave
+        ? _leavePeriod(context, request)
+        : _correctionTimes(request);
+    final submitted = request['created_at_local']?.toString().trim();
+    final reviewed = request['reviewed_at_local']?.toString().trim();
+    final reason = request['reason']?.toString().trim() ?? '';
+    final reviewNote = request['review_note']?.toString().trim() ?? '';
+    final status = request['status']?.toString() ?? 'pending';
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 42,
+          height: 42,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: AppColor.secondaryColor,
+            borderRadius: BorderRadius.circular(AppRadius.md),
+          ),
+          child: AppIcon(
+            isLeave ? AppIcons.calendar01 : AppIcons.clock01,
+            size: 18,
+            color: AppColor.primaryColor,
+          ),
+        ),
+        const SizedBox(width: AppSpacing.md),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: TextStyle(
+                  color: adminHeadingColor(Theme.of(context)),
+                  fontSize: AppFontSizes.size12,
+                  fontWeight: AppFontWeights.semiBold,
+                ),
+              ),
+              if (detail.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.xxs),
+                Text(
+                  detail,
+                  style: TextStyle(
+                    color: adminBodyColor(Theme.of(context)),
+                    fontSize: AppFontSizes.size10_5,
+                  ),
+                ),
+              ],
+              if (submitted?.isNotEmpty == true) ...[
+                const SizedBox(height: AppSpacing.xxs),
+                Text(
+                  '${S.hrSelfCreatedAt}: ${localizeDigits(submitted!)}',
+                  style: TextStyle(
+                    color: adminMutedColor(Theme.of(context)),
+                    fontSize: AppFontSizes.size10_5,
+                  ),
+                ),
+              ],
+              if (reviewed?.isNotEmpty == true) ...[
+                const SizedBox(height: AppSpacing.xxs),
+                Text(
+                  '${S.hrSelfReviewedAt}: ${localizeDigits(reviewed!)}',
+                  style: TextStyle(
+                    color: adminMutedColor(Theme.of(context)),
+                    fontSize: AppFontSizes.size10_5,
+                  ),
+                ),
+              ],
+              if (reason.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.xxs),
+                Text(
+                  reason,
+                  style: TextStyle(
+                    color: adminMutedColor(Theme.of(context)),
+                    fontSize: AppFontSizes.size10_5,
+                  ),
+                ),
+              ],
+              if (reviewNote.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.xxs),
+                Text(
+                  '${S.hrSelfReviewNote}: $reviewNote',
+                  style: TextStyle(
+                    color: adminMutedColor(Theme.of(context)),
+                    fontSize: AppFontSizes.size10_5,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(width: AppSpacing.sm),
+        AdminStatusBadge(
+          label: _leaveStatusLabel(status),
+          color: _leaveStatusColor(status),
+        ),
+      ],
+    );
+  }
+
+  String _leavePeriod(BuildContext context, Map<String, dynamic> value) {
+    final start = _historyDate(context, value['starts_on']);
+    final end = _historyDate(context, value['ends_on']);
+    final days = value['days']?.toString();
+    if (start.isEmpty || end.isEmpty) return '';
+    final period = '$start – $end';
+    return days == null
+        ? period
+        : '$period · ${localizeDigits(days)} ${S.hrSelfDays}';
+  }
+
+  String _correctionTimes(Map<String, dynamic> value) {
+    final clockIn = value['proposed_clock_in_local']?.toString().trim();
+    final clockOut = value['proposed_clock_out_local']?.toString().trim();
+    if (clockIn?.isNotEmpty != true && clockOut?.isNotEmpty != true) return '';
+    final values = <String>[];
+    if (clockIn?.isNotEmpty == true) values.add(localizeDigits(clockIn!));
+    if (clockOut?.isNotEmpty == true) values.add(localizeDigits(clockOut!));
+    return '${S.hrSelfCorrectionTime}: ${values.join(' – ')}';
+  }
+
+  String _historyDate(BuildContext context, Object? value) {
+    final text = value?.toString().trim();
+    if (text == null || text.isEmpty) return '';
+    final parsed = DateTime.tryParse(text);
+    if (parsed == null) return localizeDigits(text);
+    return localizeDigits(
+      MaterialLocalizations.of(context).formatMediumDate(parsed),
+    );
+  }
+}
 
 class _MyScheduleCard extends StatelessWidget {
   const _MyScheduleCard({

@@ -41,4 +41,29 @@ void main() {
       item.stop();
     }
   });
+
+  testWidgets(
+    'ScaffoldMessenger toast uses its route overlay without wrapper',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => ScaffoldMessenger.of(context).showAppToast(
+                  const SnackBar(content: Text('Saved through route overlay')),
+                ),
+                child: const Text('Show toast'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Show toast'));
+      await tester.pump();
+
+      expect(find.text('Saved through route overlay'), findsOneWidget);
+    },
+  );
 }

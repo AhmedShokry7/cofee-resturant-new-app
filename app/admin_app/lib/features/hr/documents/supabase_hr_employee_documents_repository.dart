@@ -13,6 +13,7 @@ abstract interface class HrEmployeeDocumentStorage {
     required String path,
     required Uint8List bytes,
     required String contentType,
+    required String cacheControl,
   });
 
   Future<void> remove({required String bucket, required String path});
@@ -35,13 +36,18 @@ class _SupabaseHrEmployeeDocumentStorage implements HrEmployeeDocumentStorage {
     required String path,
     required Uint8List bytes,
     required String contentType,
+    required String cacheControl,
   }) async {
     await _client.storage
         .from(bucket)
         .uploadBinary(
           path,
           bytes,
-          fileOptions: FileOptions(contentType: contentType, upsert: false),
+          fileOptions: FileOptions(
+            contentType: contentType,
+            cacheControl: cacheControl,
+            upsert: false,
+          ),
         );
   }
 
@@ -73,6 +79,8 @@ class SupabaseHrEmployeeDocumentsRepository
   static const _privateBuckets = {_bucket, _legacyBucket};
   static const _maxBytes = 20 * 1024 * 1024;
   static const _signedUrlSeconds = 90;
+  // Keep cached responses from extending access beyond a signed URL expiry.
+  static const _privateDocumentCacheControl = '0';
 
   final SupabaseClient _client;
   final HrEmployeeDocumentStorage _storage;
@@ -181,6 +189,7 @@ class SupabaseHrEmployeeDocumentsRepository
         path: path,
         bytes: bytes,
         contentType: contentType,
+        cacheControl: _privateDocumentCacheControl,
       );
       objectUploaded = true;
       await _client.rpc<Object?>(
@@ -300,11 +309,10 @@ class SupabaseHrEmployeeDocumentsRepository
       path.startsWith('$staffId/') &&
       RegExp(r'^[0-9a-fA-F-]{36}/[0-9a-fA-F-]{36}$').hasMatch(path);
 
-  static bool _isDocumentPath(String path) =>
-      RegExp(
-        r'^[0-9a-fA-F-]{36}/[0-9a-fA-F-]{36}(\.(pdf|jpg|jpeg|png))?$',
-        caseSensitive: false,
-      ).hasMatch(path);
+  static bool _isDocumentPath(String path) => RegExp(
+    r'^[0-9a-fA-F-]{36}/[0-9a-fA-F-]{36}(\.(pdf|jpg|jpeg|png))?$',
+    caseSensitive: false,
+  ).hasMatch(path);
 
   static String _date(DateTime value) =>
       '${value.year.toString().padLeft(4, '0')}-'

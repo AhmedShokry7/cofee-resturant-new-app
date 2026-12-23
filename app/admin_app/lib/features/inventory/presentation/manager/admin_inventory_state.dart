@@ -11,6 +11,7 @@ class AdminInventoryState {
     this.items = const <AdminInventoryItem>[],
     this.total = 0,
     this.metrics = AdminInventoryMetrics.empty,
+    this.hasMetrics = false,
     this.filters = AdminInventoryFilters.empty,
     this.search = '',
     this.category,
@@ -28,6 +29,7 @@ class AdminInventoryState {
   /// The number of materials the server matched, across every page.
   final int total;
   final AdminInventoryMetrics metrics;
+  final bool hasMetrics;
   final AdminInventoryFilters filters;
   final String search;
   final String? category;
@@ -60,6 +62,7 @@ class AdminInventoryState {
     List<AdminInventoryItem>? items,
     int? total,
     AdminInventoryMetrics? metrics,
+    bool? hasMetrics,
     AdminInventoryFilters? filters,
     String? search,
     String? category,
@@ -77,6 +80,7 @@ class AdminInventoryState {
       items: items ?? this.items,
       total: total ?? this.total,
       metrics: metrics ?? this.metrics,
+      hasMetrics: hasMetrics ?? this.hasMetrics,
       filters: filters ?? this.filters,
       search: search ?? this.search,
       category: clearCategory ? null : (category ?? this.category),

@@ -78,9 +78,48 @@ class AdminProductRepository
       },
     );
 
-    final payload = _asMap(response);
-    final productRows = _asList(payload['products']);
-    final categoryRows = _asList(payload['categories']);
+    final payload = _requiredMap(response, 'admin_catalog_snapshot');
+    final productRows = _requiredRows(
+      payload['products'],
+      'admin_catalog_snapshot.products',
+      requiredFields: const <String>[
+        'id',
+        'name_ar',
+        'name_en',
+        'base_price',
+        'stock_quantity',
+        'is_featured',
+        'is_active',
+      ],
+      numericFields: const <String>['base_price', 'stock_quantity'],
+      booleanFields: const <String>['is_featured', 'is_active'],
+    );
+    final categoryRows = _requiredRows(
+      payload['categories'],
+      'admin_catalog_snapshot.categories',
+      requiredFields: const <String>[
+        'id',
+        'name_ar',
+        'name_en',
+        'product_count',
+        'sort_order',
+        'is_active',
+      ],
+      numericFields: const <String>['product_count', 'sort_order'],
+      booleanFields: const <String>['is_active'],
+    );
+    final total = payload['total'];
+    if (total is! num) {
+      throw const FormatException(
+        'Unexpected admin_catalog_snapshot.total response',
+      );
+    }
+    final resolvedBranchId = payload['branch_id'];
+    if (resolvedBranchId != null && resolvedBranchId is! String) {
+      throw const FormatException(
+        'Unexpected admin_catalog_snapshot.branch_id response',
+      );
+    }
 
     return AdminCatalogSnapshot(
       products: productRows
@@ -89,8 +128,8 @@ class AdminProductRepository
       categories: categoryRows
           .map((row) => AdminCategory.fromRow(row))
           .toList(growable: false),
-      branchId: payload['branch_id'] as String?,
-      total: (payload['total'] as num?)?.toInt() ?? productRows.length,
+      branchId: resolvedBranchId as String?,
+      total: total.toInt(),
     );
   }
 
@@ -775,13 +814,34 @@ class AdminProductRepository
     return const <String, dynamic>{};
   }
 
-  static List<Map<String, dynamic>> _asList(dynamic value) {
-    if (value is List) {
-      return value
-          .whereType<Map>()
-          .map((entry) => Map<String, dynamic>.from(entry))
-          .toList(growable: false);
+  static Map<String, dynamic> _requiredMap(Object? value, String operation) {
+    if (value is! Map || value.keys.any((key) => key is! String)) {
+      throw FormatException('Unexpected $operation response');
     }
-    return const <Map<String, dynamic>>[];
+    return Map<String, dynamic>.from(value);
+  }
+
+  static List<Map<String, dynamic>> _requiredRows(
+    Object? value,
+    String operation, {
+    List<String> requiredFields = const <String>[],
+    List<String> numericFields = const <String>[],
+    List<String> booleanFields = const <String>[],
+  }) {
+    if (value is! List) throw FormatException('Unexpected $operation response');
+    final rows = <Map<String, dynamic>>[];
+    for (final row in value) {
+      if (row is! Map || row.keys.any((key) => key is! String)) {
+        throw FormatException('Unexpected $operation row response');
+      }
+      final mapped = Map<String, dynamic>.from(row);
+      if (requiredFields.any((field) => !mapped.containsKey(field)) ||
+          numericFields.any((field) => mapped[field] is! num) ||
+          booleanFields.any((field) => mapped[field] is! bool)) {
+        throw FormatException('Unexpected $operation row response');
+      }
+      rows.add(mapped);
+    }
+    return rows;
   }
 }

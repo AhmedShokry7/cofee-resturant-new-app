@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:admin_app/core/feedback/admin_toastification.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -12,6 +14,7 @@ import 'package:admin_app/core/theme/app_color.dart';
 import 'package:admin_app/core/theme/app_icons.dart';
 import 'package:admin_app/core/theme/typography.dart';
 import 'package:admin_app/features/delivery/data/delivery_repository.dart';
+import 'package:admin_app/features/delivery/data/services/delivery_realtime_feed.dart';
 import 'package:admin_app/features/delivery/domain/delivery_models.dart';
 import 'package:admin_app/features/delivery/domain/delivery_handover.dart';
 import 'package:admin_app/features/delivery/presentation/delivery_handover_panel.dart';
@@ -27,6 +30,8 @@ import 'package:admin_app/shared/widgets/admin_refresh_action.dart';
 import 'package:admin_app/shared/widgets/admin_status_badge.dart';
 import 'package:admin_app/shared/widgets/admin_surface.dart';
 import 'package:admin_app/shared/widgets/admin_dialog_chrome.dart';
+import 'package:admin_app/core/services/postgres_changes_feed.dart';
+import 'package:admin_app/core/services/supabase_service.dart';
 
 /// Key of the page-level scroll view; tests and integrations address it directly.
 const deliveryPageScrollKey = ValueKey<String>('delivery-page-scroll');
@@ -36,15 +41,21 @@ class DeliveryManagementPage extends StatefulWidget {
     super.key,
     required this.searchController,
     this.repository,
+    this.liveFeed,
+    this.isShown = true,
   });
   final AdminSearchController searchController;
   final DeliveryRepository? repository;
+  final PostgresChangesFeed? liveFeed;
+  final bool isShown;
   @override
   State<DeliveryManagementPage> createState() => _DeliveryManagementPageState();
 }
 
-class _DeliveryManagementPageState extends State<DeliveryManagementPage> {
+class _DeliveryManagementPageState extends State<DeliveryManagementPage>
+    with WidgetsBindingObserver {
   late final DeliveryRepository _repository;
+  late final PostgresChangesFeed? _liveFeed;
   late Future<
     ({
       List<DeliveryOrder> orders,
@@ -64,12 +75,24 @@ class _DeliveryManagementPageState extends State<DeliveryManagementPage> {
   String? _collectionFilter;
   DateTimeRange? _dateRange;
   String? _selectedOrderId;
+  int _dataRevision = 0;
   final MapController _mapController = MapController();
   @override
   void initState() {
     super.initState();
     _repository = widget.repository ?? DeliveryRepository();
-    _data = _repository.load();
+    _liveFeed =
+        widget.liveFeed ??
+        (SupabaseService.isReady ? DeliveryRealtimeFeed() : null);
+    _data = widget.isShown
+        ? _repository.load()
+        : Future.value((
+            orders: const <DeliveryOrder>[],
+            representatives: const <DeliveryRepresentative>[],
+            settings: const <DeliveryBranchSetting>[],
+          ));
+    WidgetsBinding.instance.addObserver(this);
+    if (widget.isShown) _startLiveUpdates();
     widget.searchController.bind(
       (value) => setState(() => _query = value.trim().toLowerCase()),
     );
@@ -81,15 +104,47 @@ class _DeliveryManagementPageState extends State<DeliveryManagementPage> {
     widget.searchController.bind(
       (value) => setState(() => _query = value.trim().toLowerCase()),
     );
+    if (widget.isShown != oldWidget.isShown) {
+      if (widget.isShown) {
+        _data = _repository.load();
+        _dataRevision++;
+        _startLiveUpdates();
+      } else {
+        _stopLiveUpdates();
+      }
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (widget.isShown && state == AppLifecycleState.resumed) _refresh();
+  }
+
+  void _startLiveUpdates() {
+    _liveFeed?.start(_refresh);
+  }
+
+  void _stopLiveUpdates() {
+    final feed = _liveFeed;
+    if (feed != null) unawaited(feed.dispose());
   }
 
   @override
   void dispose() {
     widget.searchController.bind(null);
+    WidgetsBinding.instance.removeObserver(this);
+    _stopLiveUpdates();
     super.dispose();
   }
 
-  void _refresh() => setState(() => _data = _repository.load());
+  void _refresh() {
+    if (!mounted || !widget.isShown) return;
+    final next = _repository.load();
+    setState(() {
+      _data = next;
+      _dataRevision++;
+    });
+  }
 
   void _applyMetric(String value) => setState(() {
     if (value == 'history:delivered' || value == 'history:failed') {
@@ -117,6 +172,7 @@ class _DeliveryManagementPageState extends State<DeliveryManagementPage> {
 
   @override
   Widget build(BuildContext context) => FutureBuilder(
+    key: ValueKey<int>(_dataRevision),
     future: _data,
     builder: (context, snapshot) {
       if (snapshot.hasData) {
@@ -1467,6 +1523,7 @@ class _DeliveryManagementPageState extends State<DeliveryManagementPage> {
                       await _repository.savePolicy(setting.branchId, value);
                       _refresh();
                     } catch (_) {
+                      _refresh();
                       if (mounted) _snack(S.deliveryActionFailed);
                     }
                   },
@@ -1531,6 +1588,7 @@ class _DeliveryManagementPageState extends State<DeliveryManagementPage> {
     try {
       _candidates = await _repository.candidates();
     } catch (_) {
+      _refresh();
       if (mounted) _snack(S.deliveryActionFailed);
       return;
     }
@@ -1607,6 +1665,7 @@ class _DeliveryManagementPageState extends State<DeliveryManagementPage> {
       _refresh();
       if (mounted) await _openHandover(order);
     } catch (_) {
+      _refresh();
       if (mounted) _snack(S.deliveryActionFailed);
     }
   }
@@ -1697,6 +1756,7 @@ class _DeliveryManagementPageState extends State<DeliveryManagementPage> {
       await _repository.setStatus(order.id, status, reason: value);
       _refresh();
     } catch (_) {
+      _refresh();
       if (mounted) _snack(S.deliveryActionFailed);
     }
   }

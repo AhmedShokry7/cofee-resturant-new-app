@@ -31,6 +31,7 @@ class PostgresChangesFeed {
     required this.channelPrefix,
     this.client,
     this.debounceDuration = const Duration(milliseconds: 350),
+    this.refreshOnInitialSubscribe = true,
     this.channelFactory,
     this.channelRemover,
   });
@@ -43,6 +44,12 @@ class PostgresChangesFeed {
 
   final SupabaseClient? client;
   final Duration debounceDuration;
+
+  /// Whether the first join invalidates after subscription is established.
+  /// Keep this enabled when a caller starts its first read before the channel
+  /// joins, so a write in that gap cannot be missed. Callers may disable it
+  /// only when their authoritative read is guaranteed to run after join.
+  final bool refreshOnInitialSubscribe;
 
   /// Optional lifecycle hooks for transports and deterministic tests.
   @visibleForTesting
@@ -62,6 +69,7 @@ class PostgresChangesFeed {
   int _channelSeq = 0;
   bool _disposed = false;
   bool _reconnecting = false;
+  bool _hasSubscribedSinceStart = false;
 
   bool get isActive => _channel != null;
 
@@ -71,6 +79,7 @@ class PostgresChangesFeed {
     _onChanged = onChanged;
     _activeClient = client ?? SupabaseService.client;
     _attempt = 0;
+    _hasSubscribedSinceStart = false;
     _reportStatus(RealtimeFeedStatus.connecting);
     if (_reconnecting) return;
     _open();
@@ -106,8 +115,11 @@ class PostgresChangesFeed {
         _attempt = 0;
         _reportStatus(RealtimeFeedStatus.connected);
         // The first load and the subscribe are raced, and a reconnect may have
-        // missed an event: one quiet reload after joining closes the gap.
-        _notify();
+        // missed an event. Callers with an explicit initial/reentry read can
+        // skip only the first redundant reload for this start cycle.
+        final isFirstSubscribe = !_hasSubscribedSinceStart;
+        _hasSubscribedSinceStart = true;
+        if (!isFirstSubscribe || refreshOnInitialSubscribe) _notify();
         break;
       case RealtimeSubscribeStatus.channelError:
       case RealtimeSubscribeStatus.timedOut:

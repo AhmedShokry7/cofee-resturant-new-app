@@ -138,49 +138,47 @@ class AdminMetricCard extends StatelessWidget {
       iconColor: iconColor,
       iconBackground: iconBackground,
     );
-    return ConstrainedBox(
-      constraints: BoxConstraints(minHeight: compact ? 0 : 105),
-      child: Container(
-        width: double.infinity,
-        padding: EdgeInsets.symmetric(
-          horizontal: AppSpacing.lg,
-          vertical: compact ? AppSpacing.md : AppSpacing.lg,
-        ),
-        decoration: ShapeDecoration(
-          color: theme.colorScheme.surface,
-          shape: RoundedRectangleBorder(
-            side: BorderSide(
-              color: dark ? AppColor.darkBorder : AppColor.adminCardBorder,
-            ),
-            borderRadius: BorderRadius.circular(AppRadius.lg),
-          ),
-          shadows: dark
-              ? const []
-              : const [
-                  BoxShadow(
-                    color: AppColor.inkWashFaint,
-                    blurRadius: 24,
-                    offset: Offset(0, 5),
-                  ),
-                ],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: compact
-              ? [
-                  // سطر واحد: الأيقونة، فالتسمية تمتلئ ما بينها وبين
-                  // القيمة في الطرف الآخر — البطاقة المدمجة لا تلتف أبدًا.
-                  Row(
-                    children: [
-                      chip,
-                      const SizedBox(width: AppSizes.px10),
-                      Expanded(child: labelText),
-                      const SizedBox(width: AppSizes.px8),
-                      Text(
-                        value,
-                        maxLines: 1,
+    return LayoutBuilder(
+      builder: (context, _) {
+        final stackedCompact =
+            compact && MediaQuery.textScalerOf(context).scale(1) >= 1.3;
+        final compactContent = stackedCompact
+            ? <Widget>[
+                Row(
+                  children: [
+                    chip,
+                    const SizedBox(width: AppSizes.px10),
+                    Expanded(
+                      child: Text(
+                        label,
+                        textAlign: TextAlign.start,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: valueStyle,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: dark
+                              ? AppColor.darkTextSecondary
+                              : AppColor.adminMuted,
+                          fontSize: AppFontSizes.size9,
+                          fontWeight: AppFontWeights.regular,
+                          height: 1.5,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(
+                    start: AppSizes.px42,
+                  ),
+                  child: Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          value,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: valueStyle,
+                        ),
                       ),
                       if (isMoney) ...[
                         const SizedBox(width: AppSizes.px4),
@@ -188,25 +186,80 @@ class AdminMetricCard extends StatelessWidget {
                       ],
                     ],
                   ),
-                  if (captionRow != null) ...[
-                    const SizedBox(height: AppSizes.px2),
-                    captionRow,
+                ),
+              ]
+            : <Widget>[
+                Row(
+                  children: [
+                    chip,
+                    const SizedBox(width: AppSizes.px10),
+                    Expanded(child: labelText),
+                    const SizedBox(width: AppSizes.px8),
+                    Text(
+                      value,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: valueStyle,
+                    ),
+                    if (isMoney) ...[
+                      const SizedBox(width: AppSizes.px4),
+                      currencyMark,
+                    ],
                   ],
-                ]
-              : [
-                  _MetricBadge(
-                    label: changeLabel,
-                    positive: isPositive,
-                    chip: chip,
-                  ),
-                  const SizedBox(height: AppSizes.px8),
-                  valueRow,
-                  const SizedBox(height: AppSizes.px1),
-                  labelText,
-                  ?captionRow,
-                ],
-        ),
-      ),
+                ),
+              ];
+        return ConstrainedBox(
+          constraints: BoxConstraints(minHeight: compact ? 0 : 105),
+          child: Container(
+            width: double.infinity,
+            padding: EdgeInsets.symmetric(
+              horizontal: AppSpacing.lg,
+              vertical: compact ? AppSpacing.md : AppSpacing.lg,
+            ),
+            decoration: ShapeDecoration(
+              color: theme.colorScheme.surface,
+              shape: RoundedRectangleBorder(
+                side: BorderSide(
+                  color: dark ? AppColor.darkBorder : AppColor.adminCardBorder,
+                ),
+                borderRadius: BorderRadius.circular(AppRadius.lg),
+              ),
+              shadows: dark
+                  ? const []
+                  : const [
+                      BoxShadow(
+                        color: AppColor.inkWashFaint,
+                        blurRadius: 24,
+                        offset: Offset(0, 5),
+                      ),
+                    ],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: compact
+                  ? [
+                      ...compactContent,
+                      if (captionRow != null) ...[
+                        const SizedBox(height: AppSizes.px2),
+                        captionRow,
+                      ],
+                    ]
+                  : [
+                      _MetricBadge(
+                        label: changeLabel,
+                        positive: isPositive,
+                        chip: chip,
+                      ),
+                      const SizedBox(height: AppSizes.px8),
+                      valueRow,
+                      const SizedBox(height: AppSizes.px1),
+                      labelText,
+                      ?captionRow,
+                    ],
+            ),
+          ),
+        );
+      },
     );
   }
 }

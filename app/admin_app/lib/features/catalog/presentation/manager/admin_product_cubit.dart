@@ -11,6 +11,7 @@ import 'package:admin_app/core/models/admin_product_image.dart';
 import 'package:admin_app/core/catalog/admin_catalog_snapshot.dart';
 import 'package:admin_app/core/catalog/admin_product_exception.dart';
 import 'package:admin_app/core/catalog/catalog_data.dart';
+import 'package:admin_app/core/services/postgres_changes_feed.dart';
 import 'package:admin_app/features/catalog/di/catalog_dependencies.dart';
 import 'package:admin_app/features/catalog/domain/usecases/add_product_image.dart';
 import 'package:admin_app/features/catalog/domain/usecases/apply_product_image_settings.dart';
@@ -39,9 +40,11 @@ class AdminProductCubit extends Cubit<AdminProductState> {
   factory AdminProductCubit({
     CatalogData? repository,
     Duration? searchDebounce,
+    PostgresChangesFeed? liveFeed,
   }) => AdminProductCubit._withUseCases(
     repository ?? CatalogDependencies.catalog,
     searchDebounce ?? const Duration(milliseconds: 350),
+    liveFeed ?? CatalogDependencies.newLiveFeed(),
   );
 
   /// How long typing may continue before the search reaches the database.
@@ -52,9 +55,15 @@ class AdminProductCubit extends Cubit<AdminProductState> {
 
   Timer? _searchTimer;
   int _catalogGeneration = 0;
+  final PostgresChangesFeed? _liveFeed;
+  bool _liveStarted = false;
+  bool _isShown = true;
 
-  AdminProductCubit._withUseCases(CatalogData repository, this.searchDebounce)
-    : _loadCatalog = LoadCatalogUseCase(repository),
+  AdminProductCubit._withUseCases(
+    CatalogData repository,
+    this.searchDebounce,
+    this._liveFeed,
+  ) : _loadCatalog = LoadCatalogUseCase(repository),
       _saveProduct = SaveProductUseCase(repository),
       _deleteProduct = DeleteProductUseCase(repository),
       _createCategory = CreateCategoryUseCase(repository),
@@ -113,6 +122,35 @@ class AdminProductCubit extends Cubit<AdminProductState> {
 
   /// How many products one page holds.
   static const int pageSize = 20;
+
+  void startLiveUpdates() {
+    if (isClosed || _liveStarted) return;
+    _liveStarted = true;
+    _liveFeed?.start(() {
+      if (isClosed || !_isShown) return;
+      unawaited(refresh());
+    });
+  }
+
+  void stopLiveUpdates() {
+    if (!_liveStarted) return;
+    _liveStarted = false;
+    unawaited(_liveFeed?.dispose());
+  }
+
+  /// Reconcile the retained page when it becomes visible again.
+  void setShown(bool shown) {
+    if (isClosed || shown == _isShown) return;
+    _isShown = shown;
+    if (shown) {
+      startLiveUpdates();
+      unawaited(refresh());
+    } else {
+      stopLiveUpdates();
+    }
+  }
+
+  Future<void> refresh() => load(search: state.search);
 
   /// Loads the first page of the catalogue of the branch the dashboard
   /// reviews.
@@ -714,9 +752,10 @@ class AdminProductCubit extends Cubit<AdminProductState> {
   }
 
   @override
-  Future<void> close() {
+  Future<void> close() async {
     _searchTimer?.cancel();
     _catalogGeneration++;
-    return super.close();
+    await _liveFeed?.dispose();
+    await super.close();
   }
 }

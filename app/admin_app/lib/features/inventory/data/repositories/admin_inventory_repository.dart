@@ -43,10 +43,32 @@ class AdminInventoryRepository implements InventoryRepository {
         'p_offset': page * pageSize,
       },
     );
-    if (response is Map) {
-      return AdminInventoryPage.fromJson(Map<String, dynamic>.from(response));
-    }
-    return const AdminInventoryPage();
+    final payload = _requireMap(response, 'admin_inventory_directory');
+    _requireNumber(payload, 'total', 'admin_inventory_directory');
+    final rows = _requireRows(
+      payload['rows'],
+      'admin_inventory_directory.rows',
+      requiredFields: const <String>[
+        'id',
+        'name_ar',
+        'unit',
+        'unit_cost',
+        'reorder_level',
+        'quantity_on_hand',
+        'stock_value',
+        'status',
+      ],
+      numericFields: const <String>[
+        'unit_cost',
+        'reorder_level',
+        'quantity_on_hand',
+        'stock_value',
+      ],
+    );
+    return AdminInventoryPage.fromJson(<String, dynamic>{
+      ...payload,
+      'rows': rows,
+    });
   }
 
   @override
@@ -55,23 +77,34 @@ class AdminInventoryRepository implements InventoryRepository {
       'admin_inventory_metrics',
       params: {'p_branch_id': _blankToNull(branchId)},
     );
-    if (response is Map) {
-      return AdminInventoryMetrics.fromJson(
-        Map<String, dynamic>.from(response),
-      );
-    }
-    return AdminInventoryMetrics.empty;
+    final payload = _requireMap(response, 'admin_inventory_metrics');
+    _requireNumbers(payload, const <String>[
+      'total',
+      'low',
+      'out',
+      'stock_value',
+      'categories',
+      'branches',
+    ], 'admin_inventory_metrics');
+    return AdminInventoryMetrics.fromJson(payload);
   }
 
   @override
   Future<AdminInventoryFilters> loadFilters() async {
     final response = await _supabase.rpc('admin_inventory_filters');
-    if (response is Map) {
-      return AdminInventoryFilters.fromJson(
-        Map<String, dynamic>.from(response),
-      );
-    }
-    return AdminInventoryFilters.empty;
+    final payload = _requireMap(response, 'admin_inventory_filters');
+    _requireRows(
+      payload['branches'],
+      'admin_inventory_filters.branches',
+      requiredFields: const <String>['id', 'code', 'name_ar', 'name_en'],
+    );
+    _requireRows(
+      payload['categories'],
+      'admin_inventory_filters.categories',
+      requiredFields: const <String>['value', 'count'],
+      numericFields: const <String>['count'],
+    );
+    return AdminInventoryFilters.fromJson(payload);
   }
 
   @override
@@ -135,9 +168,23 @@ class AdminInventoryRepository implements InventoryRepository {
         'p_limit': limit,
       },
     );
-    if (response is! List) return const <AdminInventoryMaterialOption>[];
-    return response
-        .whereType<Map>()
+    return _requireRows(
+          response,
+          'admin_inventory_material_options',
+          requiredFields: const <String>[
+            'id',
+            'name_ar',
+            'unit',
+            'unit_cost',
+            'reorder_level',
+            'quantity_on_hand',
+          ],
+          numericFields: const <String>[
+            'unit_cost',
+            'reorder_level',
+            'quantity_on_hand',
+          ],
+        )
         .map(
           (row) => AdminInventoryMaterialOption.fromJson(
             Map<String, dynamic>.from(row),
@@ -253,12 +300,37 @@ class AdminInventoryRepository implements InventoryRepository {
         'p_offset': page * pageSize,
       },
     );
-    if (response is Map) {
-      return AdminStockMovementPage.fromJson(
-        Map<String, dynamic>.from(response),
-      );
-    }
-    return const AdminStockMovementPage();
+    final payload = _requireMap(response, 'admin_stock_movement_directory');
+    _requireNumber(payload, 'total', 'admin_stock_movement_directory');
+    final rows = _requireRows(
+      payload['rows'],
+      'admin_stock_movement_directory.rows',
+      requiredFields: const <String>[
+        'id',
+        'movement_type',
+        'quantity_delta',
+        'balance_after',
+        'unit_cost',
+        'movement_value',
+        'material_id',
+        'material_name_ar',
+        'unit',
+        'branch_id',
+        'branch_code',
+        'branch_name_ar',
+      ],
+      numericFields: const <String>[
+        'id',
+        'quantity_delta',
+        'balance_after',
+        'unit_cost',
+        'movement_value',
+      ],
+    );
+    return AdminStockMovementPage.fromJson(<String, dynamic>{
+      ...payload,
+      'rows': rows,
+    });
   }
 
   @override
@@ -273,12 +345,19 @@ class AdminInventoryRepository implements InventoryRepository {
         'p_period': _blankToNull(period),
       },
     );
-    if (response is Map) {
-      return AdminStockMovementMetrics.fromJson(
-        Map<String, dynamic>.from(response),
-      );
-    }
-    return AdminStockMovementMetrics.empty;
+    final payload = _requireMap(response, 'admin_stock_movement_metrics');
+    _requireNumbers(payload, const <String>[
+      'total',
+      'receipts',
+      'issues',
+      'waste',
+      'counts',
+      'received_value',
+      'issued_value',
+      'waste_value',
+      'actors',
+    ], 'admin_stock_movement_metrics');
+    return AdminStockMovementMetrics.fromJson(payload);
   }
 
   static bool _isOk(Object? response) =>
@@ -290,5 +369,54 @@ class AdminInventoryRepository implements InventoryRepository {
   static String? _blankToNull(String? value) {
     final trimmed = value?.trim();
     return trimmed == null || trimmed.isEmpty ? null : trimmed;
+  }
+
+  static Map<String, dynamic> _requireMap(Object? value, String operation) {
+    if (value is! Map || value.keys.any((key) => key is! String)) {
+      throw FormatException('Unexpected $operation response');
+    }
+    return Map<String, dynamic>.from(value);
+  }
+
+  static List<Map<String, dynamic>> _requireRows(
+    Object? value,
+    String operation, {
+    List<String> requiredFields = const <String>[],
+    List<String> numericFields = const <String>[],
+  }) {
+    if (value is! List) throw FormatException('Unexpected $operation response');
+    final rows = <Map<String, dynamic>>[];
+    for (final row in value) {
+      if (row is! Map || row.keys.any((key) => key is! String)) {
+        throw FormatException('Unexpected $operation row response');
+      }
+      final mapped = Map<String, dynamic>.from(row);
+      if (requiredFields.any((field) => !mapped.containsKey(field)) ||
+          numericFields.any((field) => mapped[field] is! num)) {
+        throw FormatException('Unexpected $operation row response');
+      }
+      rows.add(mapped);
+    }
+    return rows;
+  }
+
+  static void _requireNumber(
+    Map<String, dynamic> payload,
+    String field,
+    String operation,
+  ) {
+    if (payload[field] is! num) {
+      throw FormatException('Unexpected $operation.$field response');
+    }
+  }
+
+  static void _requireNumbers(
+    Map<String, dynamic> payload,
+    List<String> fields,
+    String operation,
+  ) {
+    for (final field in fields) {
+      _requireNumber(payload, field, operation);
+    }
   }
 }

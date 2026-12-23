@@ -34,9 +34,15 @@ Future<void> _pumpPage(
   ValueChanged<AdminRole>? onManage,
   VoidCallback? onCreate,
   TextDirection direction = TextDirection.ltr,
+  double textScale = 1,
 }) async {
   await tester.pumpWidget(
     MaterialApp(
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context)
+            .copyWith(textScaler: TextScaler.linear(textScale)),
+        child: child!,
+      ),
       home: Directionality(
         textDirection: direction,
         child: Scaffold(
@@ -233,5 +239,19 @@ void main() {
       scrollable: find.byType(Scrollable).at(1),
     );
     expect(find.text('مدير عام'), findsWidgets);
+  });
+
+  testWidgets('a compact Arabic page fits with enlarged text', (tester) async {
+    AppLocale.instance.debugSet(AppLanguage.arabic);
+    _setViewport(tester, 390, 844);
+    await _pumpPage(
+      tester,
+      roles: [for (var index = 1; index <= 3; index++) _role(index)],
+      direction: TextDirection.rtl,
+      textScale: 1.5,
+    );
+
+    expect(tester.takeException(), isNull);
+    expect(find.text(S.rolesMetricTotal), findsOneWidget);
   });
 }

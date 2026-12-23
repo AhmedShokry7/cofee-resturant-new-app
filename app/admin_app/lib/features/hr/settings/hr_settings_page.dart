@@ -282,6 +282,7 @@ class _HrSettingsPageState extends State<HrSettingsPage> {
         ),
         DropdownButtonFormField<String>(
           initialValue: _prorationMethod,
+          isExpanded: true,
           decoration: InputDecoration(
             labelText: S.hrProrationMethod,
             border: const OutlineInputBorder(),
@@ -289,11 +290,19 @@ class _HrSettingsPageState extends State<HrSettingsPage> {
           items: [
             DropdownMenuItem(
               value: 'calendar_days',
-              child: Text(S.hrProrationCalendarDays),
+              child: Text(
+                S.hrProrationCalendarDays,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
             DropdownMenuItem(
               value: 'fixed_30',
-              child: Text(S.hrProrationFixed30),
+              child: Text(
+                S.hrProrationFixed30,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
           ],
           onChanged: state.policySaving

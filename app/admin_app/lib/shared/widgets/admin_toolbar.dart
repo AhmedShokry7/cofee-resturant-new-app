@@ -212,15 +212,18 @@ class AdminToolbarSurface extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: foreground,
-              fontSize: AppFontSizes.size11,
-              fontWeight: AppFontWeights.semiBold,
-              height: AppTextHeights.line1_5,
+          Flexible(
+            fit: FlexFit.loose,
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: foreground,
+                fontSize: AppFontSizes.size11,
+                fontWeight: AppFontWeights.semiBold,
+                height: AppTextHeights.line1_5,
+              ),
             ),
           ),
           const SizedBox(width: AppSizes.px10),

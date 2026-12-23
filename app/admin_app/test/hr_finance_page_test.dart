@@ -7,6 +7,7 @@ import 'package:admin_app/features/hr/finance/domain/repositories/hr_finance_rep
 import 'package:admin_app/features/hr/finance/presentation/hr_finance_strings.dart';
 import 'package:admin_app/features/hr/finance/presentation/manager/hr_finance_cubit.dart';
 import 'package:admin_app/features/hr/finance/presentation/pages/hr_finance_page.dart';
+import 'hr_compact_layout_support.dart';
 
 class _FinanceRepository implements HrFinanceRepository {
   int advanceApprovals = 0;
@@ -198,4 +199,21 @@ void main() {
       await cubit.close();
     },
   );
+
+  testWidgets('finance page fits compact RTL with enlarged text', (
+    tester,
+  ) async {
+    useHrCompactViewport(tester);
+    AppLocale.instance.debugSet(AppLanguage.arabic);
+    final cubit = HrFinanceCubit(repository: _FinanceRepository());
+    await cubit.load();
+    await tester.pumpWidget(
+      hrCompactRtlTestApp(HrFinancePage(canManage: true, cubit: cubit)),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text(HrFinanceStrings.title), findsOneWidget);
+    await cubit.close();
+  });
 }

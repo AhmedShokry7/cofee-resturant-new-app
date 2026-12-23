@@ -7,6 +7,7 @@ import 'package:admin_app/core/locale/app_locale.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/core/theme/theme_class.dart';
 import 'package:admin_app/core/search/admin_search_controller.dart';
+import 'package:admin_app/core/services/postgres_changes_feed.dart';
 import 'package:admin_app/features/delivery/data/delivery_repository.dart';
 import 'package:admin_app/features/delivery/domain/delivery_models.dart';
 import 'package:admin_app/features/delivery/presentation/delivery_management_page.dart';
@@ -41,6 +42,7 @@ class _FixtureDeliveryRepository extends DeliveryRepository {
   final statuses = <(String, String, String?)>[];
   final cashConfirmations = <(String, double, String?)>[];
   final policies = <(String, String)>[];
+  int loads = 0;
 
   @override
   Future<
@@ -50,80 +52,83 @@ class _FixtureDeliveryRepository extends DeliveryRepository {
       List<DeliveryBranchSetting> settings,
     })
   >
-  load() async => (
-    orders: [
-      for (var index = 0; index < 18; index++)
+  load() async {
+    loads++;
+    return (
+      orders: [
+        for (var index = 0; index < 18; index++)
+          DeliveryOrder({
+            'id': 'fixture-order-$index',
+            'branch_id': 'fixture-branch',
+            'order_number': 'FIXTURE-$index',
+            'branch_name_en':
+                'Fixture branch with a long name for layout testing',
+            'customer_name':
+                'Fictional customer with a deliberately long display name $index',
+            'customer_phone': '+15550100000',
+            'address': {
+              'label': 'Fixture home',
+              'details': List.filled(
+                12,
+                'Long fictional address detail to verify line wrapping',
+              ).join(', '),
+              'city': 'Fixture city',
+              'latitude': 24.7136,
+              'longitude': 46.6753,
+            },
+            'payment_method_en': 'Card',
+            'payment_method_code': 'card',
+            'payment_status': 'paid',
+            'grand_total': 120.0,
+            'delivery_status': 'unassigned',
+          }),
         DeliveryOrder({
-          'id': 'fixture-order-$index',
+          'id': 'fixture-assigned-order',
           'branch_id': 'fixture-branch',
-          'order_number': 'FIXTURE-$index',
-          'branch_name_en':
-              'Fixture branch with a long name for layout testing',
-          'customer_name':
-              'Fictional customer with a deliberately long display name $index',
-          'customer_phone': '+15550100000',
-          'address': {
-            'label': 'Fixture home',
-            'details': List.filled(
-              12,
-              'Long fictional address detail to verify line wrapping',
-            ).join(', '),
-            'city': 'Fixture city',
-            'latitude': 24.7136,
-            'longitude': 46.6753,
-          },
+          'order_number': 'FIXTURE-ASSIGNED',
+          'branch_name_en': 'Fixture branch',
+          'customer_name': 'Fictional assigned customer',
+          'customer_phone': '+15550100001',
+          'address': {'label': 'Fixture address', 'city': 'Fixture city'},
           'payment_method_en': 'Card',
           'payment_method_code': 'card',
           'payment_status': 'paid',
-          'grand_total': 120.0,
-          'delivery_status': 'unassigned',
-        }),
-      DeliveryOrder({
-        'id': 'fixture-assigned-order',
-        'branch_id': 'fixture-branch',
-        'order_number': 'FIXTURE-ASSIGNED',
-        'branch_name_en': 'Fixture branch',
-        'customer_name': 'Fictional assigned customer',
-        'customer_phone': '+15550100001',
-        'address': {'label': 'Fixture address', 'city': 'Fixture city'},
-        'payment_method_en': 'Card',
-        'payment_method_code': 'card',
-        'payment_status': 'paid',
-        'grand_total': 80.0,
-        'delivery_status': 'out_for_delivery',
-        'assignment_id': 'fixture-assignment',
-        'representative_id': 'fixture-representative',
-        'representative_name': 'Fictional courier',
-      }),
-      if (includeCashOrder)
-        DeliveryOrder({
-          'id': 'fixture-cash-order',
-          'order_number': 'FIXTURE-CASH',
-          'branch_id': 'fixture-branch',
-          'branch_name_en': 'Fixture branch',
-          'customer_name': 'Fictional cash customer',
-          'customer_phone': '+15550100002',
-          'payment_method_en': 'Cash',
-          'payment_method_code': 'cash',
-          'payment_status': 'unpaid',
-          'grand_total': 120.0,
-          'cash_due': 120.0,
-          'cash_collection_required': true,
-          'delivery_status': 'delivered',
-          'assignment_id': 'fixture-cash-assignment',
+          'grand_total': 80.0,
+          'delivery_status': 'out_for_delivery',
+          'assignment_id': 'fixture-assignment',
           'representative_id': 'fixture-representative',
           'representative_name': 'Fictional courier',
         }),
-    ],
-    representatives: representatives,
-    settings: [
-      DeliveryBranchSetting({
-        'branch_id': 'fixture-branch',
-        'branch_name_en': 'Sample branch',
-        'assignment_policy': 'on_accept',
-      }),
-    ],
-  );
+        if (includeCashOrder)
+          DeliveryOrder({
+            'id': 'fixture-cash-order',
+            'order_number': 'FIXTURE-CASH',
+            'branch_id': 'fixture-branch',
+            'branch_name_en': 'Fixture branch',
+            'customer_name': 'Fictional cash customer',
+            'customer_phone': '+15550100002',
+            'payment_method_en': 'Cash',
+            'payment_method_code': 'cash',
+            'payment_status': 'unpaid',
+            'grand_total': 120.0,
+            'cash_due': 120.0,
+            'cash_collection_required': true,
+            'delivery_status': 'delivered',
+            'assignment_id': 'fixture-cash-assignment',
+            'representative_id': 'fixture-representative',
+            'representative_name': 'Fictional courier',
+          }),
+      ],
+      representatives: representatives,
+      settings: [
+        DeliveryBranchSetting({
+          'branch_id': 'fixture-branch',
+          'branch_name_en': 'Sample branch',
+          'assignment_policy': 'on_accept',
+        }),
+      ],
+    );
+  }
 
   @override
   Future<List<DeliveryStaffCandidate>> candidates() async => candidateFixtures;
@@ -155,6 +160,29 @@ class _FixtureDeliveryRepository extends DeliveryRepository {
   @override
   Future<void> savePolicy(String branchId, String policy) async {
     policies.add((branchId, policy));
+  }
+}
+
+class _FixtureDeliveryFeed extends PostgresChangesFeed {
+  _FixtureDeliveryFeed()
+    : super(tables: const [], channelPrefix: 'delivery-page-test');
+
+  VoidCallback? _onChanged;
+  int starts = 0;
+  int stops = 0;
+
+  @override
+  void start(VoidCallback onChanged) {
+    starts++;
+    _onChanged = onChanged;
+  }
+
+  void emitChange() => _onChanged?.call();
+
+  @override
+  Future<void> dispose() async {
+    stops++;
+    _onChanged = null;
   }
 }
 
@@ -207,6 +235,54 @@ Future<void> _mountFixture(
 void main() {
   setUpAll(_loadFonts);
   tearDown(() => AppLocale.instance.debugSet(AppLanguage.english));
+
+  testWidgets('delivery refreshes on live event, resume, and reentry only', (
+    tester,
+  ) async {
+    final repository = _FixtureDeliveryRepository();
+    final feed = _FixtureDeliveryFeed();
+    final searchController = AdminSearchController();
+    addTearDown(searchController.dispose);
+
+    Widget page(bool shown) => MaterialApp(
+      home: Scaffold(
+        body: DeliveryManagementPage(
+          key: const ValueKey<String>('delivery-page'),
+          searchController: searchController,
+          repository: repository,
+          liveFeed: feed,
+          isShown: shown,
+        ),
+      ),
+    );
+
+    await tester.pumpWidget(page(true));
+    await tester.pumpAndSettle();
+    expect(repository.loads, 1);
+    expect(feed.starts, 1);
+
+    feed.emitChange();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(repository.loads, 2);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(repository.loads, 3);
+
+    await tester.pumpWidget(page(false));
+    await tester.pumpAndSettle();
+    expect(feed.stops, 1);
+    feed.emitChange();
+    await tester.pumpAndSettle();
+    expect(repository.loads, 3);
+
+    await tester.pumpWidget(page(true));
+    await tester.pumpAndSettle();
+    expect(feed.starts, 2);
+    expect(repository.loads, 4);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets(
     'delivery queue scrolls without overflow across widths, locales, and long fixture data',

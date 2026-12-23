@@ -8,6 +8,18 @@ import 'package:admin_app/features/dashboard/domain/repositories/dashboard_repos
 abstract final class DashboardDependencies {
   DashboardDependencies._();
 
+  /// Invalidation sources for the dashboard RPC.
+  ///
+  /// Profile and order-item changes trigger scoped revision signals, so the
+  /// dashboard never needs to subscribe to individual private records.
+  static const List<RealtimeTable> liveTables = <RealtimeTable>[
+    RealtimeTable('orders', 'orders'),
+    RealtimeTable('orders', 'dashboard_feed_revisions'),
+    RealtimeTable('core', 'app_settings'),
+    RealtimeTable('catalog', 'products'),
+    RealtimeTable('core', 'branches'),
+  ];
+
   static DashboardRepository? _repository;
 
   /// نسخة مشتركة من العقد تُبنى عند أول استخدام.
@@ -20,7 +32,7 @@ abstract final class DashboardDependencies {
     if (!SupabaseService.isReady) return null;
     return PostgresChangesFeed(
       channelPrefix: 'admin-dashboard-live',
-      tables: const <RealtimeTable>[RealtimeTable('orders', 'orders')],
+      tables: liveTables,
     );
   }
 }

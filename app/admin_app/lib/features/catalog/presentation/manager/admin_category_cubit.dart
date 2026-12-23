@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -5,6 +6,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:admin_app/core/catalog/catalog_data.dart';
 import 'package:admin_app/core/error/admin_error_message.dart';
 import 'package:admin_app/core/models/admin_category.dart';
+import 'package:admin_app/core/services/postgres_changes_feed.dart';
 import 'package:admin_app/features/catalog/di/catalog_dependencies.dart';
 import 'package:admin_app/features/catalog/domain/usecases/create_category.dart';
 import 'package:admin_app/features/catalog/domain/usecases/delete_category.dart';
@@ -18,10 +20,13 @@ import 'package:admin_app/features/catalog/domain/usecases/upload_category_image
 import 'package:admin_app/features/catalog/presentation/manager/admin_category_state.dart';
 
 class AdminCategoryCubit extends Cubit<AdminCategoryState> {
-  AdminCategoryCubit({CatalogData? repository})
-    : this._withUseCases(repository ?? CatalogDependencies.catalog);
+  AdminCategoryCubit({CatalogData? repository, PostgresChangesFeed? liveFeed})
+    : this._withUseCases(
+        repository ?? CatalogDependencies.catalog,
+        liveFeed ?? CatalogDependencies.newLiveFeed(),
+      );
 
-  AdminCategoryCubit._withUseCases(CatalogData repository)
+  AdminCategoryCubit._withUseCases(CatalogData repository, this._liveFeed)
     : _loadCatalog = LoadCatalogUseCase(repository),
       _createCategory = CreateCategoryUseCase(repository),
       _updateCategory = UpdateCategoryUseCase(repository),
@@ -42,8 +47,38 @@ class AdminCategoryCubit extends Cubit<AdminCategoryState> {
   final UpdateCategoryImageUseCase _updateCategoryImage;
   final UploadCategoryImageUseCase _uploadCategoryImage;
   final DeleteCategoryImageFileUseCase _deleteCategoryImageFile;
+  final PostgresChangesFeed? _liveFeed;
 
   int _loadGeneration = 0;
+  bool _liveStarted = false;
+  bool _isShown = true;
+
+  void startLiveUpdates() {
+    if (isClosed || _liveStarted) return;
+    _liveStarted = true;
+    _liveFeed?.start(() {
+      if (isClosed || !_isShown) return;
+      unawaited(load());
+    });
+  }
+
+  void stopLiveUpdates() {
+    if (!_liveStarted) return;
+    _liveStarted = false;
+    unawaited(_liveFeed?.dispose());
+  }
+
+  /// Reconcile the retained page when it becomes visible again.
+  void setShown(bool shown) {
+    if (isClosed || shown == _isShown) return;
+    _isShown = shown;
+    if (shown) {
+      startLiveUpdates();
+      unawaited(load());
+    } else {
+      stopLiveUpdates();
+    }
+  }
 
   Future<void> load() async {
     if (isClosed) return;
@@ -297,5 +332,12 @@ class AdminCategoryCubit extends Cubit<AdminCategoryState> {
 
   Future<void> deleteCategoryImageFile(String? imageUrl) async {
     await _deleteCategoryImageFile(imageUrl);
+  }
+
+  @override
+  Future<void> close() async {
+    _loadGeneration++;
+    await _liveFeed?.dispose();
+    await super.close();
   }
 }

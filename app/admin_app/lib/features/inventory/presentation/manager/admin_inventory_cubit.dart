@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:admin_app/features/inventory/di/inventory_dependencies.dart';
 import 'package:admin_app/core/error/admin_error_message.dart';
+import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/features/inventory/domain/entities/admin_inventory_draft.dart';
 import 'package:admin_app/features/inventory/domain/entities/admin_inventory_filters.dart';
 import 'package:admin_app/features/inventory/domain/entities/admin_inventory_item.dart';
@@ -49,6 +50,7 @@ class AdminInventoryCubit extends Cubit<AdminInventoryState> {
   final RecordMovementUseCase _recordMovement;
   Timer? _searchTimer;
   int _requestId = 0;
+  bool _isShown = true;
 
   Future<void> load() async {
     if (isClosed || state.isLoading) return;
@@ -56,6 +58,18 @@ class AdminInventoryCubit extends Cubit<AdminInventoryState> {
   }
 
   Future<void> refresh() => _fetch(withSummary: true);
+
+  /// Reconcile this retained page when the shell selects it again.
+  void setShown(bool shown) {
+    if (isClosed || shown == _isShown) return;
+    _isShown = shown;
+    if (!shown) return;
+    if (state.status == AdminInventoryStatus.initial) {
+      unawaited(load());
+    } else {
+      unawaited(refresh());
+    }
+  }
 
   void updateSearch(String value) {
     if (isClosed) return;
@@ -244,6 +258,7 @@ class AdminInventoryCubit extends Cubit<AdminInventoryState> {
               ? AdminInventoryStatus.ready
               : AdminInventoryStatus.failure,
           metrics: metrics,
+          hasMetrics: state.hasMetrics || metrics != null,
           filters: filters,
           isRefreshingRows: false,
           errorMessage: adminErrorMessage(pageFailure),
@@ -251,6 +266,8 @@ class AdminInventoryCubit extends Cubit<AdminInventoryState> {
       );
       return;
     }
+
+    final summaryFailure = withSummary && (metrics == null || filters == null);
 
     // A filter change can remove the last row of the current page; step back
     // to the last page that still has data instead of showing an empty page.
@@ -268,9 +285,11 @@ class AdminInventoryCubit extends Cubit<AdminInventoryState> {
         items: page.rows,
         total: page.total,
         metrics: metrics,
+        hasMetrics: state.hasMetrics || metrics != null,
         filters: filters,
         isRefreshingRows: false,
-        clearError: true,
+        errorMessage: summaryFailure ? S.inventorySummaryRefreshFailed : null,
+        clearError: !summaryFailure,
       ),
     );
   }

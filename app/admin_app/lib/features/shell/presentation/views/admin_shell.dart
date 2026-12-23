@@ -383,6 +383,7 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
       case 'products':
         return ProductPage(
           searchController: _searchController,
+          isShown: destination.id == _selectedId,
           // 117 و184 ترفض كل كتابة منتج أو باقة بلا catalog.product.write،
           // و117 تطلب catalog.category.write لفئة جديدة من داخل حوار المنتج.
           canManage: widget.session.hasPermission('catalog.product.write'),
@@ -391,17 +392,28 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
           ),
         );
       case 'categories':
-        return CategoryPage(searchController: _searchController);
+        return CategoryPage(
+          searchController: _searchController,
+          isShown: destination.id == _selectedId,
+        );
       case 'deliveryZones':
-        return DeliveryZonesPage(searchController: _searchController);
+        return DeliveryZonesPage(
+          searchController: _searchController,
+          isShown: destination.id == _selectedId,
+        );
       case 'delivery':
-        return DeliveryManagementPage(searchController: _searchController);
+        return DeliveryManagementPage(
+          searchController: _searchController,
+          isShown: destination.id == _selectedId,
+        );
       case 'branches':
         return BranchPage(
           searchController: _searchController,
           canManage:
               widget.session.hasPermission('settings.write') ||
               widget.session.isOwner,
+          canCreateBranch: widget.session.canManageAllBranches,
+          isShown: destination.id == _selectedId,
           canManagePricing:
               widget.session.hasPermission('catalog.product.write') ||
               widget.session.isOwner,
@@ -412,6 +424,7 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
         return BundlePage(
           searchController: _searchController,
           canManage: widget.session.hasPermission('catalog.product.write'),
+          isShown: destination.id == _selectedId,
         );
       case 'optionGroups':
         return OptionGroupPage(
@@ -419,6 +432,7 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
           // 020 و224 تطلبان catalog.product.write لكل كتابة على المجموعات
           // وقيمها ونطاقها، فلا أدوات كتابة لمن يُرفض حفظه دائمًا.
           canManage: widget.session.hasPermission('catalog.product.write'),
+          isShown: destination.id == _selectedId,
         );
       case 'payments':
         return PaymentPage(
@@ -474,6 +488,7 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
       case 'inventory':
         return InventoryPage(
           searchController: _searchController,
+          isShown: destination.id == _selectedId,
           canAdjust: widget.session.hasPermission('inventory.adjust'),
           canEdit:
               widget.session.hasPermission('inventory.adjust') &&
@@ -482,6 +497,7 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
       case 'stockMovements':
         return StockMovementsPage(
           searchController: _searchController,
+          isShown: destination.id == _selectedId,
           canAdjust: widget.session.hasPermission('inventory.adjust'),
         );
       case 'staff':

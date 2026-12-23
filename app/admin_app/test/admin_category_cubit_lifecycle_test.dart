@@ -81,6 +81,27 @@ AdminCatalogSnapshot _snapshot(String id) => AdminCatalogSnapshot(
 );
 
 void main() {
+  test(
+    'a retained category page reloads when it becomes visible again',
+    () async {
+      final repository = _DeferredCategoryRepository();
+      final cubit = AdminCategoryCubit(repository: repository);
+
+      final initial = cubit.load();
+      repository.requests.single.complete(_snapshot('initial'));
+      await initial;
+      cubit.setShown(false);
+      cubit.setShown(true);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(repository.requests, hasLength(2));
+      repository.requests.last.complete(_snapshot('reloaded'));
+      await Future<void>.delayed(Duration.zero);
+      expect(cubit.state.categories.single.id, 'reloaded');
+      await cubit.close();
+    },
+  );
+
   test('only the latest category catalog load is published', () async {
     final repository = _DeferredCategoryRepository();
     final cubit = AdminCategoryCubit(repository: repository);

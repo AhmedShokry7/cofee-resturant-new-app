@@ -586,43 +586,56 @@ class _DashboardContent extends StatelessWidget {
     BuildContext context,
     _ChartMetric metric, {
     required VoidCallback onTap,
-  }) => InkWell(
-    borderRadius: BorderRadius.circular(AppRadius.sm),
-    onTap: onTap,
-    child: Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-      child: Row(
-        children: [
-          Container(
-            width: AppSizes.px8,
-            height: AppSizes.px8,
-            decoration: BoxDecoration(
-              color: metric.color,
-              borderRadius: BorderRadius.circular(AppRadius.pill),
+  }) {
+    final localizedValue = localizeDigits(metric.value.toString());
+    return Semantics(
+      container: true,
+      button: true,
+      label: '${metric.label}: $localizedValue',
+      onTap: onTap,
+      child: InkWell(
+        excludeFromSemantics: true,
+        borderRadius: BorderRadius.circular(AppRadius.sm),
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: AppSizes.px44),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+            child: Row(
+              children: [
+                Container(
+                  width: AppSizes.px8,
+                  height: AppSizes.px8,
+                  decoration: BoxDecoration(
+                    color: metric.color,
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(
+                    metric.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: adminBodyColor(Theme.of(context))),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Text(
+                  localizedValue,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: adminHeadingColor(Theme.of(context)),
+                    fontWeight: AppFontWeights.bold,
+                  ),
+                ),
+              ],
             ),
           ),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: Text(
-              metric.label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.bodySmall
-                  ?.copyWith(color: adminBodyColor(Theme.of(context))),
-            ),
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          Text(
-            localizeDigits(metric.value.toString()),
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: adminHeadingColor(Theme.of(context)),
-              fontWeight: AppFontWeights.bold,
-            ),
-          ),
-        ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 
   Widget _horizontalBarRow(
     BuildContext context,
@@ -634,62 +647,74 @@ class _DashboardContent extends StatelessWidget {
     required bool Function(String destinationId)? canOpenDestination,
   }) {
     final theme = Theme.of(context);
-    return InkWell(
-      borderRadius: BorderRadius.circular(AppRadius.sm),
-      onTap: () => _showDetails(
-        context,
-        groupTitle,
-        metric.label,
-        localizeDigits(metric.value.toString()),
-        [
-          for (final entry in allMetrics)
-            MapEntry(entry.label, localizeDigits(entry.value.toString())),
-        ],
-        destinationId: metric.destinationId,
-        onOpenDestination: onOpenDestination,
-        canOpenDestination: canOpenDestination,
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-        child: Row(
-          children: [
-            Expanded(
-              flex: 3,
-              child: Text(
-                metric.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: adminBodyColor(theme),
+    final localizedValue = localizeDigits(metric.value.toString());
+    void showDetails() => _showDetails(
+      context,
+      groupTitle,
+      metric.label,
+      localizedValue,
+      [
+        for (final entry in allMetrics)
+          MapEntry(entry.label, localizeDigits(entry.value.toString())),
+      ],
+      destinationId: metric.destinationId,
+      onOpenDestination: onOpenDestination,
+      canOpenDestination: canOpenDestination,
+    );
+    return Semantics(
+      container: true,
+      button: true,
+      label: '${metric.label}: $localizedValue',
+      onTap: showDetails,
+      child: InkWell(
+        excludeFromSemantics: true,
+        borderRadius: BorderRadius.circular(AppRadius.sm),
+        onTap: showDetails,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: AppSizes.px44),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+            child: Row(
+              children: [
+                Expanded(
+                  flex: 3,
+                  child: Text(
+                    metric.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: adminBodyColor(theme),
+                    ),
+                  ),
                 ),
-              ),
-            ),
-            const SizedBox(width: AppSpacing.md),
-            Expanded(
-              flex: 5,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(AppRadius.pill),
-                child: LinearProgressIndicator(
-                  value: (metric.value / maximum).clamp(0.0, 1.0),
-                  minHeight: AppSizes.px8,
-                  backgroundColor: adminTintedSurfaceColor(theme),
-                  valueColor: AlwaysStoppedAnimation<Color>(metric.color),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  flex: 5,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                    child: LinearProgressIndicator(
+                      value: (metric.value / maximum).clamp(0.0, 1.0),
+                      minHeight: AppSizes.px8,
+                      backgroundColor: adminTintedSurfaceColor(theme),
+                      valueColor: AlwaysStoppedAnimation<Color>(metric.color),
+                    ),
+                  ),
                 ),
-              ),
-            ),
-            const SizedBox(width: AppSpacing.md),
-            SizedBox(
-              width: 42,
-              child: Text(
-                localizeDigits(metric.value.toString()),
-                textAlign: TextAlign.end,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: adminHeadingColor(theme),
-                  fontWeight: AppFontWeights.bold,
+                const SizedBox(width: AppSpacing.md),
+                SizedBox(
+                  width: 42,
+                  child: Text(
+                    localizedValue,
+                    textAlign: TextAlign.end,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: adminHeadingColor(theme),
+                      fontWeight: AppFontWeights.bold,
+                    ),
+                  ),
                 ),
-              ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -782,44 +807,61 @@ class _DashboardContent extends StatelessWidget {
     final value = source[stat.key];
     if (value == null) return const SizedBox.shrink();
     final theme = Theme.of(context);
-    return Stack(
-      children: [
-        AdminMetricCard(
-          label: stat.label,
-          value: localizeDigits(value.toString()),
-          icon: stat.icon,
-          iconBackground: adminFlagBackground(theme, tone.color, tone.surface),
-          iconColor: adminFlagForeground(theme, tone.color),
-        ),
-        Positioned.fill(
-          child: MouseRegion(
-            cursor: SystemMouseCursors.click,
-            child: Material(
-              color: Colors.transparent,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(AppRadius.lg),
-                onTap: () => _showDetails(
-                  context,
-                  groupTitle,
-                  stat.label,
-                  localizeDigits(value.toString()),
-                  [
-                    for (final entry in source.entries)
-                      if (entry.value != null)
-                        MapEntry(
-                          _metricLabel(entry.key),
-                          localizeDigits(entry.value.toString()),
-                        ),
-                  ],
-                  destinationId: stat.destinationId,
-                  onOpenDestination: onOpenDestination,
-                  canOpenDestination: canOpenDestination,
+    final localizedValue = localizeDigits(value.toString());
+    void showDetails() => _showDetails(
+      context,
+      groupTitle,
+      stat.label,
+      localizedValue,
+      [
+        for (final entry in source.entries)
+          if (entry.value != null)
+            MapEntry(
+              _metricLabel(entry.key),
+              localizeDigits(entry.value.toString()),
+            ),
+      ],
+      destinationId: stat.destinationId,
+      onOpenDestination: onOpenDestination,
+      canOpenDestination: canOpenDestination,
+    );
+
+    return Semantics(
+      container: true,
+      button: true,
+      label: '${stat.label}: $localizedValue',
+      onTap: showDetails,
+      child: Stack(
+        children: [
+          ExcludeSemantics(
+            child: AdminMetricCard(
+              label: stat.label,
+              value: localizedValue,
+              icon: stat.icon,
+              iconBackground: adminFlagBackground(
+                theme,
+                tone.color,
+                tone.surface,
+              ),
+              iconColor: adminFlagForeground(theme, tone.color),
+            ),
+          ),
+          Positioned.fill(
+            child: MouseRegion(
+              cursor: SystemMouseCursors.click,
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  excludeFromSemantics: true,
+                  borderRadius: BorderRadius.circular(AppRadius.lg),
+                  onTap: showDetails,
+                  child: const SizedBox.expand(),
                 ),
               ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 

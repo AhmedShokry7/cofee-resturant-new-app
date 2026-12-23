@@ -5,6 +5,7 @@ import 'package:admin_app/features/hr/offboarding/domain/offboarding_models.dart
 import 'package:admin_app/features/hr/offboarding/domain/offboarding_repository.dart';
 import 'package:admin_app/features/hr/offboarding/presentation/hr_offboarding_page.dart';
 import 'package:admin_app/features/hr/offboarding/presentation/hr_offboarding_strings.dart';
+import 'hr_compact_layout_support.dart';
 
 void main() {
   testWidgets('termination and access suspension are separate actions', (
@@ -168,6 +169,29 @@ void main() {
     expect(repository.settlementPrepareCalls, 1);
     expect(repository.preparedItems?.single['kind'], 'credit');
     expect(repository.preparedItems?.single['amount'], 1250.0);
+  });
+
+  testWidgets('offboarding page fits compact RTL with enlarged text', (
+    tester,
+  ) async {
+    useHrCompactViewport(tester);
+    final repository = _FakeOffboardingRepository([]);
+    await tester.pumpWidget(
+      ToastificationWrapper(
+        child: hrCompactRtlTestApp(
+          HrOffboardingPage(
+            canRead: true,
+            canWrite: true,
+            canPay: false,
+            repository: repository,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text(HrOffboardingStrings.title), findsOneWidget);
   });
 }
 

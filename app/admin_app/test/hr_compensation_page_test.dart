@@ -4,6 +4,9 @@ import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/features/hr/compensation/domain/hr_compensation_repository.dart';
 import 'package:admin_app/features/hr/compensation/presentation/hr_compensation_cubit.dart';
 import 'package:admin_app/features/hr/compensation/presentation/hr_compensation_page.dart';
+import 'package:admin_app/core/locale/app_locale.dart';
+
+import 'hr_compact_layout_support.dart';
 
 class _FakeCompensationRepository implements HrCompensationRepository {
   _FakeCompensationRepository({
@@ -168,4 +171,24 @@ void main() {
       await cubit.close();
     },
   );
+
+  testWidgets('compensation page fits compact RTL with enlarged text', (
+    tester,
+  ) async {
+    useHrCompactViewport(tester);
+    AppLocale.instance.debugSet(AppLanguage.arabic);
+    final cubit = HrCompensationCubit(
+      repository: _FakeCompensationRepository(),
+    );
+    await cubit.load();
+    await cubit.selectEmployee('staff-1');
+    await tester.pumpWidget(
+      hrCompactRtlTestApp(HrCompensationPage(canManage: true, cubit: cubit)),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text(S.hrCurrentCompensation), findsOneWidget);
+    await cubit.close();
+  });
 }
