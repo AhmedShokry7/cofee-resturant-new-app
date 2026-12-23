@@ -25,7 +25,7 @@
 // Gemini routing additionally requires the server-only free-tier and data-use
 // acknowledgements; model/API key configuration alone does not opt it in.
 
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.119.2";
+import { createClient } from "npm:@supabase/supabase-js@2.119.2";
 import { getUserFromRequest } from "../_shared/moyasar.ts";
 import {
   buildCallerIdentity,
