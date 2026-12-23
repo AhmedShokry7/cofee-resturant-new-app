@@ -46,3 +46,36 @@ No isolated hosted Supabase environment or Moyasar sandbox credentials were avai
 3. Keep Production smoke checks read-only. Obtain/use an isolated Supabase environment plus actual Moyasar sandbox access to verify payment, checkout, coupons, concurrency, recovery, and Admin persistence end to end.
 4. For any source change, run only relevant targeted tests. Do not claim full-suite, static-analysis, build, CI, or sandbox success unless newly observed. Preserve the earlier successful evidence without rerunning it unnecessarily.
 5. Update this checkpoint with exact evidence and external blockers. Do not declare GO until unresolved P0/P1 purchasing defects and the end-to-end release gates are cleared.
+
+## 2026-12-23 continuation — owner-authorized full reconciliation
+
+The owner reported that Codex had damaged the application, authorized stopping Codex by force, and authorized executing all remaining work on the live Production project `webzzasosevzymftgszn`. Codex desktop processes were stopped (only the Windows sandbox service remains). HEAD `3158c92d6` was clean before and after. Every change below was applied one migration at a time through the Management API with a precondition ledger check, a ledger row insert, and a read-back verification. No `db push`, no ledger repair of historical rows, no data deletion, no real charge/order/refund.
+
+Applied and verified in Production (38 new ledger rows; ledger 542 -> 580):
+
+- Security: `20261213120000_revoke_exposed_customer_rpc_execute` — `anon`/`authenticated` can no longer execute `recall_learned_answer`/`remember_answer` overloads (service_role only, matching Edge usage); `coupon_availability()` revoked from `anon`/`public`, kept for `authenticated`+`service_role`. Remaining anon-callable SECURITY DEFINER functions are only the intentional `admin_invitation_lookup`, `product_review_list`, `product_review_summary`.
+- Realtime (publication 5 -> 43 tables): `20261222170000_delivery_branch_revision_invalidation`, `20261222171819_customer_shell_realtime_dependencies`, `20261222180100_admin_inventory_revision_invalidation`, `20261222180525_customer_subscription_realtime_dependencies`, `20261222190000_admin_catalog_realtime_dependencies`, `20261222130000_admin_dashboard_realtime_dependencies`.
+- AI fence: `20261222171023_admin_ai_learning_ingest_capacity_fence`.
+- Customer/runtime: `310_admin_loyalty_points_excel`, `312_admin_delete_custom_role`, `20261213100000_customer_bundle_atomic_mutations`, `20261213130000_account_deletion_claim_leases`, `20261215140000_sms_hook_delivery_deduplication`, `20261216100000_sms_operational_controls`, `20261216110000_enforce_sensitive_customer_reauthentication` (live policy already had `require_recent_reauthentication=true`, `reauthentication_max_age_seconds=300`; the constraint and identity helpers were missing).
+- HR (23 files, in version order): `20261221134441` through `20261222160000` as listed in the ledger read-back. Result: 36 HR tables, all with RLS. HR policy/RPC installation only — no policy was activated and no employee/payroll data was created or changed; activating money/statutory policies remains an owner/legal decision.
+- Deleted from Production: test Edge Functions `phase13-test-checkout` and `phase13-test-payment` (23 real functions remain; sources stay in repo).
+
+Deliberately not applied, with live evidence:
+
+- `297`/`298` delivery-zone polygon migrations: live `resolve_delivery_zone` already orders by `priority` via `core.zone_covers_point`, and `delivery_zones_for_branch` already returns `polygon`. Applying them would regress the live geographic implementation.
+- `20261221200000_hr_private_employee_documents`: its `admin_hr_archive_employee_document(p_document_id) returns jsonb` conflicts with the deployed `(p_id) returns void` contract that the current Admin app calls (`params: {'p_id': ...}`). The deployed-contract bridge `20261222110000` was applied instead.
+- Aliases already live under remote versions (verified by object/literal comparison): Admin AI task migrations (remote `20261222094xxx`/`20261222095xxx`), `313`, `314`, `20261221133000` (remote `20261221191235`), `20261221145002` (live pickup RPC already qualifies `orders.pickup_slot_capacity.slot_start`), `20261223114000` (superseded by `20261223130000`), checkout-reuse and corpus/dispatch migrations.
+
+Verification observed in this session (not historical):
+
+- Code RPC inventory vs live catalog: 415 unique `rpc(...)` names in Customer lib + Admin lib + Edge functions; **415 present, 0 missing** (was 389/26 missing).
+- `flutter analyze --no-pub` Customer: exit 0, no issues (145.6s). Admin: exit 0, no issues.
+- Live read-backs: ledger 580 rows; realtime publication 43 tables; HR 36 tables all RLS; reauth helpers present with correct grants; DB size 47,969,971 bytes.
+- Migration list after: 472 matched, 121 local-only (aliases/historical/superseded above), 103 remote-only (no local source; unchanged).
+
+Still open (unchanged by this session):
+
+- No Moyasar sandbox or isolated Supabase environment: no real-provider payment/webhook journey has been verified. Purchasing release remains **NO-GO** for store release until that evidence exists.
+- Full Flutter test suites and release builds were not rerun in this session; only analysis and live object verification were observed.
+- `_reset_backup` schema (63 empty tables, not exposed via Data API) and `quote_checkout_legacy` (service-role only, contains the old `v.discount` bug) remain for an explicit owner cleanup decision. Neither affects the running apps.
+- Historical ledger divergence (121 local-only / 103 remote-only) remains documented provenance debt; do not `db push` or repair it away.
