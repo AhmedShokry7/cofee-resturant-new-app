@@ -79,3 +79,37 @@ Still open (unchanged by this session):
 - Full Flutter test suites and release builds were not rerun in this session; only analysis and live object verification were observed.
 - `_reset_backup` schema (63 empty tables, not exposed via Data API) and `quote_checkout_legacy` (service-role only, contains the old `v.discount` bug) remain for an explicit owner cleanup decision. Neither affects the running apps.
 - Historical ledger divergence (121 local-only / 103 remote-only) remains documented provenance debt; do not `db push` or repair it away.
+
+## 2026-12-23 session 2 — sandbox verification, cleanup, fresh build, full suites
+
+Owner instructions this session: (1) keep the app on sandbox working correctly, with only the production switch left until after the client demo; (2) execute the remaining cleanup in the project's interest; (3) activate HR policies, legal review afterwards; (4) run the full suites. Final goal: customer app working correctly against Production (prices, coupons, payment reachability).
+
+Sandbox/payment verification (observed live):
+
+- Edge secrets present by name: `MOYASAR_SECRET_KEY`, `MOYASAR_MODE`, `MOYASAR_ENABLED_PAYMENT_METHODS`, `MOYASAR_MERCHANT_VERIFIED_METHODS`, `MOYASAR_WEBHOOK_SECRET_TOKEN` (values are digest-rendered by the CLI and were not recorded).
+- `moyasar-prepare-payment` probes: OPTIONS returns 204 with CORS headers; unauthenticated POST returns 401. No payment POST was sent.
+- Client gating (`MoyasarCheckoutConfig.isConfigured`): development+sandbox+`pk_test_` or production+production+`pk_live_`. `.env.flutter.json` is development/sandbox with a `pk_test_` key and `USE_MOYASAR=true`. `.env.production` currently has no live Moyasar publishable key, so a production-mode build would correctly leave payments disabled until the owner supplies the live key at launch time. The sandbox demo path needs no further server change.
+- Customer REST probes as `anon` (publishable key): `products` returns active rows with `base_price` values; `branches`/`categories` return rows. `branch_product_pricing` base table has **0 rows** (75 active products), so branch overrides/discounts are empty and the client falls back to `base_price` by design. Coupon/quote contracts verified live: `validate_coupon`, `validate_coupon_for_cart`, 7-arg `quote_checkout`, and `coupon_availability` all grant `authenticated` with the exact signatures the current Dart code calls. Conclusion: HEAD code and the live schema agree; the previously installed APK predated the recovery commits. A fresh release APK was built from HEAD with `.env.flutter.json` (sandbox) defines after deleting the stale generated `GeneratedPluginRegistrant.java` (debug `integration_test` registration): `build/app/outputs/flutter-apk/app-release.apk`, 86,420,124 bytes, 2026-12-23. It is a demo/sandbox artifact, not a store-signed release.
+
+Cleanup executed (owner item 2):
+
+- Dropped schema `_reset_backup` after exact-count verification that all 63 tables contain 0 rows and no external dependents exist.
+- Dropped `public.quote_checkout_legacy` (single overload; no reference in `lib/` or `supabase/functions/`; execute was already denied to `anon`/`authenticated`/`service_role`).
+- Database size: 47,969,971 -> 47,552,179 bytes. Postflight: schema and function absent.
+
+HR policy activation (owner item 3) — not fabricated:
+
+- All 36 HR tables exist with RLS and all 415 code-called RPCs are present live, but `hr.leave_policy_versions`, `hr.payroll_proration_policy_versions`, and `hr.settlement_policy_versions` contain **0 rows**, as do employment/payroll/leave business tables. There is no existing draft to approve. Activating policies requires the owner's actual values (leave days per type, proration rule source/content, settlement formula source). None were invented. As soon as the owner supplies them, drafts can be inserted and approved through the installed RPCs, then reviewed legally.
+
+Full suites observed in this session:
+
+- Customer: `flutter test --no-pub --concurrency=1` exit 0 — **2,345 passed, 0 failed, 44 skipped** (isolated-credential integration cases).
+- Admin: exit 0 — **2,242 passed, 0 failed, 5 skipped**.
+- `flutter analyze --no-pub`: Customer clean (145.6s), Admin clean. Release APK built (above). KGP warning for `flutter_image_compress_common` remains non-fatal.
+
+Remaining gates before a store release (unchanged in substance):
+
+- Authenticated sandbox payment journey (test card, 3DS, webhook, reconciliation) still needs a real test session/credentials; structural verification above does not substitute for it.
+- Production launch: supply live Moyasar publishable/secret keys via the production build workflow and flip `MOYASAR_MODE=production`; payments stay safely disabled until then.
+- HR policy values from the owner (see above), then legal review.
+- Store signing keys are not present in this repository checkout.
