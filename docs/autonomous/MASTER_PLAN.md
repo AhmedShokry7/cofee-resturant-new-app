@@ -103,16 +103,19 @@ re-rendered.
 
 ## Customer coupon follow-up (2026-12-21)
 
-The Customer Checkout now serializes coupon submissions, shows localized
-progress, bounds validation waits, and distinguishes server/cart/branch
-verification failures from a rejected code. Read-only inspection found the
-`WELCOME` record active. Aggregated production logs show the quote RPC failing
-after coupon validation with SQLSTATE 42P01 because `quote_checkout_legacy`
-references a SELECT alias outside its scope. A local forward migration now uses
-the stored `v_discount` variable, and its rollback-only regression passed on an
-isolated PostgreSQL 17.12 clone after reproducing the failure before the fix.
-Do not apply this migration to production until recovery is verified. No
-production writes were made.
+The Customer Checkout serializes coupon submissions, shows localized progress,
+bounds validation waits, and distinguishes server/cart/branch verification
+failures from a rejected code. Reassessment on 2026-12-22 supersedes the older
+`v.discount` diagnosis: the current read-only Production function body uses
+`v_discount`, and project history records the prior fix as ledger version
+`20261221191235`. Seven recent quote RPC 404s remain unattributed because
+gateway aggregation lacks the matching PostgreSQL error and exact arguments.
+A separate, confirmed `coupon_line_breakdown` defect returns HTTP 405 because a
+`STABLE` function writes via `orders.replace_customer_cart()`. The local
+read-only fix and synthetic PostgreSQL regression passed. Pickup scheduling has
+a confirmed `42702` ambiguous `slot_start` defect and a local forward fix with
+a passing synthetic regression. Production changes remain blocked by the
+unverified backup/restore gate; no Production DDL was issued in this pass.
 
 ## Customer Profile editor rollback (2026-12-21)
 

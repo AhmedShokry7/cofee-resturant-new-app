@@ -1,5 +1,44 @@
 # Decision Log
 
+## 2026-12-22 — scoped Admin AI Production authorization
+
+- The owner explicitly authorized direct migrations and Edge Function
+  deployments for the Admin AI Assistant on Supabase project
+  `webzzasosevzymftgszn` and explicitly waived backup/restore verification for
+  this scope. The waiver does not authorize destructive changes or unrelated
+  customer, HR, payment, or business-data writes.
+- Applied nine additive Admin AI migrations and deployed `ai-assistant` v63,
+  `admin-ai-agent` v41, and `admin-ai-learning-worker` v2. Read-only production
+  verification found 0 learning utterances and 0 generation jobs. No
+  authenticated session was available, so no production learning job was
+  started.
+- Preserve zero-cost provider routing; do not invoke paid providers or change
+  billing without explicit authorization. Do not treat local/fake tests,
+  client-reported traces, or candidate rows as verified learning or server
+  execution evidence.
+- Recovery remains unverified, but it is not a blocker for this explicitly
+  authorized scope. Continue to avoid unrelated Production mutations.
+
+## 2026-12-22 — customer checkout evidence reassessment
+
+- Supersede earlier notes attributing current coupon quote HTTP 404s to
+  SQLSTATE `42P01` and `v.discount`: the latest read-only deployed function
+  body uses `v_discount`, and project history records the prior fix as
+  `20261221191235`. The seven current 404s remain unattributed without their
+  exact database error and request arguments.
+- Keep the confirmed coupon-line defect separate: the remote `STABLE`
+  `coupon_line_breakdown` calls a cart-writing RPC, matching observed
+  SQLSTATE `25006` / HTTP 405. Add a read-only, snapshot-matched implementation
+  and verify its line allocation does not mutate cart revision.
+- Keep pickup scheduling separate from coupon handling: an ambiguous
+  `slot_start` in `available_pickup_slots` reproduces SQLSTATE `42702`; qualify
+  the capacity lookup through local `v_slot_start` and retain a rollback-only
+  regression.
+- Do not deploy local pickup, coupon-breakdown, bundle-view, or RPC-grant
+  migrations to the authorized Production project until recovery evidence is
+  verified. User preference to proceed faster does not supply the repository's
+  required backup/restore proof.
+
 ## 2026-12-21
 
 - Preserved the pre-existing dirty worktree and untracked files; no reset,

@@ -2,6 +2,445 @@
 
 Purchasing P0 work takes priority. Follow [the recovery checklist](PURCHASE_RECOVERY.md).
 
+## Customer subscription summary Realtime continuation (2026-12-22)
+
+- [x] Trace deployed plan/product subscription RPCs, source tables, grants,
+  RLS policies and schema access. Private source tables include staff-facing
+  policies, so publish owner-only revision signals instead of private rows.
+- [x] Prepare a private owner revision table and public plan revision signal;
+  add triggers for plan subscriptions, usage, recurring subscriptions, items
+  and scheduled runs. Add only revision signals and catalog products to the
+  publication.
+- [x] Refresh the summary after channel join/reconnect, app resume, account
+  changes and child-route return; pause the feed while a child page is open.
+  Feed-plan and timeout tests passed **4/4**.
+- [x] Targeted analysis found no issues. The migration passed in a fresh full
+  ordered PostgreSQL 17.12 replay: **98/98 SQL contracts** and 12
+  multi-session/rollback checks, with 0 failures.
+- [ ] Add live refresh to plan-detail and recurring-product subscription
+  routes; test authenticated independent sessions and measure latency.
+
+## Latest Customer stabilization verification (2026-12-22)
+
+- [x] Rerun the full Customer suite after subscription summary feed changes:
+  **1,995 passed, 44 skipped, 0 failed**, exit 0 in 42:57. Evidence summary:
+  `.tmp/customer_full_suite_after_subscription_20261222_summary.txt`.
+- [x] Recapture 54 routes, all 13 argument fixtures, in Arabic/English at phone
+  and wide viewports: 216 images, 0 skipped, 0 render exceptions; 156 existing
+  pixel mismatches and 60 missing baselines remain for review. Do not regenerate
+  baselines automatically.
+- [x] Replay current ordered migration chain on isolated PostgreSQL 17.12:
+  591 versioned migrations, 98 SQL contracts, 12 concurrency/rollback checks,
+  0 failures (captured hosted-state fixture enabled). 23 unversioned files are
+  not in the CLI migration chain.
+- [x] Run complete Admin suite: **2,226 passed, 5 skipped, 0 failed** and full
+  Admin analysis clean. A separately enabled optional golden passed; four live
+  Admin cases require isolated credentials/token.
+- [x] Rerun the full Admin suite after the Admin AI capacity UI update: **2,225
+  passed, 5 skipped, 4 test errors**, exit 1 after 843.8s. All Admin AI tests
+  passed. Errors: one Delivery golden mismatch, two HR test compilation
+  failures, and one compact RTL Settings overflow. Exact log:
+  `app/admin_app/.tmp/admin_ai_capacity_ui_full_20261222_213842.jsonl`.
+- [x] Run full Admin `flutter analyze --no-pub` after the same edits. It exited
+  1 after 352.9s with 3 unused-import warnings in HR attendance/offboarding/
+  payroll test files; targeted Admin AI analysis remains clean. Log:
+  `app/admin_app/.tmp/admin_ai_capacity_ui_analyze_20261222_215547.log`.
+- [x] Build Admin Web release after the AI Learning Center edits. Exit 0 after
+  1,402.3s; Wasm dry run succeeded; no deployment. Log:
+  `app/admin_app/.tmp/admin_ai_capacity_ui_web_build_20261222_220257.log`.
+- [x] Run relevant Customer payment and account-deletion Edge tests (**60/60**)
+  and `deno check` on **26** related files. The whole Deno tree remains blocked
+  by a missing Admin AI worker module.
+- [x] Finish Customer full analysis: no issues in 522.0s. Build one final
+  Android Release APK in 179.8s, exit 0, size 86,649,500 bytes. KGP warning
+  remains for `flutter_image_compress_common`.
+- [ ] Run final APK in an isolated emulator / sandbox. The only current
+  emulator contains an active Customer app session, and a second read-only
+  instance could not start while the original was writable.
+- [ ] Complete live Auth/Moyasar integration, Production recovery gate,
+  route-to-data/security audit, visual theme/accessibility matrix, and
+  representative-device performance measurements.
+
+All older Customer counts and deployment statements below are historical and
+superseded by this latest checkpoint.
+
+## Customer order tracking Realtime continuation (2026-12-22)
+
+- [x] Add one authenticated, order-ID filtered
+  `orders.order_status_history` subscription; use existing owner RLS and
+  authoritative history re-reads on changes,
+  joins and reconnects. No SQL change or Production mutation was needed.
+- [x] Fence overlapping history reads, retain prior successful history during
+  refresh, clear it on account change, and dispose the feed with the tracking
+  Cubit. Focused tracking tests passed **8/8**.
+- [x] Targeted analysis of the feed, Cubit, page body and focused tests found
+  no issues; see the verification matrix.
+- [ ] Verify an authenticated order status change and reconnect on an isolated
+  environment; finish subscription/address route coverage, the remaining
+  Customer/Admin destination data audit, and same-account cross-device checks.
+
+## Customer shell Realtime continuation (2026-12-22)
+
+- [x] Add targeted Customer shell feeds for Home, Categories, Cart, Favorites
+  and Settings. Reconcile after Realtime joins/rejoins and selected branch or
+  account changes; reload authoritative Cubit repositories after a debounced
+  event burst.
+- [x] Prepare RLS-checked publication membership for storefront/loyalty data,
+  owner-scoped customer tables and branch/storefront/loyalty revision counters. Keep
+  raw product stock inaccessible. Production was inspected read-only and not
+  modified.
+- [x] Pass focused feed/MainCubit tests **16/16** and lazy MainPage tests
+  **3/3** (**19/19 combined**). Targeted analysis is recorded in the
+  verification matrix.
+- [x] Run the customer SQL scope contract in the full fresh local PostgreSQL
+  17.12 replay. The current versioned migration chain and its SQL contracts
+  pass; evidence is recorded in the latest Customer checkpoint above.
+- [x] Add order tracking row invalidation and focused refresh/lifecycle tests;
+  live integration remains open (see the latest section above).
+- [ ] Continue route-specific Realtime for subscription and address routes;
+  finish the complete 46 Admin destination / 54 Customer route
+  data audit and authenticated same-identity cross-device acceptance.
+- [ ] Measure live event-to-render latency, subscription count, request count,
+  and reconnect recovery against an isolated backend. No live propagation
+  measurement was made in this pass.
+
+## HRMS final-execution checkpoint (2026-12-22)
+
+- [x] Refresh the read-only Production ledger comparison: **532 rows**, two
+  unnamed versions; **33** absent local HR version IDs, **27** remote-only HR
+  migration names, and **4** same-name version mismatches. Fetch and search
+  reachable `origin` history; the 27 missing migration sources were not found.
+- [x] Replay the current local migration chain in isolated PostgreSQL 17.12:
+  **591/591 migrations**, schema assertions passed, **98/98** SQL test files
+  passed including **19/19 HR suites**. The latest captured-fixture replay's
+  12 shared multi-session/rollback checks had 0 failures; HR concurrency
+  previously passed **5/5**.
+- [x] Build and replay the data-free Production-shaped HR schema fixture;
+  apply 32 of 33 absent local HR IDs, preserving the semantic alias at local
+  `314`. Verify 36 HR tables with RLS and exact **22/22** local repository RPC
+  signatures. The connected Production catalog still has none of the 22 names.
+- [x] Record the blocked deployment manifest at
+  `docs/hr/HR_DEPLOYMENT_MANIFEST_BLOCKED.md`, including migration drift,
+  prerequisite gates and safe execution order. No Production deployment was
+  authorized or attempted.
+- [x] Run complete Admin verification: **1,946 passed, 5 skipped, 0 failed**;
+  analysis clean in **136.7s**; Web release build passed in **215.3s**.
+- [ ] Reconcile original source for **27** remote-only HR migration names and
+  **4** same-name version mismatches before any hosted migration; Production
+  ledger has **531** rows including two unnamed versions.
+- [ ] Obtain an independent Supabase development target and verify backup
+  recovery before Production writes. Keep the current Production project
+  read-only until explicit scoped authorization is provided.
+- [ ] Complete the remaining locally verifiable HR action-to-repository/RPC/
+  permission map and compact/accessibility review across the existing 12
+  destinations. Do not count external Auth, Storage, policy or recovery gates
+  as complete based on local tests.
+- [ ] Complete real restricted Auth and private Storage HTTP/signed URL tests,
+  exhaustive role/branch authorization, responsive/accessibility review,
+  sourced reporting/alerts, and approved company/legal policy decisions.
+- [ ] Production readiness remains **NO-GO**; see
+  `docs/hr/HR_FINAL_ACCEPTANCE_REPORT.md` for the complete 12-destination and
+  32-requirement disposition.
+
+## Customer final stabilization checkpoint (2026-12-22)
+
+- [x] Run the final serial Customer suite: **1,978 passed, 44 skipped, 0
+  failed**, exit 0, zero error events. The 44 skips are isolated-backend/Auth
+  integration cases without test credentials/schema plus one web-only image
+  test on VM. Full report: `.tmp/customer_full_suite_20261222_verified.jsonl`.
+- [x] Run root `flutter analyze --no-pub`: no issues, 349.2s.
+- [x] Build one Android Release APK after the final Customer verification:
+  exit 0 in 254.5s, 86,567,580 bytes at
+  `build/app/outputs/flutter-apk/app-release.apk`. A non-fatal future KGP
+  compatibility warning remains for `flutter_image_compress_common`.
+- [x] Capture all 53 customer destinations (13 argument fixtures) at Arabic /
+  English and phone / wide sizes: 212 captures, zero skipped routes, zero
+  render exceptions. Preserve existing golden files; differences need visual
+  acceptance and should not be auto-blessed.
+- [x] Fix preview route access, repository construction before Supabase
+  initialization, and reservation concurrent-read error observation. Focused
+  startup/repository/reservation checks pass 13/13; preview/auth, subscription,
+  map and tab checks pass 24/24.
+- [ ] Complete authenticated Customer integration, Moyasar sandbox and webhook
+  recovery; credentials and isolated Auth environment are unavailable. Keep
+  Production read-only until the backup/restore safeguards in AGENTS.md are
+  met. No Customer production migration/deployment occurred.
+- [ ] Finish full route-to-data/security trace, dark and enlarged-text visual
+  matrix, golden difference decisions, representative-device performance
+  measurement and same-identity cross-device check.
+- [x] Local SQL replay evidence: PostgreSQL 17.12, 583 migration files, 91
+  behavior contracts, 10 concurrency suites, zero failures. This is not a
+  Production deployment or full current 609-file chain rehearsal.
+- [x] Customer/Moyasar and related Deno tests observed: 459/459. Whole-tree
+  Deno test/type-check remains blocked by unrelated Admin AI worker imports of
+  missing `worker.ts`; record this as a separate blocker.
+
+The Customer checkpoint above supersedes older Customer test, route-capture,
+SQL replay and APK measurements retained in dated entries below.
+
+## Admin AI capacity continuation (2026-12-22)
+
+- [x] Apply and verify `20261222165009_admin_ai_learning_index_capacity` in
+  the authorized Production project. The stored normalized text column is
+  removed; candidate/duplicate search uses GiST trigram and published retrieval
+  uses a partial full-text GIN index. The hosted ledger and RPC ACLs were
+  rechecked.
+- [x] Pass the rollback-only forward contract on the local PostgreSQL 17.12
+  clone for index shape, candidate search, duplicate lookup, published
+  retrieval, and authenticated/anonymous RPC access.
+- [x] Recheck Production after DDL: 0 jobs, 0 scenarios, 0 utterances, scheduler
+  disabled, no dispatcher Cron row, and database size 46,675,635 bytes.
+- [x] Add a local post-ingest database-size fence. A page that exceeds the cap
+  rolls back atomically, pauses its job, clears its lease, disables dispatch
+  and invalidates the current dispatcher lease. The worker returns the paused
+  result without counting or yielding the rolled-back page.
+- [x] Run a fresh 591-file migration replay with captured hosted-state
+  fixtures; schema assertions, both Admin AI learning SQL behavior contracts,
+  dispatcher two-session lease test and shared concurrency checks passed with
+  0 failures. Deno passed 233/233 and configured `deno check` passed.
+- [ ] Reconcile the hosted migration ledger before deploying the local fence:
+  local `20261222170000_delivery_branch_revision_invalidation.sql` is earlier
+  and absent from the hosted ledger. Do not bundle this unrelated Delivery
+  migration into the scoped Admin AI deployment.
+- [ ] Revise the 1.2M ingestion/capacity design. The measured 10K candidate
+  fixture used 11,583,488 bytes; 1.2M projects to ~1.39 GB before published
+  full-text overhead, above the current 450 MiB dispatch guard. Do not start
+  Production ingestion until a capacity-safe design and measured throughput
+  are established.
+- [x] Make the Learning Center show the server-reported capacity pause, explain
+  that only the final page rolled back, block creation/run/retry/resume while
+  preserving cancellation, and provide a bounded editor for the existing
+  resource-limit RPC. Targeted widget suite: **7/7 passed**; targeted analysis
+  found no issues.
+- [ ] Complete authenticated Learning Center/job/receipt verification through
+  the UI. The user requested no device control; do not claim the UI-to-database
+  path is verified or create a Production generation job in this pass.
+
+## Admin AI Learning dispatcher continuation (2026-12-22)
+
+- [x] Add durable Cron/Net dispatch, single-flight global lease, per-job
+  fenced lease, heartbeat, bounded page count, retry classification, safe
+  yield/recovery, scheduler toggles/limits/status, and database-size guard.
+- [x] Pin scheduled requests to the verified Supabase project; keep the URL,
+  public API key, and random internal dispatch credential in Vault. Verify
+  dispatcher credential via service-role-only RPC before claiming work.
+- [x] Deploy worker v3 with JWT verification and dispatcher v1 with
+  application-level Vault-token authentication. Verify both endpoints reject
+  unauthenticated probes with 401.
+- [x] Preserve Production at zero jobs/scenarios/utterances, disabled schedule,
+  no Cron entry and no dispatcher secret names. Latest readback: database size
+  46,683,827 bytes.
+- [ ] Verify Learning Center live status, schedule enable/disable, one test job,
+  server receipts and stored candidate readback. The user reports authenticated
+  Admin windows but has requested no device control, so no UI test was run.
+- [ ] Measure dispatch throughput, capacity behavior and retry/recovery under
+  a representative corpus. The local SQL fence contract passed; Production
+  still has only the pre-dispatch guard until migration history is reconciled.
+- [ ] Reach 1.2M quality-reviewed unique examples and complete held-out
+  baseline-versus-learning evaluation. Current 1,272 rows are local synthetic
+  candidates only and are not Production learning evidence.
+- [ ] Implement semantic conversation summaries, persistent entity context,
+  correction capture/review, and user-controlled expiry/deletion; separately
+  complete provider streaming/routing, privacy and spend acceptance.
+
+Current evidence and exact production state are recorded in
+`docs/ai-agent/AI_LEARNING_CENTER_STATUS.md` and
+`docs/autonomous/VERIFICATION_MATRIX.md`.
+
+## Latest ecosystem audit continuation (2026-12-22)
+
+- [x] Trace the Admin Dashboard and Customer Categories tab; add partial
+  source/scope/freshness traces for Products, Categories, Branches, Delivery
+  Zones, Delivery Management, Inventory and Stock Movements.
+- [x] Add local Catalog/Branch Realtime dependencies and retained-page refresh
+  on reentry/resume. Inventory and Stock Movements now surface summary-read
+  failures and hide summary cards until the first successful read.
+- [x] Reject malformed Catalog, Branch and Inventory RPC envelopes/rows rather
+  than converting missing data into empty lists or zero metrics. The focused
+  RPC shape suite passed 6/6 after the final nested-row checks.
+- [x] Remove the production Customer Assistant's hardcoded product recipes
+  and canned answers for changing shop policies. Use current catalogue rows
+  for product claims and require a typed server article for policy answers.
+- [x] Refresh Customer Home's existing `HomeCubit` when returning to that tab
+  or resuming the app while Home is visible. Shell lifecycle tests passed
+  10/10; final Customer suite passed 1,965, skipped 44, failed 0.
+- [x] Extend refresh to all five Customer shell tabs; guard invalid indices,
+  report callback errors and coalesce overlap to one trailing read. Share
+  CurrentUser state between Home and Settings and share Cart startup/shell reads
+  for the same account/branch. Focused shell/profile/cart race tests pass; the
+  latest full Customer run passed 1,972, skipped 44, failed 0.
+- [x] Reject missing or malformed Delivery Center and staff-candidate RPC
+  sections, rows, financial values and representative workload fields instead
+  of silently rendering empty queues or zero totals. The final full Admin
+  suite passed 1,933, skipped 5, failed 0; analysis found no issues in 93.9s.
+- [x] Add Delivery Center visibility, resume and reconnect reloads; validate
+  successful write envelopes and authoritative cash receipt values, accept the
+  cash RPC's exact duplicate receipt result, and re-read after ambiguous errors.
+- [x] Prepare a branch-only Delivery Realtime revision table with RLS and
+  triggers for all six delivery mutation tables. The SQL scope contract passed
+  in a clean PostgreSQL 17.12 replay. Production is unchanged; the local feed
+  migration has not been deployed.
+- [x] Prepare a permission-scoped Inventory Realtime revision table for global
+  material/category edits and branch stock/movement edits. Inventory pages
+  listen only while visible, and reconnect recovery uses a debounced
+  authoritative read. Its SQL contract passed in an isolated replay.
+- [x] Add Catalog Realtime invalidation for products, categories, images,
+  branch prices, bundles and option-group dependencies. Keep raw branch stock
+  private and publish only an RLS/permission/branch-scoped revision counter.
+  The Catalog SQL contract passed in a fresh 588-migration captured-state
+  replay; no Production migration was applied.
+- [x] Keep first-join reconciliation enabled so a mutation between the page's
+  initial read and Realtime subscription cannot be missed. The shared feed
+  unit test still covers opt-out behavior for callers that guarantee a read
+  after join.
+- [x] Normalize nondeterministic RenderObject IDs in route-capture audit
+  output so preview errors can be compared across runs.
+- [x] Rerun the route capture after normalization: **54/54 route classes**,
+  all 13 argument fixtures, 0 skipped and 0 render exceptions. Raw
+  `Render...#<id>` values are absent. Existing visual baselines still have 156
+  pixel differences, and 60 captured images have no baseline; do not bless
+  these automatically.
+- [x] Run final Customer suite, analysis and supported local release builds:
+  1,965 passed / 44 skipped; analysis clean in 110.2s; Web Release 93.5s;
+  Android APK 82.5 MB (165.9s); Windows Release 116.0s. Final Admin Windows
+  Release passed in 94.6s. macOS/iOS native builds need a macOS/Xcode host.
+- [x] Prepare scoped server wrappers for the Production Branch RPCs and retain
+  the deployed delivery-zone UUID/text return types; hide global branch create
+  from branch-scoped managers. The branch SQL fixture is written but unrun.
+- [x] Re-run final Admin analysis and release builds after Delivery validation:
+  analysis found no issues in 93.9s; Web Release passed in 99.6s with Wasm dry
+  run, standard Android Release APK passed at 107.7 MB (Gradle assembleRelease
+  22.0s), and Windows Release passed in 94.6s. The earlier `--no-pub` APK
+  attempt failed on generated `integration_test` registration; the standard
+  build regenerated the plugin registrant and passed.
+- [ ] Continue tracing the 36 untouched Admin destinations and 51 pending
+  Customer route classes. Cart, Favorites and Settings now have partial shell
+  refresh/ownership traces but still need complete screen and server contract
+  audits.
+- [ ] Repeat authenticated, same-user desktop/tablet checks in an isolated
+  backend.
+- [ ] Add a safe live signal for remaining staff/permission sources that cannot
+  currently be subscribed to under authenticated table grants. Inventory
+  revision invalidation is prepared locally but still needs isolated replay.
+- [x] Finish the full Admin suite and analyzer after the Catalog feed change:
+  **1,946 passed / 5 skipped / 0 failures observed**; analysis found no issues
+  in 177.8s. The latest focused Admin batch passed 68 tests. Customer is
+  complete at 1,972 passed / 44 skipped / 0 failed.
+
+## Admin Dashboard and ecosystem consistency (2026-12-22)
+
+- [x] Trace the Admin Dashboard server RPC, repository, state, branch/role
+  checks, responsive shell path, resume behavior, and live dependencies. The
+  same Dashboard widget/Cubit/Repository path is used at desktop and compact
+  widths.
+- [x] Compare the deployed RPC inputs with the Production Realtime
+  publication. The feed missed `orders.order_items`, `identity.profiles`,
+  `catalog.products` and `core.branches`, so those metrics could remain stale
+  on an open device.
+- [x] Add those four tables to the local forward migration and list all six
+  dashboard dependencies in the feed. The local PostgreSQL 17.12 contract
+  passes; no Production migration was applied.
+- [x] Add a desktop-to-800 dp widget resize regression. Dashboard Cubit/layout
+  tests pass **42/42**; targeted analysis reports no issues.
+- [x] Re-run full workspace checks in this continuation: Customer suite
+  **1,958 passed / 44 skipped / 0 failed** on the final serial JSON run; Admin
+  suite **1,929 passed / 5 skipped / 0 failed** after Inventory and Stock
+  Movements updates. Full Customer/Admin analysis
+  passed before the final Customer refresh wiring; targeted analysis of the
+  four changed Customer files passed afterward. Customer and Admin Web release
+  builds passed with Wasm dry runs; Customer Android APK passed after normal
+  release plugin regeneration (82.6 MB).
+- [x] Record exact route discovery: **46 Admin destinations** and **54
+  Customer route classes**, all mapped to a builder/router reference. Start
+  the full per-screen data/cache/permission matrix in
+  `docs/autonomous/ECOSYSTEM_DATA_COVERAGE.md`. Dashboard and Categories are
+  traced; seven other Admin destinations now have partial traces, with 38
+  untouched Admin destinations, 54 Customer route classes, and four other
+  shell tabs remaining.
+- [x] Recheck Production public views, exposed RPCs, table grants/RLS, Storage
+  policies, and the Data API schema list read-only. Security Advisor reports
+  the `public.bundles` view, 11 anonymous-executable exposed SECURITY DEFINER
+  RPCs, disabled leaked-password protection, and five mutable-search-path
+  functions. Eight RPCs have reviewed public intent; three confirmed defects
+  have local privilege fixes and contracts.
+- [ ] Run two isolated authenticated Admin sessions with identical identity,
+  permissions, branch and filters, then record actual Dashboard values and
+  propagation timing. Branch creation was approved but blocked because the
+  authorized project is Free; Pro or a separate isolated Supabase project with
+  synthetic Auth identities is required.
+- [ ] Complete the source/cache/invalidation/Realtime/permission/branch/platform
+  trace for 38 untouched Admin destinations, seven partially traced Admin routes,
+  and 54 Customer routes.
+- [x] Resolve the 46 full Admin suite failures caused by `showAppToast`
+  assuming a globally installed `ToastificationWrapper` in isolated widget
+  harnesses. The adapter now uses a route overlay when the wrapper exists and
+  falls back to the native SnackBar when it does not. The toast-fix checkpoint
+  passed 1,905, skipped 5 and failed 0; the later self-service follow-up passed
+  1,913, skipped 5 and failed 0.
+- [ ] Complete cross-account, cross-branch, reconnect and concurrency
+  acceptance on a genuinely isolated authenticated backend; measure actual
+  device performance. Hosted branch creation is blocked by the project's
+  Free plan, and Production backup/restore recovery is unverified.
+- [ ] Keep hosted security and Realtime migrations blocked until verified
+  Production backup and restore recovery evidence exists.
+
+## Customer stabilization follow-up (2026-12-22)
+
+- [x] Reconcile the old coupon quote diagnosis with the current remote
+  function body. The prior `v.discount` SQL-scope fix is recorded in project
+  history; read-only logs now correlate the seven pre-fix 404s with PostgreSQL
+  `42P01: missing FROM-clause entry for table "v"` at 17:07 UTC. After the
+  already-recorded Production correction, available logs show no quote 404s.
+- [x] Replace the mutating `STABLE` coupon breakdown with an owner-scoped,
+  read-only cart snapshot lookup; extend the rollback-only SQL regression.
+  Synthetic PostgreSQL 17.12 verification returned the line discount without
+  changing cart revision.
+- [x] Add a rollback-only pickup day/slot regression for the `slot_start`
+  ambiguity; synthetic PostgreSQL 17.12 verification passed with the existing
+  local fix.
+- [x] Fix the missing shared-button import found by the first Customer suite
+  attempt in `CategoriesStaleNotice`; wire a fresh read on Categories tab
+  activation/reselection and selected-tab app resume. The final full Customer
+  suite passed 1,958, skipped 44 and failed 0. Root analysis passed before this
+  last wiring; targeted analysis of the four changed Customer files passed
+  afterward.
+- [x] Stop the Categories cache from serving product prices, discounts, bundle
+  prices, or availability from disk. Legacy cache envelopes are scrubbed to
+  category labels, live commercial data is shown only after Supabase returns,
+  and stale/error state has Arabic and English retry UI.
+- [x] Finish the isolated 576-file migration replay: all listed behavior and
+  concurrency checks passed with 0 failures. This remains local evidence, not
+  Production compatibility proof.
+- [x] Re-run the full Customer suite after the category and tab-refresh fixes:
+  **1,958 passed, 44 skipped, 0 failed** on the final serial JSON run. The
+  earlier compact run had two failures that did not reproduce in the final
+  full JSON run; both affected files also passed together (20/20). Root full
+  analysis passed before the last tab-refresh wiring, and targeted analysis of
+  the four changed Customer files passed afterward.
+- [x] Build Android Release after lockfile-enforced package resolution:
+  current `flutter build apk --release` succeeded in 182.5s and produced an
+  82.6 MB APK. The initial `--no-pub` attempt reused a development plugin
+  registrant; the normal release build regenerated it without
+  `integration_test`. Current Customer and Admin Web release builds also
+  passed with Wasm dry runs.
+- [ ] Review the remaining Customer route screenshot differences: 40 static
+  routes rendered at Arabic/English and phone/wide sizes; 11 matched existing
+  baselines, 29 differ. Ten argument-based routes and three map/backend-bound
+  routes remain outside this offline preview audit.
+- [ ] Correlate the single post-fix quote HTTP 400 with its sanitized request
+  contract and SQL/domain result. The seven historical 404s are now attributed
+  to the old `v.discount` alias and were followed by the Production correction.
+- [x] Run the local `public.bundles` and customer RPC privilege contracts on
+  isolated PostgreSQL 17.12; both passed. Production remediation remains
+  blocked behind verified backup and restore safeguards.
+- [ ] Run Moyasar Edge tests/type checks after a supported Deno runtime is
+  available; then use sandbox credentials for payment and webhook scenarios.
+- [ ] Capture representative-device cold/warm startup, first screen, bundle
+  image, quote latency, request counts, and frame/memory traces before claiming
+  a performance improvement. Complete an authenticated isolated customer
+  journey and non-Web release builds; current Customer and Admin Web release
+  builds passed with Wasm dry runs.
+
 ## P0 — Security and data integrity
 
 - [x] Prepare the forward-only local migration making `public.bundles` a
@@ -165,26 +604,29 @@ Purchasing P0 work takes priority. Follow [the recovery checklist](PURCHASE_RECO
   silently applying an unapproved payroll or attendance rule.
 - [x] Add permission-gated dashboard links to existing destinations and carry
   selected branch context into attendance; post-change focused tests pass 15/15.
-- [x] Change nullable HR SQL assertions to `IS DISTINCT FROM` and rerun all 16
-  HR SQL suites on isolated PostgreSQL 17.12: 16/16 passed.
+- [x] Change nullable HR SQL assertions to `IS DISTINCT FROM` and rerun all 18
+  HR SQL suites on isolated PostgreSQL 17.12: 18/18 passed.
 - [x] Run four real two-session database cases: duplicate payroll generation,
   cross-period advance claims, overlapping compensation effective dates, and
   overlapping attendance entries. Each passed with exact resulting counts.
-- [x] Local authorization audit: 26/26 HR tables have RLS, 0 anon-executable
+- [x] Local authorization audit: 27/27 HR tables have RLS, 0 anon-executable
   `admin_hr_*` RPCs, and 0 direct anon/authenticated grants on HR tables.
 - [x] Resolve duplicate versions `20261222020000` and `20261222030000` by
   assigning unique versions to new HR migrations; the numbered-file scan has
   no remaining duplicates.
-- [x] Full Admin `flutter analyze --no-pub`: no issues found in 41.6s.
-- [ ] Full Admin suite remains blocked: latest serial run was 1,840 passed,
-  46 failed and 5 skipped out of 1,891, with zero failing HR paths. The 10-file
-  Admin AI/knowledge suite passed 114/114 after its read-recovery change.
-  Review remaining non-HR failures within their scoped work.
-- [x] Final Admin Web release build passes (`flutter build web --release
-  --no-pub`, 83.2s; Wasm dry run succeeded).
-- [ ] Replay the full migration chain cleanly and through a real existing
-  Supabase ledger. Docker is unavailable; local incremental PostgreSQL tests
-  do not prove either path.
+- [x] Post-accessibility Admin `flutter analyze --no-pub`: no issues found in
+  11.2s; Web release build passed in 324.6s and the Wasm dry run succeeded.
+- [x] Full Admin suite failure cluster was resolved in the shared toast
+  adapter. The toast-fix run passed 1,905, skipped 5 documented
+  environment/opt-in tests, and failed 0. The final later Admin run passed
+  1,913, skipped 5, and failed 0. The earlier 1,847/46/5 run remains recorded
+  as pre-fix history.
+- [x] Final post-accessibility Admin Web release build passes
+  (`flutter build web --release --no-pub`, 324.6s; Wasm dry run succeeded).
+- [x] Replay the full migration chain cleanly on isolated PostgreSQL 17.12:
+  all 575 versioned migrations and schema assertions pass. Production-ledger
+  upgrade remains blocked by remote/local ledger divergence and missing
+  recovery evidence.
 - [ ] Exercise real private Storage upload/download and signed URLs. A running
   local Supabase Storage service is unavailable.
 - [ ] Complete the 12-page manual visual matrix, full role × RPC action matrix,
@@ -383,8 +825,10 @@ Purchasing P0 work takes priority. Follow [the recovery checklist](PURCHASE_RECO
   fixture, and give all three shortcut cards equal rendered heights.
 - [x] Limit automatic Checkout quote retries to opening or returning to the
   route; leave cart-sync failures to the visible Retry action.
-- [x] Pass focused Settings, bundle repository and Checkout page tests (11/11)
-  and scoped `git diff --check`.
+- [x] Start the signed image URL and product lookup concurrently, with a
+  repository regression test confirming both requests begin before either
+  completes. Focused Settings, repository and Checkout suites pass 12/12;
+  scoped `git diff --check` passes.
 - [ ] Measure personal-bundle first-load and repeated-load latency on a real
   phone. No device trace was captured.
 - [ ] Run targeted analysis. The attempted `dart analyze` process stalled
@@ -432,14 +876,19 @@ Purchasing P0 work takes priority. Follow [the recovery checklist](PURCHASE_RECO
   on the trigger helper. Its deployed-contract test and the prior document SQL
   test pass on isolated PostgreSQL 17.12.
 - [x] Run all HR-focused Flutter tests and role catalog coverage (**83/83**);
-  final Admin Flutter analysis reports no issues (**41.6s**).
-- [x] Run all **16/16 HR SQL suites** and four two-session payroll, advance,
-  compensation and attendance concurrency cases on the isolated database. The
-  PowerShell SQL session launcher now applies Windows-safe argument quoting.
-- [ ] Reconcile the 28 HR migration versions and 19 absent remote RPC names in
-  a forward-only migration set; validate the bridge against a remote-shaped
-  isolated fixture and reconcile clean/upgrade failures before any remote
-  action. The existing full replay remains blocked at historical migration 305.
+  post-accessibility Admin Flutter analysis reports no issues (**11.2s**), and
+  the Web release build passes (**324.6s**).
+- [x] Run all **18/18 HR SQL suites** and four two-session payroll, advance,
+  compensation and attendance concurrency cases on isolated PostgreSQL 17.12.
+  The PowerShell SQL session launcher applies Windows-safe argument quoting.
+- [x] Complete clean local migration replay: **575 versioned migrations**
+  applied, schema assertions passed, and all 18 HR behavior suites passed. No
+  historical migration was skipped or edited.
+- [ ] Reconcile **31** local HR versions absent from the remote ledger, **27**
+  remote HR migration names absent locally, **4** same-name version conflicts,
+  and **20** absent remote RPC signatures. Connected Production has a current
+  529-row ledger and differs from local files.
+  Recovery evidence for the Production database is unavailable.
 - [x] Reconcile the local employee-document schema/bucket mismatch with the
   deployed `hr-private-documents` 20 MiB shape on the existing isolated schema.
   Preserve prior migrations and test with synthetic restricted-role rows. No
@@ -448,15 +897,28 @@ Purchasing P0 work takes priority. Follow [the recovery checklist](PURCHASE_RECO
 - [ ] Obtain/verify backup and recovery evidence and explicit Production
   approval before any remote write. Provider tooling currently exposes no
   backup export or restore drill.
-- [x] Rerun the complete Admin suite and Admin Web release build. The final
-  suite ended at **1,840 passed, 46 failed and 5 skipped** out of **1,891**,
-  with zero failed HR paths. Admin Web build passed in **83.2s** and the Wasm
-  dry run succeeded. Older 2,159 and 1,888 totals are superseded by the final
-  run at `app/.tmp/admin-hrms-final-20261222-rerun.log`.
-- [x] Attempt clean migration replay using the in-repo isolated PostgreSQL
-  harness without Docker. It stopped at historical migration 305 due to the
-  missing `public.admin_delivery_set_status(uuid,text)` function; no skip or
-  historical migration edit was made.
+- [x] Run full Admin analysis and Web release build after the dashboard
+  accessibility correction: analysis has no issues (**11.2s**) and Web build
+  passed (**324.6s**, Wasm dry run passed).
+- [x] Complete the fresh full Admin regression. Current observed run:
+  **1,842 passed, 47 failed and 5 skipped** out of **1,894**. Failures include
+  uninitialized Toastification wrappers and shell, delivery, POS, loyalty,
+  subscription, and visual-editor widget tests; no claim of a clean suite.
+- [x] Add local forward correction `20261222120000_hr_schedule_templates_rpc_grants.sql`
+  after detecting inherited `PUBLIC EXECUTE` on the read template RPC. Real
+  `SET ROLE anon` execution is denied; all three RPCs are authenticated-only,
+  `SECURITY DEFINER`, and configured with empty `search_path`. HR SQL stays
+  18/18 passing.
+- [x] Give dashboard metric cards and chart rows localized screen-reader
+  labels, button roles and tap actions; set chart row minimum hit height to
+  44 dp. The semantics-enabled regression and all **83 HR-focused Flutter
+  tests** passed after this change.
+- [x] Restore the observed service-role-only
+  `admin_delivery_set_status(uuid,text)` overload in the isolated chain before
+  historical migration 305. Full clean local replay now applies 575 versioned
+  migrations; no historical migration was changed or skipped. Three unrelated
+  full behavior concurrency tests fail because their synthetic customers lack
+  valid contact phones.
 - [x] Visually inspect all 12 live HR destinations in Arabic RTL/light at
   1266×713; inspect settings additionally in English and dark mode without
   activating write controls. Re-run the offboarding/document/settings tests
@@ -464,3 +926,186 @@ Purchasing P0 work takes priority. Follow [the recovery checklist](PURCHASE_RECO
 - [ ] Complete real restricted-role Auth tests, Storage transfer and signed URL
   isolation, compact-width and screen-reader review, and exhaustive page ×
   language × theme visual coverage without using employee records as fixtures.
+- [ ] Establish a verified backup/restore path before any Production writes.
+  The connected project is Production and current provider tooling did not
+  provide a verified backup export or restore drill.
+
+### Latest HR continuation verification (2026-12-22)
+
+- [x] Add a self-scoped `hr_my_requests()` RPC and a request-history tab inside
+  the existing `hrSelfService` destination. It shows leave/correction status,
+  dates/times, review notes, loading/empty/error states, and retry; no route or
+  destination was added.
+- [x] Run the isolated HR SQL and self-service contracts. The earlier clone
+  suite passed **19/19**; the latest clean replay passed **20 HR contracts**
+  within **88/88 SQL contracts**. The synthetic self-service contracts cover
+  exact duplicate counts, reviewed request metadata, employee/branch scope,
+  cross-employee denial and anon RPC denial.
+- [x] Run the HR-focused Admin Flutter batches: the broader run passed
+  **81/81** across 23 files; the latest RPC and branch-picker batch passed
+  **22/22**, including Arabic/English history and failure/empty states.
+- [x] Fix the shared toast adapter's missing-wrapper failure in widget test
+  routes. After the private document upload cache-control change, the latest
+  full Admin suite passed **1,941**, skipped **5** documented environment/opt-in
+  cases, and failed **0**.
+- [x] Rerun Admin analysis: no issues in **76.7s**, exit 0. The Web release
+  build passed in **226.3s**, exit 0, with a Wasm dry run. Observed result:
+  `.tmp/hrms-admin-cache-control-verification-20261222.txt`.
+- [x] Recheck the Production catalog read-only: all **22/22** current local HR
+  RPC signatures, including `hr_my_requests()`, are absent remotely. No remote
+  migration, Storage operation, Auth record, or employee row was changed.
+- [x] Apply the new migration to the isolated working clone for SQL testing,
+  then remove only its function and two indexes without editing the 502-row
+  migration ledger.
+- [x] Run the 584-file isolated replay with captured hosted ACLs: schema
+  assertions and all 88 SQL contracts passed, including 20 HR contracts, followed
+  by the multi-session harness with 0 failures. A later non-HR Admin AI
+  migration brought the current tree to 585 files; it was outside this HR replay
+  snapshot. The replay without that fixture
+  still reaches the notification grant preflight; do not edit the remote-ledger
+  migration to bypass its checks.
+- [ ] Complete the Production ledger upgrade rehearsal, restricted real Auth
+  and Storage byte-transfer/signed-URL tests, and verified backup recovery.
+
+### HR self-service attendance correction continuation (2026-12-22)
+
+- [x] Add an existing-session correction form and a missing-attendance request
+  inside the existing `hrSelfService` destination. The form requires a reason,
+  previews saved and proposed values, and sends only changed timestamps to the
+  already-authorized correction RPC. No destination or migration was added.
+- [x] Pass the configured HR IANA zone in the `timestamptz` input so PostgreSQL
+  interprets wall-clock time with its own timezone data. A synthetic local
+  PostgreSQL query verified `08:00 Asia/Riyadh` resolves to `05:00 UTC`; the
+  client avoids a stale embedded timezone database.
+- [x] Verify the form, missing-record path, Cubit submission and repository
+  payload with **15 focused tests**; targeted Admin analysis reports no issues
+  in **52.0 seconds**.
+- [x] The earlier full Admin verification passed **1,913 passed, 5 skipped,
+  0 failed**. It is superseded by the **1,941 / 5 / 0** run, analysis
+  (**76.7s**) and Web release build (**226.3s**) recorded above.
+- [x] Implement explicit missing-attendance branch selection locally in
+  `20261222140000_hr_self_service_missing_attendance_branch.sql`. The RPC
+  derives the employee from Auth and verifies the selected assigned branch;
+  SQL covers cross-employee and anonymous denial. The clean 584-migration
+  replay passed the contract. Production still has the legacy RPC and remains
+  gated on migration reconciliation and verified recovery.
+- [ ] Complete genuine isolated Auth/RPC/Storage access testing, Production
+  backup/recovery, and the deployed-ledger upgrade rehearsal.
+
+## Admin AI Learning Center (2026-12-22)
+
+Latest continuation note: the owner authorized this scoped Production rollout
+and waived backup/restore verification. Nine migrations and three functions
+are deployed. Earlier lines below saying the migration is local-only, job
+creation is unavailable, or backup recovery blocks the rollout are superseded
+by `docs/ai-agent/AI_LEARNING_CENTER_STATUS.md`.
+
+- [x] Extend the existing Admin knowledge version table and review lifecycle
+  with schema-validated operational examples and bounded published-only
+  retrieval. Keep example text advisory and validate expected tools, JSON
+  arguments and context dependencies against the current capability registry.
+- [x] Add the Learning Center to the existing Control Center and display
+  stored lifecycle, distinct-intent and dialect metrics from a guarded RPC.
+- [x] Verify 232 Deno AI Edge tests and the listed type check, 18 focused
+  AI Knowledge/Learning Center/repository Flutter tests, and the local
+  rollback-only normalized corpus PostgreSQL contract. GitHub Actions itself
+  was not observed.
+- [x] Add deterministic provider-independent candidate seeds from all 53
+  registered tools. The local JSONL contains 1,272 exact-unique candidates
+  across 15 domains and six language labels; all remain unapproved. Keep the
+  independent 281-case evaluation corpus out of learning retrieval.
+- [x] Add normalized scenario/utterance storage, service-role-only 250-row
+  ingestion, cursor fencing, leases, failure/retry/pause/cancel, exact text
+  deduplication, near-duplicate search, and keyset corpus browsing.
+- [x] Add author submission, independent reviewer approval/rejection,
+  canonical-scenario publication gating, and durable review history. The
+  rollback-only PostgreSQL 17.12 contract passes lifecycle, retrieval, access,
+  size/cursor, retry, and cancellation-fencing cases; schema and fixtures roll
+  back.
+- [ ] Generate, independently validate, review and store at least 1,200,000
+  unique high-quality learning utterances and operational cases. Current
+  evidence is 1,272 local candidates; zero validated/persisted records. Do not
+  inflate the corpus with duplicate or semantically shallow template noise.
+- [x] Connect normalized corpus pages/metrics, job creation/start/retry/resume,
+  and saved job controls to the existing Learning Center; add atomic paired
+  scenario/utterance review, rejection reasons, audit history, and explicit
+  unavailable-RPC handling. The deployed JWT-protected worker rechecks staff
+  settings permission and ingests fenced 250-row batches. Focused
+  Flutter/repository tests pass 18/18; UI tests use fakes.
+- [x] Add scheduled dispatch that continues after the invoking Edge request
+  exits. Worker v3 and the separately authenticated dispatcher v1 are deployed;
+  the schedule remains disabled until a genuine staff session checks the UI.
+- [ ] Benchmark large-corpus throughput, threshold suspension and recovery.
+  Defaults are two 250-row pages per dispatch with a 450 MiB database guard;
+  no 1.2M-scale run has occurred.
+- [ ] Add correction capture/review and durable staff-scoped semantic
+  summaries, preferences and entity memory with edit/delete/expiry controls.
+- [ ] Add correction-derived scenarios, clarification examples and
+  multi-domain/multi-step capabilities, then verify labels and arguments
+  against held-out evaluation cases.
+- [ ] Run paired baseline/learned retrieval evaluations and establish measured
+  intent, tool, argument, dependency and clarification effectiveness. There
+  are no active examples or observed live-provider results yet.
+- [ ] Verify authenticated UI-to-database behavior with a genuine Admin
+  session and perform an ingestion/performance benchmark. The scoped
+  Production rollout is authorized with backup/restore verification waived;
+  the missing staff session is the remaining integration blocker.
+- [x] Earlier complete Admin suite after Learning Center changes:
+  `flutter test --no-pub test --concurrency=1 --reporter compact`: **1,905
+  passed, 0 failed, 5 skipped**, process exit 0. Full Admin analysis reports no
+  issues (104.1s); the previously observed Toastification failures no longer
+  reproduce. The prior Admin Web release build passed in 79.3s after the
+  Learning Center changes, including the Wasm dry run. The latest rerun in
+  this continuation stopped after 439 passes at 3:30 and is incomplete.
+
+## Customer Checkout delivery-minimum quote recovery (2026-12-22)
+
+- [x] Map PostgreSQL SQLSTATE `23514` plus the delivery-minimum message to the
+  existing localized minimum-order copy; unrelated quote/network failures keep
+  the generic recoverable path.
+- [x] Check the threshold using the authoritative returned quote and prevent
+  automatic or forced same-signature retries for a known business rejection.
+- [x] Verify localized error state, cleared quote/loading state, and retry
+  suppression. Focused Checkout Cubit/page tests pass **56/56**; analysis of
+  five changed Dart files reports no issues; the fresh full Customer suite
+  passes **1,936**, skips **44**, and fails **0**.
+- [x] Rebuild Android Release after the client change; APK build succeeded in
+  **152.3s** at 82.4 MB. Gradle printed a future Kotlin plugin compatibility
+  warning for `flutter_image_compress_common`, but the build completed.
+- [ ] Correlate future quote HTTP errors to PostgreSQL events with request IDs;
+  the 22:57:34 UTC HTTP 400 and 23514 event are close in time but not proven to
+  share a request. No Production changes were made.
+
+## Customer checkout stabilization continuation (2026-12-22)
+
+- [x] Bound checkout repository network reads/writes for delivery zones, pickup
+  schedules, payment methods, coupons, order RPCs and Moyasar operations; keep
+  generation/identity guards so timed-out or late answers cannot replace newer
+  state.
+- [x] Preserve customer selections while refreshing branch zones, invalidate
+  quotes when address coordinates or delivery pricing change, and keep the
+  local cart snapshot visible as a clearly provisional estimate.
+- [x] Keep coupon approval separate from optional line breakdown; guard
+  remove/replace/cart-change races and verify the final discount against the
+  authoritative quote.
+- [x] Require a current quote, revision and confirmed schedule before order or
+  payment; retain idempotency after ambiguous timeouts and clear the cart only
+  after verified order/payment completion.
+- [x] Verify focused Checkout/payment/card behavior (**120/120**) and full
+  Customer suite (**1,958 passed, 44 skipped, 0 failed**). Full analyzer reports
+  no issues (**185.7s**).
+- [x] Launch the debug app on Android 17 emulator with a local unavailable
+  Supabase endpoint; confirm the retryable offline screen. Build one Android
+  Release APK (**93.5s, 82.6 MB**). Do not treat the debug cold-start 245-frame
+  skip as a representative performance metric.
+- [ ] Run isolated SQL contracts and Moyasar Edge checks in an environment with
+  PostgreSQL/Supabase/Deno tooling. Current host lacks `psql`, Supabase CLI,
+  Docker and Deno. No Production write was attempted.
+- [ ] Capture authenticated sandbox checkout, provider redirect, webhook and
+  recovery evidence; no sandbox credentials are available in this pass.
+- [ ] Complete the 54-route source/cache/permission trace and visually review
+  the 29 golden differences from 40 preview captures. Ten argument routes and
+  three map/backend-bound routes remain outside the capture.
+- [ ] Measure release performance on representative Android/iOS devices and
+  validate memory/frame behavior. No baseline or representative hardware
+  measurement is available; iOS cannot be built on this Windows host.

@@ -7,6 +7,9 @@ This file distinguishes rules enforced in current migrations from requirements t
 - Employment record is linked to an existing staff identity. Supported employment types are `full_time`, `part_time`, `contract`; statuses are `active`, `probation`, `on_leave`, `terminated`. Terminated records require a termination date not before hire date.
 - A work schedule is an explicit timestamp interval up to 24 hours, with a break shorter than the shift. Statuses are draft, published and cancelled. Separate RPCs manage bulk recurring assignments and templates.
 - Attendance uses server timestamps, enforces clock-out after clock-in, pairs break timestamps, and permits at most one open session per employee. Corrections use a reason, requested/reviewed actor fields and review status.
+- Self-service attendance correction sends wall-clock values with the configured `hr.settings.business_time_zone` to a `timestamptz` RPC, so PostgreSQL applies its own IANA time-zone data. A pending correction does not change attendance until an independent reviewer approves it. In the current local forward migration, a missing-attendance request requires an explicit branch selected from the employee's assigned branches; the connected Production RPC remains the legacy contract until a separately gated deployment.
+- The latest local self-service missing-attendance RPC also filters inactive branches and checks the selected branch against the authenticated employee's `identity.staff_roles` assignments. That assignment table has no effective-from/to fields. The connected `hr.organization_assignments` table does have `effective_from` / `effective_to`, but no verified contract says that organizational placement is the branch authorization source; the RPC does not infer that mapping.
+- New private employee-document uploads now pass `cacheControl: '0'` to Storage while access URLs expire after 90 seconds. This is client-side behavior for new uploads only; it does not change existing object metadata or prove real HTTP/CDN expiry.
 - Leave requests store inclusive start/end dates, require end >= start, have a maximum date span, and track reviewer metadata. Approved balance changes are handled by backend RPCs.
 - Compensation uses `numeric(12,2)`, currency code and effective start/end dates; overlapping periods are guarded by a database trigger.
 - Payroll uses a unique year/month run and snapshots numeric gross, deduction and net totals. Calculate, approve, pay and close use distinct permission codes and status transitions.
@@ -18,10 +21,11 @@ This file distinguishes rules enforced in current migrations from requirements t
 - Employment contract classes, renewals and amendment history beyond the current fields.
 - Leave accrual, carryover, expiry, partial days, working-day calculation, holiday and rest-day exclusions, and leave-to-payroll treatment.
 - Schedule availability, required rest period, maximum weekly hours, holidays, branch coverage and leave conflict rules.
+- Explicit company handling for repeated or nonexistent local times during time-zone transitions. Effective-date semantics for branch-role authorization are not represented in the local `identity.staff_roles` schema; the remote organization-assignment dates have not been proven to govern authorization. Production rollout of the local missing-attendance branch-selection RPC is also not complete.
 - Overtime eligibility and calculation, GOSI applicability, statutory deductions, Ramadan schedule rules and wage-protection exports.
 - Effective-dated company policy versions, branch/employee-group overrides and deterministic precedence.
 - Legal end-of-service and final settlement formula and its input basis. Current offboarding stores a human checklist sign-off rather than a calculated legal amount.
-- Document retention, private storage, access and expiry notification behavior.
+- Document retention and expiry notifications; private bucket policy metadata is inspected, but byte-level authorization, actual signed-URL expiry, CDN cache headers, and existing-object cache metadata remain unverified.
 
 ## Decision policy
 
