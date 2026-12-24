@@ -8,15 +8,12 @@ import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/features/branch/presentation/manager/branch/branch_cubit.dart';
-import 'package:new_coffee/features/branch/data/model/branch_model.dart';
 import 'package:new_coffee/features/payment/presentation/views/card_payment_page.dart';
 import 'package:new_coffee/features/subscriptions/data/model/customer_subscription.dart';
 import 'package:new_coffee/features/subscriptions/data/model/subscription_usage.dart';
 import 'package:new_coffee/features/subscriptions/data/repositories/subscription_repository.dart';
 import 'package:new_coffee/features/subscriptions/presentation/manager/subscription/subscription_cubit.dart';
 import 'package:new_coffee/features/subscriptions/presentation/views/subscription_plans_page.dart';
-import 'package:new_coffee/features/subscriptions/presentation/views/subscription_preorder_page.dart';
-import 'package:new_coffee/features/subscriptions/presentation/views/widgets/subscription_preorder_history_section.dart';
 import 'package:new_coffee/features/subscriptions/presentation/views/widgets/subscription_detail_row.dart';
 import 'package:new_coffee/shared/utils/formatters.dart';
 import 'package:new_coffee/shared/widgets/auth_guard.dart';
@@ -24,16 +21,20 @@ import 'package:new_coffee/core/theme/tokens.dart';
 import 'package:qr/qr.dart';
 import 'package:new_coffee/shared/widgets/app_back_button.dart';
 import 'package:new_coffee/features/subscriptions/data/repositories/subscription_preorder_repository.dart';
+import 'package:new_coffee/features/subscriptions/data/repositories/subscription_pickup_repository.dart';
+import 'package:new_coffee/features/subscriptions/presentation/views/subscription_pickup_page.dart';
 
 class SubscriptionDetailsPage extends StatelessWidget {
   const SubscriptionDetailsPage({
     super.key,
     this.initialSubscriptionId,
     this.preorderRepository = const SubscriptionPreorderRepository(),
+    this.pickupRepository,
   });
 
   final String? initialSubscriptionId;
   final SubscriptionPreorderRepository preorderRepository;
+  final SubscriptionPickupRepository? pickupRepository;
 
   static const routeName = '/subscription-details';
 
@@ -64,6 +65,7 @@ class SubscriptionDetailsPage extends StatelessWidget {
           child: _SubscriptionDetailsView(
             initiallyShowingDetails: initialSubscriptionId != null,
             preorderRepository: preorderRepository,
+            pickupRepository: pickupRepository,
           ),
         ),
       ),
@@ -75,10 +77,17 @@ class _SubscriptionDetailsView extends StatefulWidget {
   const _SubscriptionDetailsView({
     required this.initiallyShowingDetails,
     required this.preorderRepository,
+    this.pickupRepository,
   });
 
   final bool initiallyShowingDetails;
+
+  // Kept for source compatibility with existing callers/tests. The preorder
+  // entry point is no longer rendered (its RPCs are not deployed), so this
+  // is intentionally not read here.
+  // ignore: unused_field
   final SubscriptionPreorderRepository preorderRepository;
+  final SubscriptionPickupRepository? pickupRepository;
 
   @override
   State<_SubscriptionDetailsView> createState() =>
@@ -87,19 +96,83 @@ class _SubscriptionDetailsView extends StatefulWidget {
 
 class _SubscriptionDetailsViewState extends State<_SubscriptionDetailsView> {
   late bool _showDetails = widget.initiallyShowingDetails;
-  String? _eligibleBranchesForSubscriptionId;
-  Future<List<Branch>>? _eligibleBranches;
+  bool _openingPendingPayment = false;
+  bool _openingPickup = false;
 
-  Future<List<Branch>> _loadEligibleBranches(String subscriptionId) {
-    if (_eligibleBranchesForSubscriptionId != subscriptionId) {
-      _eligibleBranchesForSubscriptionId = subscriptionId;
-      _eligibleBranches = widget.preorderRepository.eligibleBranches(
-        subscriptionId,
-      );
+  Future<void> _openPickup(SubscriptionCubit cubit) async {
+    final subscription = cubit.state.subscription;
+    if (_openingPickup ||
+        cubit.state.loading ||
+        cubit.state.loadError != null ||
+        cubit.state.isMutating ||
+        subscription == null ||
+        !subscription.isActive) {
+      return;
     }
-    return _eligibleBranches ??= widget.preorderRepository.eligibleBranches(
-      subscriptionId,
-    );
+    setState(() {
+      _openingPickup = true;
+    });
+    try {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => SubscriptionPickupPage(
+            subscription: subscription,
+            repository: widget.pickupRepository,
+            preferredBranchId: context.read<BranchCubit>().state.selected?.id,
+          ),
+        ),
+      );
+      if (mounted) await cubit.load();
+    } finally {
+      if (mounted) {
+        setState(() {
+          _openingPickup = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _resumePendingPayment(SubscriptionCubit cubit) async {
+    if (_openingPendingPayment ||
+        cubit.state.loading ||
+        cubit.state.loadError != null ||
+        cubit.state.isMutating) {
+      return;
+    }
+    final subscription = cubit.state.subscription;
+    final plan = cubit.renewalPlan;
+    if (subscription == null || !subscription.isPendingPayment) return;
+    if (plan == null || !plan.price.isFinite || plan.price <= 0) {
+      ScaffoldMessenger.of(
+        context,
+      ).showAppToast(SnackBar(content: Text(S.paymentPreparationUnavailable)));
+      return;
+    }
+    setState(() {
+      _openingPendingPayment = true;
+    });
+    try {
+      // Resume the existing unpaid row. Renew/subscribe would create another
+      // subscription instead of recovering this customer's rejected attempt.
+      await CardPaymentPage.pushForSubscription(
+        context,
+        subscriptionId: subscription.id,
+        amount: plan.price,
+        currency: plan.currencyCode,
+      );
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showAppToast(
+          SnackBar(content: Text(S.paymentPreparationUnavailable)),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _openingPendingPayment = false;
+        });
+      }
+    }
   }
 
   @override
@@ -185,7 +258,20 @@ class _SubscriptionDetailsViewState extends State<_SubscriptionDetailsView> {
             subscription: subscription,
             state: state,
             cubit: context.read<SubscriptionCubit>(),
-            eligibleBranches: _loadEligibleBranches(subscription.id),
+            onPickup:
+                _openingPickup ||
+                    state.loading ||
+                    state.loadError != null ||
+                    state.isMutating
+                ? null
+                : () => _openPickup(cubit),
+            onResumePayment:
+                _openingPendingPayment ||
+                    state.loading ||
+                    state.loadError != null ||
+                    state.isMutating
+                ? null
+                : () => _resumePendingPayment(cubit),
           );
         },
       ),
@@ -303,13 +389,15 @@ class _SubscriptionBody extends StatelessWidget {
     required this.subscription,
     required this.state,
     required this.cubit,
-    required this.eligibleBranches,
+    required this.onResumePayment,
+    required this.onPickup,
   });
 
   final CustomerSubscription subscription;
   final SubscriptionState state;
   final SubscriptionCubit cubit;
-  final Future<List<Branch>> eligibleBranches;
+  final VoidCallback? onResumePayment;
+  final VoidCallback? onPickup;
 
   @override
   Widget build(BuildContext context) {
@@ -326,42 +414,16 @@ class _SubscriptionBody extends StatelessWidget {
         SizedBox(height: AppSpacing.md),
         if (subscription.isActive) ...[
           CustomFilledButton(
+            onPressed: onPickup,
+            child: Text(S.pickupRequestTitle),
+          ),
+          SizedBox(height: AppSpacing.sm),
+          CustomOutlinedButton(
             onPressed: busy ? null : () => _showQr(context),
             child: Text(S.redeemAtBranch),
           ),
-          FutureBuilder(
-            future: eligibleBranches,
-            builder: (context, snapshot) =>
-                snapshot.hasData && snapshot.data!.isNotEmpty
-                ? Column(
-                    children: [
-                      CustomFilledButton(
-                        onPressed: busy
-                            ? null
-                            : () => Navigator.of(context).push(
-                                MaterialPageRoute<void>(
-                                  builder: (_) => SubscriptionPreorderPage(
-                                    subscription: subscription,
-                                  ),
-                                ),
-                              ),
-                        child: Text(S.subscriptionPreorderTitle),
-                      ),
-                      SubscriptionPreorderHistorySection(
-                        subscriptionId: subscription.id,
-                      ),
-                    ],
-                  )
-                : const SizedBox.shrink(),
-          ),
           SizedBox(height: AppSpacing.sm),
-          Card(
-            margin: EdgeInsets.zero,
-            child: Padding(
-              padding: EdgeInsets.all(AppSpacing.md),
-              child: Text(S.subscriptionRedeemInstructions),
-            ),
-          ),
+          Text(S.pickupRequestIntro),
           SizedBox(height: AppSpacing.md),
         ],
         _SubscriptionFacts(subscription: subscription),
@@ -388,20 +450,16 @@ class _SubscriptionBody extends StatelessWidget {
           children: [
             if (subscription.isPendingPayment)
               CustomFilledButton(
+                onPressed: onResumePayment,
+                child: Text(S.continueToPayment),
+              ),
+            if (subscription.isPendingPayment)
+              CustomOutlinedButton(
                 onPressed: busy ? null : () => cubit.load(),
                 child: DesignText(
                   S.checkPaymentStatus,
                   page: 'subscription_details',
                   label: 'checkPaymentStatus',
-                ),
-              ),
-            if (subscription.isActive)
-              CustomFilledButton(
-                onPressed: busy ? null : () => _showQr(context),
-                child: DesignText(
-                  S.showQrCode,
-                  page: 'subscription_details',
-                  label: 'showQrCode',
                 ),
               ),
             if (!subscription.isPendingPayment)
@@ -597,16 +655,40 @@ class _SubscriptionSummary extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(subscription.planName, style: AppFonts.semiBold20(context)),
-            SizedBox(height: AppSpacing.xs),
-            SubscriptionDetailRow(
-              label: S.subscriptionStatus,
-              value: subscription.statusLabel,
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    subscription.planName,
+                    style: AppFonts.semiBold20(context),
+                  ),
+                ),
+                Container(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: AppSpacing.sm,
+                    vertical: AppSpacing.xxs,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColor.primaryColor.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                  ),
+                  child: Text(
+                    subscription.statusLabel,
+                    style: AppFonts.semiBold12(context)
+                        .copyWith(color: AppColor.primaryColor),
+                  ),
+                ),
+              ],
             ),
-            SizedBox(height: AppSpacing.sm),
-            SubscriptionDetailRow(
-              label: S.availableCups,
-              value: '${subscription.availableCups}',
+            SizedBox(height: AppSpacing.md),
+            Text(
+              S.availableCups,
+              style: AppFonts.regular12(context)
+                  .copyWith(color: AppColor.textSecondary),
+            ),
+            Text(
+              '${subscription.availableCups} / $total',
+              style: AppFonts.semiBold20(context),
             ),
             SizedBox(height: AppSpacing.xs),
             ClipRRect(

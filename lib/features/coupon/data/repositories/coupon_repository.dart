@@ -4,7 +4,6 @@ import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/services/supabase_service.dart';
 import 'package:new_coffee/features/coupon/data/model/coupon_model.dart';
 import 'package:new_coffee/features/orders/data/repositories/order_repository.dart';
-import 'package:new_coffee/shared/utils/rate_limit_client.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// Server-validated coupons.
@@ -281,32 +280,27 @@ class CouponRepositoryImpl implements CouponRepository {
     if (client == null) {
       throw StateError('Coupons need a configured Supabase backend.');
     }
-    final allowed = await RateLimitClient().check('coupon_validation');
-    if (!allowed) {
-      throw StateError(
-        'Coupon validation rate limit exceeded. Try again later.',
-      );
-    }
-    final rows = await client
-        .rpc(
-          'validate_coupon_for_cart',
-          params: <String, dynamic>{
-            'p_branch_id': branchId,
-            'p_code': normalized,
-            'p_lines': [
-              for (final line in lines)
-                <String, dynamic>{
-                  'product_id': line.productId,
-                  'quantity': line.quantity,
-                  'note': line.note,
-                  'option_value_ids': line.optionValueIds,
-                  if (line.bundleId?.trim().isNotEmpty ?? false)
-                    'bundle_id': line.bundleId!.trim(),
-                },
-            ],
-            'p_expected_cart_revision': expectedCartRevision,
+    final params = <String, dynamic>{
+      'p_branch_id': branchId,
+      'p_code': normalized,
+      'p_lines': [
+        for (final line in lines)
+          <String, dynamic>{
+            'product_id': line.productId,
+            'quantity': line.quantity,
+            'note': line.note,
+            'option_value_ids': line.optionValueIds,
+            if (line.bundleId?.trim().isNotEmpty ?? false)
+              'bundle_id': line.bundleId!.trim(),
           },
-        )
+      ],
+      'p_expected_cart_revision': expectedCartRevision,
+    };
+    // This authenticated RPC enforces the quota and exact cart revision itself.
+    // Do not serialize an Edge preflight or retry a timed-out request that can
+    // still be holding the cart lock and consuming the validation quota.
+    final rows = await client
+        .rpc('validate_coupon_for_cart', params: params)
         .timeout(requestTimeout);
     return _parseValidation(client, normalized, rows);
   }

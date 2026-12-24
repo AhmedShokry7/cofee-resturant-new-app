@@ -25,6 +25,8 @@ import 'package:new_coffee/features/subscriptions/data/model/subscription_plan_p
 import 'package:new_coffee/features/subscriptions/data/model/subscription_usage.dart';
 import 'package:new_coffee/features/subscriptions/data/repositories/subscription_repository.dart';
 import 'package:new_coffee/features/subscriptions/data/repositories/subscription_preorder_repository.dart';
+import 'package:new_coffee/features/subscriptions/data/repositories/subscription_pickup_repository.dart';
+import 'package:new_coffee/features/subscriptions/presentation/views/subscription_pickup_page.dart';
 import 'package:new_coffee/features/subscriptions/presentation/views/subscription_details_page.dart';
 import 'package:new_coffee/features/subscriptions/presentation/views/subscription_plans_page.dart';
 import 'package:new_coffee/shared/utils/formatters.dart';
@@ -218,6 +220,7 @@ Future<void> _pumpPage(
   WidgetTester tester,
   _FakeRepository repo, {
   bool openSubscription = true,
+  SubscriptionPickupRepository? pickupRepository,
 }) async {
   final branch = BranchCubit(repository: _FakeBranchRepository());
   addTearDown(branch.close);
@@ -239,6 +242,7 @@ Future<void> _pumpPage(
             home: BlocProvider.value(
               value: branch,
               child: SubscriptionDetailsPage(
+                pickupRepository: pickupRepository,
                 initialSubscriptionId: openSubscription
                     ? repo.subscriptionToReturn?.id
                     : null,
@@ -352,11 +356,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Monthly plan'), findsOneWidget);
-    // Each fact is one "label: value" line, the way the customer reads it.
-    expect(
-      find.text('${S.subscriptionStatus}: ${S.subscriptionActive}'),
-      findsOneWidget,
-    );
+    // The status is the chip beside the plan name in the summary card.
+    expect(find.text(S.subscriptionActive), findsOneWidget);
     // Both dates are printed once as a labelled fact of the subscription, and
     // the history row that spent a cup on the same day prints its bare date.
     expect(
@@ -368,7 +369,8 @@ void main() {
       findsOneWidget,
     );
     expect(find.text(Formatters.date(_start)), findsOneWidget);
-    expect(find.text('${S.availableCups}: 7'), findsOneWidget);
+    // The balance headline shows remaining over total entitlement.
+    expect(find.text('7 / 10'), findsOneWidget);
 
     // A history row is a cup count and a method, never a bare number and never
     // the column word.
@@ -376,6 +378,45 @@ void main() {
     expect(find.text(S.usageByCashier), findsOneWidget);
     expect(find.text(S.usageByQr), findsOneWidget);
   });
+
+  testWidgets(
+    'active plan opens fulfilment for same subscription without payment',
+    (tester) async {
+      _setSurface(tester);
+      SupabaseService.debugSetSignedIn(true);
+      final repository = _FakeRepository(
+        plansToReturn: [_plan],
+        subscriptionToReturn: _subscription(),
+      );
+      final names = <String>[];
+      await _pumpPage(
+        tester,
+        repository,
+        pickupRepository: SubscriptionPickupRepository(
+          customerIdProvider: () => 'fixture-owner',
+          rpc: (name, params) async {
+            names.add(name);
+            expect(params['p_subscription_id'], 'sub-old');
+            return <dynamic>[];
+          },
+        ),
+      );
+      final open = find.text(S.pickupRequestTitle);
+      await tester.ensureVisible(open);
+      await tester.tap(open);
+      await tester.pumpAndSettle();
+      expect(find.byType(SubscriptionPickupPage), findsOneWidget);
+      expect(find.byType(CardPaymentPage), findsNothing);
+      expect(repository.renewCalls, 0);
+      expect(
+        names,
+        containsAll([
+          'subscription_pickup_branches',
+          'my_subscription_pickup_requests',
+        ]),
+      );
+    },
+  );
 
   testWidgets('show QR opens a scannable pass image', (tester) async {
     _setSurface(tester);
@@ -388,7 +429,7 @@ void main() {
     await _pumpPage(tester, repository);
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text(S.showQrCode));
+    await tester.tap(find.text(S.redeemAtBranch));
     await tester.pumpAndSettle();
 
     expect(repository.qrCalls, 1);
@@ -417,7 +458,7 @@ void main() {
     await _pumpPage(tester, repository);
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text(S.showQrCode));
+    await tester.tap(find.text(S.redeemAtBranch));
     await tester.pumpAndSettle();
 
     expect(find.text(S.couldNotShowQr), findsOneWidget);
@@ -485,7 +526,7 @@ void main() {
     expect(find.text('Monthly plan'), findsOneWidget);
 
     repository.plansError = StateError('offline');
-    await tester.tap(find.widgetWithText(FilledButton, S.checkPaymentStatus));
+    await tester.tap(find.widgetWithText(OutlinedButton, S.checkPaymentStatus));
     await tester.pumpAndSettle();
 
     expect(find.text('Monthly plan'), findsOneWidget);
@@ -496,6 +537,50 @@ void main() {
     await tester.tap(find.widgetWithText(TextButton, S.retry).first);
     await tester.pumpAndSettle();
     expect(find.text(S.subscriptionOutdated), findsNothing);
+  });
+
+  testWidgets('pending payment resumes the existing subscription once', (
+    tester,
+  ) async {
+    _setSurface(tester);
+    SupabaseService.debugSetSignedIn(true);
+    final repository = _FakeRepository(
+      plansToReturn: const [_plan],
+      subscriptionToReturn: _subscription(status: 'pending_payment'),
+    );
+    await _pumpPage(tester, repository);
+    final button = tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, S.continueToPayment),
+    );
+    button.onPressed!();
+    button.onPressed!();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    final page = tester.widget<CardPaymentPage>(find.byType(CardPaymentPage));
+    expect(page.subscriptionId, 'sub-old');
+    expect(page.amount, 149);
+    expect(repository.renewCalls, 0);
+    expect(repository.plansCalls, 1);
+    expect(find.byType(CardPaymentPage, skipOffstage: false), findsOneWidget);
+    Navigator.of(tester.element(find.byType(CardPaymentPage))).pop();
+    await tester.pumpAndSettle();
+    expect(find.byType(CardPaymentPage), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('unpriced pending subscription opens no payment', (tester) async {
+    _setSurface(tester);
+    SupabaseService.debugSetSignedIn(true);
+    final repository = _FakeRepository(
+      subscriptionToReturn: _subscription(status: 'pending_payment'),
+    );
+    await _pumpPage(tester, repository);
+    await tester.tap(find.widgetWithText(FilledButton, S.continueToPayment));
+    await tester.pumpAndSettle();
+    expect(find.byType(CardPaymentPage), findsNothing);
+    expect(find.text(S.paymentPreparationUnavailable), findsOneWidget);
+    expect(repository.renewCalls, 0);
+    await tester.pump(const Duration(seconds: 5));
   });
 
   testWidgets('renewal opens the payment for the row the renewal created', (
@@ -611,10 +696,7 @@ void main() {
 
       expect(repository.cancelCalls, 1);
       expect(find.text('Monthly plan'), findsOneWidget);
-      expect(
-        find.text('${S.subscriptionStatus}: ${S.subscriptionCancelled}'),
-        findsOneWidget,
-      );
+      expect(find.text(S.subscriptionCancelled), findsOneWidget);
       expect(find.widgetWithText(OutlinedButton, S.cancel), findsOneWidget);
       expect(
         tester

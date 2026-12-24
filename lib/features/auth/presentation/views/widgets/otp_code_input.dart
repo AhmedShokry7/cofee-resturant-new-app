@@ -69,7 +69,7 @@ class OtpCodeInput extends StatefulWidget {
   /// Called when the last box is submitted, with the whole code.
   final ValueChanged<String>? onSubmitted;
 
-  static const double _cellRadius = AppRadius.r12;
+  static const double _cellRadius = AppDimensions.buttonRadius;
 
   @override
   State<OtpCodeInput> createState() => _OtpCodeInputState();

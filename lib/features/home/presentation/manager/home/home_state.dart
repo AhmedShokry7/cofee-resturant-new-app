@@ -9,6 +9,7 @@ class HomeState {
     this.cachedPresentationBundles = const [],
     this.categories = const [],
     this.popular = const [],
+    this.featured = const [],
     this.recommendationPool = const [],
     this.purchaseCategoryCounts = const {},
     this.bundleProducts = const {},
@@ -22,6 +23,7 @@ class HomeState {
     this.isBannersResolved = false,
     this.isCategoriesResolved = false,
     this.isFeaturedResolved = false,
+    this.isPopularResolved = false,
     this.isBundlesResolved = false,
     this.isProductsResolved = false,
     this.degradedSections = const [],
@@ -45,8 +47,11 @@ class HomeState {
   final List<HomeBundlePresentation> cachedPresentationBundles;
   final List<CategoryModel> categories;
 
-  /// Featured products: admin-pinned first, then best sellers.
+  /// Completed sales across branches/channels, priced for the selected branch.
   final List<ProductModel> popular;
+
+  /// Admin-pinned/featured rows for published featured data sources.
+  final List<ProductModel> featured;
 
   /// Candidate pool the recommendation rule filters. Loaded once so a weather
   /// change never triggers a query.
@@ -70,6 +75,7 @@ class HomeState {
   final bool isBannersResolved;
   final bool isCategoriesResolved;
   final bool isFeaturedResolved;
+  final bool isPopularResolved;
   final bool isBundlesResolved;
   final bool isProductsResolved;
 
@@ -90,6 +96,7 @@ class HomeState {
       cachedPresentationBundles.isEmpty &&
       categories.isEmpty &&
       popular.isEmpty &&
+      featured.isEmpty &&
       recommendationPool.isEmpty &&
       cachedPresentationProducts.isEmpty &&
       personalBundles.isEmpty &&
@@ -164,6 +171,7 @@ class HomeState {
     List<HomeBundlePresentation>? cachedPresentationBundles,
     List<CategoryModel>? categories,
     List<ProductModel>? popular,
+    List<ProductModel>? featured,
     List<ProductModel>? recommendationPool,
     Map<String, int>? purchaseCategoryCounts,
     Map<String, ProductModel>? bundleProducts,
@@ -177,6 +185,7 @@ class HomeState {
     bool? isBannersResolved,
     bool? isCategoriesResolved,
     bool? isFeaturedResolved,
+    bool? isPopularResolved,
     bool? isBundlesResolved,
     bool? isProductsResolved,
     List<String>? degradedSections,
@@ -189,6 +198,7 @@ class HomeState {
         cachedPresentationBundles ?? this.cachedPresentationBundles,
     categories: categories ?? this.categories,
     popular: popular ?? this.popular,
+    featured: featured ?? this.featured,
     recommendationPool: recommendationPool ?? this.recommendationPool,
     purchaseCategoryCounts:
         purchaseCategoryCounts ?? this.purchaseCategoryCounts,
@@ -205,6 +215,7 @@ class HomeState {
     isBannersResolved: isBannersResolved ?? this.isBannersResolved,
     isCategoriesResolved: isCategoriesResolved ?? this.isCategoriesResolved,
     isFeaturedResolved: isFeaturedResolved ?? this.isFeaturedResolved,
+    isPopularResolved: isPopularResolved ?? this.isPopularResolved,
     isBundlesResolved: isBundlesResolved ?? this.isBundlesResolved,
     isProductsResolved: isProductsResolved ?? this.isProductsResolved,
     degradedSections: degradedSections ?? this.degradedSections,

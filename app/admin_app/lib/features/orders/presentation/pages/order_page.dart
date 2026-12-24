@@ -14,6 +14,8 @@ import 'package:admin_app/features/orders/presentation/pages/order_detail_page.d
 import 'package:admin_app/features/orders/presentation/widgets/order_page_body.dart';
 import 'package:admin_app/core/search/admin_search_controller.dart';
 import 'package:admin_app/shared/widgets/admin_state_view.dart';
+import 'package:admin_app/features/orders/presentation/manager/subscription_pickup_cubit.dart';
+import 'package:admin_app/features/orders/presentation/pages/subscription_pickup_queue.dart';
 
 part 'order_page_export.dart';
 part 'order_page_actions.dart';
@@ -25,6 +27,7 @@ class OrderPage extends StatefulWidget {
     this.cubit,
     this.canManage = true,
     this.canManageDelivery = false,
+    this.pickupCubit,
   });
 
   static const String routeName = '/orders';
@@ -36,6 +39,7 @@ class OrderPage extends StatefulWidget {
   /// the same `orders.status.update` the mutation RPCs demand.
   final bool canManage;
   final bool canManageDelivery;
+  final AdminSubscriptionPickupCubit? pickupCubit;
 
   @override
   State<OrderPage> createState() => _OrderPageState();
@@ -44,6 +48,8 @@ class OrderPage extends StatefulWidget {
 class _OrderPageState extends State<OrderPage> {
   late final AdminOrderCubit _cubit;
   late final bool _ownsCubit;
+  late final AdminSubscriptionPickupCubit _pickupCubit;
+  late final bool _ownsPickupCubit;
   String _searchQuery = '';
   final ValueNotifier<bool> _exporting = ValueNotifier(false);
 
@@ -51,6 +57,12 @@ class _OrderPageState extends State<OrderPage> {
   void initState() {
     super.initState();
     _ownsCubit = widget.cubit == null;
+    _ownsPickupCubit = widget.pickupCubit == null;
+    _pickupCubit = widget.pickupCubit ?? AdminSubscriptionPickupCubit();
+    if (_ownsPickupCubit) {
+      _pickupCubit.load();
+      _pickupCubit.startLiveUpdates();
+    }
     _cubit = widget.cubit ?? AdminOrderCubit();
     if (_ownsCubit) {
       _cubit.load();
@@ -74,6 +86,7 @@ class _OrderPageState extends State<OrderPage> {
     widget.searchController.bind(null);
     _exporting.dispose();
     if (_ownsCubit) _cubit.close();
+    if (_ownsPickupCubit) _pickupCubit.close();
     super.dispose();
   }
 
@@ -83,6 +96,44 @@ class _OrderPageState extends State<OrderPage> {
 
   @override
   Widget build(BuildContext context) {
+    return BlocProvider<AdminSubscriptionPickupCubit>.value(
+      value: _pickupCubit,
+      child: DefaultTabController(
+        length: 2,
+        child: Column(
+          children: [
+            BlocBuilder<
+              AdminSubscriptionPickupCubit,
+              AdminSubscriptionPickupState
+            >(
+              builder: (context, state) => TabBar(
+                tabs: [
+                  Tab(text: S.orders),
+                  Tab(
+                    text:
+                        '${S.subscriptionPickupRequests}${state.openCount > 0 ? ' (${state.openCount >= 100 ? '100+' : state.openCount})' : ''}',
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: TabBarView(
+                children: [
+                  _ordersBody(context),
+                  SubscriptionPickupQueue(
+                    canManage: widget.canManage,
+                    search: _searchQuery,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _ordersBody(BuildContext context) {
     return BlocProvider<AdminOrderCubit>.value(
       value: _cubit,
       child: BlocBuilder<AdminOrderCubit, AdminOrderState>(

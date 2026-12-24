@@ -3,7 +3,6 @@ import 'package:new_coffee/core/services/supabase_service.dart';
 import 'package:new_coffee/features/cart/data/model/cart_line.dart';
 import 'package:new_coffee/features/cart/data/model/cart_snapshot.dart';
 import 'package:new_coffee/features/cart/data/repositories/cart_repository.dart';
-import 'package:new_coffee/shared/utils/rate_limit_client.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// The signed-in customer's revision-aware cart. Ownership is always resolved
@@ -53,10 +52,8 @@ class SupabaseCartRepository implements CartRepository {
     if (branch.isEmpty || !_signedIn) {
       throw StateError('A signed-in customer and branch are required.');
     }
-    final allowed = await RateLimitClient().check('replace_cart');
-    if (!allowed) {
-      throw StateError('replace_cart rate limit exceeded. Try again later.');
-    }
+    // The RPC enforces the authenticated quota in its transaction. An Edge
+    // preflight adds a second network dependency without strengthening it.
     try {
       final response = await _rpc('replace_cart_versioned', <String, dynamic>{
         'p_branch_id': branch,

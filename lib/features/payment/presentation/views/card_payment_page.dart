@@ -18,6 +18,7 @@ import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/motion_tokens.dart';
 import 'package:new_coffee/features/payment/data/moyasar_checkout_config.dart';
 import 'package:new_coffee/features/payment/data/payment_redirect_policy.dart';
+import 'package:new_coffee/shared/widgets/empty_state.dart';
 import 'package:new_coffee/features/payment/data/repositories/payment_repository.dart';
 import 'package:new_coffee/features/payment/presentation/manager/card_payment/card_payment_cubit.dart';
 import 'package:new_coffee/features/payment/presentation/manager/card_payment/card_payment_state.dart';
@@ -345,7 +346,12 @@ class _CardPaymentPageState extends State<CardPaymentPage>
 
   Future<void> _handleMoyasarResult(dynamic result) async {
     if (!mounted) return;
-    final outcome = await context.read<CardPaymentCubit>().verifyCharge();
+    final source = result is PaymentResponse ? result.source : null;
+    final outcome = await context.read<CardPaymentCubit>().verifyCharge(
+      providerFailureMessage: source is CardPaymentResponseSource
+          ? source.message
+          : null,
+    );
     if (!mounted) return;
     switch (outcome) {
       case PaymentOutcome.succeeded:
@@ -418,6 +424,15 @@ class _CardPaymentView extends StatelessWidget {
           }
         },
         builder: (context, state) {
+          final preparationFailed =
+              !chargesSavedCard &&
+              state.status == CardPaymentStatus.paymentFailed &&
+              state.chargeId == null;
+          final inlinePaymentResult =
+              !chargesSavedCard &&
+              state.chargeId != null &&
+              (state.status == CardPaymentStatus.paymentFailed ||
+                  state.status == CardPaymentStatus.paymentPending);
           return Scaffold(
             appBar: AppBar(
               leading: const AppBackButton(),
@@ -442,7 +457,10 @@ class _CardPaymentView extends StatelessWidget {
                         )
                       : Center(child: Text(S.onlinePaymentUnavailable)),
                 ),
-                if (state.errorMessage != null && paymentMethod != 'stc_pay')
+                if (state.errorMessage != null &&
+                    paymentMethod != 'stc_pay' &&
+                    !preparationFailed &&
+                    !inlinePaymentResult)
                   Padding(
                     padding: EdgeInsets.symmetric(
                       horizontal: AppSpacing.lg,
@@ -492,37 +510,47 @@ class _CardPaymentView extends StatelessWidget {
       // Never re-mount a submission form with an already submitted givenID.
       // A declined attempt must go through a fresh server reservation.
       final failed = state.status == CardPaymentStatus.paymentFailed;
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (state.errorMessage == null || paymentMethod == 'stc_pay')
-              Text(state.errorMessageCopy ?? S.paymentProcessing),
-            if (failed || paymentMethod == 'stc_pay')
-              CustomTextButton(
-                onPressed: failed
-                    ? onRetryPrepare ??
-                          context.read<CardPaymentCubit>().prepareMoyasarPayment
-                    : onRetryVerification,
-                child: Text(S.retry),
-              ),
-          ],
-        ),
+      return EmptyState(
+        icon: AppIcons.creditCard,
+        title: state.errorMessageCopy ?? S.paymentProcessing,
+        actionLabel: failed || paymentMethod == 'stc_pay' ? S.retry : null,
+        onAction: failed
+            ? onRetryPrepare ??
+                  context.read<CardPaymentCubit>().prepareMoyasarPayment
+            : onRetryVerification,
       );
     }
     if (state.chargeId == null || state.paymentAmountMinor == null) {
       if (state.status == CardPaymentStatus.paymentFailed) {
         return Center(
-          child: CustomTextButton(
-            onPressed: () async {
-              final retry = onRetryPrepare;
-              if (retry != null) {
-                await retry();
-              } else {
-                await context.read<CardPaymentCubit>().prepareMoyasarPayment();
-              }
-            },
-            child: Text(S.retry),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    state.errorMessageCopy ?? S.paymentPreparationUnavailable,
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                CustomTextButton(
+                  onPressed: () async {
+                    final retry = onRetryPrepare;
+                    if (retry != null) {
+                      await retry();
+                    } else {
+                      await context
+                          .read<CardPaymentCubit>()
+                          .prepareMoyasarPayment();
+                    }
+                  },
+                  child: Text(S.retry),
+                ),
+              ],
+            ),
           ),
         );
       }
@@ -595,6 +623,7 @@ class _CardPaymentView extends StatelessWidget {
 
     return sdk_material.Material(
       color: AppColor.paymentIvory,
+      textStyle: Theme.of(context).textTheme.bodyMedium,
       child: Localizations.override(
         context: context,
         delegates: const [
@@ -1253,31 +1282,33 @@ class _StcPayCheckoutState extends State<_StcPayCheckout> {
                     ),
                   ),
                   const SizedBox(width: AppSpacing.md),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'stc pay',
-                        textDirection: TextDirection.ltr,
-                        style: AppFonts.of(
-                          context,
-                          size: AppFontSizes.size22,
-                          weight: AppFontWeights.bold,
-                          letterSpacing: AppLetterSpacings.label,
-                        ).copyWith(color: AppColor.whiteColor),
-                      ),
-                      SizedBox(height: AppSpacing.xxs),
-                      Text(
-                        S.stcPaySecureFast,
-                        style: AppFonts.of(
-                          context,
-                          size: AppFontSizes.size14,
-                          lineHeight: AppTextHeights.body,
-                        ).copyWith(color: AppColor.stcPaySoft),
-                      ),
-                    ],
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'stc pay',
+                          textDirection: TextDirection.ltr,
+                          style: AppFonts.of(
+                            context,
+                            size: AppFontSizes.size22,
+                            weight: AppFontWeights.bold,
+                            letterSpacing: AppLetterSpacings.label,
+                          ).copyWith(color: AppColor.whiteColor),
+                        ),
+                        SizedBox(height: AppSpacing.xxs),
+                        Text(
+                          S.stcPaySecureFast,
+                          style: AppFonts.of(
+                            context,
+                            size: AppFontSizes.size14,
+                            lineHeight: AppTextHeights.body,
+                          ).copyWith(color: AppColor.stcPaySoft),
+                        ),
+                      ],
+                    ),
                   ),
-                  const Spacer(),
+                  const SizedBox(width: AppSpacing.sm),
                   const Icon(
                     Icons.verified_user_rounded,
                     color: AppColor.whiteMuted,
@@ -1348,7 +1379,7 @@ class _StcPayCheckoutState extends State<_StcPayCheckout> {
               filled: true,
               fillColor: AppColor.lightGreyColor,
               border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(AppRadius.r16),
+                borderRadius: BorderRadius.circular(AppDimensions.buttonRadius),
                 borderSide: BorderSide.none,
               ),
             ),
@@ -1382,7 +1413,7 @@ class _StcPayCheckoutState extends State<_StcPayCheckout> {
               filled: true,
               fillColor: AppColor.lightGreyColor,
               border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(AppRadius.r16),
+                borderRadius: BorderRadius.circular(AppDimensions.buttonRadius),
                 borderSide: BorderSide.none,
               ),
             ),
@@ -1460,10 +1491,13 @@ class _StcPayCheckoutState extends State<_StcPayCheckout> {
           children: [
             const Icon(Icons.lock_outline_rounded, size: AppIconSize.sm),
             const SizedBox(width: AppSpacing.px6),
-            Text(
-              S.securePaymentData,
-              style: AppFonts.regular12(context)
-                  .copyWith(color: AppColor.textSecondary),
+            Flexible(
+              child: Text(
+                S.securePaymentData,
+                textAlign: TextAlign.center,
+                style: AppFonts.regular12(context)
+                    .copyWith(color: AppColor.textSecondary),
+              ),
             ),
           ],
         ),

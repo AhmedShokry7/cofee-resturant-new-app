@@ -262,7 +262,7 @@ Widget _homeLoadingWidget(Widget widget, HomeState state) => switch (widget) {
   HomePopularSection _
       when state.popular.isEmpty &&
           state.cachedPresentationProducts.isEmpty &&
-          !state.isFeaturedResolved =>
+          !state.isPopularResolved =>
     const ProductsCarouselSkeleton(),
   HomeRecommendationsSection _
       when state.recommendationPool.isEmpty &&

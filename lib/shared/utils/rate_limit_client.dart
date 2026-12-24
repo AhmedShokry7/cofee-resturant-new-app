@@ -3,12 +3,11 @@ import 'dart:convert';
 import 'package:functions_client/functions_client.dart';
 import 'package:new_coffee/core/services/supabase_service.dart';
 
-/// عميل لاستدعاء Edge Function لتقليل المعدل (Rate Limiting) قبل عمليات
-/// الكتابة الحساسة. البحث يطبّق حدّه داخل `catalog-search` حتى لا يكون
-/// الفحص السابق للطلب قابلاً للتجاوز.
+/// Edge preflight client for per-user rate limits.
 ///
-/// يتم استدعاء الدالة عبر Supabase Edge Functions كفحص مبكر لتحسين تجربة
-/// المستخدم. تظل قاعدة البيانات هي حد الإنفاذ الموثوق عند عمليات الكتابة.
+/// Protected operations must fail closed when this check is unavailable. A
+/// public search may allow an unauthenticated caller because its Edge Function
+/// applies the available anonymous policy.
 class RateLimitClient {
   RateLimitClient._();
 
@@ -16,29 +15,25 @@ class RateLimitClient {
 
   factory RateLimitClient() => _instance;
 
-  /// التحقق من إمكانية تنفيذ [endpoint] للمستخدم الحالي.
+  /// Checks whether the current caller may use [endpoint].
   ///
   /// يعيد [true] إذا كان مسموحاً، [false] إذا تجاوز الحد أو تعذر التحقق منه.
   /// إذا لم يكن Supabase مهيأً محلياً، لا يوجد مسار خادمي يمكن فحصه.
   Future<bool> check(String endpoint) async {
     if (!SupabaseService.isReady) return true;
 
-    final result = await checkForDatabaseEnforcedEndpoint(endpoint);
+    final result = await checkProtectedEndpoint(endpoint);
     // Public catalogue routes intentionally allow guests: they have no
-    // authenticated quota identity for this preflight. Protected mutations
-    // remain safe because their authoritative database RPC checks auth and
-    // applies its own quota.
+    // authenticated quota identity for this preflight.
     return result == RateLimitCheckResult.allowed ||
         result == RateLimitCheckResult.unauthenticated;
   }
 
-  /// Checks an Edge preflight whose authoritative limit is also enforced by
-  /// the database transaction. Only an explicit quota denial should stop the
-  /// operation; an unavailable preflight falls through to the database RPC,
-  /// which applies the trusted limit atomically with the write.
-  Future<RateLimitCheckResult> checkForDatabaseEnforcedEndpoint(
-    String endpoint,
-  ) async {
+  /// Checks a protected operation's server-side rate limit.
+  ///
+  /// The caller must proceed only for [RateLimitCheckResult.allowed]. A failed
+  /// preflight is not evidence that an operation is under quota.
+  Future<RateLimitCheckResult> checkProtectedEndpoint(String endpoint) async {
     if (!SupabaseService.isReady) return RateLimitCheckResult.unavailable;
 
     final client = SupabaseService.client;

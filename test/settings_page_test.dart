@@ -8,6 +8,8 @@ import 'package:new_coffee/core/theme/theme_mode_cubit.dart';
 import 'package:new_coffee/features/auth/data/model/auth_user.dart';
 import 'package:new_coffee/features/auth/data/repositories/auth_repository.dart';
 import 'package:new_coffee/features/profile/presentation/manager/profile/profile_cubit.dart';
+import 'package:new_coffee/features/profile/presentation/views/widgets/profile_avatar.dart';
+import 'package:new_coffee/features/profile/presentation/views/widgets/settings_header.dart';
 
 import 'support/in_memory_profile_photo_repository.dart';
 
@@ -164,6 +166,10 @@ void main() {
       await tester.pumpAndSettle();
 
       final languageY = tester.getTopLeft(find.text(S.language)).dy;
+      expect(
+        tester.getCenter(find.byType(ProfileAvatar)).dx,
+        closeTo(tester.getCenter(find.byType(SettingsHeader)).dx, 1),
+      );
       final appearanceY = tester.getTopLeft(find.text(S.appearance)).dy;
       expect(appearanceY, closeTo(languageY, 1));
 

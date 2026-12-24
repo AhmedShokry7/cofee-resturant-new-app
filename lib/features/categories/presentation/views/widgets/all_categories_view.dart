@@ -68,7 +68,7 @@ class AllCategoriesView extends StatelessWidget {
             textDirection: AppLocale.instance.textDirection,
             child: Column(
               children: [
-                if (state.isStale)
+                if (state.showStaleNotice)
                   CategoriesStaleNotice(
                     isRefreshing: state.isLoading,
                     onRetry: cubit.load,

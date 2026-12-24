@@ -29,11 +29,13 @@ void main() {
   Future<List<ProductModel>> popularFrom(List<FeaturedProduct> featured) async {
     final cubit = HomeCubit(repository: _FeaturedCatalog(featured));
     try {
-      // The initial catalog is visible before featured rows and bundles arrive.
+      // Since the Popular section became the global sales ranking, the
+      // rows this file covers (`get_featured` → card category label) live
+      // on the featured section, resolved by `isFeaturedResolved`.
       final state = await cubit.stream
-          .firstWhere((s) => !s.isLoading && s.bundles.isNotEmpty)
+          .firstWhere((s) => s.isFeaturedResolved)
           .timeout(const Duration(seconds: 5));
-      return state.popular;
+      return state.featured;
     } finally {
       await cubit.close();
     }

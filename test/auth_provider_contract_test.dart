@@ -399,7 +399,10 @@ void main() {
     test('a chosen password meets the provider floor', () {
       expect(AuthFormRules.newPassword(''), S.passwordRequired);
       expect(AuthFormRules.newPassword('abc'), S.passwordMinLength);
-      expect(AuthFormRules.newPassword('abcdef'), isNull);
+      // The server floor was raised from 6 to 8 (verified live via the
+      // Management API); a six-character password no longer qualifies.
+      expect(AuthFormRules.newPassword('abcdef'), S.passwordMinLength);
+      expect(AuthFormRules.newPassword('abcdefgh'), isNull);
     });
 
     test('signing in never rejects a password for being short', () {

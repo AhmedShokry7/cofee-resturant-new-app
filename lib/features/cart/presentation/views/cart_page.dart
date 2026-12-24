@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:new_coffee/core/feedback/app_toastification.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -11,6 +13,7 @@ import 'package:new_coffee/features/cart/presentation/manager/cart/cart_cubit.da
 import 'package:new_coffee/features/bundles/presentation/views/bundle_details_page.dart';
 import 'package:new_coffee/features/customer_bundles/data/repositories/customer_bundle_repository.dart';
 import 'package:new_coffee/features/customer_bundles/presentation/views/customer_bundle_editor_page.dart';
+import 'package:new_coffee/features/checkout/presentation/manager/checkout/checkout_cubit.dart';
 import 'package:new_coffee/features/checkout/presentation/views/checkout_page.dart';
 import 'package:new_coffee/features/menu/presentation/views/widgets/product_card.dart';
 import 'package:new_coffee/features/menu/data/repositories/product_repository.dart';
@@ -206,6 +209,47 @@ class _CartSummary extends StatefulWidget {
 }
 
 class _CartSummaryState extends State<_CartSummary> {
+  StreamSubscription<CartState>? _cartSubscription;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_cartSubscription != null) return;
+    final cart = context.read<CartCubit>();
+    _cartSubscription = cart.stream.listen(_prefetchQuote);
+    _prefetchQuote(cart.state);
+  }
+
+  /// Prices the settled cart in the background while the customer is still
+  /// on this page, so opening checkout finds its authoritative quote ready
+  /// instead of showing a loading button. The checkout cubit deduplicates
+  /// by cart signature, so repeated settled emissions cost nothing; a cart
+  /// that is still syncing or reloading is left for checkout to quote.
+  void _prefetchQuote(CartState cartState) {
+    if (!mounted ||
+        cartState.items.isEmpty ||
+        cartState.isLoading ||
+        cartState.error != null) {
+      return;
+    }
+    final cart = context.read<CartCubit>();
+    if (cart.isRefreshingSnapshot ||
+        cart.isBranchChanging ||
+        cart.hasPendingServerChanges ||
+        cart.serverRevision == null) {
+      return;
+    }
+    final checkout = context.maybeRead<CheckoutCubit>();
+    if (checkout == null || checkout.isClosed) return;
+    unawaited(checkout.refreshCheckoutQuote(cartState.items));
+  }
+
+  @override
+  void dispose() {
+    _cartSubscription?.cancel();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     return BlocBuilder<CartCubit, CartState>(

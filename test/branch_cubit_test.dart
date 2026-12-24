@@ -137,6 +137,34 @@ void main() {
   });
 
   test(
+    'a failed old refresh cannot overwrite a newer branch selection',
+    () async {
+      final repository = _RefreshingBranchRepository();
+      final cubit = BranchCubit(repository: repository);
+      addTearDown(cubit.close);
+      await cubit.stream.firstWhere((state) => !state.isLoading);
+      final refresh = cubit.load();
+      await cubit.select(_jeddah);
+      repository.refreshResult.completeError(StateError('old request failed'));
+      await refresh;
+      expect(cubit.state.selected?.id, _jeddah.id);
+      expect(cubit.state.error, isNull);
+    },
+  );
+
+  test('concurrent branch retries share one request', () async {
+    final repository = _RefreshingBranchRepository();
+    final cubit = BranchCubit(repository: repository);
+    addTearDown(cubit.close);
+    await cubit.stream.firstWhere((state) => !state.isLoading);
+    final refresh = cubit.load();
+    expect(identical(cubit.load(), refresh), isTrue);
+    expect(repository.calls, 2);
+    repository.refreshResult.complete(const [_main, _jeddah]);
+    await refresh;
+  });
+
+  test(
     'without a stored choice only the sole branch is auto-selected',
     () async {
       SharedPreferences.setMockInitialValues({});
@@ -146,6 +174,7 @@ void main() {
       );
       await soleBranchCubit.stream.firstWhere((state) => !state.isLoading);
       expect(soleBranchCubit.state.selected?.id, _main.id);
+      await soleBranchCubit.settled;
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getString('selected_branch_v1'), _main.id);
       await soleBranchCubit.close();
@@ -160,6 +189,93 @@ void main() {
       expect(multipleBranchesCubit.state.branches.length, 2);
       expect(multipleBranchesCubit.state.selected, isNull);
       await multipleBranchesCubit.close();
+    },
+  );
+
+  test(
+    'first use picks the closest branch and persists the later manual choice',
+    () async {
+      const near = Branch(
+        id: 'near',
+        code: 'N',
+        nameAr: 'قريب',
+        nameEn: 'Near',
+        latitude: 17.03,
+        longitude: 43.04,
+      );
+      const far = Branch(
+        id: 'far',
+        code: 'F',
+        nameAr: 'بعيد',
+        nameEn: 'Far',
+        latitude: 16.92,
+        longitude: 43.08,
+      );
+      final cubit = BranchCubit(
+        repository: const _FakeBranchRepository([far, near]),
+        locate: () async => (latitude: 17.031, longitude: 43.041),
+      );
+      await cubit.settled;
+      expect(cubit.state.selected?.id, 'near');
+      await cubit.select(far);
+      await cubit.close();
+      final reopened = BranchCubit(
+        repository: const _FakeBranchRepository([far, near]),
+        locate: () async =>
+            throw StateError('saved choices must not ask for location'),
+      );
+      await reopened.settled;
+      expect(reopened.state.selected?.id, 'far');
+      await reopened.close();
+    },
+  );
+
+  test('late location cannot replace a manual choice', () async {
+    final gps = Completer<({double latitude, double longitude})?>();
+    final cubit = BranchCubit(
+      repository: const _FakeBranchRepository([_main, _jeddah]),
+      locate: () => gps.future,
+    );
+    await cubit.stream.firstWhere((s) => !s.isLoading);
+    await cubit.select(_jeddah);
+    gps.complete((latitude: 0.0, longitude: 0.0));
+    await cubit.settled;
+    expect(cubit.state.selected?.id, _jeddah.id);
+    await cubit.close();
+  });
+
+  test('each customer keeps a separate last branch', () async {
+    var user = 'a';
+    final cubit = BranchCubit(
+      repository: const _FakeBranchRepository([_main, _jeddah]),
+      currentUserIdProvider: () => user,
+    );
+    await cubit.settled;
+    await cubit.select(_main);
+    user = 'b';
+    await cubit.load();
+    expect(cubit.state.selected, isNull);
+    await cubit.select(_jeddah);
+    user = 'a';
+    await cubit.load();
+    expect(cubit.state.selected?.id, _main.id);
+    await cubit.close();
+  });
+
+  test(
+    'legacy choice is migrated before a later guest changes the device choice',
+    () async {
+      SharedPreferences.setMockInitialValues({'selected_branch_v1': _main.id});
+      final cubit = BranchCubit(
+        repository: const _FakeBranchRepository([_main, _jeddah]),
+        currentUserIdProvider: () => 'customer',
+      );
+      await cubit.settled;
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('selected_branch_v1', _jeddah.id);
+      await cubit.load();
+      expect(cubit.state.selected?.id, _main.id);
+      await cubit.close();
     },
   );
 }

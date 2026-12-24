@@ -16,6 +16,7 @@ import 'package:new_coffee/features/menu/data/model/product_model.dart';
 import 'support/mock_product_repository.dart';
 
 import 'package:new_coffee/features/menu/data/repositories/product_repository.dart';
+import 'package:new_coffee/features/menu/data/repositories/batch_product_repository.dart';
 import 'package:new_coffee/shared/utils/cache_manager.dart';
 
 /// Home page loading contract.
@@ -165,6 +166,40 @@ void main() {
       expect(remindersStarted.isCompleted, isTrue);
     },
   );
+
+  test(
+    'featured products arrive with prices while the larger catalog is pending',
+    () async {
+      final catalog = _DelayedProductsCatalog();
+      final cubit = HomeCubit(repository: catalog);
+      addTearDown(cubit.close);
+      final state = await cubit.stream.firstWhere((s) => s.isFeaturedResolved);
+      expect(catalog.products.isCompleted, isFalse);
+      expect(state.featured, isNotEmpty);
+      expect(
+        state.featured.every((p) => p.price.isFinite && !p.presentationOnly),
+        isTrue,
+      );
+      catalog.products.complete(const <ProductModel>[]);
+      await cubit.load();
+    },
+  );
+
+  test('popular uses global completed sales order with selected-branch priced products', () async {
+    final catalog = _RankedSalesCatalog();
+    final cubit = HomeCubit(repository: catalog, branchId: 'branch-a');
+    addTearDown(cubit.close);
+    final state = await cubit.stream.firstWhere((s) => s.isPopularResolved);
+    expect(catalog.rankingBranches, [null]);
+    expect(catalog.priceBranches, ['branch-a']);
+    expect(state.popular.map((p) => p.id), ['sold-b', 'sold-a']);
+    expect(state.popular.map((p) => p.price), [35, 19]);
+    expect(state.popular.every((p) => !p.presentationOnly), isTrue);
+    expect(catalog.products.isCompleted, isFalse);
+    expect(state.featured.map((p) => p.id), isNot(contains('sold-b')));
+    catalog.products.complete(const []);
+    await cubit.load();
+  });
 
   test('a stalled empty catalog exits loading without starting customer-only requests', () async {
     final catalog = _StalledCoreCatalog();
@@ -353,6 +388,60 @@ class _DelayedProductsCatalog extends MockProductRepository {
   }) => products.future;
 }
 
+class _RankedSalesCatalog extends _DelayedProductsCatalog
+    implements BatchProductRepository {
+  final rankingBranches = <String?>[];
+  final priceBranches = <String?>[];
+
+  @override
+  Future<List<BestSeller>> getBestSellers({
+    String? branchId,
+    Duration period = const Duration(days: 30),
+    int limit = CatalogLimits.bestSellers,
+  }) async {
+    rankingBranches.add(branchId);
+    return [
+      for (final (id, count) in [
+        ('sold-b', 9),
+        ('unavailable', 8),
+        ('inactive', 7),
+        ('sold-a', 4),
+      ])
+        BestSeller(
+          productId: id,
+          nameAr: id,
+          nameEn: id,
+          unitsSold: count,
+          revenue: count * 10,
+        ),
+    ];
+  }
+
+  @override
+  Future<List<ProductModel>> getByIds(
+    List<String> ids, {
+    String? branchId,
+  }) async {
+    priceBranches.add(branchId);
+    return const [
+      ProductModel(id: 'sold-a', name: 'Sold A', price: 19, image: ''),
+      ProductModel(id: 'sold-b', name: 'Sold B', price: 35, image: ''),
+      ProductModel(
+        id: 'unavailable',
+        price: 20,
+        image: '',
+        isAvailableAtBranch: false,
+      ),
+      ProductModel(
+        id: 'inactive',
+        price: 20,
+        image: '',
+        isCatalogActive: false,
+      ),
+    ];
+  }
+}
+
 class _StalledCoreCatalog extends _ForwardingCatalog {
   final Completer<List<ProductModel>> _products =
       Completer<List<ProductModel>>();
@@ -416,6 +505,13 @@ class _ForwardingCatalog implements CatalogRepository {
   _ForwardingCatalog() : _inner = MockProductRepository();
 
   final CatalogRepository _inner;
+
+  @override
+  Future<List<BestSeller>> getBestSellers({
+    String? branchId,
+    Duration period = const Duration(days: 30),
+    int limit = CatalogLimits.bestSellers,
+  }) => _inner.getBestSellers(branchId: branchId, period: period, limit: limit);
 
   @override
   Future<List<BannerModel>> getBanners({int limit = CatalogLimits.banners}) =>

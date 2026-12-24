@@ -295,6 +295,9 @@ class _CardPreviewState extends State<CardPreview>
   Widget build(BuildContext context) {
     _syncMotionState();
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final textScale =
+        MediaQuery.textScalerOf(context).scale(AppFontSizes.size14) /
+        AppFontSizes.size14;
     final routeIsCurrent = ModalRoute.of(context)?.isCurrent ?? true;
     final motionEnabled =
         !reduceMotion &&
@@ -320,39 +323,47 @@ class _CardPreviewState extends State<CardPreview>
         onPointerMove: _handlePointerEvent,
         onPointerUp: (_) => _resetPointer(),
         onPointerCancel: (_) => _resetPointer(),
-        child: AspectRatio(
-          aspectRatio: AppDimensions.paymentCardAspect,
-          child: Directionality(
-            textDirection: TextDirection.ltr,
-            child: AnimatedSwitcher(
-              duration: duration,
-              switchInCurve: Curves.easeOutCubic,
-              switchOutCurve: Curves.easeInCubic,
-              transitionBuilder: (card, animation) {
-                final isBack = card.key == const ValueKey('card-back');
-                return AnimatedBuilder(
-                  animation: animation,
-                  child: card,
-                  builder: (context, child) {
-                    final angle = (1 - animation.value) * math.pi / 2;
-                    return Transform(
-                      alignment: Alignment.center,
-                      transform: Matrix4.identity()
-                        ..setEntry(3, 2, 0.0012)
-                        ..rotateY(isBack ? -angle : angle),
-                      child: child,
-                    );
-                  },
-                );
-              },
-              child: _PremiumCardSurface(
-                key: ValueKey(_showBack ? 'card-back' : 'card-front'),
-                cardData: widget.cardData,
-                name: widget.name,
-                expiry: widget.expiry,
-                isBack: _showBack,
-                cvvFocused: widget.showBackView,
-                reflection: _surfaceMotion,
+        child: ConstrainedBox(
+          // A narrow form must still fit the chip, number and holder details.
+          constraints: BoxConstraints(
+            minHeight: AppSizes.px224 * math.max(1.0, textScale),
+          ),
+          child: AspectRatio(
+            // Larger form text needs more vertical space in the preview too.
+            aspectRatio:
+                AppDimensions.paymentCardAspect / math.max(1.0, textScale),
+            child: Directionality(
+              textDirection: TextDirection.ltr,
+              child: AnimatedSwitcher(
+                duration: duration,
+                switchInCurve: Curves.easeOutCubic,
+                switchOutCurve: Curves.easeInCubic,
+                transitionBuilder: (card, animation) {
+                  final isBack = card.key == const ValueKey('card-back');
+                  return AnimatedBuilder(
+                    animation: animation,
+                    child: card,
+                    builder: (context, child) {
+                      final angle = (1 - animation.value) * math.pi / 2;
+                      return Transform(
+                        alignment: Alignment.center,
+                        transform: Matrix4.identity()
+                          ..setEntry(3, 2, 0.0012)
+                          ..rotateY(isBack ? -angle : angle),
+                        child: child,
+                      );
+                    },
+                  );
+                },
+                child: _PremiumCardSurface(
+                  key: ValueKey(_showBack ? 'card-back' : 'card-front'),
+                  cardData: widget.cardData,
+                  name: widget.name,
+                  expiry: widget.expiry,
+                  isBack: _showBack,
+                  cvvFocused: widget.showBackView,
+                  reflection: _surfaceMotion,
+                ),
               ),
             ),
           ),

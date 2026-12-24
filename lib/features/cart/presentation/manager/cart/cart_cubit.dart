@@ -102,6 +102,9 @@ class CartCubit extends Cubit<CartState> {
   /// started under the previous identity is still in flight and would otherwise
   /// land afterwards and restore the previous customer's lines.
   int _loadGeneration = 0;
+  int _localEditGeneration = 0;
+  bool _hasUnassignedCartIntent = false;
+  Object? _branchPreparation;
 
   /// Records that the signed-in customer changed and drops whatever the
   /// previous one had on screen.
@@ -117,6 +120,11 @@ class CartCubit extends Cubit<CartState> {
   bool applyIdentityTransition(String? identity) {
     if (identity == _identity) return false;
     _identity = identity;
+    _pendingMutations.clear();
+    _pendingMutationsIdentity = identity;
+    _pendingMutationsRestored = false;
+    _hasUnassignedCartIntent = false;
+    ++_localEditGeneration;
     _serverSnapshot = null;
     // Invalidate anything already in flight under the previous identity.
     _loadGeneration++;
@@ -191,13 +199,19 @@ class CartCubit extends Cubit<CartState> {
   Future<void>? _pendingLoad;
   String? _pendingLoadScope;
   final List<CartMutation> _pendingMutations = <CartMutation>[];
+  String? _pendingMutationsIdentity;
+  bool _pendingMutationsRestored = false;
   CartSnapshot? _serverSnapshot;
   Future<void> _persistChain = Future<void>.value();
   bool _lastPersistenceSucceeded = true;
+  int _branchChangeGeneration = 0;
+  bool _isBranchChanging = false;
 
   /// Current server version, when a versioned repository has read this branch.
   int? get serverRevision => _serverSnapshot?.revision;
   bool get hasPendingServerChanges => _pendingMutations.isNotEmpty;
+  bool get isBranchChanging => _isBranchChanging;
+  bool get isRefreshingSnapshot => _pendingLoad != null;
 
   /// Records the server revision returned by a cart-scoped validation that
   /// synchronized the same line snapshot.
@@ -216,11 +230,23 @@ class CartCubit extends Cubit<CartState> {
     final scope = '${_userId ?? 'guest'}|${branchId?.trim() ?? 'base'}';
     final pending = _pendingLoad;
     if (pending != null && _pendingLoadScope == scope) return pending;
+    // A reconnect/resume read clears the server revision too. Preserve the
+    // visible lines, but announce the read before that revision is invalidated.
+    emit(CartState(items: state.items, isLoading: true));
     late final Future<void> future;
     future = _load(readServer: true).whenComplete(() {
       if (identical(_pendingLoad, future)) {
         _pendingLoad = null;
         _pendingLoadScope = null;
+        if (!isClosed) {
+          emit(
+            CartState(
+              items: state.items,
+              error: state.error,
+              isLoading: _isBranchChanging,
+            ),
+          );
+        }
       }
     });
     _pendingLoad = future;
@@ -288,6 +314,7 @@ class CartCubit extends Cubit<CartState> {
   /// reported, so an old cache is never shown as confirmed server data.
   Future<void> _load({required bool readServer}) async {
     final generation = ++_loadGeneration;
+    final editGeneration = _localEditGeneration;
     if (readServer) _serverSnapshot = null;
     try {
       final raw = await SharedPref.getValue(key: _key);
@@ -318,12 +345,51 @@ class CartCubit extends Cubit<CartState> {
       // transition that happened meanwhile must not let them be written into
       // the new account's cart.
       if (generation != _loadGeneration) return;
+      if (readServer && _canWriteToServer && _pendingMutations.isNotEmpty) {
+        // A server read cannot replace durable local intent that has not been
+        // acknowledged. Replay the same pinned operations first; never overlay
+        // unknown outcomes as deltas, which could apply an addition twice.
+        if (state.items.isEmpty && cachedEntries.isNotEmpty) {
+          final restored = await _resolveItems(cachedEntries, catalog);
+          if (isClosed ||
+              generation != _loadGeneration ||
+              editGeneration != _localEditGeneration) {
+            return;
+          }
+          emit(CartState(items: restored, isLoading: true));
+        }
+        await _syncToServer();
+        if (isClosed || generation != _loadGeneration) return;
+        if (_pendingMutations.isNotEmpty) {
+          emit(
+            CartState(
+              items: state.items,
+              error: state.error ?? AppCopy.cartSyncFailed,
+            ),
+          );
+          return;
+        }
+      }
+      if (readServer && _canWriteToServer && _hasUnassignedCartIntent) {
+        await _replaceBranchContents(
+          state.items.isEmpty && editGeneration == _localEditGeneration
+              ? cachedEntries
+              : _entriesForItems(state.items),
+          branchId!.trim(),
+          () => !isClosed && generation == _loadGeneration,
+        );
+        return;
+      }
       if (readServer && _canReadFromServer) {
         try {
           final snapshot = await _cartRepository.fetchSnapshot(
             branchId: branchId!.trim(),
           );
-          if (isClosed || generation != _loadGeneration) return;
+          if (isClosed ||
+              generation != _loadGeneration ||
+              editGeneration != _localEditGeneration) {
+            return;
+          }
           _serverSnapshot = snapshot;
           serverLines = snapshot?.lines;
         } catch (error) {
@@ -332,14 +398,20 @@ class CartCubit extends Cubit<CartState> {
       }
       if (isClosed) return;
       // A newer load, or a newer identity, already owns the state.
-      if (generation != _loadGeneration) return;
+      if (generation != _loadGeneration ||
+          editGeneration != _localEditGeneration) {
+        return;
+      }
 
       final entries = serverLines == null
           ? cachedEntries
           : mergeServerLines(serverLines, cachedEntries);
       final items = await _resolveItems(entries, catalog);
       if (isClosed) return;
-      if (generation != _loadGeneration) return;
+      if (generation != _loadGeneration ||
+          editGeneration != _localEditGeneration) {
+        return;
+      }
       // Emitted whatever the result is: an empty cart is an answer, and the
       // load flag has to clear for it too, or the page would spin on a skeleton
       // for a customer who genuinely has nothing in the cart.
@@ -573,43 +645,113 @@ class CartCubit extends Cubit<CartState> {
   /// The cart belongs to the customer, not to the branch: the lines stay, only
   /// the prices and the availability follow the new branch. The very first
   /// branch is different — there the server holds the cart for that branch,
-  /// so it is read back. A later switch mirrors the cart into the new
-  /// branch's server cart instead, which is what keeps both branches in step
-  /// with what the customer sees.
+  /// so it is restored only when no current local cart intent exists. Every
+  /// deliberate selection carries the visible cart exactly; old branch rows
+  /// must not introduce products the customer did not add.
   Future<void> setBranch(String? branchId) async {
     if (branchId == this.branchId) return Future.value();
+    final generation = ++_branchChangeGeneration;
+    final identity = _userId;
+    _isBranchChanging = true;
     final previous = this.branchId;
-    this.branchId = branchId;
-    final firstBranch = previous == null || previous.trim().isEmpty;
-    if (firstBranch) {
-      await load();
-      return;
-    }
-    final targetBranchId = branchId?.trim();
-    if (targetBranchId == null || targetBranchId.isEmpty) return;
-    await _load(readServer: false);
-    if (_canWriteToServer) {
-      final target = await _cartRepository.fetchSnapshot(
-        branchId: targetBranchId,
+    emit(CartState(items: state.items, isLoading: true));
+    bool current() =>
+        !isClosed &&
+        generation == _branchChangeGeneration &&
+        identity == _userId;
+    try {
+      final pending = _pendingLoad;
+      if (pending != null) await pending;
+      if (!current()) return;
+      final visibleItems = List<CartItem>.of(state.items);
+      this.branchId = branchId;
+      final firstBranch = previous == null || previous.trim().isEmpty;
+      if (firstBranch && visibleItems.isEmpty && !_hasUnassignedCartIntent) {
+        await load();
+        return;
+      }
+      final targetBranchId = branchId?.trim();
+      if (targetBranchId == null || targetBranchId.isEmpty) {
+        _serverSnapshot = null;
+        return;
+      }
+      // A server-restored cart can be newer than (or absent from) device
+      // storage. Reprice the visible cart instead of reloading a stale cache
+      // and turning a cache miss into deletion of the target server cart.
+      ++_loadGeneration;
+      _pendingLoad = null;
+      _pendingLoadScope = null;
+      _serverSnapshot = null;
+      await _replaceBranchContents(
+        _entriesForItems(visibleItems),
+        targetBranchId,
+        current,
       );
-      if (target == null) return;
-      final changes = cartDeltasBetween(
-        target.lines,
-        serverLinesForItems(state.items),
-      );
-      if (changes.isNotEmpty) {
-        _pendingMutations.add(
-          CartMutation(
-            id: IdempotencyKey.create(),
-            branchId: targetBranchId,
-            changes: changes,
-          ),
-        );
-        _serverSnapshot = target;
-        await _persist();
+    } catch (error, stackTrace) {
+      if (current()) {
+        emit(CartState(items: state.items, error: AppCopy.cartSyncFailed));
+        addError(error, stackTrace);
+      }
+    } finally {
+      if (!isClosed && generation == _branchChangeGeneration) {
+        _isBranchChanging = false;
+        emit(CartState(items: state.items, error: state.error));
       }
     }
+  }
+
+  Future<void> _replaceBranchContents(
+    List<Map<String, dynamic>> entries,
+    String targetBranchId,
+    bool Function() current,
+  ) async {
+    final preparation = Object();
+    _branchPreparation = preparation;
+    _hasUnassignedCartIntent = true;
+    try {
+      // Persist the carried intent before any network request. Edits during
+      // preparation update this same durable cart, not a competing delta.
+      if (state.items.isNotEmpty || entries.isEmpty) await _persist();
+      final edits = _localEditGeneration;
+      final resolved = await _resolveItems(entries, () async => {});
+      if (!current()) return;
+      if (edits == _localEditGeneration) {
+        emit(CartState(items: resolved, isLoading: true));
+      }
+      if (_canWriteToServer) {
+        // Finish already-pinned operations before comparing the target. An
+        // unknown acknowledgement must replay its receipt, never be doubled.
+        if (_pendingMutations.isNotEmpty) await _syncToServer();
+        if (!current() || _pendingMutations.isNotEmpty) return;
+        final target = await _cartRepository.fetchSnapshot(
+          branchId: targetBranchId,
+        );
+        if (!current() || target == null) return;
+        final changes = cartDeltasBetween(
+          target.lines,
+          serverLinesForItems(state.items),
+        );
+        _serverSnapshot = target;
+        if (changes.isNotEmpty) {
+          _pendingMutations.add(
+            CartMutation(
+              id: IdempotencyKey.create(),
+              branchId: targetBranchId,
+              changes: changes,
+            ),
+          );
+        }
+      }
+      await _persist();
+    } finally {
+      if (identical(_branchPreparation, preparation)) _branchPreparation = null;
+    }
+    if (!current()) return;
     await _syncToServer();
+    if (current() && _pendingMutations.isEmpty) {
+      _hasUnassignedCartIntent = false;
+      await _persist();
+    }
   }
 
   void add(
@@ -909,9 +1051,16 @@ class CartCubit extends Cubit<CartState> {
 
   /// A cart change: persist its semantic operation before scheduling sync.
   void _onCartChanged({required List<CartItem> previousItems}) {
-    if (!_suppressServerSync) _enqueueCartMutation(previousItems, state.items);
+    ++_localEditGeneration;
+    if ((branchId?.trim() ?? '').isEmpty || _branchPreparation != null) {
+      _hasUnassignedCartIntent = true;
+    }
+    if (!_suppressServerSync && _branchPreparation == null) {
+      _enqueueCartMutation(previousItems, state.items);
+    }
     unawaited(_persist());
     if (_suppressServerSync) return;
+    if (_branchPreparation != null) return;
     _scheduleServerSync();
   }
 
@@ -925,6 +1074,7 @@ class CartCubit extends Cubit<CartState> {
       serverLinesForItems(nextItems),
     );
     if (changes.isEmpty) return;
+    _pendingMutationsIdentity = _userId;
     _pendingMutations.add(
       CartMutation(
         id: IdempotencyKey.create(),
@@ -999,8 +1149,14 @@ class CartCubit extends Cubit<CartState> {
     if (_userId != identity) return;
     if (!_canWriteToServer) return;
     try {
+      final hadPendingMutations = _pendingMutations.isNotEmpty;
       await _drainVersionedMutations(identity);
-      if (_pendingMutations.isEmpty) {
+      // A checkout barrier with nothing to write already has a resolved cart.
+      // Re-fetching its products here delayed every quote/coupon and emitted
+      // an unnecessary cart refresh while those operations were in flight.
+      if (hadPendingMutations &&
+          _pendingMutations.isEmpty &&
+          _branchPreparation == null) {
         final snapshot = _serverSnapshot;
         if (snapshot != null && !isClosed && _userId == identity) {
           final entries = mergeServerLines(
@@ -1411,6 +1567,7 @@ class CartCubit extends Cubit<CartState> {
             ? jsonEncode(entries)
             : jsonEncode(<String, dynamic>{
                 'format': 'cart-sync-v2',
+                if (_hasUnassignedCartIntent) 'unassigned_intent': true,
                 'entries': entries,
                 'pending_operations': [
                   for (final operation in _pendingMutations) operation.toJson(),
@@ -1456,11 +1613,22 @@ class CartCubit extends Cubit<CartState> {
   ];
 
   Future<void> _restorePendingMutations(String? raw) async {
+    final identity = _userId;
+    if (_pendingMutationsRestored && _pendingMutationsIdentity == identity) {
+      return;
+    }
+    final current = _pendingMutationsIdentity == identity
+        ? List<CartMutation>.of(_pendingMutations)
+        : const <CartMutation>[];
     _pendingMutations.clear();
-    if (_userId == null) return;
+    _pendingMutationsIdentity = identity;
+    _pendingMutationsRestored = true;
+    if (identity == null) return;
     if (raw != null && raw.isNotEmpty) {
       final decoded = jsonDecode(raw);
       if (decoded is Map && decoded['format'] == 'cart-sync-v2') {
+        _hasUnassignedCartIntent =
+            _hasUnassignedCartIntent || decoded['unassigned_intent'] == true;
         final operations = decoded['pending_operations'];
         if (operations is List) {
           for (final operation in operations) {
@@ -1468,12 +1636,15 @@ class CartCubit extends Cubit<CartState> {
             final parsed = CartMutation.fromJson(
               Map<String, dynamic>.from(operation),
             );
-            if (parsed.id.isNotEmpty && parsed.branchId.isNotEmpty) {
+            if (parsed.id.isNotEmpty &&
+                parsed.branchId.isNotEmpty &&
+                !current.any((operation) => operation.id == parsed.id)) {
               _pendingMutations.add(parsed);
             }
           }
         }
       }
     }
+    _pendingMutations.addAll(current);
   }
 }

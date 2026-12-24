@@ -118,23 +118,13 @@ class _AddressesView extends StatelessWidget {
             );
           }
           if (state.addresses.isEmpty) {
-            return Padding(
-              padding: AppLayout.pageBody,
-              child: Column(
-                children: [
-                  Expanded(
-                    child: EmptyState(
-                      icon: AppIcons.location,
-                      title: S.noAddresses,
-                      subtitle: S.addressesHint,
-                    ),
-                  ),
-                  _AddAddressButton(
-                    onTap: () =>
-                        Navigator.of(context)
-                            .pushNamed(AddressFormPage.routeName),
-                  ),
-                ],
+            return EmptyState(
+              icon: AppIcons.location,
+              title: S.noAddresses,
+              subtitle: S.addressesHint,
+              action: _AddAddressButton(
+                onTap: () =>
+                    Navigator.of(context).pushNamed(AddressFormPage.routeName),
               ),
             );
           }

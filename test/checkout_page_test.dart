@@ -13,14 +13,20 @@ import 'package:new_coffee/features/cart/data/repositories/cart_repository.dart'
 import 'package:new_coffee/features/cart/data/model/cart_line.dart';
 import 'package:new_coffee/features/cart/data/model/cart_snapshot.dart';
 import 'package:new_coffee/features/cart/presentation/manager/cart/cart_cubit.dart';
+import 'package:new_coffee/features/branch/data/model/branch_model.dart';
+import 'package:new_coffee/features/branch/data/repositories/branch_repository.dart';
+import 'package:new_coffee/features/branch/presentation/manager/branch/branch_cubit.dart';
 import 'package:new_coffee/features/addresses/data/model/address_model.dart';
 import 'package:new_coffee/features/checkout/data/model/delivery_zone_model.dart';
 import 'package:new_coffee/features/addresses/data/repositories/address_repository.dart';
 import 'package:new_coffee/features/checkout/data/repositories/delivery_zone_repository.dart';
 import 'package:new_coffee/features/checkout/data/model/payment_method_model.dart';
 import 'package:new_coffee/features/checkout/data/repositories/payment_method_repository.dart';
+import 'package:new_coffee/features/checkout/data/repositories/pickup_schedule_repository.dart';
 import 'package:new_coffee/features/checkout/presentation/manager/checkout/checkout_cubit.dart';
 import 'package:new_coffee/features/checkout/presentation/views/checkout_page.dart';
+import 'package:new_coffee/features/checkout/presentation/views/widgets/checkout_bottom_bar.dart';
+import 'package:new_coffee/features/checkout/presentation/views/widgets/checkout_page_body.dart';
 import 'package:new_coffee/features/checkout/presentation/views/widgets/payment_method_page_body.dart';
 import 'package:new_coffee/features/payment/presentation/manager/saved_cards/saved_cards_cubit.dart';
 import 'package:new_coffee/features/menu/data/model/product_model.dart';
@@ -64,6 +70,14 @@ class _FakeAddresses implements AddressRepository {
 class _FakePaymentMethods implements PaymentMethodRepository {
   @override
   Future<List<PaymentMethodModel>> activeMethods() async => const [];
+}
+
+class _CheckoutBranches implements BranchRepository {
+  @override
+  Future<List<Branch>> activeBranches() async => const [
+    Branch(id: 'branch-a', code: 'A', nameAr: 'أبو سبيلة', nameEn: 'Abo Sbela'),
+    Branch(id: 'branch-b', code: 'B', nameAr: 'بطحان', nameEn: 'Bathan'),
+  ];
 }
 
 class _FakeDeliveryZones implements DeliveryZoneRepository {
@@ -205,6 +219,124 @@ void main() {
     SupabaseService.debugReset();
     AppLocale.instance.debugSet(AppLanguage.english);
   });
+
+  testWidgets('a valid empty schedule has no Retry or selectable future day', (
+    tester,
+  ) async {
+    final branches = BranchCubit(repository: _CheckoutBranches());
+    final cart = CartCubit(
+      cartRepository: LocalCartRepository(),
+      catalogRepository: const MockProductRepository(),
+    );
+    final checkout = CheckoutCubit(
+      coupons: _FakeCoupons(),
+      addresses: _FakeAddresses(),
+      paymentMethods: _FakePaymentMethods(),
+      deliveryZoneRepository: _FakeDeliveryZones(),
+      orders: _FakeOrders(),
+      branchId: 'branch-a',
+      deferInitialLoad: true,
+      pickupClock: () => DateTime.utc(2026, 12, 24, 8),
+      pickupScheduleRepository: PickupScheduleRepository(
+        rpc: (name, params) async => {
+          'service_date': '2026-12-24',
+          'day_starts_at': '2026-12-23T21:00:00Z',
+          'day_ends_at': '2026-12-24T21:00:00Z',
+          'slots': [],
+        },
+      ),
+    );
+    addTearDown(branches.close);
+    addTearDown(cart.close);
+    addTearDown(checkout.close);
+    await branches.settled;
+    await cart.settled;
+    cart.add(const ProductModel(id: '1', name: 'Coffee', price: 25, image: ''));
+    await tester.pumpWidget(
+      MultiBlocProvider(
+        providers: [
+          BlocProvider.value(value: branches),
+          BlocProvider.value(value: cart),
+          BlocProvider.value(value: checkout),
+        ],
+        child: MaterialApp(
+          theme: ThemeClass.light(),
+          home: const Scaffold(body: CheckoutPageBody()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(S.pickupSchedule));
+    await tester.pumpAndSettle();
+    expect(find.text(S.pickupNoSlots), findsOneWidget);
+    expect(find.text(S.retry), findsNothing);
+    expect(find.byType(ChoiceChip), findsNothing);
+    expect(checkout.hasConfirmedPickupSchedule, isFalse);
+    await tester.tap(find.text(S.pickupImmediate));
+    await tester.pumpAndSettle();
+    expect(checkout.hasConfirmedPickupSchedule, isTrue);
+    expect(find.text(S.pickupNoSlots), findsNothing);
+  });
+
+  for (final language in AppLanguage.values) {
+    testWidgets(
+      'missing checkout branch opens explicit selection: ${language.code}',
+      (tester) async {
+        AppLocale.instance.debugSet(language);
+        final branches = BranchCubit(repository: _CheckoutBranches());
+        final cart = CartCubit(
+          cartRepository: LocalCartRepository(),
+          catalogRepository: const MockProductRepository(),
+        );
+        final checkout = CheckoutCubit(
+          coupons: _FakeCoupons(),
+          addresses: _FakeAddresses(),
+          paymentMethods: _FakePaymentMethods(),
+          deliveryZoneRepository: _FakeDeliveryZones(),
+          orders: _FakeOrders(),
+          deferInitialLoad: true,
+        );
+        addTearDown(branches.close);
+        addTearDown(cart.close);
+        addTearDown(checkout.close);
+        await branches.load();
+        await cart.settled;
+        cart.add(
+          const ProductModel(
+            id: 'coffee',
+            name: 'Coffee',
+            price: 25,
+            image: '',
+          ),
+        );
+        await checkout.refreshCheckoutQuote(cart.state.items);
+        await tester.pumpWidget(
+          MultiBlocProvider(
+            providers: [
+              BlocProvider.value(value: branches),
+              BlocProvider.value(value: cart),
+              BlocProvider.value(value: checkout),
+            ],
+            child: MaterialApp(
+              theme: ThemeClass.light(),
+              home: const Scaffold(bottomNavigationBar: CheckoutBottomBar()),
+            ),
+          ),
+        );
+        expect(find.text(S.checkoutQuoteUnavailable), findsNothing);
+        expect(find.text(S.retry), findsNothing);
+        await tester.tap(find.text(S.chooseBranch));
+        await tester.pumpAndSettle();
+        final chosen = branches.state.branches.first;
+        expect(find.text(chosen.name), findsOneWidget);
+        await tester.tap(find.text(chosen.name));
+        await tester.pumpAndSettle();
+        expect(branches.state.selected?.id, chosen.id);
+        expect(checkout.state.quoteError, isNull);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
 
   testWidgets(
     'empty checkout guides the customer back to the menu without payment actions',

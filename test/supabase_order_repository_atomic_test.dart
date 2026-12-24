@@ -10,9 +10,29 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 void main() {
   late SupabaseClient client;
+  late SupabaseClient rateLimitClient;
 
-  setUp(() => client = SupabaseClient('http://localhost:54321', 'test-key'));
-  tearDown(() => client.dispose());
+  setUp(() {
+    client = SupabaseClient('http://localhost:54321', 'test-key');
+    rateLimitClient = SupabaseClient(
+      'https://rate-limit.test',
+      'anon-key',
+      httpClient: MockClient(
+        (request) async => http.Response(
+          jsonEncode({'allowed': true}),
+          200,
+          headers: {'content-type': 'application/json'},
+          request: request,
+        ),
+      ),
+    );
+    SupabaseService.debugSetClient(rateLimitClient);
+  });
+  tearDown(() {
+    SupabaseService.debugSetClient(null);
+    client.dispose();
+    rateLimitClient.dispose();
+  });
 
   test(
     'unversioned order placement is rejected before a network call',
@@ -120,7 +140,7 @@ void main() {
   );
 
   test(
-    'order RPC remains authoritative when the rate-limit preflight is down',
+    'order placement fails closed when the rate-limit service is unavailable',
     () async {
       final edgeClient = SupabaseClient(
         'https://rate-limit.test',
@@ -164,17 +184,19 @@ void main() {
         userIdProvider: () => 'user-1',
       );
 
-      final order = await repository.placeOrderWithQuote(
-        branchId: 'branch-1',
-        lines: const [PlaceOrderLine(productId: 'product-1', quantity: 1)],
-        idempotencyKey: 'attempt-edge-outage',
-        expectedTotal: 20,
-        expectedCartRevision: 8,
-        paymentMethodCode: 'cash',
+      await expectLater(
+        repository.placeOrderWithQuote(
+          branchId: 'branch-1',
+          lines: const [PlaceOrderLine(productId: 'product-1', quantity: 1)],
+          idempotencyKey: 'attempt-edge-outage',
+          expectedTotal: 20,
+          expectedCartRevision: 8,
+          paymentMethodCode: 'cash',
+        ),
+        throwsStateError,
       );
 
-      expect(rpcCalls, 1);
-      expect(order.orderNumber, 'ORD-1');
+      expect(rpcCalls, 0);
     },
   );
 

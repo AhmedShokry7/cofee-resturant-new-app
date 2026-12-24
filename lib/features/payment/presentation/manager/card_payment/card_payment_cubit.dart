@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:new_coffee/core/locale/app_copy.dart';
+import 'package:new_coffee/core/observability/safe_diagnostics.dart';
 import 'package:new_coffee/core/services/supabase_service.dart';
 import 'package:new_coffee/features/payment/data/repositories/payment_repository.dart';
 import 'package:new_coffee/features/payment/data/moyasar_checkout_config.dart';
@@ -153,7 +154,7 @@ class CardPaymentCubit extends Cubit<CardPaymentState> {
       emit(
         state.copyWith(
           status: CardPaymentStatus.paymentFailed,
-          errorMessage: AppCopy.paymentRetryLater,
+          errorMessage: AppCopy.paymentPreparationUnavailable,
         ),
       );
       return;
@@ -206,12 +207,13 @@ class CardPaymentCubit extends Cubit<CardPaymentState> {
       // payment request. Reopen the provider form with the same server-minted
       // givenID so Moyasar's idempotency protects retries after a cancelled or
       // interrupted attempt. Verification still runs after provider submission.
-    } catch (_) {
+    } catch (error) {
       if (isClosed || attempt != _attempt) return;
+      SafeDiagnostics.recordFailure(operation: 'payment.prepare', error: error);
       emit(
         state.copyWith(
           status: CardPaymentStatus.paymentFailed,
-          errorMessage: AppCopy.paymentRetryLater,
+          errorMessage: AppCopy.paymentPreparationUnavailable,
         ),
       );
     }
@@ -323,7 +325,7 @@ class CardPaymentCubit extends Cubit<CardPaymentState> {
   ///
   /// Null means there was nothing to verify: no charge, or this cubit was
   /// closed while the check was running.
-  Future<PaymentOutcome?> verifyCharge() async {
+  Future<PaymentOutcome?> verifyCharge({String? providerFailureMessage}) async {
     if (state.status == CardPaymentStatus.paymentSucceeded) {
       return PaymentOutcome.succeeded;
     }
@@ -384,7 +386,16 @@ class CardPaymentCubit extends Cubit<CardPaymentState> {
         emit(
           state.copyWith(
             status: CardPaymentStatus.paymentFailed,
-            errorMessage: AppCopy.paymentNotCompleted,
+            // A redirect may supply a display hint, never payment authority.
+            // Only translate the exact known reason after server verification
+            // has confirmed failure; never echo arbitrary provider text.
+            errorMessage:
+                providerFailureMessage?.trim().toUpperCase() ==
+                    'DECLINED: INVALID CARD OR NOT FOUND'
+                ? MoyasarCheckoutConfig.mode == 'sandbox'
+                      ? AppCopy.paymentSandboxCardNotRecognized
+                      : AppCopy.paymentCardNotRecognized
+                : AppCopy.paymentNotCompleted,
           ),
         );
         return PaymentOutcome.failed;

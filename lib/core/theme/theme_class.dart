@@ -37,7 +37,7 @@ class ThemeClass {
       displayColor: AppColor.paymentInk,
     );
     final border = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(AppRadius.r14),
+      borderRadius: BorderRadius.circular(AppDimensions.buttonRadius),
       borderSide: const BorderSide(color: AppColor.modernBorder),
     );
 
@@ -231,31 +231,31 @@ class ThemeClass {
         contentPadding: controlPadding,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(
-            _scaledRadius(AppDimensions.controlRadius, radiusFactor),
+            _scaledRadius(AppDimensions.buttonRadius, radiusFactor),
           ),
           borderSide: BorderSide(color: AppColor.borderColor),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(
-            _scaledRadius(AppDimensions.controlRadius, radiusFactor),
+            _scaledRadius(AppDimensions.buttonRadius, radiusFactor),
           ),
           borderSide: BorderSide(color: AppColor.borderColor),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(
-            _scaledRadius(AppDimensions.controlRadius, radiusFactor),
+            _scaledRadius(AppDimensions.buttonRadius, radiusFactor),
           ),
           borderSide: BorderSide(color: AppColor.greyColor),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(
-            _scaledRadius(AppDimensions.controlRadius, radiusFactor),
+            _scaledRadius(AppDimensions.buttonRadius, radiusFactor),
           ),
           borderSide: const BorderSide(color: AppColor.errorColor),
         ),
         focusedErrorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(
-            _scaledRadius(AppDimensions.controlRadius, radiusFactor),
+            _scaledRadius(AppDimensions.buttonRadius, radiusFactor),
           ),
           borderSide: const BorderSide(color: AppColor.errorColor),
         ),
@@ -541,31 +541,31 @@ class ThemeClass {
         contentPadding: controlPadding,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(
-            _scaledRadius(AppDimensions.controlRadius, radiusFactor),
+            _scaledRadius(AppDimensions.buttonRadius, radiusFactor),
           ),
           borderSide: BorderSide(color: AppColor.darkBorder),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(
-            _scaledRadius(AppDimensions.controlRadius, radiusFactor),
+            _scaledRadius(AppDimensions.buttonRadius, radiusFactor),
           ),
           borderSide: BorderSide(color: AppColor.darkBorder),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(
-            _scaledRadius(AppDimensions.controlRadius, radiusFactor),
+            _scaledRadius(AppDimensions.buttonRadius, radiusFactor),
           ),
           borderSide: BorderSide(color: AppColor.greyColor),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(
-            _scaledRadius(AppDimensions.controlRadius, radiusFactor),
+            _scaledRadius(AppDimensions.buttonRadius, radiusFactor),
           ),
           borderSide: const BorderSide(color: AppColor.errorColor),
         ),
         focusedErrorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(
-            _scaledRadius(AppDimensions.controlRadius, radiusFactor),
+            _scaledRadius(AppDimensions.buttonRadius, radiusFactor),
           ),
           borderSide: const BorderSide(color: AppColor.errorColor),
         ),

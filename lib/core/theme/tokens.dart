@@ -235,8 +235,10 @@ abstract final class AppDimensions {
   static const double personalBundleCardHeight = AppSizes.px296;
   static const double personalBundleHeroHeight = AppSizes.px150;
 
-  /// The corner of a text field.
-  static const double fieldRadius = AppSizes.px18;
+  /// The corner of a text field — the same capsule as the primary button
+  /// ([buttonRadius]), so every text box and every primary action share one
+  /// corner and the app reads as one shape.
+  static const double fieldRadius = buttonRadius;
   static const double paymentFieldHeight = 62;
   static const double paymentFocusBorderWidth = 1.5;
 

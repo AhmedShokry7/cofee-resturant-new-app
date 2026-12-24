@@ -18,28 +18,50 @@ class SettingsHeader extends StatelessWidget {
   const SettingsHeader({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.only(bottom: AppSpacing.lg),
-      child: Column(
-        children: [
-          _ProfilePhotoButton(),
-          SizedBox(height: AppSpacing.sm),
-          BlocBuilder<CurrentUserCubit, CurrentUserState>(
-            builder: (context, state) {
-              final name = state.name;
-              if (name.isEmpty) return const SizedBox.shrink();
-              return Text(
-                name,
-                textAlign: TextAlign.center,
-                style: AppFonts.semiBold20(context),
-              );
-            },
-          ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.only(bottom: AppSpacing.lg),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        const _ProfilePhotoButton(),
+        SizedBox(height: AppSpacing.sm),
+        BlocBuilder<CurrentUserCubit, CurrentUserState>(
+          builder: (context, state) {
+            final name = state.name;
+            final email = state.user?.email?.trim() ?? '';
+            return Column(
+              children: [
+                if (name.isNotEmpty)
+                  Text(
+                    name,
+                    textAlign: TextAlign.center,
+                    style: AppFonts.semiBold20(context),
+                  ),
+                if (email.isNotEmpty) ...[
+                  SizedBox(height: AppSpacing.xxs),
+                  Text(
+                    email,
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppFonts.regular12(context)
+                        .copyWith(color: AppColor.textSecondary),
+                  ),
+                ],
+                SizedBox(height: AppSpacing.xxs),
+                Text(
+                  S.settingsHintProfile,
+                  textAlign: TextAlign.center,
+                  style: AppFonts.regular12(context)
+                      .copyWith(color: AppColor.textSecondary),
+                ),
+              ],
+            );
+          },
+        ),
+      ],
+    ),
+  );
 }
 
 /// The avatar as one control: the whole circle, badge included, asks for a new

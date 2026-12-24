@@ -12,7 +12,7 @@ import 'package:new_coffee/core/theme/tokens.dart';
 class SearchPill {
   SearchPill._();
 
-  static double radius() => AppRadius.pill;
+  static double radius() => AppDimensions.buttonRadius;
 
   static EdgeInsetsGeometry padding() =>
       EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md);

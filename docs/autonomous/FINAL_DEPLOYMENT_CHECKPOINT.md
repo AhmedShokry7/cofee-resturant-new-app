@@ -1,5 +1,33 @@
 # Final deployment checkpoint · 2026-12-23
 
+## Subscription pickup fulfilment · 2026-12-24
+
+Production webzzasosevzymftgszn migration20261224200938, ledger586→587.
+Additive preparation queue only:3 RLS tables, sequence,7 authenticated RPCs,
+2 private helpers, notification trigger and Realtime entry. No existing
+function replaced. Target/ledger/collisions/backup verified, isolated SQL,
+concurrency and empty recovery/reapply/populated refusal proved; all9 deployed
+function hashes/authority and old dependencies/ACLs/business baselines checked.
+Real pickup requests0, entitlement26/used0/reserved0, orders10/payments9 unchanged.
+Customer124/Admin41 tests and scoped analyses clean. Debug35.9s APKcb2f5ad5
+installed; final Admin Web93.5s build ready (no hosted deployment). The actual
+686 SAR attempt now captured/server-verified, subscription active. No live
+pickup/credit consumption or payment-provider POST by tools. Full evidence,
+hashes, exact recovery and verification limits:
+[SUBSCRIPTION_PICKUP_REQUESTS_20261224.md](SUBSCRIPTION_PICKUP_REQUESTS_20261224.md).
+
+## Customer same-day pickup and branch/cart correction · 2026-12-24
+
+Production webzzasosevzymftgszn migration20261224071742, ledger584→585.
+Three existing function definitions replaced, private effective-window helper
+and authenticated today-schedule RPC added; definitions/owners/semantic grants
+verified against isolated output. Exact backup restore/reapply proved first.
+Pickup windows/configuration rows unchanged: Abo0, Bathan6. General branch
+hours are not a fallback. Client151 tests, final analysis and Debug43.2s build
+passed; APK1f95c0f5 installed. [Scoped native/recovery evidence](BRANCH_CART_PICKUP_20261224.md).
+No order/payment submitted by our tools; initial empty cart/Bathan restored.
+
+
 Resume from this file. Do not rerun suites or builds already recorded in the recovery logs. Continue only with the open deployment reconciliation and release gates below. Production project: `webzzasosevzymftgszn` (`cofee-resturant-new-app`, ap-northeast-2, PostgreSQL 17.11). The owner authorized non-destructive Production changes and waived backup verification. Preserve current data. No real charge, order, refund, destructive migration, or payment-provider POST was made.
 
 ## Production work completed in this session
@@ -113,3 +141,36 @@ Remaining gates before a store release (unchanged in substance):
 - Production launch: supply live Moyasar publishable/secret keys via the production build workflow and flip `MOYASAR_MODE=production`; payments stay safely disabled until then.
 - HR policy values from the owner (see above), then legal review.
 - Store signing keys are not present in this repository checkout.
+
+## 2026-12-23 continuation — pickup RPC ambiguity actually applied
+
+Correction to the earlier claim in this file that the live pickup RPC was
+already qualified: the read-back body qualified only the left side
+(`orders.pickup_slot_capacity.slot_start=slot_start`); the unqualified right
+side still collides with the PL/pgSQL OUT variable, reproducing SQLSTATE
+42702 against Production for branch Bathan
+(`754361f6-f3f8-4022-9039-2904ccab7067`, 6 enabled windows).
+At the owner's explicit request, migration
+`20261221145002_fix_ambiguous_pickup_slot_capacity_lookup` was applied as a
+single `CREATE OR REPLACE FUNCTION` through the Management API, its ledger
+row was inserted, and read-backs confirmed `v_slot_start`, preserved
+`authenticated` execute (anon denied), 95 slots for Bathan tomorrow and 12
+pickup days in the next 14. App-side follow-ups in the same session: pickup
+load failures are now recorded via `SafeDiagnostics`, checkout no longer
+force-requotes on route re-entry when inputs are unchanged, the cart page
+prefetches the settled quote in the background, and the pickup timing
+options use the same pill radius as the fulfillment options.
+
+## Customer cart automatic-bundle correction · 2026-12-23
+
+Applied/read back `20261223172306_support_automatic_bundle_prices_in_carts` to
+`webzzasosevzymftgszn`, ledger583→584. Exact inspected upsert/inner repricer
+functions only; no business rows edited. Selected-branch automatic component
+pricing now honors NULL bundle_price; explicit prices and all security guards
+retained. Scoped backups, isolated contract and exact restore/reapply verified
+before deployment. Owners/ACLs and two expected postflight hashes matched.
+Client stale-read/pending-operation fix installed;139 tests, final targeted
+analysis/Debug build and real bundle mutation/branch/coupon/cold-restore checks
+passed. Original Madrid1×20 restored, no pending ops, Checkout ready. No
+order/payment by these tools. This is scoped cart acceptance, not a purchasing
+release GO. See `CART_MUTATION_REGRESSION_20261223.md` for exact artifacts/limits.

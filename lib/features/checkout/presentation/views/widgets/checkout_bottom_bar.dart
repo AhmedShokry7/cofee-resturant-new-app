@@ -7,6 +7,9 @@ import 'package:new_coffee/features/cart/presentation/manager/cart/cart_cubit.da
 import 'package:new_coffee/features/checkout/presentation/views/payment_method_page.dart';
 import 'package:new_coffee/features/checkout/presentation/manager/checkout/checkout_cubit.dart';
 import 'package:new_coffee/shared/widgets/primary_bottom_bar.dart';
+import 'package:new_coffee/features/branch/presentation/manager/branch/branch_cubit.dart';
+import 'package:new_coffee/features/branch/presentation/views/widgets/branch_selector.dart';
+import 'package:new_coffee/shared/utils/optional_provider.dart';
 
 class CheckoutBottomBar extends StatelessWidget {
   const CheckoutBottomBar({super.key});
@@ -34,12 +37,21 @@ class CheckoutBottomBar extends StatelessWidget {
             previous.pickupSlotsLoadFailed != current.pickupSlotsLoadFailed,
         builder: (context, state) {
           final checkout = context.read<CheckoutCubit>();
+          final cartCubit = context.read<CartCubit>();
+          final cartLoading =
+              cart.isLoading ||
+              cartCubit.isRefreshingSnapshot ||
+              cartCubit.isBranchChanging;
+          final branchMissing = checkout.branchId?.trim().isEmpty ?? true;
+          final branchPickerAvailable =
+              context.maybeRead<BranchCubit>() != null;
           final quoteCurrent = checkout.hasCurrentQuote(
             cart.items,
             requireAuthoritative: !state.demoModeAuthorized,
           );
           final scheduledPickupIsValid = checkout.hasConfirmedPickupSchedule;
           final canContinue =
+              !cartLoading &&
               !state.addressOutOfZone &&
               !state.isResolvingZone &&
               !state.deliveryBlocked &&
@@ -50,6 +62,7 @@ class CheckoutBottomBar extends StatelessWidget {
               (!state.fulfillment.isDelivery ||
                   state.selectedDeliveryZone != null);
           final canRetryQuote =
+              !cartLoading &&
               state.quoteError != null &&
               state.quoteErrorReason == null &&
               !state.quoteLoading &&
@@ -68,7 +81,9 @@ class CheckoutBottomBar extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (state.quoteError != null &&
+              if (!branchMissing &&
+                  !cartLoading &&
+                  state.quoteError != null &&
                   state.quoteErrorReason == null) ...[
                 Padding(
                   padding: const EdgeInsets.fromLTRB(
@@ -85,10 +100,23 @@ class CheckoutBottomBar extends StatelessWidget {
                 ),
               ],
               PrimaryBottomBar(
-                text: canRetryQuote ? S.retry : S.continueToPayment,
-                isLoading: state.quoteLoading || state.isResolvingZone,
-                enabled: canContinue || canRetryQuote,
+                text: branchMissing
+                    ? S.chooseBranch
+                    : canRetryQuote
+                    ? S.retry
+                    : S.continueToPayment,
+                isLoading:
+                    state.quoteLoading ||
+                    state.isResolvingZone ||
+                    (cartLoading && !branchMissing),
+                enabled: branchMissing
+                    ? branchPickerAvailable
+                    : canContinue || canRetryQuote,
                 onPressed: () {
+                  if (branchMissing) {
+                    BranchSelector.choose(context);
+                    return;
+                  }
                   if (state.quoteError != null) {
                     if (state.quoteErrorReason != null) return;
                     context.read<CheckoutCubit>().refreshCheckoutQuote(

@@ -20,17 +20,20 @@ import 'package:new_coffee/shared/widgets/empty_state.dart';
 import 'package:new_coffee/shared/widgets/custom_btn.dart';
 import 'package:new_coffee/shared/widgets/db_image.dart';
 import 'package:new_coffee/shared/widgets/app_back_button.dart';
+import 'package:new_coffee/shared/widgets/page_tabs.dart';
 
 class MyReservationsPage extends StatelessWidget {
-  const MyReservationsPage({super.key});
+  const MyReservationsPage({super.key, this.repository});
+  final CustomerReservationRepository? repository;
   static const routeName = '/my-reservations';
 
   @override
   Widget build(BuildContext context) {
     return AuthGuard(
       child: BlocProvider(
-        create: (_) =>
-            CustomerReservationsCubit(CustomerReservationRepository())..load(),
+        create: (_) => CustomerReservationsCubit(
+          repository ?? CustomerReservationRepository(),
+        )..load(),
         child: const _MyReservationsView(),
       ),
     );
@@ -45,7 +48,6 @@ class _MyReservationsView extends StatefulWidget {
 }
 
 class _MyReservationsViewState extends State<_MyReservationsView> {
-  int _selectedTab = 0;
   final Map<String, String> _selectedQuoteSpaces = {};
 
   Future<void> _openForm(BuildContext context) async {
@@ -282,46 +284,18 @@ class _MyReservationsViewState extends State<_MyReservationsView> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        leading: const AppBackButton(),
-        title: DesignText(
-          S.myReservations,
-          page: 'my_reservations',
-          label: 'myReservations',
-        ),
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(52),
-          child: Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(
-              AppSpacing.lg,
-              AppSpacing.none,
-              AppSpacing.lg,
-              AppSpacing.px10,
-            ),
-            child: SegmentedButton<int>(
-              segments: [
-                ButtonSegment(
-                  value: 0,
-                  icon: const Icon(AppIcons.calendar),
-                  label: Text(S.myReservations),
-                ),
-                ButtonSegment(
-                  value: 1,
-                  icon: const Icon(AppIcons.gift),
-                  label: Text(S.eventRequests),
-                ),
-              ],
-              selected: {_selectedTab},
-              showSelectedIcon: false,
-              onSelectionChanged: (value) =>
-                  setState(() => _selectedTab = value.first),
-            ),
-          ),
-        ),
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      leading: const AppBackButton(),
+      title: DesignText(
+        S.myReservations,
+        page: 'my_reservations',
+        label: 'myReservations',
       ),
-      body: BlocConsumer<CustomerReservationsCubit, CustomerReservationsState>(
+    ),
+    body: RefreshOnReturn(
+      onRefresh: () => context.read<CustomerReservationsCubit>().load(),
+      child: BlocConsumer<CustomerReservationsCubit, CustomerReservationsState>(
         listener: (context, state) {
           if (state.error != null) {
             ScaffoldMessenger.of(context)
@@ -329,523 +303,475 @@ class _MyReservationsViewState extends State<_MyReservationsView> {
               ..showAppToast(SnackBar(content: Text(state.error!)));
           }
         },
-        builder: (context, state) {
-          if (state.status == CustomerReservationsStatus.loading) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (state.status == CustomerReservationsStatus.failure) {
-            return EmptyState(
-              icon: AppIcons.calendar,
-              title: S.couldNotLoadReservations,
-              actionLabel: S.retry,
-              onAction: () => context.read<CustomerReservationsCubit>().load(),
-            );
-          }
-          final eventRequests = state.eventRequests
-              .where((event) => event.status.toLowerCase() != 'confirmed')
-              .toList(growable: false);
-          return RefreshOnReturn(
-            onRefresh: () => context.read<CustomerReservationsCubit>().load(),
-            child: ListView(
-              padding: AppLayout.pageBody,
-              children: [
-                if (_selectedTab == 0) ...[
-                  _ReservationsOverview(reservationCount: state.items.length),
-                  const SizedBox(height: AppSpacing.lg),
-                ],
-                if (_selectedTab == 1 && eventRequests.isEmpty)
-                  EmptyState(
-                    icon: AppIcons.gift,
-                    title: S.noEventRequestsYet,
-                    subtitle: S.noEventRequestsHint,
-                    actionLabel: S.requestEventAction,
-                    onAction: () => _openRouteAndReload(
-                      context,
-                      EventRequestFormPage.routeName,
-                    ),
-                  ),
-                if (_selectedTab == 1 && eventRequests.isNotEmpty) ...[
-                  _ReservationsSectionTitle(
-                    title: S.eventRequests,
-                    count: eventRequests.length,
-                    icon: AppIcons.gift,
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  ...eventRequests.map((event) {
-                    final status = event.status.toLowerCase();
-                    final canCancel =
-                        const {
-                          'pending',
-                          'quoted',
-                          'quote_declined',
-                        }.contains(status) ||
-                        (status == 'confirmed' && event.customerCanCancel);
-                    final start = event.quotedStartAt ?? event.preferredStartAt;
-                    final end = event.quotedEndAt ?? event.preferredEndAt;
-                    final options = event.quotedSpaceOptions;
-                    final selectedSpaceId =
-                        _selectedQuoteSpaces[event.id] ??
-                        (options.isEmpty ? event.quotedSpaceId : null);
-                    String fmt(DateTime d) {
-                      final local = d.toLocal();
-                      return '${local.year}/${local.month.toString().padLeft(2, '0')}/${local.day.toString().padLeft(2, '0')} ${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
-                    }
+        builder: (context, state) => SwipeTabs(
+          labels: [S.myReservations, S.eventRequests],
+          children: [
+            for (var tab = 0; tab < 2; tab++)
+              _reservationTab(context, state, tab),
+          ],
+        ),
+      ),
+    ),
+    floatingActionButton: FloatingActionButton(
+      onPressed: () => _openForm(context),
+      shape: const CircleBorder(),
+      backgroundColor: AppColor.primaryColor,
+      foregroundColor: AppColor.whiteColor,
+      child: const Icon(AppIcons.add),
+    ),
+  );
 
-                    return Card(
-                      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        side: BorderSide(
-                          color: Theme.of(context).colorScheme.outlineVariant,
+  Widget _reservationTab(
+    BuildContext context,
+    CustomerReservationsState state,
+    int tab,
+  ) {
+    if (state.status == CustomerReservationsStatus.loading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (state.status == CustomerReservationsStatus.failure) {
+      return EmptyState(
+        icon: AppIcons.calendar,
+        title: S.couldNotLoadReservations,
+        actionLabel: S.retry,
+        onAction: () => context.read<CustomerReservationsCubit>().load(),
+      );
+    }
+    final eventRequests = state.eventRequests
+        .where((event) => event.status.toLowerCase() != 'confirmed')
+        .toList(growable: false);
+    if (tab == 1 && eventRequests.isEmpty) {
+      return EmptyState(
+        icon: AppIcons.gift,
+        title: S.noEventRequestsYet,
+        subtitle: S.noEventRequestsHint,
+        actionLabel: S.requestEventAction,
+        onAction: () =>
+            _openRouteAndReload(context, EventRequestFormPage.routeName),
+      );
+    }
+    return ListView(
+      key: PageStorageKey('my-reservations-$tab'),
+      padding: AppLayout.pageBody,
+      children: [
+        if (tab == 0) ...[
+          _ReservationsOverview(reservationCount: state.items.length),
+          const SizedBox(height: AppSpacing.lg),
+        ],
+        if (tab == 1 && eventRequests.isNotEmpty) ...[
+          _ReservationsSectionTitle(
+            title: S.eventRequests,
+            count: eventRequests.length,
+            icon: AppIcons.gift,
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          ...eventRequests.map((event) {
+            final status = event.status.toLowerCase();
+            final canCancel =
+                const {
+                  'pending',
+                  'quoted',
+                  'quote_declined',
+                }.contains(status) ||
+                (status == 'confirmed' && event.customerCanCancel);
+            final start = event.quotedStartAt ?? event.preferredStartAt;
+            final end = event.quotedEndAt ?? event.preferredEndAt;
+            final options = event.quotedSpaceOptions;
+            final selectedSpaceId =
+                _selectedQuoteSpaces[event.id] ??
+                (options.isEmpty ? event.quotedSpaceId : null);
+            String fmt(DateTime d) {
+              final local = d.toLocal();
+              return '${local.year}/${local.month.toString().padLeft(2, '0')}/${local.day.toString().padLeft(2, '0')} ${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
+            }
+
+            return Card(
+              margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                side: BorderSide(
+                  color: Theme.of(context).colorScheme.outlineVariant,
+                ),
+                borderRadius: BorderRadius.circular(AppRadius.r18),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        _ReservationIcon(icon: AppIcons.gift),
+                        const SizedBox(width: AppSizes.px12),
+                        Expanded(
+                          child: Text(
+                            event.occasionName?.isNotEmpty == true
+                                ? event.occasionName!
+                                : _eventType(event.occasionType),
+                            style: Theme.of(context).textTheme.titleMedium
+                                ?.copyWith(fontWeight: AppFontWeights.bold),
+                          ),
                         ),
-                        borderRadius: BorderRadius.circular(AppRadius.r18),
+                        _StatusPill(
+                          label: _eventStatus(status),
+                          status: status,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSizes.px14),
+                    _ReservationFact(
+                      icon: AppIcons.store,
+                      text: event.branchName,
+                    ),
+                    const SizedBox(height: AppSizes.px8),
+                    _ReservationFact(
+                      icon: AppIcons.clock,
+                      text: '${fmt(start)} - ${fmt(end)}',
+                    ),
+                    const SizedBox(height: AppSizes.px8),
+                    _ReservationFact(
+                      icon: AppIcons.profile,
+                      text: S.eventFormGuestCount(event.guestCount),
+                    ),
+                    if (event.quotedSpaceName != null && options.isEmpty) ...[
+                      const SizedBox(height: AppSizes.px8),
+                      _ReservationFact(
+                        icon: AppIcons.branch,
+                        text: event.quotedSpaceName!,
                       ),
-                      child: Padding(
-                        padding: const EdgeInsets.all(AppSpacing.lg),
-                        child: Column(
+                    ],
+                    if (options.isNotEmpty && status == 'quoted') ...[
+                      const SizedBox(height: AppSizes.px12),
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Text(
+                          S.chooseSuitableSpace,
+                          style: Theme.of(context).textTheme.titleSmall
+                              ?.copyWith(fontWeight: AppFontWeights.bold),
+                        ),
+                      ),
+                      const SizedBox(height: AppSizes.px8),
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Row(
-                              children: [
-                                _ReservationIcon(icon: AppIcons.gift),
-                                const SizedBox(width: AppSizes.px12),
-                                Expanded(
-                                  child: Text(
-                                    event.occasionName?.isNotEmpty == true
-                                        ? event.occasionName!
-                                        : _eventType(event.occasionType),
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .titleMedium
-                                        ?.copyWith(
-                                          fontWeight: AppFontWeights.bold,
-                                        ),
-                                  ),
-                                ),
-                                _StatusPill(
-                                  label: _eventStatus(status),
-                                  status: status,
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: AppSizes.px14),
-                            _ReservationFact(
-                              icon: AppIcons.store,
-                              text: event.branchName,
-                            ),
-                            const SizedBox(height: AppSizes.px8),
-                            _ReservationFact(
-                              icon: AppIcons.clock,
-                              text: '${fmt(start)} - ${fmt(end)}',
-                            ),
-                            const SizedBox(height: AppSizes.px8),
-                            _ReservationFact(
-                              icon: AppIcons.profile,
-                              text: S.eventFormGuestCount(event.guestCount),
-                            ),
-                            if (event.quotedSpaceName != null &&
-                                options.isEmpty) ...[
-                              const SizedBox(height: AppSizes.px8),
-                              _ReservationFact(
-                                icon: AppIcons.branch,
-                                text: event.quotedSpaceName!,
-                              ),
-                            ],
-                            if (options.isNotEmpty && status == 'quoted') ...[
-                              const SizedBox(height: AppSizes.px12),
-                              Align(
-                                alignment: AlignmentDirectional.centerStart,
-                                child: Text(
-                                  S.chooseSuitableSpace,
-                                  style: Theme.of(context).textTheme.titleSmall
-                                      ?.copyWith(
-                                        fontWeight: AppFontWeights.bold,
-                                      ),
-                                ),
-                              ),
-                              const SizedBox(height: AppSizes.px8),
-                              SingleChildScrollView(
-                                scrollDirection: Axis.horizontal,
-                                child: Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    for (final option in options)
-                                      Padding(
-                                        padding:
-                                            const EdgeInsetsDirectional.only(
-                                              end: AppSpacing.sm,
-                                            ),
-                                        child: SizedBox(
-                                          width:
-                                              MediaQuery.sizeOf(context).width
-                                                  .clamp(280, 600) *
-                                              .61,
-                                          child: _EventSpaceOptionCard(
-                                            option: option,
-                                            selected:
-                                                '${option['id']}' ==
-                                                selectedSpaceId,
-                                            onTap: () => setState(() {
-                                              _selectedQuoteSpaces[event.id] =
-                                                  '${option['id']}';
-                                            }),
-                                          ),
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                              ),
-                            ] else if (event.quotedSpaceImageUrl
-                                    ?.trim()
-                                    .isNotEmpty ==
-                                true) ...[
-                              const SizedBox(height: AppSizes.px12),
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(
-                                  AppRadius.r14,
-                                ),
-                                child: AspectRatio(
-                                  aspectRatio: 16 / 8,
-                                  child: DbImage(
-                                    image: event.quotedSpaceImageUrl,
-                                    width: double.infinity,
-                                    fit: BoxFit.cover,
-                                  ),
-                                ),
-                              ),
-                            ],
-                            if (event.status == 'rejected' &&
-                                event.rejectionReason?.isNotEmpty == true) ...[
-                              const SizedBox(height: AppSizes.px12),
-                              Container(
-                                width: double.infinity,
-                                padding: const EdgeInsets.all(AppSpacing.md),
-                                decoration: BoxDecoration(
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .errorContainer,
-                                  borderRadius: BorderRadius.circular(
-                                    AppRadius.r12,
-                                  ),
-                                ),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      S.eventRejectionReason,
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .titleSmall
-                                          ?.copyWith(
-                                            color: Theme.of(context)
-                                                .colorScheme
-                                                .onErrorContainer,
-                                            fontWeight: AppFontWeights.semiBold,
-                                          ),
-                                    ),
-                                    const SizedBox(height: AppSizes.px4),
-                                    Text(
-                                      event.rejectionReason!,
-                                      style: AppFonts.base(context).copyWith(
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .onErrorContainer,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                            if (event.requestedServices?.isNotEmpty == true)
+                            for (final option in options)
                               Padding(
-                                padding: const EdgeInsets.only(
-                                  top: AppSpacing.sm,
+                                padding: const EdgeInsetsDirectional.only(
+                                  end: AppSpacing.sm,
                                 ),
-                                child: _ReservationFact(
-                                  icon: AppIcons.sparkles,
-                                  text: S.reservationServicesText(
-                                    event.requestedServices!,
-                                  ),
-                                ),
-                              ),
-                            if (event.quoteAmount != null) ...[
-                              const SizedBox(height: AppSizes.px12),
-                              Container(
-                                width: double.infinity,
-                                padding: const EdgeInsets.all(AppSpacing.md),
-                                decoration: BoxDecoration(
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .surfaceContainerLow,
-                                  borderRadius: BorderRadius.circular(
-                                    AppRadius.r12,
-                                  ),
-                                ),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
-                                      children: [
-                                        Icon(
-                                          AppIcons.coupon,
-                                          color: Theme.of(context)
-                                              .colorScheme
-                                              .primary,
-                                        ),
-                                        const SizedBox(width: AppSizes.px8),
-                                        Expanded(
-                                          child: Text(
-                                            S.branchOfferLabel,
-                                            style: AppFonts.base(context)
-                                                .copyWith(
-                                                  fontWeight:
-                                                      AppFontWeights.semiBold,
-                                                ),
-                                          ),
-                                        ),
-                                        Text(
-                                          '${event.quoteAmount!.toStringAsFixed(2)} ${S.saudiRiyal}',
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .titleSmall
-                                              ?.copyWith(
-                                                color: Theme.of(context)
-                                                    .colorScheme
-                                                    .primary,
-                                                fontWeight: AppFontWeights.bold,
-                                              ),
-                                        ),
-                                      ],
-                                    ),
-                                    if (event.quoteNote?.isNotEmpty ==
-                                        true) ...[
-                                      const SizedBox(height: AppSizes.px8),
-                                      Text(event.quoteNote!),
-                                    ],
-                                    if (event.quoteExpiresAt != null) ...[
-                                      const SizedBox(height: AppSizes.px8),
-                                      Text(
-                                        S.offerValidUntil(
-                                          fmt(event.quoteExpiresAt!),
-                                        ),
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .bodySmall,
-                                      ),
-                                    ],
-                                  ],
-                                ),
-                              ),
-                            ],
-                            if (status == 'quoted')
-                              Wrap(
-                                alignment: WrapAlignment.end,
-                                children: [
-                                  CustomTextButton(
-                                    onPressed: () => context
-                                        .read<CustomerReservationsCubit>()
-                                        .respondToEventQuote(
-                                          event.id,
-                                          accept: false,
-                                        ),
-                                    child: Text(S.reservationDeclineOffer),
-                                  ),
-                                  CustomBtn(
-                                    text: S.reservationAcceptOffer,
-                                    height: AppSizes.px44,
-                                    enabled: selectedSpaceId != null,
-                                    onPressed: () => context
-                                        .read<CustomerReservationsCubit>()
-                                        .respondToEventQuote(
-                                          event.id,
-                                          accept: true,
-                                          spaceId: selectedSpaceId,
-                                        ),
-                                  ),
-                                ],
-                              ),
-                            if (canCancel)
-                              Align(
-                                alignment: AlignmentDirectional.centerEnd,
-                                child: CustomTextButton(
-                                  onPressed: () =>
-                                      _cancelEvent(context, event.id),
-                                  child: DesignText(
-                                    S.cancel,
-                                    page: 'my_reservations',
-                                    label: 'cancel',
+                                child: SizedBox(
+                                  width:
+                                      MediaQuery.sizeOf(context).width
+                                          .clamp(280, 600) *
+                                      .61,
+                                  child: _EventSpaceOptionCard(
+                                    option: option,
+                                    selected:
+                                        '${option['id']}' == selectedSpaceId,
+                                    onTap: () => setState(() {
+                                      _selectedQuoteSpaces[event.id] =
+                                          '${option['id']}';
+                                    }),
                                   ),
                                 ),
                               ),
                           ],
                         ),
                       ),
-                    );
-                  }),
-                ],
-                if (_selectedTab == 0 && state.items.isEmpty)
-                  EmptyState(
-                    icon: AppIcons.calendar,
-                    title: S.reservationsEmptyTitle,
-                    subtitle: S.reservationsEmptyHint,
-                    actionLabel: S.newReservation,
-                    onAction: () => _openRouteAndReload(
-                      context,
-                      ReservationFormPage.routeName,
-                    ),
-                  ),
-                if (_selectedTab == 0 && state.items.isNotEmpty) ...[
-                  _ReservationsSectionTitle(
-                    title: S.myReservations,
-                    count: state.items.length,
-                    icon: AppIcons.calendar,
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                ],
-                if (_selectedTab == 0)
-                  ...state.items.map((r) {
-                    final status = r.status.toLowerCase();
-                    final canCancel =
-                        const {
-                          'pending',
-                          'approved',
-                          'confirmed',
-                        }.contains(status) &&
-                        r.customerCanCancel;
-                    String fmtDt(DateTime d) =>
-                        '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')} '
-                        '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
-                    final startStr = fmtDt(r.reservedFor.toLocal());
-                    final spaceType = r.reservationType == 'room'
-                        ? S.roomReservation
-                        : S.tableReservation;
-                    final endAt = r.requestedEndAt ?? r.reservedUntil;
-                    final endStr = endAt == null
-                        ? ''
-                        : ' - ${fmtDt(endAt.toLocal())}';
-                    return Card(
-                      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        side: BorderSide(
-                          color: Theme.of(context).colorScheme.outlineVariant,
-                        ),
-                        borderRadius: BorderRadius.circular(AppRadius.r18),
-                      ),
-                      clipBehavior: Clip.antiAlias,
-                      child: InkWell(
-                        onTap: () => _showReservationDetails(context, r),
-                        borderRadius: BorderRadius.circular(AppRadius.r18),
-                        child: Padding(
-                          padding: const EdgeInsets.all(AppSpacing.lg),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  _ReservationIcon(
-                                    icon: r.occasionName != null
-                                        ? AppIcons.gift
-                                        : r.reservationType == 'room'
-                                        ? AppIcons.branch
-                                        : AppIcons.grid,
-                                  ),
-                                  const SizedBox(width: AppSizes.px12),
-                                  Expanded(
-                                    child: Text(
-                                      r.occasionName ??
-                                          r.spaceName ??
-                                          spaceType,
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .titleMedium
-                                          ?.copyWith(
-                                            fontWeight: AppFontWeights.bold,
-                                          ),
-                                    ),
-                                  ),
-                                  _StatusPill(
-                                    label: _statusLabel(status),
-                                    status: status,
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: AppSizes.px14),
-                              _ReservationFact(
-                                icon: AppIcons.clock,
-                                text: '$startStr$endStr',
-                              ),
-                              const SizedBox(height: AppSizes.px8),
-                              _ReservationFact(
-                                icon: AppIcons.profile,
-                                text:
-                                    '${r.partySize ?? '-'} ${S.partySize.toLowerCase()}',
-                              ),
-                              const SizedBox(height: AppSizes.px10),
-                              Align(
-                                alignment: AlignmentDirectional.centerEnd,
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(
-                                      S.viewDetails,
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .labelMedium
-                                          ?.copyWith(
-                                            color: Theme.of(context)
-                                                .colorScheme
-                                                .primary,
-                                          ),
-                                    ),
-                                    const SizedBox(width: AppSizes.px4),
-                                    Icon(
-                                      AppIcons.forward,
-                                      size: AppSizes.px16,
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .primary,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              if (canCancel) ...[
-                                const SizedBox(height: AppSizes.px8),
-                                Align(
-                                  alignment: AlignmentDirectional.centerEnd,
-                                  child: CustomTextButton.icon(
-                                    onPressed: () =>
-                                        _confirmCancel(context, r.id),
-                                    icon: const Icon(
-                                      AppIcons.close,
-                                      size: AppSizes.px18,
-                                    ),
-                                    label: DesignText(
-                                      S.cancel,
-                                      page: 'my_reservations',
-                                      label: 'cancel',
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ],
+                    ] else if (event.quotedSpaceImageUrl?.trim().isNotEmpty ==
+                        true) ...[
+                      const SizedBox(height: AppSizes.px12),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(AppRadius.r14),
+                        child: AspectRatio(
+                          aspectRatio: 16 / 8,
+                          child: DbImage(
+                            image: event.quotedSpaceImageUrl,
+                            width: double.infinity,
+                            fit: BoxFit.cover,
                           ),
                         ),
                       ),
-                    );
-                  }),
-              ],
-            ),
-          );
-        },
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => _openForm(context),
-        shape: const CircleBorder(),
-        backgroundColor: AppColor.primaryColor,
-        foregroundColor: AppColor.whiteColor,
-        child: const Icon(AppIcons.add),
-      ),
+                    ],
+                    if (event.status == 'rejected' &&
+                        event.rejectionReason?.isNotEmpty == true) ...[
+                      const SizedBox(height: AppSizes.px12),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(AppSpacing.md),
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).colorScheme.errorContainer,
+                          borderRadius: BorderRadius.circular(AppRadius.r12),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              S.eventRejectionReason,
+                              style: Theme.of(context).textTheme.titleSmall
+                                  ?.copyWith(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onErrorContainer,
+                                    fontWeight: AppFontWeights.semiBold,
+                                  ),
+                            ),
+                            const SizedBox(height: AppSizes.px4),
+                            Text(
+                              event.rejectionReason!,
+                              style: AppFonts.base(context).copyWith(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onErrorContainer,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                    if (event.requestedServices?.isNotEmpty == true)
+                      Padding(
+                        padding: const EdgeInsets.only(top: AppSpacing.sm),
+                        child: _ReservationFact(
+                          icon: AppIcons.sparkles,
+                          text: S.reservationServicesText(
+                            event.requestedServices!,
+                          ),
+                        ),
+                      ),
+                    if (event.quoteAmount != null) ...[
+                      const SizedBox(height: AppSizes.px12),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(AppSpacing.md),
+                        decoration: BoxDecoration(
+                          color: Theme.of(context)
+                              .colorScheme
+                              .surfaceContainerLow,
+                          borderRadius: BorderRadius.circular(AppRadius.r12),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Icon(
+                                  AppIcons.coupon,
+                                  color: Theme.of(context).colorScheme.primary,
+                                ),
+                                const SizedBox(width: AppSizes.px8),
+                                Expanded(
+                                  child: Text(
+                                    S.branchOfferLabel,
+                                    style: AppFonts.base(context).copyWith(
+                                      fontWeight: AppFontWeights.semiBold,
+                                    ),
+                                  ),
+                                ),
+                                Text(
+                                  '${event.quoteAmount!.toStringAsFixed(2)} ${S.saudiRiyal}',
+                                  style: Theme.of(context).textTheme.titleSmall
+                                      ?.copyWith(
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .primary,
+                                        fontWeight: AppFontWeights.bold,
+                                      ),
+                                ),
+                              ],
+                            ),
+                            if (event.quoteNote?.isNotEmpty == true) ...[
+                              const SizedBox(height: AppSizes.px8),
+                              Text(event.quoteNote!),
+                            ],
+                            if (event.quoteExpiresAt != null) ...[
+                              const SizedBox(height: AppSizes.px8),
+                              Text(
+                                S.offerValidUntil(fmt(event.quoteExpiresAt!)),
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
+                    if (status == 'quoted')
+                      Wrap(
+                        alignment: WrapAlignment.end,
+                        children: [
+                          CustomTextButton(
+                            onPressed: () => context
+                                .read<CustomerReservationsCubit>()
+                                .respondToEventQuote(event.id, accept: false),
+                            child: Text(S.reservationDeclineOffer),
+                          ),
+                          CustomBtn(
+                            text: S.reservationAcceptOffer,
+                            height: AppSizes.px44,
+                            enabled: selectedSpaceId != null,
+                            onPressed: () => context
+                                .read<CustomerReservationsCubit>()
+                                .respondToEventQuote(
+                                  event.id,
+                                  accept: true,
+                                  spaceId: selectedSpaceId,
+                                ),
+                          ),
+                        ],
+                      ),
+                    if (canCancel)
+                      Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: CustomTextButton(
+                          onPressed: () => _cancelEvent(context, event.id),
+                          child: DesignText(
+                            S.cancel,
+                            page: 'my_reservations',
+                            label: 'cancel',
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            );
+          }),
+        ],
+        if (tab == 0 && state.items.isEmpty)
+          EmptyState(
+            icon: AppIcons.calendar,
+            title: S.reservationsEmptyTitle,
+            subtitle: S.reservationsEmptyHint,
+            actionLabel: S.newReservation,
+            onAction: () =>
+                _openRouteAndReload(context, ReservationFormPage.routeName),
+          ),
+        if (tab == 0 && state.items.isNotEmpty) ...[
+          _ReservationsSectionTitle(
+            title: S.myReservations,
+            count: state.items.length,
+            icon: AppIcons.calendar,
+          ),
+          const SizedBox(height: AppSpacing.sm),
+        ],
+        if (tab == 0)
+          ...state.items.map((r) {
+            final status = r.status.toLowerCase();
+            final canCancel =
+                const {'pending', 'approved', 'confirmed'}.contains(status) &&
+                r.customerCanCancel;
+            String fmtDt(DateTime d) =>
+                '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')} '
+                '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+            final startStr = fmtDt(r.reservedFor.toLocal());
+            final spaceType = r.reservationType == 'room'
+                ? S.roomReservation
+                : S.tableReservation;
+            final endAt = r.requestedEndAt ?? r.reservedUntil;
+            final endStr = endAt == null ? '' : ' - ${fmtDt(endAt.toLocal())}';
+            return Card(
+              margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                side: BorderSide(
+                  color: Theme.of(context).colorScheme.outlineVariant,
+                ),
+                borderRadius: BorderRadius.circular(AppRadius.r18),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () => _showReservationDetails(context, r),
+                borderRadius: BorderRadius.circular(AppRadius.r18),
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpacing.lg),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          _ReservationIcon(
+                            icon: r.occasionName != null
+                                ? AppIcons.gift
+                                : r.reservationType == 'room'
+                                ? AppIcons.branch
+                                : AppIcons.grid,
+                          ),
+                          const SizedBox(width: AppSizes.px12),
+                          Expanded(
+                            child: Text(
+                              r.occasionName ?? r.spaceName ?? spaceType,
+                              style: Theme.of(context).textTheme.titleMedium
+                                  ?.copyWith(fontWeight: AppFontWeights.bold),
+                            ),
+                          ),
+                          _StatusPill(
+                            label: _statusLabel(status),
+                            status: status,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: AppSizes.px14),
+                      _ReservationFact(
+                        icon: AppIcons.clock,
+                        text: '$startStr$endStr',
+                      ),
+                      const SizedBox(height: AppSizes.px8),
+                      _ReservationFact(
+                        icon: AppIcons.profile,
+                        text:
+                            '${r.partySize ?? '-'} ${S.partySize.toLowerCase()}',
+                      ),
+                      const SizedBox(height: AppSizes.px10),
+                      Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              S.viewDetails,
+                              style: Theme.of(context).textTheme.labelMedium
+                                  ?.copyWith(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .primary,
+                                  ),
+                            ),
+                            const SizedBox(width: AppSizes.px4),
+                            Icon(
+                              AppIcons.forward,
+                              size: AppSizes.px16,
+                              color: Theme.of(context).colorScheme.primary,
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (canCancel) ...[
+                        const SizedBox(height: AppSizes.px8),
+                        Align(
+                          alignment: AlignmentDirectional.centerEnd,
+                          child: CustomTextButton.icon(
+                            onPressed: () => _confirmCancel(context, r.id),
+                            icon: const Icon(
+                              AppIcons.close,
+                              size: AppSizes.px18,
+                            ),
+                            label: DesignText(
+                              S.cancel,
+                              page: 'my_reservations',
+                              label: 'cancel',
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            );
+          }),
+      ],
     );
   }
 }

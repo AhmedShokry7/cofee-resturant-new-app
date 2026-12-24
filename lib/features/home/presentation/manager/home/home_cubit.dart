@@ -118,6 +118,7 @@ class HomeCubit extends Cubit<HomeState> {
 
   Future<void> _loadInternal({bool forceRefresh = false}) async {
     final generation = ++_loadGeneration;
+    final selectedBranch = branchId;
     final scope = '${AppLocale.instance.language.code}|${branchId ?? 'base'}';
     final cacheEpoch = _persistentCache.epoch;
     emit(
@@ -125,7 +126,8 @@ class HomeCubit extends Cubit<HomeState> {
         isLoading: true,
         isBannersResolved: forceRefresh && state.banners.isNotEmpty,
         isCategoriesResolved: forceRefresh && state.categories.isNotEmpty,
-        isFeaturedResolved: forceRefresh && state.popular.isNotEmpty,
+        isFeaturedResolved: forceRefresh && state.featured.isNotEmpty,
+        isPopularResolved: forceRefresh && state.popular.isNotEmpty,
         isBundlesResolved: forceRefresh && state.bundles.isNotEmpty,
         isProductsResolved: forceRefresh && state.recommendationPool.isNotEmpty,
         degradedSections: const [],
@@ -213,6 +215,7 @@ class HomeCubit extends Cubit<HomeState> {
             isBannersResolved: cached.banners.isNotEmpty,
             isCategoriesResolved: cached.categories.isNotEmpty,
             isFeaturedResolved: false,
+            isPopularResolved: false,
             isBundlesResolved: false,
             isProductsResolved: false,
           ),
@@ -241,6 +244,75 @@ class HomeCubit extends Cubit<HomeState> {
           .getProducts(branchId: branchId, limit: recommendationPoolSize)
           .timeout(catalogReadTimeout),
       state.recommendationPool,
+    );
+    // Featured content is separate from the global sales ranking. Both resolve
+    // complete priced cards independently of the larger recommendation pool.
+    unawaited(
+      trackOptional(
+        'featured',
+        loadFeatured().timeout(catalogReadTimeout),
+        const <FeaturedProduct>[],
+      ).then((featured) {
+        if (isClosed || generation != _loadGeneration) return;
+        emit(
+          state.copyWith(
+            featured: failures.contains('featured')
+                ? state.featured
+                : _toProducts(featured),
+            isFeaturedResolved: true,
+          ),
+        );
+      }),
+    );
+    unawaited(
+      section<List<ProductModel>>(
+            'popular',
+            'home_popular_sales_v1_$cacheBranch',
+            () async {
+              // Sales already combine online/POS/other completed orders on the
+              // server. The selected branch sets price/availability, not the
+              // population whose sales determine popularity.
+              final ranking = await _repository.getBestSellers(
+                branchId: null,
+                limit: CatalogLimits.bestSellers,
+              );
+              final products = await getProductsByIds(
+                _repository,
+                ranking.map((row) => row.productId).toList(),
+                branchId: selectedBranch,
+              );
+              final byId = {
+                for (final product in products) product.id: product,
+              };
+              return [
+                for (final row in ranking)
+                  if (byId[row.productId] case final product?
+                      when product.isCatalogActive &&
+                          product.isAvailableAtBranch != false &&
+                          !product.presentationOnly)
+                    product,
+              ];
+            },
+            state.popular,
+          )
+          .timeout(catalogReadTimeout)
+          .then(
+            (popular) {
+              if (isClosed || generation != _loadGeneration) return;
+              emit(state.copyWith(popular: popular, isPopularResolved: true));
+            },
+            onError: (Object error, StackTrace stack) {
+              if (isClosed || generation != _loadGeneration) return;
+              addError(error, stack);
+              if (!failures.contains('popular')) failures.add('popular');
+              emit(
+                state.copyWith(
+                  isPopularResolved: true,
+                  degradedSections: List.of(failures),
+                ),
+              );
+            },
+          ),
     );
     // Banners and categories belong to no branch, so their key stays unscoped.
     Future<List<BannerModel>> loadBanners() => section(
@@ -431,11 +503,6 @@ class HomeCubit extends Cubit<HomeState> {
       return;
     }
 
-    final featuredFuture = trackOptional(
-      'featured',
-      loadFeatured().timeout(catalogReadTimeout),
-      const <FeaturedProduct>[],
-    );
     final bannersFuture = trackOptional(
       'banners',
       loadBanners().timeout(catalogReadTimeout),
@@ -450,7 +517,7 @@ class HomeCubit extends Cubit<HomeState> {
     final remindersFuture = guard<List<CustomerEventRequest>>(
       'event_reminders',
       () {
-      final loader = eventRemindersLoader;
+        final loader = eventRemindersLoader;
         if (loader != null) return loader();
         if (!SupabaseService.isSignedIn) {
           return Future.value(const <CustomerEventRequest>[]);
@@ -487,20 +554,6 @@ class HomeCubit extends Cubit<HomeState> {
       );
     }
 
-    unawaited(
-      featuredFuture.then((featured) {
-        if (isClosed || generation != _loadGeneration) return;
-        emit(
-          state.copyWith(
-            popular: failures.contains('featured')
-                ? state.popular
-                : _toProducts(featured),
-            isFeaturedResolved: true,
-          ),
-        );
-        publishCacheSnapshot();
-      }),
-    );
     unawaited(
       bannersFuture.then((banners) {
         if (isClosed || generation != _loadGeneration) return;
@@ -550,11 +603,7 @@ class HomeCubit extends Cubit<HomeState> {
           final product = productsById[id];
           if (product != null) bundleProducts[id] = product;
         }
-        emit(
-          state.copyWith(
-            bundleProducts: bundleProducts,
-          ),
-        );
+        emit(state.copyWith(bundleProducts: bundleProducts));
         publishCacheSnapshot();
       }),
     );

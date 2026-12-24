@@ -139,7 +139,11 @@ class _AccountDeletionTileState extends State<AccountDeletionTile>
                 onChanged: (value) => setDialogState(() => code = value),
                 decoration: InputDecoration(
                   labelText: S.identityMethodsEnterCode,
-                  border: const OutlineInputBorder(),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(
+                      AppDimensions.buttonRadius,
+                    ),
+                  ),
                 ),
               ),
             ],

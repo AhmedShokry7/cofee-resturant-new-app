@@ -290,7 +290,9 @@ class _IdentityMethodsViewState extends State<_IdentityMethodsView> {
             onChanged: (value) => setState(() => _code = value),
             decoration: InputDecoration(
               labelText: S.identityMethodsEnterCode,
-              border: const OutlineInputBorder(),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(AppDimensions.buttonRadius),
+              ),
             ),
           ),
           SizedBox(height: AppSpacing.sm),

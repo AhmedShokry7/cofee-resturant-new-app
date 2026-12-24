@@ -46,7 +46,7 @@ abstract final class AuthFormRules {
   static String? password(String? value) =>
       (value ?? '').isEmpty ? S.passwordRequired : null;
 
-  static const int _minPasswordLength = 6;
+  static const int _minPasswordLength = 8;
 
   /// A password the customer is choosing: the provider's own minimum, asked
   /// before the request instead of after it.

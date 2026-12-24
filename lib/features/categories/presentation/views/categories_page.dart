@@ -77,7 +77,7 @@ class CategoriesPage extends StatelessWidget {
               const CategoryTabs(),
               ...buildCategoriesDocumentSections(document),
             ],
-            if (!isAllCategories && categoryState.isStale)
+            if (!isAllCategories && categoryState.showStaleNotice)
               CategoriesStaleNotice(
                 isRefreshing: categoryState.isLoading,
                 onRetry: cubit.load,

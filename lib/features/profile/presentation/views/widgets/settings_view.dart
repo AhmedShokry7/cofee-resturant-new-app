@@ -129,6 +129,7 @@ class _SettingsEntries extends StatelessWidget {
                     ProfileMenuTile(
                       icon: AppIcons.profile,
                       label: S.yourProfile,
+                      subtitle: S.settingsHintProfile,
                       showDivider: false,
                       onTap: () => _openProfile(context),
                     ),
@@ -136,6 +137,7 @@ class _SettingsEntries extends StatelessWidget {
                       ProfileMenuTile(
                         icon: AppIcons.shield,
                         label: S.identityMethodsTitle,
+                        subtitle: S.settingsHintIdentity,
                         showDivider: false,
                         onTap: () =>
                             Navigator.of(context)
@@ -144,6 +146,7 @@ class _SettingsEntries extends StatelessWidget {
                     ProfileMenuTile(
                       icon: AppIcons.location,
                       label: S.myAddresses,
+                      subtitle: S.settingsHintAddresses,
                       showDivider: false,
                       onTap: () =>
                           Navigator.of(context)
@@ -152,6 +155,7 @@ class _SettingsEntries extends StatelessWidget {
                     ProfileMenuTile(
                       icon: AppIcons.creditCard,
                       label: S.paymentMethod,
+                      subtitle: S.settingsHintPayment,
                       showDivider: false,
                       onTap: () =>
                           Navigator.of(context)
@@ -167,6 +171,7 @@ class _SettingsEntries extends StatelessWidget {
                     ProfileMenuTile(
                       icon: AppIcons.coffee,
                       label: S.subscriptionPlans,
+                      subtitle: S.settingsHintPlans,
                       showDivider: false,
                       onTap: () =>
                           Navigator.of(context)
@@ -175,6 +180,7 @@ class _SettingsEntries extends StatelessWidget {
                     ProfileMenuTile(
                       icon: AppIcons.repeat,
                       label: S.mySubscription,
+                      subtitle: S.settingsHintMySubscription,
                       showDivider: false,
                       onTap: () =>
                           Navigator.of(context)
@@ -183,6 +189,7 @@ class _SettingsEntries extends StatelessWidget {
                     ProfileMenuTile(
                       icon: AppIcons.package,
                       label: S.myBundles,
+                      subtitle: S.settingsHintBundles,
                       showDivider: false,
                       onTap: () =>
                           Navigator.of(context)
@@ -191,6 +198,7 @@ class _SettingsEntries extends StatelessWidget {
                     ProfileMenuTile(
                       icon: AppIcons.calendar,
                       label: S.myReservations,
+                      subtitle: S.settingsHintReservations,
                       showDivider: false,
                       onTap: () =>
                           Navigator.of(context)
@@ -206,6 +214,7 @@ class _SettingsEntries extends StatelessWidget {
                     ProfileMenuTile(
                       icon: AppIcons.notification,
                       label: S.notificationPreferences,
+                      subtitle: S.settingsHintNotifications,
                       showDivider: false,
                       onTap: () =>
                           Navigator.of(context)
@@ -214,6 +223,7 @@ class _SettingsEntries extends StatelessWidget {
                     ProfileMenuTile(
                       icon: AppIcons.help,
                       label: S.help,
+                      subtitle: S.settingsHintHelp,
                       showDivider: false,
                       onTap: () =>
                           Navigator.of(context).pushNamed(HelpPage.routeName),
@@ -221,6 +231,7 @@ class _SettingsEntries extends StatelessWidget {
                     ProfileMenuTile(
                       icon: AppIcons.shield,
                       label: S.privacyPolicy,
+                      subtitle: S.settingsHintPrivacy,
                       showDivider: false,
                       onTap: () =>
                           Navigator.of(context)
@@ -230,6 +241,7 @@ class _SettingsEntries extends StatelessWidget {
                       ProfileMenuTile(
                         icon: AppIcons.memory,
                         label: S.assistantMemoryTitle,
+                        subtitle: S.settingsHintMemory,
                         showDivider: false,
                         onTap: () =>
                             Navigator.of(context)
@@ -321,8 +333,11 @@ class _SettingsPreferenceTile extends StatelessWidget {
       label: label,
       value: value,
       child: Material(
-        color: AppColor.primarySoft,
-        borderRadius: BorderRadius.circular(AppDimensions.controlRadius),
+        color: AppColor.cardSurface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppDimensions.controlRadius),
+          side: BorderSide(color: AppColor.borderColor),
+        ),
         child: InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(AppDimensions.controlRadius),
@@ -335,10 +350,20 @@ class _SettingsPreferenceTile extends StatelessWidget {
               ),
               child: Row(
                 children: [
-                  AppIcon(
-                    icon,
-                    size: AppIconSize.xl,
-                    color: AppColor.primaryColor,
+                  Container(
+                    width: AppSizes.px44,
+                    height: AppSizes.px44,
+                    decoration: BoxDecoration(
+                      color: AppColor.lightGreyColor,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Center(
+                      child: AppIcon(
+                        icon,
+                        size: AppIconSize.xl,
+                        color: AppColor.textSecondary,
+                      ),
+                    ),
                   ),
                   SizedBox(width: AppSpacing.sm),
                   Expanded(
@@ -369,7 +394,7 @@ class _SettingsPreferenceTile extends StatelessWidget {
                   AppIcon(
                     AppIcons.arrowDown,
                     size: AppIconSize.sm,
-                    color: AppColor.primaryColor,
+                    color: AppColor.textSecondary,
                   ),
                 ],
               ),
@@ -440,8 +465,11 @@ class _SettingsShortcut extends StatelessWidget {
       button: true,
       label: label,
       child: Material(
-        color: AppColor.primarySoft,
-        borderRadius: BorderRadius.circular(AppDimensions.controlRadius),
+        color: AppColor.cardSurface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppDimensions.controlRadius),
+          side: BorderSide(color: AppColor.borderColor),
+        ),
         child: InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(AppDimensions.controlRadius),
@@ -455,10 +483,20 @@ class _SettingsShortcut extends StatelessWidget {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  AppIcon(
-                    icon,
-                    size: AppIconSize.xxl,
-                    color: AppColor.primaryColor,
+                  Container(
+                    width: AppSizes.px52,
+                    height: AppSizes.px52,
+                    decoration: BoxDecoration(
+                      color: AppColor.lightGreyColor,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Center(
+                      child: AppIcon(
+                        icon,
+                        size: AppIconSize.xxl,
+                        color: AppColor.textSecondary,
+                      ),
+                    ),
                   ),
                   SizedBox(height: AppSpacing.xs),
                   ExcludeSemantics(
@@ -503,7 +541,21 @@ class _SettingsSection extends StatelessWidget {
           ),
           child: Row(
             children: [
-              AppIcon(icon, size: AppIconSize.lg, color: AppColor.primaryColor),
+              Container(
+                width: AppSizes.px32,
+                height: AppSizes.px32,
+                decoration: BoxDecoration(
+                  color: AppColor.lightGreyColor,
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                ),
+                child: Center(
+                  child: AppIcon(
+                    icon,
+                    size: AppIconSize.lg,
+                    color: AppColor.textSecondary,
+                  ),
+                ),
+              ),
               SizedBox(width: AppSpacing.sm),
               Expanded(child: Text(title, style: AppFonts.semiBold16(context))),
             ],

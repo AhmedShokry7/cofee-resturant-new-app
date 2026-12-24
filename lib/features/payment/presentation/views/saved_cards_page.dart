@@ -101,6 +101,20 @@ class _SavedCardsView extends StatelessWidget {
     await cubit.removeCard(cardId);
   }
 
+  Widget _addCardButton(BuildContext context) => CustomBtn(
+    text: S.addNewCard,
+    variant: BtnVariant.outlined,
+    onPressed: () async {
+      final added = await Navigator.of(context)
+          .pushNamed<bool>(AddCardPage.routeName);
+      if (!context.mounted || added == true || !SupabaseService.isSignedIn) {
+        return;
+      }
+      // Reconcile an uncertain save before showing the current card list.
+      await context.read<SavedCardsCubit>().load();
+    },
+  );
+
   @override
   Widget build(BuildContext context) {
     return BlocListener<SavedCardsCubit, SavedCardsState>(
@@ -120,6 +134,21 @@ class _SavedCardsView extends StatelessWidget {
           if (state.isLoading && state.cards.isEmpty) {
             return const Center(child: CircularProgressIndicator());
           }
+          if (state.cards.isEmpty) {
+            if (state.loadError != null) {
+              return EmptyState(
+                icon: AppIcons.creditCard,
+                title: state.loadErrorCopy!,
+                actionLabel: S.retry,
+                onAction: () => context.read<SavedCardsCubit>().load(),
+              );
+            }
+            return EmptyState(
+              icon: AppIcons.creditCard,
+              title: S.noSavedCards,
+              action: _addCardButton(context),
+            );
+          }
           return ListView(
             padding: AppLayout.pageBody,
             children: [
@@ -127,14 +156,6 @@ class _SavedCardsView extends StatelessWidget {
                 _ReadFailedBanner(
                   message: state.loadErrorCopy!,
                   onRetry: () => context.read<SavedCardsCubit>().load(),
-                ),
-              if (state.cards.isEmpty && state.loadError == null)
-                Padding(
-                  padding: EdgeInsets.symmetric(vertical: AppSpacing.xl),
-                  child: EmptyState(
-                    icon: AppIcons.creditCard,
-                    title: S.noSavedCards,
-                  ),
                 ),
               ...state.cards.map(
                 (card) => SavedCardTile(
@@ -144,26 +165,8 @@ class _SavedCardsView extends StatelessWidget {
                       context.read<SavedCardsCubit>().setDefaultCard(card.id),
                 ),
               ),
-              if (state.cards.isNotEmpty || state.loadError == null) ...[
-                SizedBox(height: AppSpacing.md),
-                CustomBtn(
-                  text: S.addNewCard,
-                  leadingIcon: Icon(AppIcons.add, color: AppColor.primaryColor),
-                  variant: BtnVariant.outlined,
-                  onPressed: () async {
-                    final added = await Navigator.of(context)
-                        .pushNamed<bool>(AddCardPage.routeName);
-                    if (!context.mounted ||
-                        added == true ||
-                        !SupabaseService.isSignedIn) {
-                      return;
-                    }
-                    // Returning from an uncertain save retries pending-token
-                    // reconciliation before showing the current card list.
-                    await context.read<SavedCardsCubit>().load();
-                  },
-                ),
-              ],
+              SizedBox(height: AppSpacing.md),
+              _addCardButton(context),
             ],
           );
         },

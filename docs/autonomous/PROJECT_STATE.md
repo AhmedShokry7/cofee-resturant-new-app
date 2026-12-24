@@ -1,5 +1,176 @@
 # Project State
 
+## Latest subscription pickup requests · 2026-12-24
+
+[Evidence](SUBSCRIPTION_PICKUP_REQUESTS_20261224.md). Removed Payment top
+description; active plans can send included products/quantities to a separate
+branch-scoped Admin preparation queue. Reserved credits become used exactly
+once on code-confirmed collection, or are released on cancellation. Same-key
+durable recovery prevents duplicate requests/debits; existing QR remains.
+Production additive migration20261224200938, ledger586→587; nine function
+hashes/authority, three RLS tables/private-code grants, Realtime and old
+dependencies/business baselines verified. Actual paid plan active26/used0/
+reserved0; no real pickup request was created. Customer124/Admin41 tests,
+scoped analysis, isolated SQL/concurrency/recovery passed. APKcb2f5ad5 installed
+(Debug35.9s); final Admin Web built93.5s, no hosted deployment. Native selection3,
+Bathan/Abo and cold reopening observed;0 Flutter errors, one existing design
+timeout/4 Debug frame notices. See report for historical replay guard and live
+handover/push/native matrix limits.
+
+## Latest card sandbox rejection diagnosis · 2026-12-24
+
+[Evidence](CARD_SANDBOX_REJECTION_20261224.md). Actual686 SAR subscription failed
+at Moyasar because a real card was entered in sandbox; callback explicitly says
+INVALID CARD OR NOT FOUND and authenticated webhook confirms failed. Client
+now explains test mode/card requirements and maps only this exact error after
+server-confirmed failure; server authority and retry reservation logic retained.
+Centred rejection/action and narrow preview height fix. Pending subscription
+details can resume the same row, without duplicate creation/navigation; stale
+or missing prices block payment.90 tests passed, scoped
+analysis clean, Debug29.1s APK170dbfe4 installed. Native same-row resume/form
+and686 SAR sandbox notice verified,0 Flutter/Failure events;2 Debug frame notices.
+New preparation6c699daa subsequently captured/server-verified, subscription
+active; old failed attempt preserved. No manual
+DB/function/config/mode changes or provider submission by tools.
+
+## Latest subscription/reservation page tabs · 2026-12-24
+
+[Evidence](SUBSCRIPTION_RESERVATION_TABS_20261224.md). Shared Orders-style header
+with tap/swipe panels on My Subscriptions (Plans/Products/Previous) and My
+Reservations (reservations/event requests). Existing data/actions retained;
+headers persist through loading/empty/error, selection/scroll are preserved and
+tab changes do not fetch. 38 tests passed, scoped analysis clean, Debug55.2s APK
+7429225f installed. Native EN/AR RTL interaction and selected semantics verified;
+0 Flutter/uncaught errors or Failure events, 2 Debug skipped-frame notices.
+English/Light restored; no DB/business data change. iOS/dark native not run.
+
+## Latest Settings and empty-state correction · 2026-12-24
+
+[Evidence](SETTINGS_EMPTY_STATES_20261224.md). Centred Settings photo and neutral
+outlined cards; unified centred empty messages/actions across the comparable
+full pages. MySubscriptionsPage realtime refresh now uses a synchronous setState
+callback and ignores disposed callbacks. Delayed design-read test confirms last
+saved theme survives timeout/late response; no server/UI error was concealed.
+Focused92 and broader85-test suites passed (overlapping), targeted analyze clean,
+Debug30.0s build installed ef54372e. Native EN/light, EN/dark, AR/dark checked;
+five subscription entries showed no Flutter/uncaught error. Initial English/Light
+restored. Debug startup/theme/language still emitted skipped-frame messages;
+release performance was not measured. No Production deployment for this task.
+
+
+## Latest Customer branch/pickup/coupon correction · 2026-12-24
+
+[Evidence](BRANCH_CART_PICKUP_20261224.md).151 scoped tests, final analysis and
+Debug build passed; latest installed APK1f95c0f5. Production ledger585 enforces
+same-day configured pickup periods/branch timezone, with exact isolated recovery
+proof. Abo has no saved pickup periods; Bathan6. Configuration unchanged.
+Client now preserves last branch per account, chooses nearest on first use when
+location is available, preserves exact cart intent over old branch rows/cache,
+and retains authoritative base quote when rejected coupon text is cleared.
+Native cold restoration, one-product clear/add/change branch, configured slots,
+ASAP and reused WELCOME/payment-method entry observed. Original empty cart/Bathan
+restored, pending operations0. Scope evidence only; no all-frames/network guarantee.
+
+
+## Latest Customer cart mutation correction · 2026-12-23
+
+Automatic NULL-price bundles now follow selected-branch component prices in
+Production cart save/reprice (20261223172306, ledger583→584). Reloads preserve
+durable additions and unknown-ack operations instead of replacing them with
+old server rows.139 scoped tests, final analysis/build and isolated SQL
+contract/recovery passed. Actual installed tests covered both reported/logged
+bundles, quantities/resume, branches/coupon, cold restore and removal; all
+eight acceptance cart writes returned200. Original Madrid1×20 restored at
+Abo, Checkout ready, pending operations0. [Evidence](CART_MUTATION_REGRESSION_20261223.md).
+
+## Historical cart mutation diagnosis · 2026-12-23
+
+Fresh screenshots show a save failure, lost added bundle and failed quote.
+Earlier fixed-cart rounds do not validate additions. Client reload/pending-op
+race reproduced by two failing tests; current patch passes 36 Cart tests,
+not installed. Production logs prove 23514 bundle NULL-price rejection; NULL
+is the existing automatic pricing contract. Need guarded cart upsert/reprice
+correction, isolated replay/recovery, installation and real mutation testing.
+[Current evidence and next steps](CART_MUTATION_REGRESSION_20261223.md).
+
+## Branch carry and early coupon readiness · in progress 2026-12-23
+
+Cold testing exposed a second cart-loss path: later branch switches reread a
+missing/stale device cache instead of the visible server-restored cart. Fixed
+and restored both original items (98) through normal app controls. Three
+installed-binary rounds passed branch/coupon/Popular acceptance. Additional
+early-Apply regression then reproduced a false coupon failure during a cart
+read; fixed by bounded readiness wait before server revision validation. A
+stricter pretyped run exposed cancellation on reordered identical server lines;
+cart comparison is now order-independent while preserving identity/quantity
+and revision checks. A transient startup gate failure recovered on Retry; its
+single health probe now permits one bounded retry. Latest 158 tests and Debug
+build passed. Complete binary install, three-round pretyped acceptance and
+targeted analysis remain pending/in progress; see RESUME for exact artifacts.
+[Evidence and exact limits](CHECKOUT_BRANCH_STRESS_20261223.md).
+
+## Transient quote race and Popular restored · latest 2026-12-23
+
+The missing cart-refresh readiness signal was reproduced and fixed; old
+end-state-only checks did not cover it. Both in-flight quote/reload directions
+now defer rather than flash an error. Popular uses the existing global
+completed-sales ranking (all channels/branches) with current branch prices,
+separate from published featured content. No backend deployment was required.
+The updated APK is installed. Runtime verified five Popular products, Checkout
+entry and background/resume without transient Retry, total 98, WELCOME 88.20,
+and the empty STC payment form. 191 focused tests, analysis and Debug build
+passed. [Evidence](CHECKOUT_REFRESH_POPULAR_20261223.md).
+
+## Installed APK and password login · latest 2026-12-23
+
+Updated Debug APK is now installed with app data preserved. The user performed
+a new password login; observed authenticated Home and Auth HTTP 200. Two cold
+launches of the final binary restored the account, priced Home and two-item
+cart. STC preparation/form was observed with total 88.20; no OTP/card/provider
+submission was performed. Fixed the bare Retry preparation state and large
+text overflows; 72 payment tests, targeted analyzer and final Debug build passed.
+See [the current evidence](PAYMENT_COLD_START_20261223.md). Earlier "not
+installed" and "new login unverified" statements are superseded for this flow.
+The original single client preparation failure's exact cause remains uncaptured;
+its logged server preparation returned 200. No new backend deployment occurred.
+
+## Actual Customer checkout acceptance · latest 2026-12-23
+
+The user's Android emulator now runs the source fixes in its existing debug
+session. Actual authorized adb testing verified complete priced Home cards,
+explicit branch selection, the original two-item total 98, WELCOME discount
+9.80 and authoritative total 88.20. Continue opened Payment Method with the
+same total; returned to ready Checkout without placing an order/payment.
+Fixed branch loading/readiness and stale revisions, plus observed first-branch
+item loss. Final scoped Flutter regression passed 127 tests and Debug build
+passed. See [the emulator evidence](CHECKOUT_EMULATOR_RECOVERY_20261223.md).
+This supersedes earlier runtime-not-performed statements for this scoped flow;
+new sign-in, provider payment and production release packaging remain open.
+
+## Customer sign-in / PostgREST incident · latest 2026-12-23
+
+Production native `40001` coupon retries exhausted the PostgREST 14.18 pool;
+Auth itself accepted the password while the profile API failed. Recovered
+the pool by stopping only the matching coupon-loop backends, and deployed
+`20261223134230` across seven Customer conflict boundaries. All explicit
+HTTP 409 envelopes retain the client-facing `40001` code. Loop count is zero
+and public gateway reads returned 200. Customer source Auth improvements,
+91 passing Auth tests and Debug compilation are local; actual UI login awaits
+user confirmation. See [the incident evidence](AUTH_POOL_RECOVERY_20261223.md).
+
+## Customer price/checkout/coupon fix · 2026-12-23
+
+Production `20261223132014_stabilize_checkout_cart_quote` is applied and
+read back: quoting an unchanged active cart now preserves its revision.
+Customer source removes unnecessary clean-cart catalogue reads and duplicate
+Edge dependencies for database-enforced cart/coupon quotas; priced featured
+responses load independently and partial cached cards remain skeletons.
+See [verification, scoped recovery and build limits](CHECKOUT_PRICING_RECOVERY_20261223.md).
+The application changes are not installed/published. Production APK creation
+is blocked by the live Moyasar public-key configuration; Debug compilation
+passed. Older global purchasing NO-GO statements below cover broader release
+acceptance and must not be read as saying this scoped migration is unapplied.
+
 **Purchasing release remains NO-GO.** See [the current recovery evidence](PURCHASE_RECOVERY.md).
 
 **As of:** 2026-12-22 UTC

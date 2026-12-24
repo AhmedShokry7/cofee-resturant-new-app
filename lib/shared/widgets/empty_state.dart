@@ -14,6 +14,7 @@ class EmptyState extends StatelessWidget {
     this.subtitle,
     this.actionLabel,
     this.onAction,
+    this.action,
   });
 
   final IconData icon;
@@ -26,9 +27,15 @@ class EmptyState extends StatelessWidget {
   final String? actionLabel;
   final VoidCallback? onAction;
 
+  /// A page-specific button/group kept with the message in the same centre.
+  final Widget? action;
+
   @override
   Widget build(BuildContext context) {
-    return Center(
+    final content = ConstrainedBox(
+      constraints: const BoxConstraints(
+        maxWidth: AppBreakpoints.readingColumnMaxWidth,
+      ),
       child: Padding(
         padding: EdgeInsets.all(AppSpacing.xl),
         child: Column(
@@ -54,13 +61,30 @@ class EmptyState extends StatelessWidget {
                     .copyWith(color: AppColor.greyColor),
               ),
             ],
-            if (actionLabel != null && onAction != null) ...[
+            if (action != null) ...[
+              SizedBox(height: AppSpacing.md),
+              action!,
+            ] else if (actionLabel != null && onAction != null) ...[
               SizedBox(height: AppSpacing.md),
               CustomTextButton(onPressed: onAction, child: Text(actionLabel!)),
             ],
           ],
         ),
       ),
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (!constraints.hasBoundedHeight) return Center(child: content);
+        // Centre the complete message/action group in a full page, while still
+        // allowing large text and small landscape screens to scroll.
+        return SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: constraints.maxHeight),
+            child: Center(child: content),
+          ),
+        );
+      },
     );
   }
 }

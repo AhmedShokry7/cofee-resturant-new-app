@@ -29,22 +29,22 @@ class BranchSelector extends StatelessWidget {
     return BlocBuilder<BranchCubit, BranchState>(
       builder: (context, state) {
         final selected = state.selected;
-        final branchName = state.isLoading
+        final branchName = state.isLoading && selected == null
             ? '…'
+            : state.error != null && state.branches.isEmpty
+            ? S.retry
             : selected?.name ?? S.chooseBranch;
         final maxWidth = (MediaQuery.sizeOf(context).width * 0.46)
             .clamp(AppSizes.px140, AppSizes.px200)
             .toDouble();
         return Semantics(
           button: true,
-          enabled: state.branches.isNotEmpty,
+          enabled: !state.isLoading,
           label: S.pickupBranch,
           value: branchName,
           excludeSemantics: true,
           child: GestureDetector(
-            onTap: state.branches.isEmpty
-                ? null
-                : () => _choose(context, state),
+            onTap: state.isLoading ? null : () => choose(context),
             behavior: HitTestBehavior.opaque,
             child: ConstrainedBox(
               constraints: BoxConstraints(
@@ -107,8 +107,17 @@ class BranchSelector extends StatelessWidget {
     );
   }
 
-  Future<void> _choose(BuildContext context, BranchState state) async {
+  static Future<void> choose(BuildContext context) async {
     final cubit = context.read<BranchCubit>();
+    if (cubit.state.error != null ||
+        cubit.state.branches.isEmpty ||
+        cubit.state.isLoading) {
+      await cubit.load();
+      if (!context.mounted) return;
+      if (cubit.state.error != null || cubit.state.branches.isEmpty) return;
+      if (cubit.state.selected != null) return;
+    }
+    final state = cubit.state;
     final chosen = await showModalBottomSheet<Branch?>(
       context: context,
       builder: (sheetContext) => SafeArea(

@@ -119,7 +119,9 @@ class _PromoCodeFieldState extends State<PromoCodeField> {
                       minHeight: AppSizes.px40,
                     ),
                     enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                      borderRadius: BorderRadius.circular(
+                        AppDimensions.buttonRadius,
+                      ),
                       borderSide: BorderSide(
                         color: widget.error == null
                             ? AppColor.borderColor
@@ -127,7 +129,9 @@ class _PromoCodeFieldState extends State<PromoCodeField> {
                       ),
                     ),
                     focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                      borderRadius: BorderRadius.circular(
+                        AppDimensions.buttonRadius,
+                      ),
                       borderSide: BorderSide(
                         color: widget.error == null
                             ? AppColor.greyColor

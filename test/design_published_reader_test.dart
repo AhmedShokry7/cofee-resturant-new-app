@@ -159,19 +159,13 @@ void main() {
       expect(compatible, isNotNull);
       expect(compatible!.theme.minimumAppVersion, '1.2.0');
       expect(compatible.theme.toJson()['min_app_version'], '1.2.0');
+      expect(PublishedDesign.fromJson(document, appVersion: '1.1.99'), isNull);
       expect(
-        PublishedDesign.fromJson(document, appVersion: '1.1.99'),
-        isNull,
-      );
-      expect(
-        PublishedDesign.fromJson(
-          <String, Object?>{
-            'schema_version': 2,
-            'theme': <String, Object?>{'min_app_version': '1.2.0'},
-            'pages': <Object?>[],
-          },
-          appVersion: '2.0.0',
-        ),
+        PublishedDesign.fromJson(<String, Object?>{
+          'schema_version': 2,
+          'theme': <String, Object?>{'min_app_version': '1.2.0'},
+          'pages': <Object?>[],
+        }, appVersion: '2.0.0'),
         isNull,
         reason: 'compatibility metadata is part of the v3 contract',
       );
@@ -426,6 +420,27 @@ void main() {
       );
     });
 
+    test('a timed-out published read retains the last design after the late response', () async {
+      server.rows = <Object?>[
+        {
+          'value': {
+            'schema_version': 2,
+            'theme': {
+              'colors': {'primary': '#087F68'},
+            },
+          },
+        },
+      ];
+      final repository = SupabaseDesignRepository(client: server.client);
+      final initial = await repository.published();
+      server.delay = const Duration(seconds: 6);
+      server.rows = const [];
+      final fallback = await repository.published(forceRefresh: true);
+      expect(fallback!.theme, initial!.theme);
+      await Future<void>.delayed(const Duration(milliseconds: 1200));
+      expect((await repository.lastKnown())!.theme, initial.theme);
+    });
+
     test('الذاكرة تخدم بلا رحلة ثانية للقاعدة', () async {
       server.rows = <Object?>[];
       final repository = SupabaseDesignRepository(client: server.client);
@@ -460,6 +475,7 @@ class _SettingsServer {
   /// الصفوف التي يردّها، وحالة الردّ.
   Object? rows = <Object?>[];
   int status = 200;
+  Duration delay = Duration.zero;
 
   int requests = 0;
   String query = '';
@@ -472,6 +488,7 @@ class _SettingsServer {
     _server.listen((request) async {
       requests++;
       query = request.uri.query;
+      if (delay > Duration.zero) await Future<void>.delayed(delay);
       final known = request.uri.path.startsWith('/rest/v1/app_settings');
       request.response.statusCode = known ? status : HttpStatus.notFound;
       request.response.headers.contentType = ContentType.json;

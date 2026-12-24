@@ -4,11 +4,20 @@ part of 'subscription_consume_cubit.dart';
 class SubscriptionConsumeState {
   const SubscriptionConsumeState({
     this.isSubmitting = false,
+    this.isVerifying = false,
     this.message,
     this.cupsRemaining,
+    this.preview,
   });
 
   final bool isSubmitting;
+
+  /// True while the cashier's read-only QR verification is in flight.
+  final bool isVerifying;
+
+  /// The verified subscription behind the token, before any deduction.
+  /// Null until [SubscriptionConsumeCubit.preview] succeeds.
+  final SubscriptionQrPreview? preview;
 
   /// The outcome of the last deduction.
   final AppCopy? message;
@@ -31,16 +40,21 @@ class SubscriptionConsumeState {
 
   SubscriptionConsumeState copyWith({
     bool? isSubmitting,
+    bool? isVerifying,
     AppCopy? message,
     int? cupsRemaining,
+    SubscriptionQrPreview? preview,
     bool clearMessage = false,
+    bool clearPreview = false,
   }) {
     return SubscriptionConsumeState(
       isSubmitting: isSubmitting ?? this.isSubmitting,
+      isVerifying: isVerifying ?? this.isVerifying,
       message: clearMessage ? null : (message ?? this.message),
       cupsRemaining: clearMessage
           ? null
           : (cupsRemaining ?? this.cupsRemaining),
+      preview: clearPreview ? null : (preview ?? this.preview),
     );
   }
 }

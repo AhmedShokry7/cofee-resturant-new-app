@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:new_coffee/core/locale/app_copy.dart';
+import 'package:new_coffee/features/payment/data/moyasar_checkout_config.dart';
 import 'package:new_coffee/features/payment/data/repositories/moyasar_payment_repository.dart';
 import 'package:new_coffee/features/payment/data/repositories/payment_repository.dart';
 import 'package:new_coffee/features/payment/presentation/manager/card_payment/card_payment_cubit.dart';
@@ -372,6 +374,77 @@ void main() {
     await first;
     expect(cubit.state.status, CardPaymentStatus.chargeCreated);
   });
+
+  test('known card rejection is explained only after server failure', () async {
+    final payments = _Payments()
+      ..verification = const PaymentVerificationResult(
+        chargeId: 'pay_123',
+        status: 'failed',
+        verified: false,
+        orderPaymentStatus: 'failed',
+      );
+    final cubit = CardPaymentCubit(repository: payments)
+      ..start(subscriptionId: 'subscription-1');
+    addTearDown(cubit.close);
+    await cubit.prepareMoyasarPayment();
+    expect(
+      await cubit.verifyCharge(
+        providerFailureMessage: 'DECLINED: INVALID CARD OR NOT FOUND',
+      ),
+      PaymentOutcome.failed,
+    );
+    expect(
+      cubit.state.errorMessage,
+      MoyasarCheckoutConfig.mode == 'sandbox'
+          ? AppCopy.paymentSandboxCardNotRecognized
+          : AppCopy.paymentCardNotRecognized,
+    );
+    expect(payments.savedCardCalls, 0);
+  });
+
+  test('untrusted decline text is never displayed', () async {
+    final payments = _Payments()
+      ..verification = const PaymentVerificationResult(
+        chargeId: 'pay_123',
+        status: 'failed',
+        verified: false,
+        orderPaymentStatus: 'failed',
+      );
+    final cubit = CardPaymentCubit(repository: payments)..start(orderId: 'o1');
+    addTearDown(cubit.close);
+    await cubit.prepareMoyasarPayment();
+    await cubit.verifyCharge(
+      providerFailureMessage:
+          'DECLINED: INVALID CARD OR NOT FOUND private provider payload',
+    );
+    expect(cubit.state.errorMessage, AppCopy.paymentNotCompleted);
+  });
+
+  test(
+    'redirect decline hint cannot override confirmed or pending status',
+    () async {
+      for (final pending in [false, true]) {
+        final payments = _Payments()
+          ..verification = PaymentVerificationResult(
+            chargeId: 'pay_123',
+            status: pending ? 'initiated' : 'paid',
+            verified: !pending,
+            orderPaymentStatus: pending ? 'pending' : 'paid',
+          );
+        final cubit = CardPaymentCubit(repository: payments)
+          ..start(orderId: 'o1');
+        addTearDown(cubit.close);
+        await cubit.prepareMoyasarPayment();
+        expect(
+          await cubit.verifyCharge(
+            providerFailureMessage: 'DECLINED: INVALID CARD OR NOT FOUND',
+          ),
+          pending ? PaymentOutcome.pending : PaymentOutcome.succeeded,
+        );
+        expect(cubit.state.errorMessage, isNull);
+      }
+    },
+  );
 
   test('a stalled saved-card charge releases the busy state', () async {
     final payments = _Payments()

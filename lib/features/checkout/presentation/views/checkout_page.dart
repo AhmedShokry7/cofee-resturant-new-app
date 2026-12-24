@@ -12,6 +12,8 @@ import 'package:new_coffee/features/checkout/presentation/views/widgets/checkout
 import 'package:new_coffee/features/checkout/presentation/views/widgets/checkout_page_body.dart';
 import 'package:new_coffee/features/checkout/presentation/manager/checkout/checkout_cubit.dart';
 import 'package:new_coffee/shared/widgets/app_back_button.dart';
+import 'package:new_coffee/features/branch/presentation/manager/branch/branch_cubit.dart';
+import 'package:new_coffee/shared/utils/optional_provider.dart';
 
 class CheckoutPage extends StatefulWidget {
   const CheckoutPage({super.key});
@@ -30,6 +32,12 @@ class _CheckoutPageState extends State<CheckoutPage> {
     super.didChangeDependencies();
     _checkout ??= context.read<CheckoutCubit>();
     _checkout!.ensureLoaded();
+    final branches = context.maybeRead<BranchCubit>();
+    if (branches != null &&
+        !branches.state.isLoading &&
+        branches.state.error != null) {
+      branches.load();
+    }
   }
 
   @override

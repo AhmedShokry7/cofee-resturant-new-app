@@ -1,2 +1,5 @@
 #include "Generated.xcconfig"
 #include? "Payment.xcconfig"
+
+// Push environment for this configuration (see Runner.entitlements).
+APS_ENVIRONMENT = development

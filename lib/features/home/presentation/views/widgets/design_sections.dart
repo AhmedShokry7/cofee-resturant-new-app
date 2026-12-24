@@ -398,29 +398,14 @@ class _DesignProductGrid extends StatelessWidget {
     final dataSource = section.dataSource;
     if (dataSource == DesignDataSources.featured) {
       final home = context.watch<HomeCubit>().state;
-      final pending =
-          home.popular.isEmpty &&
-          (!home.isFeaturedResolved ||
-              home.degradedSections.contains('featured')) &&
-          home.cachedPresentationProducts.isNotEmpty;
-      final products = pending
-          ? [
-              for (final item in home.cachedPresentationProducts)
-                item.toCardModel(),
-            ]
-          : home.popular;
-      final loading = home.popular.isEmpty && !home.isFeaturedResolved;
+      final products = home.featured;
+      final loading = home.featured.isEmpty && !home.isFeaturedResolved;
       final rows = loading && products.isEmpty
           ? SkeletonPlaceholders.products(_placeholderCount())
           : products;
       return AppSkeletonizer(
         enabled: loading,
-        child: _grid(
-          context,
-          rows,
-          pricePending: pending,
-          isPlaceholder: loading && !pending,
-        ),
+        child: _grid(context, rows, isPlaceholder: loading),
       );
     }
     if (dataSource == DesignDataSources.recommendations) {
@@ -433,20 +418,10 @@ class _DesignProductGrid extends StatelessWidget {
           final weather = weatherState is WeatherLoaded
               ? weatherState.weather
               : null;
-          final pending =
-              home.recommendationPool.isEmpty &&
-              (!home.isProductsResolved ||
-                  home.degradedSections.contains('products')) &&
-              home.cachedPresentationProducts.isNotEmpty;
-          final products = pending
-              ? [
-                  for (final item in home.cachedPresentationProducts)
-                    item.toCardModel(),
-                ]
-              : home.recommendations(
-                  weather: weather,
-                  favoriteIds: favoriteIds,
-                );
+          final products = home.recommendations(
+            weather: weather,
+            favoriteIds: favoriteIds,
+          );
           final loading =
               home.recommendationPool.isEmpty && !home.isProductsResolved;
           final rows = loading && products.isEmpty
@@ -454,12 +429,7 @@ class _DesignProductGrid extends StatelessWidget {
               : products;
           return AppSkeletonizer(
             enabled: loading,
-            child: _grid(
-              context,
-              rows,
-              pricePending: pending,
-              isPlaceholder: loading && !pending,
-            ),
+            child: _grid(context, rows, isPlaceholder: loading),
           );
         },
       );
@@ -475,7 +445,6 @@ class _DesignProductGrid extends StatelessWidget {
   Widget _grid(
     BuildContext context,
     List<ProductModel> products, {
-    bool pricePending = false,
     bool isPlaceholder = false,
   }) {
     final maxItems = section.numberProperty('maxItems')?.round() ?? 20;
@@ -510,10 +479,9 @@ class _DesignProductGrid extends StatelessWidget {
           itemBuilder: (context, index) => ProductCard(
             product: shown[index],
             showPrice: showPrice,
-            pricePending: pricePending,
             isPlaceholder: isPlaceholder,
-            showFavorite: !isPlaceholder && !pricePending,
-            enableExpandableTransition: !isPlaceholder && !pricePending,
+            showFavorite: !isPlaceholder,
+            enableExpandableTransition: !isPlaceholder,
           ),
         ),
       ],

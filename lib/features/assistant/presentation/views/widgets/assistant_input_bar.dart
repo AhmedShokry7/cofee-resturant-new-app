@@ -58,7 +58,7 @@ class _AssistantInputBarState extends State<AssistantInputBar> {
               filled: true,
               fillColor: AppColor.lightGreyColor,
               border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(AppRadius.pill),
+                borderRadius: BorderRadius.circular(AppDimensions.buttonRadius),
                 borderSide: BorderSide.none,
               ),
             ),

@@ -487,6 +487,42 @@ class S {
   // ---------- Destinations ----------
   static String get dashboard => _ar ? 'لوحة التحكم' : 'Dashboard';
   static String get orders => _ar ? 'الطلبات' : 'Orders';
+  static String get subscriptionPickupRequests =>
+      _ar ? 'طلبات الاشتراكات' : 'Subscription pickups';
+  static String get subscriptionPickupCovered => _ar
+      ? 'تجهيز من رصيد اشتراك قائم — لا يوجد تحصيل جديد'
+      : 'Fulfilment from existing subscription credits — no new collection';
+  static String get subscriptionPickupEmpty => _ar
+      ? 'لا توجد طلبات اشتراكات في هذه القائمة'
+      : 'No subscription pickups in this view';
+  static String get subscriptionPickupError => _ar
+      ? 'تعذّر تحديث طلبات الاشتراكات. أعد المحاولة.'
+      : 'Could not update subscription pickups. Please retry.';
+  static String get subscriptionPickupStart =>
+      _ar ? 'بدء التحضير' : 'Start preparing';
+  static String get subscriptionPickupReady =>
+      _ar ? 'جاهز للاستلام' : 'Ready for pickup';
+  static String get subscriptionPickupCollect =>
+      _ar ? 'تأكيد التسليم' : 'Confirm collection';
+  static String get subscriptionPickupCode => _ar
+      ? 'أدخل كود الاستلام الظاهر لدى العميل'
+      : 'Enter the pickup code shown by the customer';
+  static String get subscriptionPickupWrongCode => _ar
+      ? 'كود الاستلام غير صحيح. لم يتم الخصم.'
+      : 'The pickup code is incorrect. No credits were used.';
+  static String get subscriptionPickupConfirm => _ar ? 'تأكيد' : 'Confirm';
+  static String get subscriptionPickupLoading => _ar ? 'جارٍ التحميل…' : 'Loading…';
+  static String get subscriptionPickupCancelConfirm => _ar
+      ? 'إلغاء طلب التجهيز وإعادة الرصيد المحجوز للعميل؟'
+      : 'Cancel this preparation request and release the customer’s reserved credits?';
+  static String subscriptionPickupStatus(String status) => switch (status) {
+    'pending' => _ar ? 'جديد' : 'New',
+    'preparing' => _ar ? 'جارٍ التحضير' : 'Preparing',
+    'ready' => _ar ? 'جاهز للاستلام' : 'Ready for pickup',
+    'completed' => _ar ? 'تم التسليم والخصم' : 'Collected and credits used',
+    'cancelled' => _ar ? 'ملغى — أعيد الرصيد' : 'Cancelled — credits released',
+    _ => status,
+  };
   static String get ordersDescription => _ar
       ? 'تابع جميع طلبات متجرك من مكان واحد.'
       : 'Review orders, update their status, and track paid revenue.';
@@ -5946,7 +5982,7 @@ class S {
       _ar ? 'اسم الضيف مطلوب.' : 'The guest name is required.';
   static String get reservationPhone => _ar ? 'رقم الهاتف' : 'Phone number';
   static String get reservationPhoneHint =>
-      _ar ? 'اختياري، مثال: 0560463149' : 'Optional, e.g. 0560463149';
+      _ar ? 'اختياري، 05xxxxxxxx' : 'Optional, 05xxxxxxxx';
   static String get reservationParty => _ar ? 'عدد الضيوف' : 'Guests';
   static String get reservationPartyRange =>
       _ar ? 'من 1 إلى 40 ضيفًا.' : 'Between 1 and 40 guests.';
@@ -6385,9 +6421,8 @@ class S {
       _ar ? 'مثال: أحمد محمد' : 'e.g. Ahmed Mohamed';
   static String get posCustomerPhone => _ar ? 'رقم الهاتف' : 'Phone number';
   static String get posCustomerPhoneHint =>
-      _ar ? 'اختياري، مثال: 0560463149' : 'Optional, e.g. 0560463149';
-  static String get localSaudiPhoneExample =>
-      _ar ? 'مثال: 0560463149' : 'e.g. 0560463149';
+      _ar ? 'اختياري، 05xxxxxxxx' : 'Optional, 05xxxxxxxx';
+  static String get localSaudiPhoneExample => _ar ? '05xxxxxxxx' : '05xxxxxxxx';
   static String get posCustomerEmail =>
       _ar ? 'البريد الإلكتروني' : 'Email address';
   static String get posCustomerEmailHint => _ar ? 'اختياري' : 'Optional';

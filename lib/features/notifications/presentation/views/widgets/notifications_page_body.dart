@@ -38,29 +38,21 @@ class NotificationsPageBody extends StatelessWidget {
           return const NotificationsSkeleton();
         }
         if (state.error != null && state.notifications.isEmpty) {
-          return _Refreshable(
-            children: [
-              EmptyState(
-                icon: AppIcons.notification,
-                title: S.couldNotLoadNotifications,
-                subtitle: state.error,
-              ),
-              CustomBtn(
-                text: S.tryAgain,
-                onPressed: () => context.read<NotificationsCubit>().load(),
-              ),
-            ],
+          return EmptyState(
+            icon: AppIcons.notification,
+            title: S.couldNotLoadNotifications,
+            subtitle: state.error,
+            action: CustomBtn(
+              text: S.tryAgain,
+              onPressed: () => context.read<NotificationsCubit>().load(),
+            ),
           );
         }
         if (state.notifications.isEmpty) {
-          return _Refreshable(
-            children: [
-              EmptyState(
-                icon: AppIcons.notification,
-                title: S.noNotifications,
-                subtitle: S.notificationsHint,
-              ),
-            ],
+          return EmptyState(
+            icon: AppIcons.notification,
+            title: S.noNotifications,
+            subtitle: S.notificationsHint,
           );
         }
         // The page is bounded by NotificationsCubit.pageSize rows, and the

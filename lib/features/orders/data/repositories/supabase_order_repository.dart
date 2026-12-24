@@ -334,11 +334,20 @@ class SupabaseOrdersRepository
     final addressIdValue = addressId?.trim() ?? '';
     final coupon = couponCode?.trim() ?? '';
     final orderNote = note?.trim() ?? '';
-    final rateLimit = await RateLimitClient().checkForDatabaseEnforcedEndpoint(
+    final rateLimit = await RateLimitClient().checkProtectedEndpoint(
       'place_order',
     );
-    if (rateLimit == RateLimitCheckResult.denied) {
-      throw StateError('place_order rate limit exceeded. Try again later.');
+    if (rateLimit != RateLimitCheckResult.allowed) {
+      final message = switch (rateLimit) {
+        RateLimitCheckResult.denied =>
+          'place_order rate limit exceeded. Try again later.',
+        RateLimitCheckResult.unauthenticated =>
+          'Sign in before placing an order.',
+        RateLimitCheckResult.unavailable =>
+          'Order rate limit service is unavailable. Try again shortly.',
+        RateLimitCheckResult.allowed => '',
+      };
+      throw StateError(message);
     }
     if (scheduledPickupAt != null && expectedTotal == null) {
       throw StateError('Scheduled pickup requires a server checkout quote.');

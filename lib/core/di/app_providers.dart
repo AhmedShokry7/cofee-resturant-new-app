@@ -25,6 +25,7 @@ import 'package:new_coffee/features/loyalty/presentation/manager/loyalty/loyalty
 import 'package:new_coffee/features/favorites/data/repositories/favorite_repository.dart';
 import 'package:new_coffee/features/loyalty/data/repositories/loyalty_repository.dart';
 import 'package:new_coffee/features/branch/data/repositories/branch_repository.dart';
+import 'package:new_coffee/features/branch/data/services/branch_location_service.dart';
 import 'package:new_coffee/features/branch/presentation/manager/branch/branch_cubit.dart';
 import 'package:new_coffee/features/content/data/repositories/content_repository.dart';
 import 'package:new_coffee/features/coupon/data/repositories/coupon_repository.dart';
@@ -232,6 +233,7 @@ class AppProviders extends StatelessWidget {
             ),
             BlocProvider(
               create: (_) => BranchCubit(
+                locate: previewMode ? null : BranchLocationService.locate,
                 repository: previewMode
                     ? const PreviewBranchRepository()
                     : const BranchRepositoryImpl(),

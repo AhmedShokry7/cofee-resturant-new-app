@@ -101,6 +101,7 @@ class _Provider {
     this.profilesStatus = 200,
     this.profilesError,
     this.logoutStatus = 200,
+    this.transientProfileFailures = 0,
   });
 
   final int otpStatus;
@@ -113,6 +114,7 @@ class _Provider {
   final int profilesStatus;
   final Map<String, Object>? profilesError;
   final int logoutStatus;
+  int transientProfileFailures;
 
   final List<String> paths = [];
   final List<String> methods = [];
@@ -159,6 +161,19 @@ class _Provider {
         );
       }
       if (path.contains('/rest/v1/profiles')) {
+        if (request.method == 'GET' && transientProfileFailures > 0) {
+          transientProfileFailures--;
+          return _json(
+            <String, Object>{
+              'code': 'PGRST003',
+              'message': 'Timed out acquiring connection from connection pool.',
+              'details': '',
+              'hint': '',
+            },
+            503,
+            request,
+          );
+        }
         if (profilesStatus != 200) {
           return _json(
             profilesError ??
@@ -175,7 +190,7 @@ class _Provider {
         if (!hasCustomerRow) return _json([], 200, request);
         return _json(
           [
-            {'id': _uid},
+            {'id': _uid, 'full_name': 'Ahmed'},
           ],
           200,
           request,
@@ -460,6 +475,55 @@ void main() {
   });
 
   group('password sign-in account classification', () {
+    test(
+      'one owner-scoped profile response completes a password login',
+      () async {
+        final provider = _Provider();
+        SupabaseService.debugSetClient(provider.client());
+        final user = await SupabaseAuthRepository().signIn(
+          email: _address,
+          password: 'secret',
+        );
+        expect(user.id, _uid);
+        expect(user.name, 'Ahmed');
+        expect(
+          provider.paths.where((p) => p.endsWith('/auth/v1/token')),
+          hasLength(1),
+        );
+        expect(
+          provider.paths.where((p) => p.endsWith('/rest/v1/profiles')),
+          hasLength(1),
+        );
+        expect(provider.endedSession, isFalse);
+      },
+    );
+
+    test(
+      'a transient profile outage recovers without another password exchange',
+      () async {
+        final provider = _Provider(transientProfileFailures: 1);
+        SupabaseService.debugSetClient(provider.client());
+        final user = await SupabaseAuthRepository().signIn(
+          email: _address,
+          password: 'secret',
+        );
+        expect(user.id, _uid);
+        expect(
+          provider.paths.where((p) => p.endsWith('/auth/v1/token')),
+          hasLength(1),
+        );
+        expect(
+          provider.paths.where((p) => p.endsWith('/rest/v1/profiles')),
+          hasLength(2),
+        );
+        expect(provider.endedSession, isFalse);
+      },
+    );
+
+    test('pool exhaustion is shown as service unavailable', () {
+      expect(AuthCubit.messageFor('PGRST003'), S.authServiceUnavailable);
+    });
+
     test('closes the new session when the profile lookup fails', () async {
       final provider = _Provider(
         profilesStatus: 503,

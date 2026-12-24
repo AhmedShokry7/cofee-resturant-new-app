@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:toastification/toastification.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
@@ -29,6 +30,7 @@ import 'package:new_coffee/shared/widgets/shimmer/page_skeletons.dart';
 
 import 'support/mock_product_repository.dart';
 import 'support/fake_design_repository.dart';
+import 'support/toastification_test_setup.dart';
 
 /// A catalogue that answers only when the test releases it, standing in for the
 /// round trip a restored cart has to wait on.
@@ -63,6 +65,8 @@ class _FailingCartRepository implements CartRepository {
 }
 
 void main() {
+  setUp(resetToastificationForTest);
+  tearDown(resetToastificationForTest);
   Future<CartCubit> pumpCart(
     WidgetTester tester,
     CatalogRepository catalog, {
@@ -88,7 +92,9 @@ void main() {
     if (design != null) {
       page = BlocProvider.value(value: design, child: page);
     }
-    await tester.pumpWidget(MaterialApp(home: page));
+    await tester.pumpWidget(
+      ToastificationWrapper(child: MaterialApp(home: page)),
+    );
     await tester.pump();
     return cubit;
   }

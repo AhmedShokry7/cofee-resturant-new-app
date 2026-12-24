@@ -80,8 +80,10 @@ class CheckoutCubit extends Cubit<CheckoutState> {
     this.branchId,
     this.deferInitialLoad = false,
     this.requestTimeout = _checkoutRequestTimeout,
+    DateTime Function()? pickupClock,
     MarketingEventRecorder? marketingEventRecorder,
-  }) : _addresses = addresses,
+  }) : _pickupClock = pickupClock ?? DateTime.now,
+       _addresses = addresses,
        _demoMode = demoModeRepository ?? DemoModeRepository(),
        _pickupScheduleRepository =
            pickupScheduleRepository ?? const PickupScheduleRepository(),
@@ -107,6 +109,15 @@ class CheckoutCubit extends Cubit<CheckoutState> {
   final PaymentMethodRepository _paymentMethods;
   final DemoModeRepository _demoMode;
   final PickupScheduleRepository _pickupScheduleRepository;
+  final DateTime Function() _pickupClock;
+  PickupToday? _pickupToday;
+  DateTime pickupDisplayTime(DateTime slot) =>
+      _pickupToday?.displayTime(slot) ?? slot;
+
+  /// The clock the pickup schedule is judged against. Presentation reads it
+  /// only to hide slots that have already passed; selection still validates
+  /// against the same clock (and the server) inside [setScheduledPickup].
+  DateTime get pickupNow => _pickupClock();
   final DeliveryZoneRepository _deliveryZoneRepository;
   final OrdersRepository _orders;
   final CartCubit? _cartCubit;
@@ -124,7 +135,6 @@ class CheckoutCubit extends Cubit<CheckoutState> {
     ++_checkoutLoadGeneration;
     ++_deliveryZonesRequestId;
     ++_pickupDaysRequestId;
-    ++_pickupSlotsRequestId;
     ++_zoneResolutionRequestId;
     ++_couponGeneration;
     ++_quoteGeneration;
@@ -141,7 +151,6 @@ class CheckoutCubit extends Cubit<CheckoutState> {
     ++_checkoutLoadGeneration;
     ++_deliveryZonesRequestId;
     ++_pickupDaysRequestId;
-    ++_pickupSlotsRequestId;
     ++_zoneResolutionRequestId;
     ++_couponGeneration;
     ++_quoteGeneration;
@@ -215,13 +224,11 @@ class CheckoutCubit extends Cubit<CheckoutState> {
 
   /// Branch used for category-scoped coupon validation and delivery zones.
   String? branchId;
-  DateTime? _pickupSlotsDate;
   int _deliveryZonesRequestId = 0;
   int _checkoutLoadGeneration = 0;
   Future<void>? _activeLoadFuture;
   bool _loadWasStarted = false;
   int _pickupDaysRequestId = 0;
-  int _pickupSlotsRequestId = 0;
   int _zoneResolutionRequestId = 0;
   Future<void> _branchChangeFuture = Future<void>.value();
 
@@ -236,48 +243,70 @@ class CheckoutCubit extends Cubit<CheckoutState> {
     return load();
   }
 
-  Future<void> loadPickupSlots(DateTime date) async {
+  /// Refreshes today's schedule even when an older screen passes a cached day.
+  Future<void> loadPickupSlots(DateTime date) => loadPickupDays();
+
+  Future<void> loadPickupDays() async {
     final branch = branchId?.trim() ?? '';
     if (branch.isEmpty) return;
-    final selectedDate = DateTime(date.year, date.month, date.day);
-    _pickupSlotsDate = selectedDate;
-    final requestId = ++_pickupSlotsRequestId;
+    final requestId = ++_pickupDaysRequestId;
     emit(
-      state.copyWith(pickupSlotsLoading: true, pickupSlotsLoadFailed: false),
+      state.copyWith(
+        pickupDaysLoading: true,
+        pickupSlotsLoading: true,
+        pickupDaysLoadFailed: false,
+        pickupSlotsLoadFailed: false,
+      ),
     );
     try {
-      final slots = await _pickupScheduleRepository
-          .available(branch, selectedDate)
+      final today = await _pickupScheduleRepository
+          .today(branch)
           .timeout(requestTimeout);
-      if (branchId?.trim() != branch ||
-          _pickupSlotsDate != selectedDate ||
-          requestId != _pickupSlotsRequestId ||
-          isClosed) {
+      if (isClosed ||
+          branchId?.trim() != branch ||
+          requestId != _pickupDaysRequestId) {
         return;
       }
-      final times = slots.map((slot) => slot.startsAt).toList(growable: false);
+      final now = _pickupClock();
+      if (!today.isCurrent(now)) throw StateError('Pickup day expired');
+      _pickupToday = today;
+      final times = today.slots
+          .where(
+            (s) =>
+                s.remaining > 0 &&
+                s.startsAt.isAfter(now) &&
+                !s.startsAt.isBefore(today.startsAt) &&
+                s.startsAt.isBefore(today.endsAt),
+          )
+          .map((s) => s.startsAt)
+          .toList(growable: false);
       final scheduled = state.scheduledPickup;
       emit(
         state.copyWith(
-          pickupSlots: times,
+          pickupDaysLoading: false,
           pickupSlotsLoading: false,
+          pickupDaysLoadFailed: false,
           pickupSlotsLoadFailed: false,
-          scheduledPickup:
-              scheduled != null &&
-                  times.any((slot) => slot.isAtSameMomentAs(scheduled))
-              ? scheduled
-              : null,
+          pickupAvailableDays: [today.serviceDate],
+          pickupSlots: times,
           clearScheduledPickup:
               scheduled != null &&
-              !times.any((slot) => slot.isAtSameMomentAs(scheduled)),
-          pickupScheduleSelected: state.pickupScheduleSelected,
+              !times.any((s) => s.isAtSameMomentAs(scheduled)),
         ),
       );
-    } catch (_) {
-      if (!isClosed && requestId == _pickupSlotsRequestId) {
+    } catch (error) {
+      SafeDiagnostics.recordFailure(
+        operation: 'checkout.pickup_today',
+        error: error,
+      );
+      if (!isClosed &&
+          branchId?.trim() == branch &&
+          requestId == _pickupDaysRequestId) {
         emit(
           state.copyWith(
+            pickupDaysLoading: false,
             pickupSlotsLoading: false,
+            pickupDaysLoadFailed: true,
             pickupSlotsLoadFailed: true,
           ),
         );
@@ -285,57 +314,11 @@ class CheckoutCubit extends Cubit<CheckoutState> {
     }
   }
 
-  Future<void> loadPickupDays() async {
-    final branch = branchId?.trim() ?? '';
-    if (branch.isEmpty) return;
-    final requestId = ++_pickupDaysRequestId;
-    emit(state.copyWith(pickupDaysLoading: true, pickupDaysLoadFailed: false));
-    try {
-      final days = await _pickupScheduleRepository
-          .availableDays(branch, DateTime.now())
-          .timeout(requestTimeout);
-      if (branchId?.trim() != branch ||
-          requestId != _pickupDaysRequestId ||
-          isClosed) {
-        return;
-      }
-      emit(
-        state.copyWith(
-          pickupDaysLoading: false,
-          pickupDaysLoadFailed: false,
-          pickupAvailableDays: days,
-        ),
-      );
-      if (days.isNotEmpty) {
-        final currentDay = _pickupSlotsDate;
-        final selected = currentDay != null && days.any((d) => d == currentDay)
-            ? currentDay
-            : days.first;
-        if (selected != currentDay) {
-          emit(
-            state.copyWith(
-              pickupSlots: const [],
-              clearScheduledPickup: true,
-              pickupScheduleSelected: state.pickupScheduleSelected,
-            ),
-          );
-        }
-        await loadPickupSlots(selected);
-      } else {
-        emit(state.copyWith(pickupSlots: const [], clearScheduledPickup: true));
-      }
-    } catch (_) {
-      if (!isClosed && requestId == _pickupDaysRequestId) {
-        emit(
-          state.copyWith(pickupDaysLoading: false, pickupDaysLoadFailed: true),
-        );
-      }
-    }
-  }
-
   void setScheduledPickup(DateTime? value) {
     if (value != null &&
-        !state.pickupSlots.any((slot) => slot.isAtSameMomentAs(value))) {
+        (!(_pickupToday?.isCurrent(_pickupClock()) ?? false) ||
+            !value.isAfter(_pickupClock()) ||
+            !state.pickupSlots.any((slot) => slot.isAtSameMomentAs(value)))) {
       return;
     }
     emit(
@@ -378,13 +361,46 @@ class CheckoutCubit extends Cubit<CheckoutState> {
   int _quoteGeneration = 0;
   String? _requestedQuoteSignature;
 
+  bool get _cartSnapshotPending =>
+      _cartCubit?.isRefreshingSnapshot == true ||
+      _cartCubit?.isBranchChanging == true ||
+      _cartCubit?.state.isLoading == true;
+
+  void _deferCheckoutQuote() {
+    ++_quoteGeneration;
+    _requestedQuoteSignature = null;
+    if (state.checkoutQuote != null ||
+        state.quoteLoading ||
+        state.quoteError != null) {
+      emit(
+        state.copyWith(
+          clearCheckoutQuote: true,
+          quoteLoading: false,
+          clearQuoteError: true,
+        ),
+      );
+    }
+  }
+
   /// Refresh the exact cart/zone/coupon quote from the authoritative checkout
   /// transaction. Repeated widget rebuilds with the same inputs do no work.
   Future<void> refreshCheckoutQuote(
     List<CartItem> items, {
     bool forceRetry = false,
   }) async {
+    if (isClosed) return;
     final branch = branchId?.trim() ?? '';
+    final cartCubit = _cartCubit;
+    // A branch selection starts an asynchronous cart load. These are missing
+    // inputs, not a failed server quote. Do not pin a failed signature before
+    // the cart's ready emission can schedule the actual quote.
+    if (branch.isEmpty ||
+        items.isEmpty ||
+        (cartCubit != null &&
+            (_cartSnapshotPending || cartCubit.branchId?.trim() != branch))) {
+      _deferCheckoutQuote();
+      return;
+    }
     final delivery = state.fulfillment.isDelivery;
     var signature = _quoteSignature(items);
     final knownMinimumStillMatchesRevision =
@@ -420,7 +436,6 @@ class CheckoutCubit extends Cubit<CheckoutState> {
     );
 
     int? cartRevision;
-    final cartCubit = _cartCubit;
     try {
       if (cartCubit != null) {
         if (cartCubit.branchId?.trim() != branch) {
@@ -428,9 +443,17 @@ class CheckoutCubit extends Cubit<CheckoutState> {
         }
         await cartCubit.flushServerSync().timeout(requestTimeout);
         if (isClosed || generation != _quoteGeneration) return;
+        if (_cartSnapshotPending) {
+          _deferCheckoutQuote();
+          return;
+        }
         if (forceRetry && !cartCubit.hasPendingServerChanges) {
           await cartCubit.refreshSnapshotForQuote().timeout(requestTimeout);
           if (isClosed || generation != _quoteGeneration) return;
+          if (_cartSnapshotPending) {
+            _deferCheckoutQuote();
+            return;
+          }
         }
         if (cartCubit.hasPendingServerChanges ||
             cartCubit.serverRevision == null) {
@@ -447,7 +470,15 @@ class CheckoutCubit extends Cubit<CheckoutState> {
         throw StateError('A server cart is required before checkout quoting.');
       }
     } catch (error, stackTrace) {
+      if (!isClosed && generation == _quoteGeneration && _cartSnapshotPending) {
+        _deferCheckoutQuote();
+        return;
+      }
       if (!isClosed && generation == _quoteGeneration) {
+        SafeDiagnostics.recordFailure(
+          operation: 'checkout.quote.cart_sync',
+          error: error,
+        );
         emit(
           state.copyWith(
             clearCheckoutQuote: true,
@@ -511,6 +542,10 @@ class CheckoutCubit extends Cubit<CheckoutState> {
                 .timeout(requestTimeout)
           : _localPreviewQuote(items);
       if (isClosed || generation != _quoteGeneration) return;
+      if (_cartSnapshotPending) {
+        _deferCheckoutQuote();
+        return;
+      }
       // A successful authoritative quote is the source of truth for this
       // comparison. Do not block on cached cart prices before asking the server.
       if (serverQuoteRepository != null &&
@@ -583,6 +618,10 @@ class CheckoutCubit extends Cubit<CheckoutState> {
       );
     } catch (error, stackTrace) {
       if (isClosed || generation != _quoteGeneration) return;
+      if (_cartSnapshotPending) {
+        _deferCheckoutQuote();
+        return;
+      }
       if (state.appliedCoupon != null &&
           error is PostgrestException &&
           error.code == '23514' &&
@@ -592,6 +631,7 @@ class CheckoutCubit extends Cubit<CheckoutState> {
         await refreshCheckoutQuote(items, forceRetry: true);
         return;
       }
+      SafeDiagnostics.recordFailure(operation: 'checkout.quote', error: error);
       emit(
         state.copyWith(
           clearCheckoutQuote: true,
@@ -640,7 +680,9 @@ class CheckoutCubit extends Cubit<CheckoutState> {
   bool get hasConfirmedPickupSchedule {
     if (!state.pickupScheduleSelected) return true;
     final scheduled = state.scheduledPickup;
-    return scheduled != null &&
+    return (_pickupToday?.isCurrent(_pickupClock()) ?? false) &&
+        scheduled != null &&
+        scheduled.isAfter(_pickupClock()) &&
         !state.pickupDaysLoading &&
         !state.pickupDaysLoadFailed &&
         !state.pickupSlotsLoading &&
@@ -1004,8 +1046,7 @@ class CheckoutCubit extends Cubit<CheckoutState> {
     _requestedQuoteSignature = null;
     _zoneResolutionRequestId++;
     _pickupDaysRequestId++;
-    _pickupSlotsRequestId++;
-    _pickupSlotsDate = null;
+    _pickupToday = null;
     emit(
       state.copyWith(
         clearCheckoutQuote: true,
@@ -1538,7 +1579,7 @@ class CheckoutCubit extends Cubit<CheckoutState> {
   Future<bool> applyCoupon(String code, {required List<CartItem> items}) async {
     final normalized = code.trim();
     if (normalized.isEmpty || isClosed) return false;
-    final signature = _cartSignature(items);
+    var signature = _cartSignature(items);
     if (state.isApplyingCoupon &&
         _pendingCouponCode == normalized.toUpperCase() &&
         _pendingCouponCartSignature == signature) {
@@ -1548,7 +1589,6 @@ class CheckoutCubit extends Cubit<CheckoutState> {
     _pendingCouponCode = normalized.toUpperCase();
     _pendingCouponCartSignature = signature;
     _latestCartSignature = signature;
-    final subtotal = items.fold<double>(0, (sum, item) => sum + item.total);
     final branch = branchId?.trim() ?? '';
     emit(state.copyWith(isApplyingCoupon: true, clearCouponError: true));
     try {
@@ -1558,16 +1598,37 @@ class CheckoutCubit extends Cubit<CheckoutState> {
       final cartCubit = _cartCubit;
       int? expectedCartRevision;
       if (cartCubit != null) {
+        // Applying while a branch/resume read is in flight is a valid user
+        // action. Wait for that read instead of treating its temporary null
+        // revision as a failed coupon validation.
+        if (_cartSnapshotPending) {
+          await cartCubit.stream
+              .firstWhere(
+                (cart) =>
+                    !cartCubit.isBranchChanging &&
+                    !cartCubit.isRefreshingSnapshot &&
+                    !cart.isLoading,
+              )
+              .timeout(requestTimeout);
+          if (isClosed || generation != _couponGeneration) return false;
+        }
         await cartCubit.flushServerSync().timeout(requestTimeout);
+        if (isClosed || generation != _couponGeneration) return false;
         if (cartCubit.hasPendingServerChanges ||
-            cartCubit.serverRevision == null) {
+            cartCubit.serverRevision == null ||
+            cartCubit.branchId?.trim() != branch) {
           throw StateError(
             'Cart must be synchronized before coupon validation.',
           );
         }
         expectedCartRevision = cartCubit.serverRevision;
+        items = cartCubit.state.items;
       }
       if (isClosed || generation != _couponGeneration) return false;
+      signature = _cartSignature(items);
+      _pendingCouponCartSignature = signature;
+      _latestCartSignature = signature;
+      final subtotal = items.fold<double>(0, (sum, item) => sum + item.total);
       final validated = await _coupons
           .validateForCart(
             code: normalized,
@@ -1584,7 +1645,8 @@ class CheckoutCubit extends Cubit<CheckoutState> {
       // The cart changed while the server was answering: the approval is for a
       // cart the shopper no longer has, so it is not applied.
       if (_latestCartSignature != signature ||
-          _cartSignature(items) != signature) {
+          _cartSignature(_cartCubit?.state.items ?? items) != signature ||
+          branchId?.trim() != branch) {
         throw StateError('Cart changed during coupon validation.');
       }
       if (expectedCartRevision != null &&
@@ -1723,9 +1785,12 @@ class CheckoutCubit extends Cubit<CheckoutState> {
   }
 
   void removeCoupon() {
+    final hadAppliedCoupon = state.appliedCoupon != null;
     ++_couponGeneration;
-    ++_quoteGeneration;
-    _requestedQuoteSignature = null;
+    if (hadAppliedCoupon) {
+      ++_quoteGeneration;
+      _requestedQuoteSignature = null;
+    }
     _pendingCouponCode = null;
     _pendingCouponCartSignature = null;
     _appliedCartSignature = null;
@@ -1734,9 +1799,12 @@ class CheckoutCubit extends Cubit<CheckoutState> {
         clearCoupon: true,
         isApplyingCoupon: false,
         clearCouponError: true,
-        clearCheckoutQuote: true,
-        quoteLoading: false,
-        clearQuoteError: true,
+        // Clearing a rejected/typed code does not change quote inputs. Keep
+        // the undiscounted server quote: no input listener would request it
+        // again, so clearing it here used to disable payment indefinitely.
+        clearCheckoutQuote: hadAppliedCoupon,
+        quoteLoading: hadAppliedCoupon ? false : null,
+        clearQuoteError: hadAppliedCoupon,
       ),
     );
   }
@@ -1822,7 +1890,11 @@ class CheckoutCubit extends Cubit<CheckoutState> {
 
   String _cartSignature(List<CartItem> items) {
     final buffer = StringBuffer(branchId?.trim() ?? '');
-    for (final item in items) {
+    // Database reads can reorder unchanged lines. Only line identity and
+    // quantity affect this fence; presentation order must not cancel Apply.
+    final canonicalItems = List<CartItem>.of(items)
+      ..sort((a, b) => a.lineId.compareTo(b.lineId));
+    for (final item in canonicalItems) {
       buffer
         ..write('|')
         ..write(item.lineId)

@@ -58,10 +58,24 @@ class ProfileMenuTile extends StatelessWidget {
                   ),
                   child: Row(
                     children: [
-                      AppIcon(
-                        icon,
-                        size: AppIconSize.xxl,
-                        color: iconColor ?? AppColor.primaryColor,
+                      Container(
+                        width: AppSizes.px44,
+                        height: AppSizes.px44,
+                        decoration: BoxDecoration(
+                          color:
+                              iconColor?.withValues(alpha: 0.1) ??
+                              AppColor.lightGreyColor,
+                          borderRadius: BorderRadius.circular(
+                            AppDimensions.controlRadius,
+                          ),
+                        ),
+                        child: Center(
+                          child: AppIcon(
+                            icon,
+                            size: AppIconSize.xl,
+                            color: iconColor ?? AppColor.textSecondary,
+                          ),
+                        ),
                       ),
                       SizedBox(width: AppSpacing.md),
                       Expanded(
@@ -72,7 +86,7 @@ class ProfileMenuTile extends StatelessWidget {
                             ExcludeSemantics(
                               child: Text(
                                 label,
-                                style: AppFonts.regular16(context)
+                                style: AppFonts.semiBold14(context)
                                     .copyWith(color: labelColor),
                               ),
                             ),

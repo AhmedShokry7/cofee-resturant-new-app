@@ -504,19 +504,27 @@ class S {
   static String get pickupImmediate =>
       _ar ? 'استلام فوري' : 'As soon as possible';
   static String get pickupSchedule =>
-      _ar ? 'جدولة الاستلام' : 'Schedule pickup';
+      _ar ? 'جدولة استلام اليوم' : 'Schedule today';
   static String get pickupNoSlots => _ar
-      ? 'لا توجد مواعيد متاحة في هذا اليوم'
-      : 'No pickup times available for this day';
+      ? 'لا توجد مواعيد استلام متبقية اليوم'
+      : 'No pickup times remaining today';
   static String get pickupNoDays => _ar
-      ? 'لا توجد أيام متاحة للاستلام خلال الأسبوعين القادمين'
-      : 'No pickup days are available in the next two weeks';
+      ? 'لا توجد مواعيد استلام متبقية اليوم'
+      : 'No pickup times remaining today';
   static String get pickupDaysLoadFailed => _ar
       ? 'تعذر تحميل مواعيد الاستلام. حاول مرة أخرى.'
       : 'Could not load pickup times. Try again.';
   static String get pickupScheduleRequired => _ar
       ? 'اختر موعد الاستلام المجدول أو اختر الاستلام الفوري'
       : 'Choose a scheduled pickup time or select immediate pickup';
+  static String get pickupChooseTime =>
+      _ar ? 'اختر وقت الاستلام' : 'Choose pickup time';
+  static String get pickupClockHint => _ar
+      ? 'حرّك عقارب الساعة لأي وقت يناسبك، وسنأخذ أقرب موعد متاح بعده اليوم'
+      : 'Set the clock to any time that suits you; we will take the next available slot after it today';
+  static String get pickupNoSlotsAfterTime => _ar
+      ? 'لا توجد مواعيد متاحة بعد هذا الوقت اليوم، اختر وقتًا أبكر'
+      : 'No slots are available after that time today — pick an earlier time';
   static String get reorderOptionsUnavailable => _ar
       ? 'بعض اختيارات المنتجات تغيرت أو لم تعد متاحة؛ لن نضيفها حتى تراجعها من صفحة المنتج.'
       : 'Some product options changed or are unavailable. Those items were skipped so you can review them on the product page.';
@@ -1063,11 +1071,23 @@ class S {
       : 'Could not save the card details. Please try again.';
   static String get paymentNotCompleted =>
       _ar ? 'لم يتم إتمام الدفع.' : 'Payment was not completed.';
+  static String get paymentCardNotRecognized => _ar
+      ? 'لم يتعرف مويسر على البطاقة. راجع بياناتها أو استخدم بطاقة أخرى.'
+      : 'Moyasar did not recognize this card. Check its details or use another card.';
+  static String get paymentSandboxCardNotRecognized => _ar
+      ? 'هذه البطاقة غير مقبولة في الدفع التجريبي. استخدم بطاقة اختبار معتمدة من مويسر ثم حاول مجددًا.'
+      : 'This card is not accepted in test payments. Use an approved Moyasar test card and try again.';
+  static String get paymentSandboxNotice => _ar
+      ? 'دفع تجريبي: استخدم بطاقة اختبار مويسر، وليس بطاقة حقيقية. لن يتم خصم أموال فعلية.'
+      : 'Test payment: use a Moyasar test card instead of a real card. No real money will be charged.';
   static String get paymentVerificationFailed =>
       _ar ? 'فشل التحقق من الدفع.' : 'Payment verification failed.';
   static String get paymentRetryLater => _ar
       ? 'تعذّر إتمام الدفع. حاول مرة أخرى.'
       : 'Payment failed. Please try again.';
+  static String get paymentPreparationUnavailable => _ar
+      ? 'تعذّر فتح الدفع. حاول مرة أخرى.'
+      : 'Could not open payment. Please try again.';
   static String get stcPaySecureFast =>
       _ar ? 'دفع سريع وآمن' : 'Fast, secure payment';
   static String get paymentAmountDue => _ar ? 'المبلغ المطلوب' : 'Amount due';
@@ -1244,7 +1264,7 @@ class S {
   static String get newPasswordHint => _ar ? 'كلمة مرور جديدة' : 'New Password';
   static String get phoneHint => _ar ? 'رقم الهاتف' : 'Phone number';
   static String get localPhoneExample =>
-      _ar ? 'مثال: 0560463149' : 'e.g. 0560463149';
+      _ar ? 'مثال: 05××××××××' : 'e.g. 05xxxxxxxx';
   static String get alreadyHaveAccount =>
       _ar ? 'لديك حساب بالفعل؟ ' : 'Already have an account? ';
   static String get enterNewPassword => _ar
@@ -1287,6 +1307,35 @@ class S {
   static String get appearance => _ar ? 'المظهر' : 'Theme';
   static String get lightTheme => _ar ? 'فاتح' : 'Light';
   static String get darkTheme => _ar ? 'داكن' : 'Dark';
+  static String get settingsHintProfile =>
+      _ar ? 'الاسم والصورة وبيانات التواصل' : 'Name, photo and contact details';
+  static String get settingsHintIdentity => _ar
+      ? 'طرق تسجيل الدخول المرتبطة بحسابك'
+      : 'Sign-in methods linked to your account';
+  static String get settingsHintAddresses =>
+      _ar ? 'عناوين التوصيل المحفوظة' : 'Your saved delivery addresses';
+  static String get settingsHintPayment =>
+      _ar ? 'بطاقاتك المحفوظة للدفع السريع' : 'Saved cards for faster checkout';
+  static String get settingsHintPlans => _ar
+      ? 'باقات القهوة المتاحة للاشتراك'
+      : 'Coffee plans available to subscribe to';
+  static String get settingsHintMySubscription => _ar
+      ? 'أكوابك المتبقية وسجل الاستهلاك'
+      : 'Remaining cups and usage history';
+  static String get settingsHintBundles => _ar
+      ? 'باقاتك المجمعة الجاهزة لإعادة الطلب'
+      : 'Your bundles, ready to reorder';
+  static String get settingsHintReservations =>
+      _ar ? 'حجوزات الطاولات والمناسبات' : 'Table and occasion reservations';
+  static String get settingsHintNotifications => _ar
+      ? 'تحكم في الإشعارات التي تصلك'
+      : 'Control the notifications you receive';
+  static String get settingsHintHelp =>
+      _ar ? 'أسئلة شائعة وطريقة التواصل معنا' : 'FAQs and how to reach us';
+  static String get settingsHintPrivacy =>
+      _ar ? 'كيف نحمي بياناتك ونستخدمها' : 'How we protect and use your data';
+  static String get settingsHintMemory =>
+      _ar ? 'ما يتذكره المساعد عنك' : 'What the assistant remembers about you';
   static String get settingsSectionAccount => _ar ? 'الحساب' : 'Account';
   static String get settingsSectionActivity =>
       _ar ? 'طلباتك ومزاياك' : 'Orders & rewards';
@@ -1350,7 +1399,7 @@ class S {
   static String get currentPasswordHint =>
       _ar ? 'كلمة المرور الحالية' : 'Current password';
   static String get passwordMinLength =>
-      _ar ? '٦ أحرف على الأقل' : 'At least 6 characters';
+      _ar ? '٨ أحرف على الأقل' : 'At least 8 characters';
   static String get passwordChanged =>
       _ar ? 'تم تغيير كلمة المرور' : 'Password changed';
   static String get passwordChangeFailed => _ar
@@ -2169,6 +2218,11 @@ class S {
       _ar ? 'طلب مستحق للمراجعة الآن' : 'Order ready to review now';
   static String get planSubscriptionsTitle =>
       _ar ? 'اشتراكات الباقات' : 'Plan subscriptions';
+  static String get subscriptionPlansTab => _ar ? 'الباقات' : 'Plans';
+  static String get subscriptionProductsTab => _ar ? 'المنتجات' : 'Products';
+  static String get subscriptionHistoryTab => _ar ? 'السابقة' : 'Previous';
+  static String get noPreviousSubscriptions =>
+      _ar ? 'لا توجد اشتراكات سابقة' : 'No previous subscriptions';
   static String get subscriptionDetailsAction => _ar
       ? 'عرض التفاصيل واستخدام الاشتراك'
       : 'View details and use subscription';
@@ -2184,6 +2238,61 @@ class S {
   static String get redeemAtBranch => _ar
       ? 'استلم منتجاتك من الفرع — عرض الرمز'
       : 'Collect at the branch — show code';
+  static String get pickupRequestTitle =>
+      _ar ? 'اطلب من اشتراكك' : 'Order from your subscription';
+  static String get pickupRequestIntro => _ar
+      ? 'اختر المنتجات والكميات للاستلام اليوم. يُحجز الرصيد عند الإرسال ويُخصم عند الاستلام، دون دفع جديد.'
+      : 'Choose products and quantities for pickup today. Credits are reserved when sent and used at collection, with no new payment.';
+  static String get pickupRequestToday => _ar
+      ? 'الاستلام اليوم عند جاهزية الطلب'
+      : 'Pickup today when your request is ready';
+  static String get pickupRequestHistory =>
+      _ar ? 'طلبات اشتراكك' : 'Your subscription requests';
+  static String get pickupRequestSend =>
+      _ar ? 'إرسال الطلب للكافيه' : 'Send request to the cafe';
+  static String get pickupRequestNew =>
+      _ar ? 'طلب جديد من الاشتراك' : 'New subscription request';
+  static String get pickupRequestNote =>
+      _ar ? 'ملاحظات التحضير (اختياري)' : 'Preparation notes (optional)';
+  static String get pickupRequestPending =>
+      _ar ? 'تم الإرسال للفرع' : 'Sent to the branch';
+  static String get pickupRequestPreparing =>
+      _ar ? 'جارٍ التحضير' : 'Preparing';
+  static String get pickupRequestReady =>
+      _ar ? 'جاهز للاستلام' : 'Ready for pickup';
+  static String get pickupRequestCollected =>
+      _ar ? 'تم الاستلام والخصم' : 'Collected and credits used';
+  static String get pickupRequestCancelled =>
+      _ar ? 'ملغى — تمت إعادة الرصيد' : 'Cancelled — credits released';
+  static String get pickupRequestCode => _ar
+      ? 'كود الاستلام — أظهره للموظف عند الاستلام فقط'
+      : 'Pickup code — show it to staff only at collection';
+  static String get pickupRequestCovered => _ar
+      ? 'مغطى من رصيد الاشتراك · لا يوجد دفع إضافي'
+      : 'Covered by subscription credits · no extra payment';
+  static String get pickupRequestUnknown => _ar
+      ? 'لم يصل تأكيد الطلب. استكمل التحقق لإظهار نفس الطلب دون تكراره.'
+      : 'Request confirmation has not arrived. Resume checking to recover the same request without duplicating it.';
+  static String get pickupRequestError => _ar
+      ? 'تعذّر تحديث طلب الاشتراك. حدّث الصفحة وحاول مجددًا.'
+      : 'Could not update the subscription request. Refresh and try again.';
+  static String get pickupRequestBalanceChanged => _ar
+      ? 'الرصيد المتاح تغيّر. راجع الكميات ثم أرسل مجددًا.'
+      : 'Available credits changed. Review quantities and send again.';
+  static String get pickupRequestNoProducts => _ar
+      ? 'لا توجد منتجات متاحة من باقتك في هذا الفرع الآن.'
+      : 'No products from your plan are available at this branch right now.';
+  static String get pickupRequestNoHistory =>
+      _ar ? 'لا توجد طلبات من الاشتراك بعد' : 'No subscription requests yet';
+  static String get pickupRequestCancelConfirm => _ar
+      ? 'إلغاء طلب التجهيز وإعادة الكمية المحجوزة لرصيد اشتراكك؟'
+      : 'Cancel this preparation request and release its reserved credits?';
+  static String pickupRequestBalance(int available, int reserved) => _ar
+      ? 'المتاح: $available · المحجوز: $reserved'
+      : 'Available: $available · Reserved: $reserved';
+  static String pickupRequestSelection(int selected, int remaining) => _ar
+      ? 'المحدد: $selected · المتبقي بعد الطلب: $remaining'
+      : 'Selected: $selected · Remaining after request: $remaining';
   static String get noProductSubscriptionsYet =>
       _ar ? 'لا توجد اشتراكات بعد' : 'No subscriptions yet';
   static String get couldNotLoadProductSubscriptions =>
@@ -2410,6 +2519,30 @@ class S {
   static String get couldNotDeductCups => _ar
       ? 'تعذر خصم الكوب. حاول مرة أخرى.'
       : 'Could not deduct the cup. Try again.';
+  static String get subscriptionQrInvalid => _ar
+      ? 'رمز الاشتراك غير صالح أو منتهٍ أو تم استخدامه. اطلب من العميل إنشاء رمز جديد.'
+      : 'Subscription code is invalid, expired or already used. Ask the customer to create a new code.';
+  static String get verifySubscriptionQr =>
+      _ar ? 'التحقق من الاشتراك' : 'Verify subscription';
+  static String get loading => _ar ? 'جارٍ التحميل…' : 'Loading…';
+  static String get customerName => _ar ? 'اسم العميل' : 'Customer';
+  static String get subscriptionPlan => _ar ? 'الباقة' : 'Plan';
+  static String get subscriptionQrVerified =>
+      _ar ? 'اشتراك تم التحقق منه' : 'Subscription verified';
+  static String get cashierConsumeHint => _ar
+      ? 'الصق رمز QR من هاتف العميل، تحقق من الاشتراك والرصيد، ثم اختر المنتج والكمية واضغط خصم. يصل الخصم فورًا إلى سجل استخدام العميل ولوحة التحكم.'
+      : 'Paste the QR code from the customer phone, verify the subscription and balance, then choose the product and quantity and deduct. The deduction reaches the customer usage history and the admin dashboard immediately.';
+  static String get subscriptionRedeemInstructionsTitle =>
+      _ar ? 'كيف تستخدم اشتراكك؟' : 'How to use your subscription?';
+  static String get subscriptionStepShowQr => _ar
+      ? 'اعرض رمز QR على الكاشير في الفرع'
+      : 'Show the QR code to the cashier at the branch';
+  static String get subscriptionStepCashierDeducts => _ar
+      ? 'يتحقق الكاشير من الرصيد ويخصم الكمية من اشتراكك فورًا'
+      : 'The cashier verifies your balance and deducts the quantity from your subscription right away';
+  static String get subscriptionStepAppears => _ar
+      ? 'يظهر الخصم في سجل الاستخدام هنا وفي لوحة تحكم الإدارة'
+      : 'The deduction appears in the usage history here and in the admin dashboard';
 
   /// The subscription page could be re-read, so what is on screen may be old.
   ///

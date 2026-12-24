@@ -40,6 +40,7 @@ import 'package:new_coffee/features/subscriptions/data/model/customer_subscripti
 import 'package:new_coffee/features/subscriptions/data/model/subscription_plan.dart';
 import 'package:new_coffee/features/subscriptions/data/model/subscription_plan_product.dart';
 import 'package:new_coffee/features/subscriptions/data/model/subscription_usage.dart';
+import 'package:new_coffee/features/subscriptions/data/model/subscription_qr_preview.dart';
 import 'package:new_coffee/features/subscriptions/data/repositories/subscription_repository.dart';
 
 class PreviewLoyaltyRepository implements LoyaltyRepository {
@@ -190,6 +191,11 @@ class PreviewSubscriptionRepository implements SubscriptionRepository {
     required String productId,
     int quantity = 1,
     required String idempotencyKey,
+  }) async => throw _blocked;
+  @override
+  Future<SubscriptionQrPreview> previewQr({
+    required String token,
+    required String branchId,
   }) async => throw _blocked;
 }
 

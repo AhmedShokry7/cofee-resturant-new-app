@@ -34,21 +34,44 @@ void main() {
     },
   );
 
+  test('backend probe recovers a transient connection failure before declaring startup unavailable', () async {
+    var attempts = 0;
+    final reachable = await isSupabaseReachable(
+      'https://project.supabase.co',
+      request: (_) async {
+        if (++attempts == 1) throw const SocketException('cold connection');
+        return http.Response('', 401);
+      },
+    );
+    expect(reachable, isTrue);
+    expect(attempts, 2);
+  });
+
   test('backend probe treats DNS and server failures as unavailable', () async {
+    var serverAttempts = 0;
     expect(
       await isSupabaseReachable(
         'https://project.supabase.co',
-        request: (_) async => http.Response('', 503),
+        request: (_) async {
+          serverAttempts++;
+          return http.Response('', 503);
+        },
       ),
       isFalse,
     );
+    expect(serverAttempts, 2);
+    var dnsAttempts = 0;
     expect(
       await isSupabaseReachable(
         'https://project.supabase.co',
-        request: (_) async => throw const SocketException('offline'),
+        request: (_) async {
+          dnsAttempts++;
+          throw const SocketException('offline');
+        },
       ),
       isFalse,
     );
+    expect(dnsAttempts, 2);
   });
 
   testWidgets('a failed startup is visible and can be retried', (tester) async {

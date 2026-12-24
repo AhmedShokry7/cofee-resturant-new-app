@@ -407,6 +407,7 @@ class _FailedQuoteOrders extends _FakeOrders
   int quoteCalls = 0;
   final List<int> expectedRevisions = [];
   final List<String?> quoteCouponCodes = [];
+  Completer<void>? quoteGate;
 
   @override
   Future<CheckoutQuote> quoteCheckout({
@@ -421,6 +422,7 @@ class _FailedQuoteOrders extends _FakeOrders
     quoteCalls++;
     expectedRevisions.add(expectedCartRevision);
     quoteCouponCodes.add(couponCode);
+    await quoteGate?.future;
     if (failFirstQuote && quoteCalls == 1) {
       throw firstQuoteError ?? StateError('private database quote details');
     }
@@ -522,6 +524,7 @@ CheckoutCubit _cubit(
   CartCubit? cartCubit,
   bool deferInitialLoad = false,
   Duration requestTimeout = const Duration(seconds: 20),
+  DateTime Function()? pickupClock,
 }) {
   return CheckoutCubit(
     coupons: coupons ?? _FakeCoupons(),
@@ -534,6 +537,7 @@ CheckoutCubit _cubit(
     branchId: branchId,
     cartCubit: cartCubit,
     pickupScheduleRepository: pickupScheduleRepository,
+    pickupClock: pickupClock ?? () => DateTime.utc(2026, 12, 23),
     deferInitialLoad: deferInitialLoad,
     requestTimeout: requestTimeout,
   );
@@ -552,13 +556,16 @@ CartItem _line(
 );
 
 class _RevisionCartRepository implements CartRepository {
+  Completer<void>? fetchGate;
+  List<CartLine> lines = const [
+    CartLine(productId: '1', quantity: 1, unitPrice: 25),
+  ];
+
   @override
-  Future<CartSnapshot?> fetchSnapshot({required String branchId}) async =>
-      const CartSnapshot(
-        cartId: 'cart-1',
-        revision: 4,
-        lines: [CartLine(productId: '1', quantity: 1, unitPrice: 25)],
-      );
+  Future<CartSnapshot?> fetchSnapshot({required String branchId}) async {
+    await fetchGate?.future;
+    return CartSnapshot(cartId: 'cart-1', revision: 4, lines: lines);
+  }
 
   @override
   Future<CartSnapshot> replaceSnapshot({
@@ -594,6 +601,20 @@ class _FailingCartSyncCubit extends CartCubit {
   }
 }
 
+class _LoadingCartCubit extends CartCubit {
+  _LoadingCartCubit()
+    : super(
+        cartRepository: _RevisionCartRepository(),
+        catalogRepository: const MockProductRepository(),
+        branchId: 'branch-1',
+        userIdProvider: () => 'test-user',
+        serverWritesEnabled: false,
+      );
+
+  void setLoading(bool loading) =>
+      emit(CartState(items: state.items, isLoading: loading));
+}
+
 ValidatedCoupon _validated(
   String code, {
   required double discount,
@@ -603,6 +624,13 @@ ValidatedCoupon _validated(
   discount: discount,
   subtotal: subtotal,
 );
+
+Map<String, dynamic> _todayResponse(List<dynamic> slots) => {
+  'service_date': '2026-12-23',
+  'day_starts_at': '2026-12-22T21:00:00Z',
+  'day_ends_at': '2026-12-23T21:00:00Z',
+  'slots': slots,
+};
 
 void main() {
   setUp(resetToastificationForTest);
@@ -617,7 +645,7 @@ void main() {
       pickupScheduleRepository: PickupScheduleRepository(
         rpc: (_, _) async {
           if (shouldFail) throw StateError('temporary pickup service failure');
-          return const [];
+          return _todayResponse([]);
         },
       ),
     );
@@ -631,46 +659,88 @@ void main() {
     await cubit.loadPickupDays();
     expect(cubit.state.pickupDaysLoadFailed, isFalse);
     expect(cubit.state.pickupDaysLoading, isFalse);
-    expect(cubit.state.pickupAvailableDays, isEmpty);
+    expect(cubit.state.pickupAvailableDays, [DateTime(2026, 12, 23)]);
+    expect(cubit.state.pickupSlots, isEmpty);
     await cubit.close();
   });
 
+  test('late pickup response cannot replace a newer refresh', () async {
+    final pending = <Completer<dynamic>>[];
+    final cubit = _cubit(
+      _FakeOrders(result: _placed()),
+      branchId: 'branch-1',
+      deferInitialLoad: true,
+      pickupScheduleRepository: PickupScheduleRepository(
+        rpc: (_, params) {
+          final result = Completer<dynamic>();
+          pending.add(result);
+          return result.future;
+        },
+      ),
+    );
+    addTearDown(cubit.close);
+    final first = cubit.loadPickupDays();
+    final second = cubit.loadPickupDays();
+    pending[1].complete(
+      _todayResponse([
+        {'slot_start': '2026-12-23T14:00:00Z', 'remaining': 2},
+      ]),
+    );
+    await second;
+    pending[0].complete(
+      _todayResponse([
+        {'slot_start': '2026-12-23T09:00:00Z', 'remaining': 2},
+      ]),
+    );
+    await first;
+    expect(cubit.state.pickupSlots.single.toUtc().hour, 14);
+  });
+
   test(
-    'late pickup-slot response cannot replace the newest selected day',
+    'pickup expires at branch midnight and rejects past or future cached slots',
     () async {
-      final pending = <String, Completer<dynamic>>{};
+      var now = DateTime.utc(2026, 12, 23, 7);
       final cubit = _cubit(
         _FakeOrders(result: _placed()),
         branchId: 'branch-1',
         deferInitialLoad: true,
+        pickupClock: () => now,
         pickupScheduleRepository: PickupScheduleRepository(
-          rpc: (_, params) {
-            final date = params['p_date'] as String;
-            final completer = Completer<dynamic>();
-            pending[date] = completer;
-            return completer.future;
+          rpc: (name, params) async {
+            expect(name, 'pickup_schedule_today');
+            expect(params, {'p_branch': 'branch-1'});
+            return _todayResponse([
+              {'slot_start': '2026-12-23T06:00:00Z', 'remaining': 2},
+              {
+                'slot_start': '2026-12-23T08:00:00Z',
+                'local_start': '2026-12-23T11:00:00',
+                'remaining': 2,
+              },
+              {'slot_start': '2026-12-23T09:00:00Z', 'remaining': 0},
+              {'slot_start': '2026-12-24T08:00:00Z', 'remaining': 2},
+            ]);
           },
         ),
       );
       addTearDown(cubit.close);
-      final firstDay = DateTime(2026, 12, 23);
-      final secondDay = DateTime(2026, 12, 24);
-      final first = cubit.loadPickupSlots(firstDay);
-      await Future<void>.delayed(Duration.zero);
-      final second = cubit.loadPickupSlots(secondDay);
-      await Future<void>.delayed(Duration.zero);
-
-      pending['2026-12-24']!.complete([
-        {'slot_start': '2026-12-24T14:00:00Z', 'remaining': 2},
-      ]);
-      await second;
-      pending['2026-12-23']!.complete([
-        {'slot_start': '2026-12-23T09:00:00Z', 'remaining': 2},
-      ]);
-      await first;
-
+      // Even an old screen asking for tomorrow refreshes today's authoritative response.
+      await cubit.loadPickupSlots(DateTime(2026, 12, 24));
+      expect(cubit.state.pickupAvailableDays, [DateTime(2026, 12, 23)]);
       expect(cubit.state.pickupSlots, hasLength(1));
-      expect(cubit.state.pickupSlots.single.day, 24);
+      final slot = cubit.state.pickupSlots.single;
+      expect(cubit.pickupDisplayTime(slot).hour, 11);
+      cubit.setScheduledPickup(slot);
+      expect(cubit.hasConfirmedPickupSchedule, isTrue);
+      now = DateTime.utc(
+        2026,
+        12,
+        23,
+        21,
+      ); // midnight in Riyadh, independently of device timezone
+      expect(cubit.hasConfirmedPickupSchedule, isFalse);
+      cubit.setScheduledPickup(null);
+      cubit.setScheduledPickup(slot);
+      expect(cubit.state.scheduledPickup, isNull);
     },
   );
 
@@ -682,14 +752,16 @@ void main() {
     var slotCalls = 0;
     final schedule = PickupScheduleRepository(
       rpc: (name, params) {
-        if (name != 'available_pickup_slots') {
+        if (name != 'pickup_schedule_today') {
           return Future<dynamic>.value(const []);
         }
         slotCalls++;
         if (slotCalls == 1) {
-          return Future<dynamic>.value([
-            {'slot_start': slot.toUtc().toIso8601String(), 'remaining': 2},
-          ]);
+          return Future<dynamic>.value(
+            _todayResponse([
+              {'slot_start': slot.toUtc().toIso8601String(), 'remaining': 2},
+            ]),
+          );
         }
         if (!refreshRequested.isCompleted) refreshRequested.complete();
         return pendingSlots.future;
@@ -715,9 +787,11 @@ void main() {
     expect(orders.placeCalls, 0);
     expect(cubit.state.orderError, AppCopy.pickupScheduleRequired);
 
-    pendingSlots.complete([
-      {'slot_start': slot.toUtc().toIso8601String(), 'remaining': 2},
-    ]);
+    pendingSlots.complete(
+      _todayResponse([
+        {'slot_start': slot.toUtc().toIso8601String(), 'remaining': 2},
+      ]),
+    );
     await refresh;
     expect(cubit.hasConfirmedPickupSchedule, isTrue);
   });
@@ -973,7 +1047,7 @@ void main() {
     final slotsRequested = Completer<void>();
     final schedule = PickupScheduleRepository(
       rpc: (name, params) {
-        if (name == 'available_pickup_slots') {
+        if (name == 'pickup_schedule_today') {
           if (!slotsRequested.isCompleted) slotsRequested.complete();
           return slotsResponse.future;
         }
@@ -998,12 +1072,14 @@ void main() {
     paymentMethods.pending.complete(const []);
     await load;
 
-    slotsResponse.complete([
-      {
-        'slot_start': DateTime(2026, 12, 23, 10).toUtc().toIso8601String(),
-        'remaining': 2,
-      },
-    ]);
+    slotsResponse.complete(
+      _todayResponse([
+        {
+          'slot_start': DateTime(2026, 12, 23, 10).toUtc().toIso8601String(),
+          'remaining': 2,
+        },
+      ]),
+    );
     await slotRequest;
 
     expect(cubit.state.pickupSlots, hasLength(1));
@@ -1073,6 +1149,180 @@ void main() {
       );
     },
   );
+
+  test(
+    'missing branch is an incomplete checkout, not a failed price request',
+    () async {
+      final cart = _FailingCartSyncCubit();
+      addTearDown(cart.close);
+      final orders = _FailedQuoteOrders(failFirstQuote: false);
+      final checkout = _cubit(orders, cartCubit: cart);
+      addTearDown(checkout.close);
+      await checkout.refreshCheckoutQuote(cart.state.items);
+      expect(checkout.state.quoteError, isNull);
+      expect(checkout.state.quoteLoading, isFalse);
+      expect(cart.flushCalls, 0);
+      expect(orders.quoteCalls, 0);
+    },
+  );
+
+  test('cart loading does not pin a quote failure before branch hydration finishes', () async {
+    final cart = _LoadingCartCubit();
+    addTearDown(cart.close);
+    await cart.settled;
+    final orders = _FailedQuoteOrders(failFirstQuote: false);
+    final checkout = _cubit(orders, cartCubit: cart, branchId: 'branch-1');
+    addTearDown(checkout.close);
+    cart.setLoading(true);
+    await checkout.refreshCheckoutQuote(cart.state.items);
+    expect(checkout.state.quoteError, isNull);
+    expect(orders.quoteCalls, 0);
+    cart.setLoading(false);
+    await checkout.refreshCheckoutQuote(cart.state.items);
+    expect(orders.quoteCalls, 1);
+    expect(checkout.hasCurrentQuote(cart.state.items), isTrue);
+  });
+
+  test('a background cart refresh never emits a failed quote while its revision is loading', () async {
+    final repository = _RevisionCartRepository();
+    final cart = CartCubit(
+      cartRepository: repository,
+      catalogRepository: const MockProductRepository(),
+      branchId: 'branch-1',
+      userIdProvider: () => 'test-user',
+      serverWritesEnabled: false,
+    );
+    addTearDown(cart.close);
+    await cart.settled;
+    final orders = _FailedQuoteOrders(failFirstQuote: false);
+    final checkout = _cubit(orders, cartCubit: cart, branchId: 'branch-1');
+    addTearDown(checkout.close);
+    await checkout.refreshCheckoutQuote(cart.state.items);
+    expect(checkout.hasCurrentQuote(cart.state.items), isTrue);
+    final gate = Completer<void>();
+    repository.fetchGate = gate;
+    final refresh = cart.load();
+    await Future<void>.delayed(Duration.zero);
+    await checkout.refreshCheckoutQuote(cart.state.items);
+    final transientError = checkout.state.quoteError;
+    gate.complete();
+    await refresh;
+    expect(
+      transientError,
+      isNull,
+      reason: 'A reconnect read has no failed quote to report.',
+    );
+    await checkout.refreshCheckoutQuote(cart.state.items);
+    expect(checkout.hasCurrentQuote(cart.state.items), isTrue);
+    expect(checkout.state.quoteError, isNull);
+  });
+
+  test('a quote finishing during cart hydration is deferred without a transient error', () async {
+    final repository = _RevisionCartRepository();
+    final cart = CartCubit(
+      cartRepository: repository,
+      catalogRepository: const MockProductRepository(),
+      branchId: 'branch-1',
+      userIdProvider: () => 'test-user',
+      serverWritesEnabled: false,
+    );
+    addTearDown(cart.close);
+    await cart.settled;
+    final quoteGate = Completer<void>();
+    final orders = _FailedQuoteOrders(failFirstQuote: false)
+      ..quoteGate = quoteGate;
+    final checkout = _cubit(orders, cartCubit: cart, branchId: 'branch-1');
+    addTearDown(checkout.close);
+    final pendingQuote = checkout.refreshCheckoutQuote(cart.state.items);
+    await Future<void>.delayed(Duration.zero);
+    final cartGate = Completer<void>();
+    repository.fetchGate = cartGate;
+    final refresh = cart.load();
+    quoteGate.complete();
+    await pendingQuote;
+    final transientError = checkout.state.quoteError;
+    cartGate.complete();
+    await refresh;
+    expect(transientError, isNull);
+    await checkout.refreshCheckoutQuote(cart.state.items);
+    expect(checkout.hasCurrentQuote(cart.state.items), isTrue);
+  });
+
+  for (final scenario in [
+    'cart refresh',
+    'branch switch',
+    'reordered cart refresh',
+  ]) {
+    final switchingBranch = scenario == 'branch switch';
+    final reordering = scenario == 'reordered cart refresh';
+    test(
+      'a coupon applied during $scenario waits for its authoritative revision',
+      () async {
+        final repository = _RevisionCartRepository();
+        if (reordering) {
+          repository.lines = const [
+            CartLine(productId: '1', quantity: 1, unitPrice: 25),
+            CartLine(productId: '3', quantity: 1, unitPrice: 35),
+          ];
+        }
+        final cart = CartCubit(
+          cartRepository: repository,
+          catalogRepository: const MockProductRepository(),
+          branchId: 'branch-1',
+          userIdProvider: () => 'test-user',
+          serverWritesEnabled: switchingBranch,
+        );
+        addTearDown(cart.close);
+        await cart.settled;
+        final coupons = _FakeCoupons(
+          result: (code, subtotal) => ValidatedCoupon(
+            coupon: CouponModel(id: 'coupon-1', code: code),
+            discount: 2.5,
+            subtotal: subtotal,
+            cartRevision: 4,
+          ),
+        );
+        final checkout = _cubit(
+          _FakeOrders(result: _placed()),
+          cartCubit: cart,
+          coupons: coupons,
+          branchId: 'branch-1',
+        );
+        addTearDown(checkout.close);
+        final cartSubscription = cart.stream.listen((state) {
+          checkout.onCartChanged(state.items);
+        });
+        addTearDown(cartSubscription.cancel);
+        final failures = <AppCopy?>[];
+        final subscription = checkout.stream.listen((state) {
+          if (state.couponError != null) failures.add(state.couponError);
+        });
+        addTearDown(subscription.cancel);
+        final gate = Completer<void>();
+        repository.fetchGate = gate;
+        if (reordering) repository.lines = repository.lines.reversed.toList();
+        if (switchingBranch) checkout.setBranch('branch-2');
+        final refresh = switchingBranch
+            ? cart.setBranch('branch-2')
+            : cart.load();
+        final applying = checkout.applyCoupon(
+          'WELCOME',
+          items: cart.state.items,
+        );
+        await Future<void>.delayed(Duration.zero);
+        final waiting = checkout.state.isApplyingCoupon;
+        final earlyValidations = coupons.cartValidationCalls;
+        gate.complete();
+        await refresh;
+        final applied = await applying;
+        expect(waiting, isTrue);
+        expect(earlyValidations, 0);
+        expect(applied, isTrue);
+        expect(failures, isEmpty);
+        expect(checkout.state.appliedCoupon?.cartRevision, 4);
+      },
+    );
+  }
 
   test('a failed checkout quote can retry the same cart safely', () async {
     final orders = _FailedQuoteOrders();
@@ -1239,6 +1489,47 @@ void main() {
     },
   );
 
+  test(
+    'coupon approval is rejected if its cart revision changed in flight',
+    () async {
+      final cartCubit = CartCubit(
+        cartRepository: _RevisionCartRepository(),
+        catalogRepository: const MockProductRepository(),
+        branchId: 'branch-1',
+        userIdProvider: () => 'test-user',
+        serverWritesEnabled: false,
+      );
+      await cartCubit.settled;
+      addTearDown(cartCubit.close);
+      final coupons = _DeferredCoupons();
+      final cubit = _cubit(
+        _FakeOrders(),
+        branchId: 'branch-1',
+        cartCubit: cartCubit,
+        coupons: coupons,
+      );
+      addTearDown(cubit.close);
+      final validation = cubit.applyCoupon(
+        'SAVE',
+        items: cartCubit.state.items,
+      );
+      await Future<void>.delayed(Duration.zero);
+      cartCubit.acceptServerRevision(5);
+      coupons.pending.single.complete(
+        ValidatedCoupon(
+          coupon: CouponModel(id: 'coupon-save', code: 'SAVE'),
+          discount: 5,
+          subtotal: 25,
+          cartRevision: 4,
+        ),
+      );
+      expect(await validation, isFalse);
+      expect(cubit.state.appliedCoupon, isNull);
+      expect(cubit.state.isApplyingCoupon, isFalse);
+      expect(cartCubit.serverRevision, 5);
+    },
+  );
+
   test('authoritative quote removes a coupon it no longer discounts', () async {
     final orders = _FailedQuoteOrders(failFirstQuote: false);
     final cartCubit = CartCubit(
@@ -1344,6 +1635,7 @@ void main() {
     () async {
       final cartCubit = _FailingCartSyncCubit();
       addTearDown(cartCubit.close);
+      await cartCubit.settled;
       final cubit = _cubit(
         _FakeOrders(),
         branchId: 'branch-1',
@@ -2173,6 +2465,55 @@ void main() {
 
     await cubit.close();
   });
+
+  test(
+    'rejecting a reused coupon and clearing its text keep payment quote ready',
+    () async {
+      final cart = CartCubit(
+        cartRepository: _RevisionCartRepository(),
+        catalogRepository: const MockProductRepository(),
+        branchId: 'branch-1',
+        userIdProvider: () => 'test-user',
+        serverWritesEnabled: false,
+      );
+      addTearDown(cart.close);
+      await cart.settled;
+      final orders = _FailedQuoteOrders(failFirstQuote: false);
+      final checkout = _cubit(
+        orders,
+        branchId: 'branch-1',
+        cartCubit: cart,
+        deferInitialLoad: true,
+        coupons: _FakeCoupons(
+          error: const CouponRejectedException(reasonCode: 'per_user_limit'),
+        ),
+      );
+      addTearDown(checkout.close);
+      await checkout.refreshCheckoutQuote(cart.state.items);
+      final quote = checkout.state.checkoutQuote;
+      expect(
+        checkout.hasCurrentQuote(cart.state.items, requireAuthoritative: true),
+        isTrue,
+      );
+      expect(
+        await checkout.applyCoupon('USED', items: cart.state.items),
+        isFalse,
+      );
+      expect(checkout.state.couponRejection?.reasonCode, 'per_user_limit');
+      expect(checkout.state.isApplyingCoupon, isFalse);
+      expect(
+        checkout.hasCurrentQuote(cart.state.items, requireAuthoritative: true),
+        isTrue,
+      );
+      checkout.removeCoupon(); // The clear icon on a rejected input.
+      expect(identical(checkout.state.checkoutQuote, quote), isTrue);
+      expect(
+        checkout.hasCurrentQuote(cart.state.items, requireAuthoritative: true),
+        isTrue,
+      );
+      expect(orders.quoteCalls, 1);
+    },
+  );
 
   test('a rejected validation leaves no coupon applied', () async {
     final orders = _FakeOrders(result: _placed());

@@ -118,6 +118,41 @@ void main() {
     );
   });
 
+  test(
+    'protected endpoint result distinguishes denial from unavailability',
+    () async {
+      SupabaseService.debugSetClient(
+        clientAnswering(
+          jsonEncode(<String, dynamic>{'error': 'Too many requests'}),
+          statusCode: 429,
+        ),
+      );
+      expect(
+        await RateLimitClient().checkProtectedEndpoint('place_order'),
+        RateLimitCheckResult.denied,
+      );
+
+      SupabaseService.debugSetClient(
+        clientAnswering(
+          jsonEncode(<String, dynamic>{'error': 'Authentication required'}),
+          statusCode: 401,
+        ),
+      );
+      expect(
+        await RateLimitClient().checkProtectedEndpoint('place_order'),
+        RateLimitCheckResult.unauthenticated,
+      );
+
+      SupabaseService.debugSetClient(
+        clientAnswering('not json', contentType: 'text/plain'),
+      );
+      expect(
+        await RateLimitClient().checkProtectedEndpoint('place_order'),
+        RateLimitCheckResult.unavailable,
+      );
+    },
+  );
+
   test('no backend at all fails open', () async {
     SupabaseService.debugSetClient(null);
 

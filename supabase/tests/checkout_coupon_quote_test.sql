@@ -111,6 +111,30 @@ begin
       v_quote.subtotal, v_quote.discount_total;
   end if;
 
+  -- A quote is a pricing operation, not a cart edit. Reusing the same revision
+  -- must work for a second quote and for the coupon request that follows it.
+  if v_quote.cart_revision <> v_revision then
+    raise exception 'FAIL: unchanged quote advanced cart revision from % to %',
+      v_revision, v_quote.cart_revision;
+  end if;
+  perform public.quote_checkout(
+    '8f910000-0000-4000-8000-000000000002', v_lines, 'pickup',
+    null, null, null, v_revision);
+  if not exists (select 1 from public.validate_coupon_for_cart(
+    '8f910000-0000-4000-8000-000000000002', 'QUOTE-FIX10', v_lines, v_revision
+  ) v where v.discount = 2 and v.cart_revision = v_revision) then
+    raise exception 'FAIL: quote invalidated the following coupon validation';
+  end if;
+  begin
+    perform public.quote_checkout(
+      '8f910000-0000-4000-8000-000000000002',
+      jsonb_set(v_lines, '{0,quantity}', '1'), 'pickup',
+      null, null, null, v_revision);
+    raise exception 'FAIL: a quote overwrote different server cart lines';
+  exception when sqlstate 'PGRST' then
+    if sqlerrm::jsonb->>'code' <> '40001' then raise; end if;
+  end;
+
   select revision into strict v_revision_before_breakdown
     from orders.carts
    where user_id = '8f910000-0000-4000-8000-000000000001'
@@ -294,7 +318,8 @@ begin
   begin
     perform public.validate_coupon_for_cart(branch,'Q-PCT',jsonb_build_array(first_line,first_line),cart.revision);
     raise exception 'FAIL: duplicated input line concealed a different cart line';
-  exception when serialization_failure then null;
+  exception when sqlstate 'PGRST' then
+    if sqlerrm::jsonb->>'code' <> '40001' then raise; end if;
   end;
   select * into strict cart from public.replace_cart_versioned(
     branch,jsonb_build_array(second_line),cart.revision,gen_random_uuid());
@@ -346,8 +371,9 @@ begin
   begin
     select * into strict result from public.validate_coupon_for_cart(branch,'Q-PCT',cart.lines,cart.revision);
     raise exception 'FAIL: stale coupon validation accepted after promotion %',result;
-  exception when serialization_failure then
-    if sqlerrm <> 'cart_revision_conflict' then raise; end if;
+  exception when sqlstate 'PGRST' then
+    if sqlerrm::jsonb->>'code' <> '40001'
+       or sqlerrm::jsonb->>'message' <> 'cart_revision_conflict' then raise; end if;
   end;
 end $$;
 reset role;
@@ -399,8 +425,9 @@ begin
     perform public.place_order_with_quote(branch,lines,'q-tamper','delivery',
       0.01,zone,'Q-FIXED',null,address_id,null,delivery.cart_revision,'cash');
     raise exception 'FAIL: client total accepted';
-  exception when serialization_failure then
-    if sqlerrm not like '%checkout total changed%' then raise; end if;
+  exception when sqlstate 'PGRST' then
+    if sqlerrm::jsonb->>'code' <> '40001'
+       or sqlerrm::jsonb->>'message' not like '%checkout total changed%' then raise; end if;
   end;
   select * into strict cart from public.get_my_cart_snapshot(branch);
   if cart.revision is distinct from delivery.cart_revision or jsonb_array_length(cart.lines)<>1 then
@@ -471,8 +498,9 @@ begin
     perform public.place_order_with_quote(branch,cart.lines,'q-new-price','pickup',
       quote.grand_total,null,'Q-PCT',null,null,null,quote.cart_revision,'cash');
     raise exception 'FAIL: old price used';
-  exception when serialization_failure then
-    if sqlerrm not like '%checkout total changed%' then raise; end if;
+  exception when sqlstate 'PGRST' then
+    if sqlerrm::jsonb->>'code' <> '40001'
+       or sqlerrm::jsonb->>'message' not like '%checkout total changed%' then raise; end if;
   end;
   execute 'reset role';
   update catalog.products set base_price=10,is_active=false where id=product;

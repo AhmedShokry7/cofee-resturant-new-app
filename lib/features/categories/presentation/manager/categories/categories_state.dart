@@ -28,6 +28,17 @@ class CategoriesState {
 
   bool get isEmpty => !isLoading && categories.isEmpty;
 
+  /// Whether the stale-data notice should be on screen.
+  ///
+  /// [isStale] alone is true for the whole duration of every normal
+  /// refresh (cached labels are published stale while the live read runs,
+  /// and a cache miss marks the empty state stale too), so keying the
+  /// notice off it alone showed an "out of date" alarm on every cold
+  /// start even when the refresh then succeeded moments later. The notice
+  /// is only truthful once a refresh has finished and failed: not loading,
+  /// with an error to retry from.
+  bool get showStaleNotice => isStale && !isLoading && error != null;
+
   CategoriesState copyWith({
     List<CategoryModel>? categories,
     List<ProductModel>? products,

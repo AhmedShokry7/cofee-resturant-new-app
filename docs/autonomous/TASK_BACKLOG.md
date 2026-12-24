@@ -1,5 +1,195 @@
 # Task Backlog
 
+## Subscription pickup fulfilment · completed scope 2026-12-24
+
+- [x] Remove top Payment description; preserve payment verification/recovery.
+- [x] Read back686 SAR attempt captured/verified and subscription active.
+- [x] Active-plan entry, eligible branch/products, quantities/notes, today from DB.
+- [x] Durable submission/restart recovery; branch-race and partial-read protection.
+- [x] Admin live Orders tab, independent open-count badge, scoped staff actions.
+- [x] Private customer code; atomic reserve/use/release shared with existing QR.
+- [x] Isolated malformed/authorization/financial-invariant and concurrency tests.
+- [x] Exact empty recovery/reapply and populated recovery refusal proof.
+- [x] Production target/ledger/backup/collision/dependency preflight and deployment.
+- [x] Ledger586→587; exact new hashes/RLS/grants and unchanged old business rows.
+- [x] Customer124/Admin41 tests, scoped analysis, Debug + Admin Web builds.
+- [x] APKcb2f5ad5 installed; real selection3/branch change/cold reopen, no submission.
+- Limits: actual handover/credit debit and push delivery not exercised on real
+  customer data. Admin Web built locally, no public host changed. Existing design
+  read timeout/Debug frame notices remain; historical full replay guard documented.
+
+## Card sandbox rejection · 2026-12-24
+
+- [x] Correlate exact686 SAR subscription, callback, webhook and transaction.
+- [x] Confirm root cause: real card in sandbox, provider INVALID CARD OR NOT FOUND.
+- [x] Explain sandbox before entry and localize the exact known rejection safely.
+- [x] Keep canonical server status; centre explanation/retry and retain fresh intent.
+- [x] Resume the existing unpaid subscription after leaving its declined payment.
+- [x] Block duplicate navigation and stale/unpriced pending-subscription payment.
+- [x] Fix test-exposed320px preview overflow;90 scoped tests and final analysis pass.
+- [x] Final Debug29.1s build installed170dbfe4; old APK backed up.
+- [x] Native installed same-row resume/form, correct686 SAR and sandbox notice.
+- [x] Read back6c699daa captured/server-verified and subscription active during
+  the subsequent pickup-request task. Old failed attempt preserved.
+
+## Subscription/reservation top tabs · completed scope 2026-12-24
+
+- [x] Match Orders header style through a shared token-based component.
+- [x] Subscription Plans/Products/Previous and reservation/event-request panels.
+- [x] Synchronize press/swipe, Arabic RTL, large text and kept scroll positions.
+- [x] Preserve requests/actions; no reads on tab change or duplicate listeners.
+- [x] Keep tab selection during subscription refresh and prior crash protection.
+- [x] 38 tests, scoped analysis, Debug build/install and native EN/AR light checks.
+- [x] Restore English/Light; preserve session and existing business records.
+- Limit: live account has empty history/products/reservations/events; populated
+  subscription fixtures tested locally. No iOS/dark native or release profiling.
+
+## Settings, consistent empty pages and realtime crash · completed scope 2026-12-24
+
+- [x] Centre Settings avatar/name metadata, retain photo actions/profile-edit form.
+- [x] Neutral bordered preferences/shortcuts and neutral menu/section decorations.
+- [x] Centre full empty message/action group for saved cards and comparable pages.
+- [x] Small/expanded widths, RTL/dark and enlarged-text scrolling layout checks.
+- [x] Fix Future-returning setState realtime refresh; test update/disposal/late callback.
+- [x] Verify design timeout retains the last saved document after a late response.
+- [x] Focused/broader tests, analysis/build/install and native5 subscription reentries.
+- [x] Restore English/Light, leave Settings; no business/card/profile data edits.
+- Observed limit:3 Debug skipped-frame messages remain. Do not label this task
+  as a measured performance or hot-restart-speed fix; Profile tracing is separate.
+
+
+## Customer branch/cart/pickup/coupon · scoped verification completed 2026-12-24
+
+- [x] Reproduce ghost products after branchless clear/add and clear/reopen.
+- [x] Exact cart intent, preparation-race and immediate startup-clear protection.
+- [x] Nearest first use, saved/manual priority and account-scoped upgrade tests.
+- [x] Reused coupon rejection/clear keeps authoritative quote/payment readiness.
+- [x] Trace Admin pickup page/live tables; only configured periods, branch timezone.
+- [x] Isolated SQL/capacity/date regression and exact restore/reapply; Production584→585.
+- [x] 151 Flutter tests, final analysis/build/install and native cold/branch/slot checks.
+- [x] Restore actual initial baseline: empty cart/Bathan, pending operations0.
+- Configuration result: Abo has no saved pickup periods. Configure desired periods
+  through Admin→Branches→Pickup schedule; do not invent/copy general hours.
+- Limit: physical first-use GPS and fresh password entry were not repeated; use
+  the report's exact observed acceptance scope.
+
+
+## Customer cart mutation regression · completed scoped checks 2026-12-23
+
+- [x] Reproduce loss of an unsent addition and an edit during server read.
+- [x] Patch pending replay/restore ownership/local-edit fencing; 36 Cart tests.
+- [x] Match screenshot time to Production 23514 unpriced-bundle failures.
+- [x] Align cart upsert/inner reprice with existing automatic NULL bundle price
+  contract; scoped backup, isolated tests and restore/reapply proof first.
+- [x] Verify save-failure recovery and unknown-ack idempotency during reload.
+- [x] Analyze/build/install preserving newer unrelated work and current cart.
+- [x] Test actual additions/removals/quantity, reload/cold restore, branches,
+  coupons and Popular; no order/payment. Do not claim complete stability early.
+- [ ] Separately inspect two nonblocking record_customer_event400 telemetry
+  responses observed during removals; cart/quote/coupon calls succeeded.
+
+See [current incident](CART_MUTATION_REGRESSION_20261223.md).
+
+## Cold-start branch/coupon stress · in progress 2026-12-23
+
+- [x] Reproduce/fix branch switch losing server-restored lines with missing or
+  stale device cache; restore the original two-item cart through the app.
+- [x] Complete three installed-binary cold rounds, six WELCOME applications,
+  and Popular five-product/price checks; zero observed Retry/quote failure.
+- [x] Reproduce/fix early Apply during snapshot/branch refresh; preserve strict
+  revision checks, request ownership and bounded waiting; pass 151 tests.
+- [x] Reproduce/fix cancellation when identical server lines reorder during
+  an active coupon; retain real edit and revision fences.
+- [x] Add one bounded startup probe retry after observed transient startup
+  failure; retain persistent-failure/timeout UI; pass 158 scoped tests/build.
+- [ ] Install the complete Debug APK preserving session/data after analysis.
+- [ ] Finish three cold rounds with actual pretyped Apply/read overlap asserted
+  in every round, reverse branch coupon, and Popular/prices.
+- [ ] Collect complete targeted analyzer outcome and document sampling limits.
+
+See [the current stress evidence](CHECKOUT_BRANCH_STRESS_20261223.md).
+
+## Checkout refresh / Popular · latest 2026-12-23
+
+- [x] Reproduce the temporary failed quote during a real CartCubit reload.
+- [x] Fence snapshot readiness before/during quote and preserve genuine retries.
+- [x] Keep selected branch text during list refresh; show loading during cart read.
+- [x] Separate global sales Popular from published featured content and hydrate
+  complete products with the selected branch's prices.
+- [x] Verify live all-channel ranking and five branch-priced products read-only.
+- [x] Pass 191 scoped regressions, targeted analysis and Debug compilation.
+- [x] Install preserving data and inspect Home/View more, Checkout entry and
+  foreground resume during refresh, coupon and STC preparation without purchase.
+
+See [exact reproduction and runtime evidence](CHECKOUT_REFRESH_POPULAR_20261223.md).
+
+## Installed binary and payment preparation · latest 2026-12-23
+
+- [x] Back up the prior APK; install updated Debug APK preserving app data.
+- [x] Test new password login with direct user entry, authenticated Home and
+  Auth HTTP 200; keep credentials out of tools/logs.
+- [x] Cold launch the final installed binary twice and verify account, Home
+  price 23 and retained two-item cart.
+- [x] Verify branch picker, authoritative total 98 and WELCOME total 88.20.
+- [x] Open the actual STC Pay form without sending OTP or payment requests.
+- [x] Explain preparation failures and retain safe draft retry/diagnostics.
+- [x] Correct payment text/preview overflows; pass 72 scoped tests, analysis
+  and Debug build.
+- [ ] Complete isolated provider authorization, OTP/3DS and payment lifecycle;
+  retain the authorized live-key configuration gate for production releases.
+
+See [cold-start and payment evidence](PAYMENT_COLD_START_20261223.md).
+
+## Actual Customer emulator recovery · latest 2026-12-23
+
+- [x] Locate the user's Android emulator and load fixes into its existing app.
+- [x] Separate missing branch/cart readiness from real quote failures.
+- [x] Recover unavailable branch lists and fence stale branch loads/revisions.
+- [x] Preserve branchless cart items when adopting the first server cart.
+- [x] Verify Arabic/English branch actions and pass 127 scoped regressions.
+- [x] Verify actual two-item total 98, WELCOME discount 9.80, total 88.20,
+  enabled Continue and navigation to Payment Method; return without purchase.
+- [x] Complete a Debug APK build; preserve the existing development session.
+- [ ] Configure the live Moyasar public key through the authorized process
+  before production release packaging; do not substitute payment credentials.
+- [ ] Verify a new password login and isolated payment/provider lifecycle.
+
+See [runtime findings and proof](CHECKOUT_EMULATOR_RECOVERY_20261223.md).
+
+## Customer sign-in / PostgREST recovery · 2026-12-23
+
+- [x] Correlate successful Auth with profile HTTP 503/504 and `PGRST003`.
+- [x] Identify the exact looping native `40001` coupon backends and recover
+  the API pool without restarting the project or touching financial records.
+- [x] Verify scoped seven-function restore/reapply; deploy explicit conflict
+  HTTP 409 envelopes while preserving installed-client error codes and ACLs.
+- [x] Pass isolated conflict/checkout/financial/quota SQL suites and concurrency.
+- [x] Use one bounded owner-scoped profile response; pass Auth tests and Debug build.
+- [ ] Confirm the user's actual login retry. Runtime window capture was blocked;
+  no password was read or changed and no replacement app was installed.
+- [ ] Audit separate Admin native `40001` paths or plan a verified PostgREST
+  upgrade; do not expand this Customer incident into an untested platform change.
+
+See [the current incident report](AUTH_POOL_RECOVERY_20261223.md).
+
+## Price-card, checkout and coupon recovery · 2026-12-23
+
+- [x] Reproduce the live quote's artificial revision advance in isolation.
+- [x] Preserve unchanged cart revisions, retain genuine conflict rejection,
+  prove function recovery, and deploy/read back scoped migration `20261223132014`.
+- [x] Remove redundant clean-cart hydration and cart/coupon Edge preflights;
+  retain trusted database quotas and stale approval rejection.
+- [x] Load complete featured cards independently; verify RTL/light/dark and
+  enlarged-text skeleton states for strips and published grids.
+- [x] Pass scoped Flutter/SQL/concurrency checks and Debug APK compilation.
+- [ ] Configure the authorized live Moyasar public key through the existing
+  production configuration process, then build/run the new Customer version.
+- [ ] Verify authenticated customer/provider journeys on isolated staging;
+  no real financial order was created in this task.
+
+Evidence and remaining full-chain replay limitation:
+[scoped recovery report](CHECKOUT_PRICING_RECOVERY_20261223.md).
+
 Purchasing P0 work takes priority. Follow [the recovery checklist](PURCHASE_RECOVERY.md).
 
 ## Customer subscription summary Realtime continuation (2026-12-22)

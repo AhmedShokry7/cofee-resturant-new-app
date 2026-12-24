@@ -233,7 +233,13 @@ class AuthCubit extends Cubit<AuthState> {
   /// Maps a provider error onto the [AppCopy] token for its customer-facing message.
   static AppCopy reasonFor(String message) {
     final lower = message.toLowerCase().trim();
-    if (lower == 'service_unavailable') {
+    if (const {
+      'service_unavailable',
+      'pgrst000',
+      'pgrst001',
+      'pgrst002',
+      'pgrst003',
+    }.contains(lower)) {
       return AppCopy.authServiceUnavailable;
     }
     if (lower == 'recovery_link_required') {

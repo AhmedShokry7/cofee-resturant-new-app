@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:new_coffee/core/navigation/app_route_observer.dart';
 import 'package:new_coffee/core/theme/app_icons.dart';
@@ -67,7 +68,14 @@ class _CheckoutPageBodyState extends State<CheckoutPageBody> {
   void _routeChanged() {
     final isCurrentRoute = _isCurrentRoute;
     if (isCurrentRoute && _routeWasCovered) {
-      _scheduleQuote(forceRetry: true);
+      // Re-entering checkout (e.g. back from payment method) with unchanged
+      // inputs must reuse the settled quote instead of forcing a fresh
+      // server round-trip that flashes the bottom-bar spinner. Only a
+      // previously failed quote retries on its own.
+      _scheduleQuote(
+        forceRetry:
+            mounted && context.read<CheckoutCubit>().state.quoteError != null,
+      );
     }
     _routeWasCovered = !isCurrentRoute;
   }
@@ -390,15 +398,54 @@ class _AppliedCouponRow extends StatelessWidget {
   }
 }
 
-class _PickupSchedulePicker extends StatefulWidget {
+/// Presentation-only clock picker over the server's pickup slots.
+///
+/// The slots themselves are unchanged: they still come from
+/// `pickup_schedule_today`, still respect the branch's configured windows,
+/// preparation time and remaining capacity, and still have to pass
+/// [CheckoutCubit.setScheduledPickup], which refuses anything that is not a
+/// loaded slot strictly after now. Moving the hands of the clock only picks
+/// the first available slot at or after the chosen time; it never invents a
+/// time the branch did not offer.
+class _PickupSchedulePicker extends StatelessWidget {
   const _PickupSchedulePicker();
-  @override
-  State<_PickupSchedulePicker> createState() => _PickupSchedulePickerState();
-}
 
-class _PickupSchedulePickerState extends State<_PickupSchedulePicker> {
-  DateTime day = DateUtils.dateOnly(DateTime.now());
-  bool showSlots = false;
+  Future<void> _pickFromClock(
+    BuildContext context,
+    CheckoutCubit cubit,
+    List<DateTime> futureSlots,
+    DateTime? selected,
+  ) async {
+    final anchor = selected ?? futureSlots.first;
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(cubit.pickupDisplayTime(anchor)),
+      helpText: S.pickupChooseTime,
+      cancelText: MaterialLocalizations.of(context).cancelButtonLabel,
+      confirmText: MaterialLocalizations.of(context).okButtonLabel,
+    );
+    if (picked == null || !context.mounted) return;
+    // Snap the dial reading to the next real slot at or after it. A reading
+    // earlier than now lands on the first future slot, so a past time can
+    // never be handed to the cubit.
+    int minutesOf(TimeOfDay time) => time.hour * 60 + time.minute;
+    final match = futureSlots
+        .where(
+          (slot) =>
+              minutesOf(
+                TimeOfDay.fromDateTime(cubit.pickupDisplayTime(slot)),
+              ) >=
+              minutesOf(picked),
+        )
+        .firstOrNull;
+    if (match == null) {
+      ScaffoldMessenger.of(context)
+          .showAppToast(SnackBar(content: Text(S.pickupNoSlotsAfterTime)));
+      return;
+    }
+    cubit.setScheduledPickup(match);
+  }
+
   @override
   Widget build(
     BuildContext context,
@@ -408,114 +455,138 @@ class _PickupSchedulePickerState extends State<_PickupSchedulePicker> {
         return const SizedBox.shrink();
       }
       final cubit = context.read<CheckoutCubit>();
+      final showSlots = state.pickupScheduleSelected;
+      // Slots already in the past are never offered, even if the loaded list
+      // was fetched a while ago. Selection re-checks this in the cubit too.
+      final now = cubit.pickupNow;
+      final futureSlots = state.pickupSlots
+          .where((slot) => slot.isAfter(now))
+          .toList(growable: false);
+      final selected = state.scheduledPickup;
+      final selectedIsOffered =
+          selected != null &&
+          futureSlots.any((slot) => slot.isAtSameMomentAs(selected));
+      final clockTime = selectedIsOffered
+          ? cubit.pickupDisplayTime(selected)
+          : futureSlots.isEmpty
+          ? null
+          : cubit.pickupDisplayTime(futureSlots.first);
       return Card(
         child: Padding(
           padding: EdgeInsets.all(AppSpacing.md),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(S.pickupMethod, style: AppFonts.semiBold16(context)),
               Row(
                 children: [
-                  Expanded(
-                    child: Padding(
-                      padding: EdgeInsets.symmetric(horizontal: AppSpacing.xs),
-                      child: _PickupTimingOption(
-                        label: S.pickupImmediate,
-                        selected: !showSlots,
-                        onTap: () {
-                          setState(() => showSlots = false);
-                          cubit.setScheduledPickup(null);
-                        },
-                      ),
+                  Container(
+                    padding: EdgeInsets.all(AppSpacing.xs),
+                    decoration: BoxDecoration(
+                      color: AppColor.primaryColor.withValues(alpha: 0.1),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      AppIcons.clock,
+                      size: AppSizes.px20,
+                      color: AppColor.primaryColor,
                     ),
                   ),
                   SizedBox(width: AppSpacing.sm),
                   Expanded(
-                    child: Padding(
-                      padding: EdgeInsets.symmetric(horizontal: AppSpacing.xs),
-                      child: _PickupTimingOption(
-                        label: S.pickupSchedule,
-                        selected: showSlots,
-                        onTap: () async {
-                          setState(() => showSlots = true);
-                          cubit.enablePickupScheduling();
-                          await cubit.loadPickupDays();
-                          if (!context.mounted) return;
-                          if (cubit.state.pickupAvailableDays.isNotEmpty) {
-                            setState(
-                              () => day = cubit.state.pickupAvailableDays.first,
-                            );
-                          }
-                        },
-                      ),
+                    child: Text(
+                      S.pickupMethod,
+                      style: AppFonts.semiBold16(context),
+                    ),
+                  ),
+                  if (showSlots && state.pickupAvailableDays.isNotEmpty)
+                    Text(
+                      MaterialLocalizations.of(context)
+                          .formatShortDate(state.pickupAvailableDays.single),
+                      style: AppFonts.regular12(context)
+                          .copyWith(color: AppColor.textSecondary),
+                    ),
+                ],
+              ),
+              SizedBox(height: AppSpacing.md),
+              Row(
+                children: [
+                  Expanded(
+                    child: _PickupTimingOption(
+                      label: S.pickupImmediate,
+                      selected: !showSlots,
+                      onTap: () => cubit.setScheduledPickup(null),
+                    ),
+                  ),
+                  SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: _PickupTimingOption(
+                      label: S.pickupSchedule,
+                      selected: showSlots,
+                      onTap: () {
+                        cubit.enablePickupScheduling();
+                        cubit.loadPickupDays();
+                      },
                     ),
                   ),
                 ],
               ),
               if (showSlots) ...[
-                if (state.pickupDaysLoading)
+                SizedBox(height: AppSpacing.md),
+                if (state.pickupDaysLoading || state.pickupSlotsLoading)
                   const LinearProgressIndicator()
-                else if (state.pickupDaysLoadFailed) ...[
+                else if (state.pickupDaysLoadFailed ||
+                    state.pickupSlotsLoadFailed) ...[
                   Text(S.pickupDaysLoadFailed),
                   CustomTextButton(
                     onPressed: cubit.loadPickupDays,
                     child: Text(S.retry),
                   ),
-                ] else if (state.pickupAvailableDays.isEmpty)
-                  Text(S.pickupNoDays)
-                else
-                  Wrap(
-                    spacing: AppSpacing.xs,
-                    children: [
-                      for (final availableDay in state.pickupAvailableDays)
-                        ChoiceChip(
-                          label: Text(
-                            MaterialLocalizations.of(context)
-                                .formatShortDate(availableDay),
-                          ),
-                          selected: DateUtils.isSameDay(day, availableDay),
-                          onSelected: (_) async {
-                            setState(() => day = availableDay);
-                            await cubit.loadPickupSlots(availableDay);
-                          },
-                        ),
-                    ],
-                  ),
-                if (state.pickupSlotsLoading)
-                  const LinearProgressIndicator()
-                else if (state.pickupSlotsLoadFailed) ...[
-                  Text(S.pickupDaysLoadFailed),
-                  CustomTextButton(
-                    onPressed: () => cubit.loadPickupSlots(day),
-                    child: Text(S.retry),
-                  ),
-                ] else if (state.pickupSlots.isEmpty &&
-                    state.pickupAvailableDays.isNotEmpty)
+                ] else if (futureSlots.isEmpty)
                   Text(S.pickupNoSlots)
-                else
-                  Wrap(
-                    spacing: AppSpacing.xs,
-                    children: [
-                      for (final slot in state.pickupSlots)
-                        ChoiceChip(
-                          label: Text(
-                            TimeOfDay.fromDateTime(slot).format(context),
+                else ...[
+                  _PickupClockFace(
+                    time: clockTime,
+                    label: clockTime == null
+                        ? S.pickupChooseTime
+                        : TimeOfDay.fromDateTime(clockTime).format(context),
+                    onTap: futureSlots.isEmpty
+                        ? null
+                        : () => _pickFromClock(
+                            context,
+                            cubit,
+                            futureSlots,
+                            selectedIsOffered ? selected : null,
                           ),
-                          selected:
-                              state.scheduledPickup?.isAtSameMomentAs(slot) ??
-                              false,
+                  ),
+                  SizedBox(height: AppSpacing.xs),
+                  Text(
+                    S.pickupClockHint,
+                    style: AppFonts.regular12(context)
+                        .copyWith(color: AppColor.textSecondary),
+                  ),
+                  SizedBox(height: AppSpacing.md),
+                  SizedBox(
+                    height: AppSizes.px40,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: futureSlots.length,
+                      separatorBuilder: (_, _) =>
+                          SizedBox(width: AppSpacing.xs),
+                      itemBuilder: (context, index) {
+                        final slot = futureSlots[index];
+                        return ChoiceChip(
+                          label: Text(
+                            TimeOfDay.fromDateTime(
+                              cubit.pickupDisplayTime(slot),
+                            ).format(context),
+                          ),
+                          selected: selected?.isAtSameMomentAs(slot) ?? false,
                           onSelected: (_) => cubit.setScheduledPickup(slot),
-                        ),
-                    ],
+                        );
+                      },
+                    ),
                   ),
-                if (!state.pickupSlotsLoadFailed &&
-                    state.pickupAvailableDays.isNotEmpty &&
-                    state.pickupSlots.isEmpty)
-                  CustomTextButton(
-                    onPressed: () => cubit.loadPickupSlots(day),
-                    child: Text(S.retry),
-                  ),
+                ],
               ],
             ],
           ),
@@ -523,6 +594,163 @@ class _PickupSchedulePickerState extends State<_PickupSchedulePicker> {
       );
     },
   );
+}
+
+/// A small analog clock face plus the time it currently points at. Tapping it
+/// opens the platform clock dial; the face is decoration for the reading, so
+/// the button semantics carry the label once.
+class _PickupClockFace extends StatelessWidget {
+  const _PickupClockFace({
+    required this.time,
+    required this.label,
+    required this.onTap,
+  });
+
+  final DateTime? time;
+  final String label;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final hasTime = time != null;
+    return Semantics(
+      button: true,
+      label: '${S.pickupChooseTime}: $label',
+      child: Material(
+        color: AppColor.primarySoft,
+        borderRadius: BorderRadius.circular(AppDimensions.controlRadius),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(AppDimensions.controlRadius),
+          child: Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: AppSpacing.sm,
+            ),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: AppSizes.px64,
+                  height: AppSizes.px64,
+                  child: CustomPaint(
+                    painter: _ClockFacePainter(
+                      time: time,
+                      ring: AppColor.primaryColor,
+                      hand: AppColor.textPrimary,
+                      tick: AppColor.textSecondary,
+                    ),
+                  ),
+                ),
+                SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      ExcludeSemantics(
+                        child: Text(
+                          label,
+                          style: AppFonts.semiBold20(context).copyWith(
+                            color: hasTime
+                                ? AppColor.textPrimary
+                                : AppColor.textSecondary,
+                          ),
+                        ),
+                      ),
+                      ExcludeSemantics(
+                        child: Text(
+                          S.pickupChooseTime,
+                          style: AppFonts.regular12(context)
+                              .copyWith(color: AppColor.textSecondary),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                ExcludeSemantics(
+                  child: Icon(
+                    AppIcons.clock,
+                    size: AppSizes.px20,
+                    color: AppColor.primaryColor,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ClockFacePainter extends CustomPainter {
+  const _ClockFacePainter({
+    required this.time,
+    required this.ring,
+    required this.hand,
+    required this.tick,
+  });
+
+  final DateTime? time;
+  final Color ring;
+  final Color hand;
+  final Color tick;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = size.shortestSide / 2;
+    final ringPaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2
+      ..color = ring;
+    canvas.drawCircle(center, radius - 2, ringPaint);
+    final tickPaint = Paint()
+      ..strokeWidth = 1.5
+      ..color = tick;
+    for (var hour = 0; hour < 12; hour++) {
+      final angle = (hour / 12) * 2 * math.pi - math.pi / 2;
+      final outer = Offset(
+        center.dx + math.cos(angle) * (radius - 5),
+        center.dy + math.sin(angle) * (radius - 5),
+      );
+      final inner = Offset(
+        center.dx + math.cos(angle) * (radius - (hour % 3 == 0 ? 11 : 8)),
+        center.dy + math.sin(angle) * (radius - (hour % 3 == 0 ? 11 : 8)),
+      );
+      canvas.drawLine(inner, outer, tickPaint);
+    }
+    final shown = time ?? DateTime(2026, 1, 1, 12);
+    final hourAngle =
+        (((shown.hour % 12) + shown.minute / 60) / 12) * 2 * math.pi -
+        math.pi / 2;
+    final minuteAngle = (shown.minute / 60) * 2 * math.pi - math.pi / 2;
+    final handPaint = Paint()
+      ..strokeCap = StrokeCap.round
+      ..color = hand;
+    handPaint.strokeWidth = 3;
+    canvas.drawLine(
+      center,
+      Offset(
+        center.dx + math.cos(hourAngle) * (radius - 14),
+        center.dy + math.sin(hourAngle) * (radius - 14),
+      ),
+      handPaint,
+    );
+    handPaint.strokeWidth = 2;
+    canvas.drawLine(
+      center,
+      Offset(
+        center.dx + math.cos(minuteAngle) * (radius - 9),
+        center.dy + math.sin(minuteAngle) * (radius - 9),
+      ),
+      handPaint,
+    );
+    canvas.drawCircle(center, 3, Paint()..color = ring);
+  }
+
+  @override
+  bool shouldRepaint(covariant _ClockFacePainter oldDelegate) =>
+      oldDelegate.time != time;
 }
 
 class _OrderSummary extends StatelessWidget {
@@ -546,8 +774,14 @@ class _OrderSummary extends StatelessWidget {
                 freeThreshold != null &&
                 summary.subtotal >= freeThreshold;
             if (!quoteCurrent || !summary.isAuthoritative) {
-              final quoteError = checkout.quoteErrorCopy;
+              final cartCubit = context.read<CartCubit>();
+              final cartLoading =
+                  cart.isLoading ||
+                  cartCubit.isRefreshingSnapshot ||
+                  cartCubit.isBranchChanging;
+              final quoteError = cartLoading ? null : checkout.quoteErrorCopy;
               final showRetry =
+                  !cartLoading &&
                   checkout.quoteError != null &&
                   checkout.quoteErrorReason == null &&
                   !checkout.quoteLoading;
@@ -717,7 +951,7 @@ class _PickupTimingOption extends StatelessWidget {
         ),
         decoration: BoxDecoration(
           color: selected ? AppColor.primaryColor : AppColor.lightGreyColor,
-          borderRadius: BorderRadius.circular(AppRadius.r8),
+          borderRadius: BorderRadius.circular(AppRadius.pill),
           border: Border.all(
             color: selected ? AppColor.primaryColor : AppColor.borderColor,
           ),

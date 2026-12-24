@@ -122,6 +122,7 @@ class SupabaseAuthRepository
   /// cubit can map onto a customer-facing message. Prefers the SDK's code
   /// (stable) and falls back to the message text.
   static String _mapAuthError(Object error) {
+    if (error is TimeoutException) return 'service_unavailable';
     String code = '';
     String message = error.toString();
     try {
@@ -206,16 +207,8 @@ class SupabaseAuthRepository
   /// only fills empty fields; it never replaces customer-entered values with
   /// null, empty text, or stale provider metadata.
   Future<AuthUser> _resolveCustomerProfile(User user) async {
-    await _requireCustomerAccount(user.id);
+    final row = await _requireCustomerAccount(user.id);
     final authUser = _toDomain(user);
-    final row = await _client
-        .from('profiles')
-        .select('full_name,contact_phone,avatar_url')
-        .eq('id', user.id)
-        .maybeSingle();
-    if (row == null || _client.auth.currentUser?.id != user.id) {
-      throw const AuthException('Customer profile unavailable.');
-    }
     final savedName = _nonEmpty(row['full_name']);
     final savedPhone = AuthFormRules.e164Of(row['contact_phone']?.toString());
     final savedAvatar = _nonEmpty(row['avatar_url']);
@@ -250,16 +243,8 @@ class SupabaseAuthRepository
     User user, {
     String? firstAuthorizationName,
   }) async {
-    await _requireCustomerAccount(user.id);
+    final row = await _requireCustomerAccount(user.id);
     final authUser = _toDomain(user);
-    final row = await _client
-        .from('profiles')
-        .select('full_name,contact_phone,avatar_url')
-        .eq('id', user.id)
-        .maybeSingle();
-    if (row == null || _client.auth.currentUser?.id != user.id) {
-      throw const AuthException('Customer profile unavailable.');
-    }
     final savedName = _nonEmpty(row['full_name']);
     final providerName =
         _nonEmpty(authUser.name) ?? _nonEmpty(firstAuthorizationName);
@@ -385,10 +370,18 @@ class SupabaseAuthRepository
   /// no customer row to order under. Without this check the customer app would
   /// sign the manager in and then fail on the first screen that needs a
   /// customer, which reads like broken data rather than like the wrong app.
-  Future<void> _requireCustomerAccount(String uid) async {
+  Future<Map<String, dynamic>> _requireCustomerAccount(String uid) async {
     final List<dynamic> rows;
     try {
-      rows = await _client.from('profiles').select('id').eq('id', uid).limit(1);
+      // One owner-scoped response both classifies the account and supplies
+      // its profile. Bound this read and retry one transient API outage; a
+      // second serial profile read used to fail an already classified login.
+      rows = await _client
+          .from('profiles')
+          .select('id,full_name,contact_phone,avatar_url')
+          .eq('id', uid)
+          .limit(1)
+          .retry(count: 1, requestTimeout: const Duration(seconds: 6));
     } catch (_) {
       // Sign-in has already persisted a provider session. Close that session
       // only if it is still the one classified by this request.
@@ -398,7 +391,7 @@ class SupabaseAuthRepository
     if (_client.auth.currentUser?.id != uid) {
       throw const AuthException('session changed');
     }
-    if (rows.isNotEmpty) return;
+    if (rows.isNotEmpty) return Map<String, dynamic>.from(rows.first as Map);
     await _signOutIfCurrentUser(uid);
     throw const AuthException('staff account');
   }

@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/locale/app_copy.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
+import 'package:new_coffee/features/subscriptions/data/model/subscription_qr_preview.dart';
 import 'package:new_coffee/features/subscriptions/data/repositories/subscription_repository.dart';
 import 'package:new_coffee/shared/utils/idempotency_key.dart';
 
@@ -22,6 +23,39 @@ class SubscriptionConsumeCubit extends Cubit<SubscriptionConsumeState> {
   /// deduction and gets a fresh one.
   String? _intent;
   String? _idempotencyKey;
+
+  /// Read-only check of the token the cashier is about to spend against.
+  ///
+  /// Only the server verdict is kept. A token the server refuses (expired,
+  /// already used, wrong branch, no permission) leaves no preview behind,
+  /// so the deduct action can never be armed by a token nobody verified.
+  Future<void> preview({
+    required String token,
+    required String branchId,
+  }) async {
+    if (state.isVerifying || state.isSubmitting) return;
+    emit(
+      state.copyWith(isVerifying: true, clearMessage: true, clearPreview: true),
+    );
+    try {
+      final verified = await _repository.previewQr(
+        token: token.trim(),
+        branchId: branchId,
+      );
+      if (isClosed) return;
+      emit(state.copyWith(isVerifying: false, preview: verified));
+    } catch (error, stackTrace) {
+      if (isClosed) return;
+      emit(
+        state.copyWith(
+          isVerifying: false,
+          clearPreview: true,
+          message: AppCopy.invalidSubscriptionQr,
+        ),
+      );
+      addError(error, stackTrace);
+    }
+  }
 
   Future<void> consume({
     required String token,
@@ -52,6 +86,8 @@ class SubscriptionConsumeCubit extends Cubit<SubscriptionConsumeState> {
       emit(
         state.copyWith(
           isSubmitting: false,
+          // The token is now spent; its preview must not be shown again.
+          clearPreview: true,
           message: AppCopy.cupsRemaining,
           cupsRemaining: remaining,
         ),

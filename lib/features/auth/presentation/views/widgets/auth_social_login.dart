@@ -133,7 +133,7 @@ class _ChoiceTile extends StatelessWidget {
         color: AppColor.cardSurface,
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.r16),
+          borderRadius: BorderRadius.circular(AppDimensions.buttonRadius),
           side: BorderSide(color: AppColor.borderColor),
         ),
         child: InkWell(

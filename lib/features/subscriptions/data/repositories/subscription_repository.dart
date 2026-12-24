@@ -1,6 +1,7 @@
 import 'package:new_coffee/core/data/db_values.dart';
 import 'package:new_coffee/core/services/supabase_service.dart';
 import 'package:new_coffee/features/subscriptions/data/model/customer_subscription.dart';
+import 'package:new_coffee/features/subscriptions/data/model/subscription_qr_preview.dart';
 import 'package:new_coffee/features/subscriptions/data/model/subscription_plan.dart';
 import 'package:new_coffee/features/subscriptions/data/model/subscription_plan_product.dart';
 import 'package:new_coffee/features/subscriptions/data/model/subscription_usage.dart';
@@ -43,6 +44,17 @@ abstract class SubscriptionRepository {
     int quantity = 1,
     required String idempotencyKey,
   });
+
+  /// Read-only verification of a subscription QR token for the cashier.
+  ///
+  /// Concrete on the interface so existing implementations and test doubles
+  /// keep compiling; only [SubscriptionRepositoryImpl] calls the server.
+  /// The default throws, because silently pretending to verify a token the
+  /// backend never checked would be worse than failing loudly.
+  Future<SubscriptionQrPreview> previewQr({
+    required String token,
+    required String branchId,
+  }) => throw UnimplementedError('previewQr is not implemented');
 }
 
 class SubscriptionRepositoryImpl implements SubscriptionRepository {
@@ -274,5 +286,26 @@ class SubscriptionRepositoryImpl implements SubscriptionRepository {
       },
     );
     return Db.asInt(result);
+  }
+
+  @override
+  Future<SubscriptionQrPreview> previewQr({
+    required String token,
+    required String branchId,
+  }) async {
+    final client = _client;
+    if (client == null) {
+      throw StateError('Subscriptions need a configured Supabase backend.');
+    }
+    final rows = await client.rpc(
+      'preview_subscription_qr',
+      params: {'p_token': token.trim(), 'p_branch_id': branchId},
+    );
+    if (rows is! List || rows.isEmpty || rows.first is! Map<String, dynamic>) {
+      throw StateError('Subscription QR was not verified.');
+    }
+    return SubscriptionQrPreview.fromDatabase(
+      rows.first as Map<String, dynamic>,
+    );
   }
 }

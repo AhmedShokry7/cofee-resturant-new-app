@@ -112,7 +112,7 @@ class _LeaveReviewViewState extends State<LeaveReviewView> {
             Container(
               decoration: BoxDecoration(
                 border: Border.all(color: AppColor.borderColor),
-                borderRadius: BorderRadius.circular(AppRadius.r8),
+                borderRadius: BorderRadius.circular(AppDimensions.buttonRadius),
               ),
               padding: EdgeInsets.symmetric(
                 horizontal: AppSpacing.md,

@@ -1,5 +1,319 @@
 # Resume Point
 
+## Latest: Subscription pickup fulfilment · 2026-12-24
+
+Read [SUBSCRIPTION_PICKUP_REQUESTS_20261224.md](SUBSCRIPTION_PICKUP_REQUESTS_20261224.md).
+Payment top sandbox description removed. Active plans now offer products/
+quantities → today's preparation request → Admin Orders/Subscription pickups.
+Reserve at send, deduct once with customer's pickup code at collection,
+release on cancellation; durable same-key recovery and existing QR retained.
+Production additive migration20261224200938, ledger586→587, exact isolated
+acceptance/concurrency/recovery and postflight hashes/RLS/grants passed.
+Business baselines unchanged; real requests0, used0, reserved0, entitled26.
+The686 SAR payment is now captured/verified and its subscription active.
+Customer124/Admin41 tests passed, scoped analysis clean. Customer Debug35.9s
+APKcb2f5ad5 installed; final Admin Web93.5s built, not publicly hosted.
+Native real form/three units/branch change/reopen verified without submitting
+or consuming actual credits. Left new form English/Light with quantities0.
+Native0 Flutter errors; one pre-existing design-read timeout and4 Debug frame
+notices remain. Full historical migration replay hit the documented legacy
+repair guard; exact relevant live definitions were overlaid only in isolation.
+
+## Latest: Real card rejected in Moyasar sandbox · 2026-12-24
+
+Read [CARD_SANDBOX_REJECTION_20261224.md](CARD_SANDBOX_REJECTION_20261224.md).
+Customer confirmed real card used for686 SAR subscription in sandbox. Exact
+provider callback: DECLINED: INVALID CARD OR NOT FOUND; authenticated sandbox
+webhook and failed transaction agree. No false paid state, no DB repair needed.
+App now explains sandbox/test cards, translates this exact rejection safely
+after canonical verification, centres message/retry, and fixes the independent
+320px preview overflow exposed by tests. Pending details now resume payment on
+the same subscription, without renew/subscribe or duplicate navigation; stale
+or unavailable pricing blocks it.90 tests passed; scoped analysis clean
+(25.1s), Debug29.1s built/installed170dbfe4. Native same-row resume opens686 SAR
+form with sandbox notice,0 Flutter/Failure events (2 Debug frame notices).
+Preparation attempt6c699daa subsequently read back captured/verified and its
+subscription active; old4f99f04e stays failed. Do not capture customer input
+fields. No provider POST
+by tools, no payment-mode/secret/DB deployment.
+
+## Latest: Subscription/reservation swipe tabs · 2026-12-24
+
+Read [SUBSCRIPTION_RESERVATION_TABS_20261224.md](SUBSCRIPTION_RESERVATION_TABS_20261224.md).
+Both pages use persistent top tabs matching Orders: subscriptions Plans /
+Products / Previous; reservations My Reservations / Event requests. Tap and
+horizontal swipe share one controller; RTL, scroll retention and refresh
+selection are covered. Tab changes do not refetch data; existing actions and
+status filters remain. 38 tests passed, scoped Flutter analysis clean, Debug
+55.2s build installed (APK7429225f). Native EN/AR light taps/swipes verified;
+0 Flutter/uncaught errors and 0 Failure events, 2 Debug skipped-frame notices.
+English/Light restored, left Settings. No database deployment or business edits.
+
+## Latest: Settings/empty pages/subscription refresh · 2026-12-24
+
+Read [SETTINGS_EMPTY_STATES_20261224.md](SETTINGS_EMPTY_STATES_20261224.md).
+Settings photo restored to the centre; theme/language/order/loyalty/coupon and
+menu decorations use neutral bordered surfaces. Shared empty message/action
+composition centres full-page cards, addresses, notifications, empty subscription
+overview and event-request tab, with short-screen/large-text scrolling.
+Subscription realtime crash was a Future returned from setState's assignment
+expression; synchronous block and disposed refresh guard fix it.92 focused and
+85 broader regression tests passed (overlap), analysis clean, final Debug30.0s
+build installed, APK ef54372e. Real Settings/cards checked EN light/dark and AR
+dark; five subscription entries/returns rendered without Flutter/uncaught errors.
+Original English/Light restored, left on Settings, no account/business data edits.
+Debug still logged3 skipped-frame notices; no Profile/release performance claim.
+
+
+## Latest: iOS setup completion + password policy fix · 2026-12-24
+
+- Password policy read live via Management API: min length was 6, HIBP
+  off. Server patched to `password_min_length=8` (read-back verified;
+  HIBP returns 402 on Free — enable with the Pro upgrade). Client
+  `_minPasswordLength` and localized copy raised to 8 with the contract
+  test updated; auth suites pass. Existing passwords unaffected.
+- iOS: see [IOS_SETUP.md](IOS_SETUP.md). Fixed silently-unapplied
+  entitlements (empty xcconfig variable), added `aps-environment`
+  (development/production per configuration), created the missing
+  `ios/Podfile` (iOS 15) and a wired-in `PrivacyInfo.xcprivacy`, set the
+  conventional Moyasar merchant id. Remaining are owner-only portal
+  steps (Apple team in Xcode, Firebase iOS app + plist for project
+  `new-coffee-4d196` — note the Info.plist GIDClientID belongs to a
+  different Google project — APNs .p8 upload) and the first macOS build;
+  `flutter build ios` does not exist on this Windows host.
+
+## Latest: production readiness assessment · 2026-12-24
+
+Full evidence and verdict in
+[PRODUCTION_READINESS_20261224.md](PRODUCTION_READINESS_20261224.md):
+Customer analyze clean; Customer suite 2,100 passed / 0 failed / 44
+skipped (two root-caused failures fixed en route: stale featured test
+after the Popular-sales redesign, Arabic phone-example string); Admin
+analyze clean, suite 1,967/0/5; Deno payment+messaging edges 164/0;
+release-signed sandbox APK built and cert-verified
+(`CN=New Coffee…`, 86,682,268 bytes). **GO for client demo; NO-GO for
+public launch** until Moyasar live switch + one real transaction,
+verified live SMS/email/push sends (provider secrets exist by name,
+`MOYASAR_MODE=sandbox`), Supabase Pro upgrade (Free = no backups), iOS
+configuration (no GoogleService-Info.plist/APNs, no macOS host), and the
+Auth password-policy dashboard check.
+
+## Latest: Your Profile avatar (reverted form) · perf/security audit · 2026-12-24
+
+- Your Profile: the sectioned-card redesign was reverted to the original
+  flat form at the customer's request; the only addition is the customer
+  photo centered at the top (same tap-to-change avatar control as
+  Settings, `ProfileCubit` via `maybeRead` so previews without the
+  provider still render). Edit-profile tests pass (16).
+- Full audit in [PERF_SECURITY_AUDIT_20261224.md](PERF_SECURITY_AUDIT_20261224.md):
+  client queries are bounded/batched, images decode at display size,
+  RLS is on for every app table, sessions use Secure Storage, no real
+  `.env` exists in any git ref, storage converge on owner-folder policies.
+  The binding scale ceiling is the Supabase **Free plan** (50k MAU,
+  200 Realtime peak connections vs the app's always-on per-user channel,
+  5 GB egress, 500 MB DB, no backups). Millions of simultaneous users
+  require Pro/Enterprise + egress/CDN work + a Realtime diet + staging
+  load tests; no such claim is made. Top residual risks: no backups on
+  Free, Auth password policy unverifiable via SQL (check dashboard),
+  realtime partition retention, public-bucket egress cost.
+
+## Latest: categories stale-banner root fix · Your Profile redesign · 2026-12-24
+
+- Categories banner root cause: `CategoriesPage` keyed the "may be out of
+  date" notice off `isStale` alone, but the cubit publishes cached labels
+  (or an empty cache-miss state) with `isStale:true` for the whole duration
+  of every normal refresh — so the alarm appeared on every cold start and
+  vanished when the refresh landed. Added `CategoriesState.showStaleNotice`
+  (`isStale && !isLoading && error != null`) and used it in both banner
+  sites (`categories_page.dart`, `all_categories_view.dart`); the notice
+  now only shows after a refresh actually failed. Loading skeletons carry
+  the in-flight state. Commercial-data protection (cached labels only,
+  products/bundles always live) unchanged.
+- Your Profile (`edit_profile_form.dart`): presentation-only regrouping
+  into titled cards — Personal details (first/last name), Contact details
+  (read-only email + phone), Security & password (change password +
+  account deletion). Fields, validators, controllers and save flow
+  unchanged.
+- Targeted analysis clean; categories cache/initial/bundles/race/
+  navigation + edit-profile tests passed (49 cases).
+
+## Latest: checkout clock picker · Settings redesign · subscription QR preview · 2026-12-24
+
+- Checkout pickup: presentation-only clock dial over the existing server
+  slots (today-only configured windows, prep buffer, capacity). Picking a
+  dial time snaps to the next offered slot at/after it; past slots are
+  hidden and `setScheduledPickup` + the DB trigger still revalidate.
+  Slot chips remain as quick picks. No cubit/DB logic change beyond an
+  additive `pickupNow` getter.
+- Settings: header card with email, icon-chip section headers, soft icon
+  tiles with a short subtitle per destination, circled shortcut icons.
+  All routes/actions unchanged.
+- Subscriptions principle (verified read-only against Production
+  `webzzasosevzymftgszn`): the live consumption path is branch QR —
+  `generate_subscription_qr` (5-min single-use token) →
+  `consume_subscription_qr` (075: `subscriptions.consume` permission +
+  managed branch, quota incl. reservations, writes `subscription_usage`,
+  increments `cups_used`, burns token, event row, one transaction) →
+  visible in customer usage history, the subscription Realtime feed, and
+  Admin `admin_subscription_usage`. The in-app preorder path is NOT
+  deployed: `place_subscription_preorder` and
+  `list_my_subscription_preorder_*` exist only in
+  `supabase/proposals/` + tests (Production count 0), so its button was
+  silently hidden; it is now removed from the details page pending the
+  finance/invoice decision recorded in the proposal. Preorder page code
+  remains in the app, unreachable from details.
+- Production migration `20261224120000_subscription_qr_preview` applied
+  and read back (ledger 585→586): additive read-only
+  `public.preview_subscription_qr` (staff-gated, anon denied) so the
+  cashier verifies plan/customer/balance before deducting. Rollback file
+  in `supabase/rollback/20261224120000_subscription_qr_preview.sql`.
+  Cashier page now uses a branch product picker + quantity stepper +
+  verify step instead of typing a product UUID.
+- Targeted tests passed: checkout page+cubit, subscription details/
+  consume/plans/my-subscriptions, settings page (77 + 79 cases in the
+  batches run). No authenticated live QR deduction was performed
+  (Production has 0 active subscriptions / 0 usage rows).
+
+## Latest: branch/cart intent/pickup/coupon corrected · 2026-12-24
+
+Read [BRANCH_CART_PICKUP_20261224.md](BRANCH_CART_PICKUP_20261224.md).
+Production20261224071742 read back584→585, configured pickup windows only,
+branch timezone and today-only reservation guard; no configuration row edits.
+Abo pickup windows0; Bathan6 weekdays0–5. Admin Branches→Pickup schedule is
+separate from general branch hours. Nearest/account-scoped remembered branch,
+exact carried cart intent (including startup clear), rejected-coupon clear
+preserving base quote and valid-empty schedule without Retry implemented.
+151 tests, final analysis and43.2s Debug build passed. Latest installed APK
+1f95c0f5; prior three cold rounds plus last guard-build add/branch checks
+observed. WELCOME refused correctly; Continue worked after refusal/clear and
+Payment Method showed23. No order/payment by our tools. Actual baseline restored:
+empty cart, Bathan, entries0/pending_operations0/unassigned_intentfalse.
+Preserve all other tracked/untracked work. Nearest first-use tested with injected
+coordinates; real customer preferences/location were not cleared for a fake run.
+
+
+## Latest: cart additions / automatic bundles corrected · 2026-12-23
+
+Read [CART_MUTATION_REGRESSION_20261223.md](CART_MUTATION_REGRESSION_20261223.md).
+Fresh user failures exposed two missed paths: NULL automatic bundle prices
+were rejected by old cart functions; reloads overwrote unsent additions.
+Production20261223172306 is applied/read back (583→584), exact two-function
+scope, owners/ACLs preserved; isolated pricing/receipt/quote/coupon/branch
+tests and exact restore/reapply passed. Client139 tests, final analysis and
+Debug build passed; updated APK e7d16513 installed preserving all newer work.
+Real Love&Coffee46 and CoffeeLover50 additions, quantity/resume, both branch
+coupons, mutated162 cold restore, removal/original20 cold restore and Popular
+all observed. Final Checkout:Abo Sbela, Madrid1×20, enabled Continue, no pending
+operations. No order/payment by our tools. See report for limits and telemetry
+400s; do not replace scoped evidence with a whole-app/release guarantee.
+
+## Historical diagnosis: cart save failure and disappearing bundle · 2026-12-23
+
+Read [CART_MUTATION_REGRESSION_20261223.md](CART_MUTATION_REGRESSION_20261223.md)
+first. Fresh user screenshots invalidate a general stability claim. Proven:
+old server reloads overwrite unsent additions; client patch passes 36 Cart
+tests but is not installed. Exact Production logs match screenshots: seven
+23514 unpriced-bundle save failures at 19:52–19:53 local. Bundle price NULL is
+the existing automatic component-price contract, but cart upsert/inner repricer
+reject it. Need guarded two-function correction with scoped backup, isolated
+contract/recovery verification, live readback, and mutation acceptance.
+Production **20261223172306** now applied/read back (583→584), two exact
+function changes with owner/ACL preserved; isolated rollback/reapply and SQL
+cart/quote/coupon/branch-price contract passed. Client tests139 passed, final
+Debug build30.8s hash e7d16513. Install and actual mutation acceptance are now
+in progress; final targeted analysis pending (Flutter SDK lock; Dart fallback).
+Preserve the newer independently installed
+APK/theme/prefetch edits; current visible cart is Madrid Cheesecake 20 at Abo
+Sbela. Do not restore the obsolete Box/Cookie 98 fixture. See report for all
+exact paths, pending checks and user authorization. No purchases by our tools.
+
+## Cold-start branch/coupon stress · in progress 2026-12-23
+
+Read [CHECKOUT_BRANCH_STRESS_20261223.md](CHECKOUT_BRANCH_STRESS_20261223.md).
+Repeated testing found and reproduced server-restored cart loss on branch
+switch when device cache was empty/stale. Branch changes now carry the visible
+snapshot and persist it; restored the original two products through the app.
+Two intermediate binaries each completed three standard rounds, six coupon
+applications, all five Popular prices correct, no sampled/rendered Retry.
+Stricter pretyped Apply overlapped a branch read but exposed cancellation when
+the same server lines reordered. Checkout now waits for snapshot readiness and
+compares stable line identities/quantities independent of presentation order.
+The next cold launch stopped at the single-attempt startup health gate before
+Home and recovered on Retry; one bounded additional probe is now allowed.
+Latest ten-file suite passes 158 tests; Debug build passed. APK SHA-256 starts
+643a92e5; six-file analysis passed (116.4s), and it is installed preserving
+data/session (package update 19:14:38). Currently running
+`.tmp/checkout-stress23-complete.mjs`: three cold rounds, pretyped early Apply
+overlap asserted in every round, normal reverse-branch coupon and Popular.
+Do not count aborted `.tmp/checkout-stress23-pretyped/` (cancelled coupon) or
+`.tmp/checkout-stress23-accepted/` (startup failure) as passing rounds. Final
+evidence will use `.tmp/checkout-stress23-complete/`. No order/payment or
+production deployment was performed; read-only pool check found zero loops.
+
+## Checkout refresh race / global Popular · latest 2026-12-23
+
+Read [CHECKOUT_REFRESH_POPULAR_20261223.md](CHECKOUT_REFRESH_POPULAR_20261223.md).
+Reproduced the transient failed quote before correction: an unannounced cart
+reload temporarily cleared the server revision. Loading/readiness now spans
+that full lifecycle; both quote race directions defer without setting failure.
+Popular now uses global completed sales plus selected-branch priced hydration;
+published featured grids keep their separate source. Live data already held
+five products across online/POS; no backend write/deployment was needed.
+191 tests, targeted analysis and Debug build passed. Installed APK preserving
+data; actual Home/View more showed all five. Entry/resume Checkout captures
+showed loading then ready 98 without Retry/failure; WELCOME 88.20 and the STC
+form also worked. No payment was submitted. See the report for exact artifacts.
+
+## Installed Customer APK / cold-start payment · latest 2026-12-23
+
+Read [PAYMENT_COLD_START_20261223.md](PAYMENT_COLD_START_20261223.md).
+The earlier attach-only runtime correction is now installed using `adb install
+-r`; data was retained and the prior APK backed up. A new password login was
+performed by the user and observed in Home and Auth HTTP 200. Two final APK
+cold launches restored the account, price 23 and cart badge 2. STC preparation
+opened its actual 88.20 form during testing without provider submission.
+Fixed the bare Retry preparation error and payment text/preview overflows.
+Final payment regression passed 72 tests; analysis and Debug build passed.
+The exact original preparation exception was not captured; its server call
+returned 200. Do not invent a backend/decoding cause. No real charge/order
+was created. Existing production release credential gate remains.
+
+## Actual Customer emulator checkout · latest 2026-12-23
+
+Read [CHECKOUT_EMULATOR_RECOVERY_20261223.md](CHECKOUT_EMULATOR_RECOVERY_20261223.md).
+Source fixes are loaded in the user's existing Android development app via
+Flutter attach/restart/reload. Authorized adb testing verified Abo Sbela,
+the original two products totaling 98, WELCOME discount 9.80, authoritative
+88.20, enabled Continue and successful Payment Method navigation. Returned
+to ready Checkout without ordering or paying. Fixed missing-input quote
+failures, unavailable branch recovery, branch revision adoption and first-branch
+item loss. Final focused regression passed 127 tests; Debug APK build passed.
+Earlier statements that no runtime test occurred are superseded by this report;
+no replacement APK was installed. Release payment configuration remains open.
+
+## Customer sign-in / exhausted API pool · latest 2026-12-23
+
+Read [AUTH_POOL_RECOVERY_20261223.md](AUTH_POOL_RECOVERY_20261223.md) first.
+Password auth succeeded, but PostgREST 14.18 was infinitely retrying native
+`40001` coupon conflicts and starving all Data API reads. Six exact matching
+loop backends were stopped; remaining loop count became zero. Production
+`20261223134230` now maps seven Customer API conflict boundaries to explicit
+HTTP 409 while preserving JSON code `40001`. Live reads returned 200 again.
+Auth source uses one bounded profile read; 91 Auth tests and Debug build
+passed. User-visible login retry is awaiting confirmation; no credentials or
+financial records were changed. The earlier SQL-only price fix did not prove
+recovery from these existing PostgREST loops.
+
+## Customer pricing recovery · 2026-12-23
+
+Read [the scoped recovery report](CHECKOUT_PRICING_RECOVERY_20261223.md) first
+for the current price-card/checkout/coupon task. Production migration
+`20261223132014` now reuses matching carts during quoting instead of rewriting
+them. Live definition and ledger readback passed; scoped rollback was proved
+locally. Customer source fixes and a successful Debug APK are local. The
+production build is blocked by the missing live Moyasar public key. Do not
+claim a shipped app or a live financial checkout from these checks.
+
 ## Critical purchasing recovery
 
 Resume from [the production execution log](PRODUCTION_CLOSURE.md). The owner waived the backup prerequisite on 2026-12-23. The older backup gates below are historical. Preserve existing financial records and check current management access before deploying.
