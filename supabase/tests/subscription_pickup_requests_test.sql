@@ -47,6 +47,7 @@ create temp table before_finance as select
  (select count(*) from payments.payment_transactions) payments,
  (select count(*) from subscriptions.subscription_usage) usage,
  (select count(*) from inventory.stock_movements) stock;
+create temp table pickup_subscription_qr(code text not null);
 
 -- Owner branch/product eligibility, authoritative date, and immutable replay.
 select set_config('request.jwt.claim.sub','b0240000-0000-4000-8000-000000000001',true);
@@ -54,11 +55,13 @@ set local role authenticated;
 select pg_temp.check_ok((select count(*)=1 from public.subscription_pickup_branches('b0240000-0000-4000-8000-000000000601')),'eligible branch');
 select pg_temp.check_ok((select count(*)=2 from public.subscription_pickup_products('b0240000-0000-4000-8000-000000000601','b0240000-0000-4000-8000-000000000101')),'included products');
 select pg_temp.check_ok(not exists(select 1 from public.subscription_pickup_branches('b0240000-0000-4000-8000-000000000602')),'foreign subscription');
-do $$ declare response jsonb; replay jsonb; command text; item jsonb; today date:=(now() at time zone 'Pacific/Kiritimati')::date; begin
+do $$ declare response jsonb; replay jsonb; command text; item jsonb; qr_token text; today date:=(now() at time zone 'Pacific/Kiritimati')::date; begin
  response:=public.place_subscription_pickup_request('b0240000-0000-4000-8000-000000000601','b0240000-0000-4000-8000-000000000101',
   '[{"product_id":"b0240000-0000-4000-8000-000000000401","quantity":1},{"product_id":"b0240000-0000-4000-8000-000000000402","quantity":2}]','pickup24-main',today,'Less ice');
  perform pg_temp.check_ok(response->>'status'='pending' and (response->>'quantity')::int=3 and (response->>'remaining_cups')::int=2 and (response->>'cups_reserved')::int=3,'reservation response');
  perform pg_temp.check_ok(length(response->>'pickup_code')=8 and (response->>'pickup_date')::date=today,'owner code and branch date');
+ qr_token:=public.generate_subscription_qr('b0240000-0000-4000-8000-000000000601');
+ insert into pickup_subscription_qr values(public.subscription_qr_numeric_code(qr_token));
  replay:=public.place_subscription_pickup_request('b0240000-0000-4000-8000-000000000601','b0240000-0000-4000-8000-000000000101',
   '[{"quantity":2,"product_id":"b0240000-0000-4000-8000-000000000402"},{"quantity":1,"product_id":"b0240000-0000-4000-8000-000000000401"}]','pickup24-main',today,' Less ice ');
  perform pg_temp.check_ok(replay->>'id'=response->>'id','canonical replay');
@@ -110,7 +113,8 @@ set local role authenticated;
 select pg_temp.denied(format('select public.update_subscription_pickup_request(%L,''cancelled'')',public.my_subscription_pickup_request('pickup24-main')->>'id'),array['42501']);
 reset role;
 do $$ declare rid uuid; code text; begin
- select r.id,k.pickup_code into rid,code from public.subscription_pickup_requests r join subscriptions.pickup_request_secrets k on k.request_id=r.id where r.idempotency_key='pickup24-main';
+ select r.id into rid from public.subscription_pickup_requests r where r.idempotency_key='pickup24-main';
+ select q.code into code from pickup_subscription_qr q;
  perform set_config('request.jwt.claim.sub','b0240000-0000-4000-8000-000000000003',true);
  perform public.update_subscription_pickup_request(rid,'completed',code);
  perform public.update_subscription_pickup_request(rid,'completed',code);
@@ -118,6 +122,7 @@ do $$ declare rid uuid; code text; begin
 end $$;
 select pg_temp.check_ok((select cups_reserved=0 and cups_used=3 from subscriptions.subscriptions where id='b0240000-0000-4000-8000-000000000601'),'complete exactly once');
 select pg_temp.check_ok((select sum(quantity)=3 and count(*)=2 and bool_and(method='app_order' and order_id is null) from subscriptions.subscription_usage where subscription_id='b0240000-0000-4000-8000-000000000601'),'usage lines once');
+select pg_temp.check_ok((select consumed_at is not null from subscriptions.qr_tokens where numeric_code=(select code from pickup_subscription_qr)),'subscription QR burned with pickup');
 
 -- New pending request cancellation releases reservation once.
 select set_config('request.jwt.claim.sub','b0240000-0000-4000-8000-000000000001',true);

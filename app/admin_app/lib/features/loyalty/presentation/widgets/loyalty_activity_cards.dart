@@ -54,7 +54,6 @@ class _ActivityCard extends StatelessWidget {
               AdminAvatarImage(
                 url: transaction.avatarUrl,
                 size: 34,
-                borderRadius: BorderRadius.circular(AppRadius.md),
                 fallbackText: initialsOf(name),
               ),
               const SizedBox(width: AppSizes.px10),

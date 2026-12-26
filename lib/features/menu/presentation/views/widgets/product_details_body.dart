@@ -295,14 +295,6 @@ class ProductDetailsSheet extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (product.allergens.isNotEmpty) ...[
-            Text(S.productAllergens, style: AppFonts.semiBold14(context)),
-            SizedBox(height: AppSpacing.xs),
-            Text(
-              product.allergens.join(AppLocale.instance.isArabic ? '، ' : ', '),
-            ),
-            SizedBox(height: AppSpacing.sm),
-          ],
           if (modern)
             _ModernProductHeading(
               category: product.category,
@@ -400,30 +392,57 @@ class ProductDetailsSheet extends StatelessWidget {
           else
             ProductDescription(description: product.description),
 
-          ...[
-            SizedBox(height: AppSpacing.md),
-            Row(
-              children: [
-                Icon(
-                  AppIcons.hot,
-                  size: AppSizes.px18,
-                  color: AppColor.greyColor,
+          SizedBox(height: AppSpacing.md),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      AppIcons.hot,
+                      size: AppSizes.px18,
+                      color: AppColor.greyColor,
+                    ),
+                    SizedBox(width: AppSpacing.xs),
+                    // Arabic labels need room to wrap without overflowing
+                    // the neighboring allergen information.
+                    Expanded(
+                      child: Text(
+                        product.calories == null
+                            ? S.caloriesUnavailable
+                            : S.caloriesValue(product.calories!),
+                        style: AppFonts.regular14(context)
+                            .copyWith(color: AppColor.greyColor),
+                      ),
+                    ),
+                  ],
                 ),
-                SizedBox(width: AppSpacing.xs),
-                // الجملة العربية أطول من المتاح، وبلا Flexible يفرز هذا السطر
-                // RenderFlex overflowed على كل شاشة تفاصيل.
-                Flexible(
-                  child: Text(
-                    product.calories == null
-                        ? S.caloriesUnavailable
-                        : S.caloriesValue(product.calories!),
-                    style: AppFonts.regular14(context)
-                        .copyWith(color: AppColor.greyColor),
+              ),
+              if (product.allergens.isNotEmpty) ...[
+                SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        S.productAllergens,
+                        style: AppFonts.semiBold12(context)
+                            .copyWith(color: AppColor.textSecondary),
+                      ),
+                      Text(
+                        product.allergens.join(
+                          AppLocale.instance.isArabic ? '، ' : ', ',
+                        ),
+                        style: AppFonts.regular14(context),
+                      ),
+                    ],
                   ),
                 ),
               ],
-            ),
-          ],
+            ],
+          ),
 
           for (final group in groups) ...[
             SizedBox(height: AppSpacing.lg),

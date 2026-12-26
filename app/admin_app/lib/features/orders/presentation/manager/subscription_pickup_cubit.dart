@@ -127,7 +127,7 @@ class AdminSubscriptionPickupCubit extends Cubit<AdminSubscriptionPickupState> {
       final updated = await repository.update(
         request.id,
         next,
-        pickupCode: code,
+        pickupCode: code == null ? null : _pickupCodeForServer(code),
       );
       if (isClosed) return false;
       emit(
@@ -167,4 +167,15 @@ class AdminSubscriptionPickupCubit extends Cubit<AdminSubscriptionPickupState> {
     _feed = null;
     await super.close();
   }
+}
+
+String _pickupCodeForServer(String input) {
+  final digits = input.trim();
+  if (RegExp(r'^\d{10}$').hasMatch(digits)) {
+    final value = int.tryParse(digits);
+    if (value != null && value <= 0xffffffff) {
+      return value.toRadixString(16).padLeft(8, '0').toUpperCase();
+    }
+  }
+  return digits.toUpperCase();
 }

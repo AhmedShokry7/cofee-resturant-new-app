@@ -1,5 +1,146 @@
 # Project State
 
+## Personal bundle, QR closure and pickup queue · 2026-12-25
+
+- Personal bundle cards use the app card surface; the placeholder image also
+  uses a neutral surface. Adding a saved bundle continues to create one visible
+  cart row with component products retained for server pricing/order fulfilment.
+- Added vertical space above the second published Home banner section.
+- Subscription details now subscribe to owner-scoped subscription changes and
+  refresh on app resume. The QR dialog closes when refreshed state clears its
+  consumed QR token.
+- Admin subscription pickup cards display customer identity in a bordered
+  block, with customer fields included in search. Local migration
+  `20261225050000_subscription_pickup_kitchen_access_and_customer_summary.sql`
+  adds customer name/phone to the authorized response and permits
+  branch-authorized `kitchen.manage` staff to read the queue.
+- Targeted Customer and Admin `flutter analyze` both passed. No tests, build,
+  device run, or database migration was performed. Production remains unchanged
+  because backup/recovery verification is still required by `AGENTS.md`.
+
+## Personal bundle image, startup and permissions · 2026-12-25
+
+- Personal saved bundles use their own image when added to cart. On cart
+  restoration, refresh the owner-scoped signed image URL; use the first
+  component's image only when no bundle image exists.
+- Splash handover no longer waits for the remote published-design read or for
+  first-run OS permission dialogs. Welcome opens first; the permission prompts
+  run after navigation. The first-run completion marker is written after both
+  platform APIs return. Startup reachability and Supabase initialization now
+  run concurrently to remove serial network waits.
+- Targeted `flutter analyze` passed for five changed app files. No tests, build
+  or emulator verification have been run for this change.
+
+## Profile photo refresh and product allergens · 2026-12-25
+
+- Profile photo state remains shared between account/settings and Home. The
+  cubit now emits the authoritative downloaded photo before best-effort cache
+  writes, and successful uploads stay visible if local cache persistence fails.
+  Returning from profile editing reloads the photo unless an upload is active.
+- Product allergens were removed from the top of product details and placed
+  beside the calories row. No test/build/device verification was run for this
+  change; it is a local workspace change only.
+
+## Subscription pickup accepts customer QR · 2026-12-25
+
+- Root cause: the Orders → Subscription pickups completion RPC validated only
+  the private request code, while the customer-facing pickup ticket no longer
+  showed that private code. The numeric subscription QR was accepted only by
+  the separate cashier-consumption RPC, so entering it in the pickup queue
+  correctly failed before any balance change.
+- Prepared local migration `20261225030000_subscription_pickup_accepts_subscription_qr.sql`:
+  completion now accepts either the request code or a fresh numeric QR bound
+  to the same customer and subscription; QR authorization is locked and burned
+  atomically with moving reserved credits to used. Added explicit Admin field
+  copy and expanded the synthetic SQL regression scenario to complete by QR.
+- Admin widget test changed to cover an 8-digit numeric entry; targeted Admin
+  pickup tests (8) and Customer subscription-details/consume tests (22) pass.
+  Production migration was not applied: the Supabase CLI is unavailable here,
+  and this project still documents unverified production backup/recovery.
+  SQL migration acceptance has therefore not been executed locally or remotely.
+
+## Latest subscription QR numeric code · 2026-12-25
+
+- Every subscription QR pass now also carries a unique 8-digit numeric code
+  stored on its `qr_tokens` row (same single-use, five-minute life). The
+  customer redeem dialog shows the numbers under the QR (`qrNumericCodeLabel`),
+  cashier preview/consumption accept the hex token or the digits (group
+  spaces/dashes ignored), and consumption logs `via: qr|qr_code`. At the
+  user's direction the separate pickup-ticket code is no longer displayed on
+  the Order-from-your-subscription page (backend secret untouched; those
+  ready tickets can no longer be completed from a customer-shown code), so
+  the Show-QR numbers are the only relayed numbers. Applied to production
+  `webzzasosevzymftgszn` on 2026-12-25 after the cashier screen rejected the
+  numbers (target/ledger verified first: 587 rows, our version and the
+  `numeric_code` column absent). First apply attempt failed on a parenthesis
+  typo in `qr_derived_code` and rolled back applying nothing; fixed and
+  reapplied cleanly, ledger inserted (587→588), read-back verified the column
+  and `qr_derived_code('00000001…') = '10000001'`. Targeted analyze
+  clean; subscription details/cubit/consume/pickup suites passed (58 tests);
+  Debug APK built and installed on emulator-5554 (app running, pid recorded
+  at install time). No live consume/pickup completion was performed. Follow-up
+  at user request: the redeem dialog now always shows the numbers when the QR
+  is opened — the stored code when read, otherwise the code derived from the
+  token itself (`_derivedQrNumericCode`, mirrored server-side by
+  `subscriptions.qr_derived_code`, also accepted by preview/consume) — so the
+  display never waits on the lookup. Rebuilt and reinstalled on emulator-5554
+  (latest launch pid 17659); pickup/details/consume suites passed (30 tests)
+  after updating the ready-ticket expectation to the hidden pickup secret.
+  Cashier retest still failed, so production was diagnosed read-only: latest
+  tokens carry codes and Dart/SQL derived codes match, but the Dec-24
+  `preview_qr` inner function had no EXECUTE grant for `authenticated` (its
+  invoker wrapper therefore failed 42501 before any lookup; `qr_numeric_code`
+  had the same gap). Fixed by `20261225020000_subscription_qr_preview_grants`
+  applied to production (ledger 588→589, grants verified), and simulated as
+  the `authenticated` role: preview now reaches the function body and fails
+  only on the intended staff-permission check for a fake uid. A live cashier
+  deduction was not performed by tools; user retest with a fresh QR is the
+  remaining confirmation. Admin subscription-pickup queue then redesigned to
+  match Orders (summary metric cards, status chips, status-accent cards with
+  divided lines, customer avatar signed via `AdminAvatarLinks`), and the
+  pre-existing kitchen-tab/QR-completion migrations were applied in order
+  (`20261225030000` pickup accepts subscription-QR numbers,
+  `20261225040000` kitchen.manage may advance pickups, `20261225050000`
+  customer name/phone in pickup JSON, `20261225060000` customer avatar path;
+  ledger 589→593, avatar key verified read-back). Admin analyze clean;
+  pickup/kitchen/token-ratchet tests pass (one kitchen expectation updated
+  for the new tab label). No live pickup completion was performed by tools.
+  Customer-app `ProfileAvatar` was briefly switched to `BoxFit.fill` at user
+  request, then reverted to the original `CircleAvatar` rendering at the
+  user's direction (customer app only; profile/settings tests pass, Debug APK
+  rebuilt/reinstalled on emulator-5554). Admin customer images initially kept
+  `BoxFit.fill` via `AdminAvatarImage`, but the user reported dark bands
+  above/below wide photos in the dashboard; at their direction admin avatars
+  now render exactly like the customer app's `ProfileAvatar` — a
+  `CircleAvatar` with a cover-fit background image (stateful loading/failure
+  fallback to initials), so the photo fills the circle with no letterbox.
+  Product thumbnails keep explicit dimensions + fill. Admin web build and
+  avatar/customer/pickup tests pass. Admin pickup queue
+  lines now show product thumbnails (`AdminNetworkThumb` from the line
+  `image_url`), every customer avatar in admin is circular (removed the
+  squircle radii in customer/subscription/loyalty avatars), and the customer
+  detail dialog is reorganized (6-tile stats incl. loyalty points and active
+  subscriptions, new loyalty section with tier/lifetime/latest transactions,
+  subscriptions always listed with remaining cups and plan price, then
+  orders, addresses, management) backed by applied migration
+  `20261225070000` (ledger 593→594). Admin customer/loyalty/pickup/kitchen
+  and design-ratchet tests pass.
+
+## Latest subscription plans/pickup UI redesign · 2026-12-25
+
+- At the user's request the plans, plan-details and Order-from-your-
+  subscription (pickup) pages were rebuilt with a completely new layout while
+  keeping every text, action and route exactly as before: full-bleed photo
+  plan cards in a one-column list (scrim caption, duration chip, subscribe
+  button), a price banner plus two-column spec tiles and sticky price/
+  subscribe bar on plan details, and a green-gradient balance hero, stacked
+  product cards with a bottom stepper row, boxed pickup code and sticky
+  selection/send bar on pickup. No routes, repositories, strings or business
+  logic changed; pre-existing uncommitted subscription work was preserved.
+  Targeted `flutter analyze` on the four touched view files was clean and the
+  subscription plan-card/details/plans/pickup/details-page suites passed
+  (48 tests). No emulator visual pass or build was run for this UI-only change.
+
 ## Latest subscription pickup requests · 2026-12-24
 
 [Evidence](SUBSCRIPTION_PICKUP_REQUESTS_20261224.md). Removed Payment top
@@ -1281,3 +1422,9 @@ The Production ledger upgrade path remains unverified.
   no fresh backend contract replay or Moyasar Edge run occurred. Production
   data and schema remain unchanged; backup/restore and authenticated live
   payment/order acceptance remain unresolved.
+
+## Subscription pickup notification check · 2026-12-25
+Read-only Production evidence and customer action: [SUBSCRIPTION_NOTIFICATION_DELIVERY_20261225.md](SUBSCRIPTION_NOTIFICATION_DELIVERY_20261225.md). No database writes or code changes were made.
+
+## Kitchen subscription request routing · 2026-12-25
+Source table/UI root cause and local integration are documented in [SUBSCRIPTION_NOTIFICATION_DELIVERY_20261225.md](SUBSCRIPTION_NOTIFICATION_DELIVERY_20261225.md). The migration is local-only pending verified production recovery safeguards.

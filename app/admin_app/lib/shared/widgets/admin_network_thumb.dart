@@ -55,6 +55,8 @@ class AdminNetworkThumb extends StatelessWidget {
         child: fetchable
             ? CachedNetworkImage(
                 imageUrl: url,
+                width: resolvedWidth,
+                height: resolvedHeight,
                 fit: fit,
                 memCacheWidth: memWidth,
                 memCacheHeight: memHeight,

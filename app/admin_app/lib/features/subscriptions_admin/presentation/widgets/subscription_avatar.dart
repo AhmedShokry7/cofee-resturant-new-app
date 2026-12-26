@@ -22,7 +22,6 @@ class SubscriptionAvatar extends StatelessWidget {
     return AdminAvatarImage(
       url: subscription.avatarUrl,
       size: size,
-      borderRadius: BorderRadius.circular(size * 0.31),
       fallbackText: subscriptionInitials(subscription),
       placeholderColor: colors.$1,
       fallbackColor: colors.$2,

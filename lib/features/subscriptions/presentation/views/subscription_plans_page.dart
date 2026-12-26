@@ -22,10 +22,9 @@ class SubscriptionPlansPage extends StatelessWidget {
 
   static const routeName = '/subscriptions';
 
-  /// Two columns, and a picture that takes the upper half of the cell.
-  ///
-  /// The card lays itself out against exactly this shape, so the ratio belongs
-  /// beside the grid that uses it rather than inside the card.
+  /// The tall cell shape the plan card is measured against in its tests:
+  /// a full-bleed picture with its caption at the foot needs a portrait
+  /// cell, so the ratio belongs beside the card that uses it.
   static const SliverGridDelegate gridDelegate =
       SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 2,
@@ -109,23 +108,27 @@ class _SubscriptionPlansView extends StatelessWidget {
               ),
             );
           }
-          return GridView.builder(
-            padding: EdgeInsets.all(AppSpacing.md),
-            gridDelegate: SubscriptionPlansPage.gridDelegate,
+          return ListView.separated(
+            padding: EdgeInsets.all(AppSpacing.lg),
             itemCount: state.plans.length,
+            separatorBuilder: (context, index) =>
+                const SizedBox(height: AppSpacing.lg),
             itemBuilder: (context, index) {
               final plan = state.plans[index];
-              return SubscriptionPlanCard(
-                plan: plan,
-                onTap: () => Navigator.of(context).pushNamed(
-                  SubscriptionPlanDetailsPage.routeName,
-                  arguments: plan,
+              return SizedBox(
+                height: AppSizes.px320,
+                child: SubscriptionPlanCard(
+                  plan: plan,
+                  onTap: () => Navigator.of(context).pushNamed(
+                    SubscriptionPlanDetailsPage.routeName,
+                    arguments: plan,
+                  ),
+                  // A write in flight makes this cell's answer unknown: a
+                  // second tap could open a payment for a subscription the
+                  // first one is still creating.
+                  busy: state.isMutating,
+                  onSubscribe: () => _subscribe(context, plan),
                 ),
-                // A write in flight makes this cell's answer unknown: a second
-                // tap could open a payment for a subscription the first one is
-                // still creating.
-                busy: state.isMutating,
-                onSubscribe: () => _subscribe(context, plan),
               );
             },
           );

@@ -14,6 +14,7 @@ import 'package:new_coffee/features/design/data/model/published_design.dart';
 import 'package:new_coffee/features/design/data/repositories/design_repository.dart';
 import 'package:new_coffee/core/startup/startup_logging.dart';
 import 'package:new_coffee/features/notifications/data/services/push_service.dart';
+import 'package:new_coffee/features/notifications/data/repositories/push_repository.dart';
 import 'package:new_coffee/features/notifications/data/services/push_tap_opener.dart';
 import 'package:new_coffee/features/location/data/services/location_permission_service.dart';
 import 'package:new_coffee/firebase_options.dart';
@@ -42,9 +43,9 @@ Future<void> _ensureFirebaseInitialized() =>
 Future<StartupTarget> bootstrapApp({
   Future<PublishedDesign?>? lastKnownDesign,
 }) async {
-  // The reachability probe is a network round trip that only needs the
-  // configured URL, so it runs alongside the local reads below instead of
-  // waiting for them. Supabase.initialize still waits for its answer.
+  // The reachability probe and Supabase initialization are independent startup
+  // work. Running them together avoids serially paying the reachability retry
+  // delay and then the session-refresh timeout on a cold connection.
   final reachable = isSupabaseReachable(AppConfig.supabaseUrl);
 
   installErrorLogging();
@@ -65,14 +66,13 @@ Future<StartupTarget> bootstrapApp({
   // error screen instead of remaining on the native white launch surface.
   var backendReady = false;
   await runGuarded('Supabase.init', () async {
-    // Supabase.initialize can create a client while its persisted auth session
-    // is still failing in the background. Check reachability first so an
-    // offline device does not mistake that client for a usable backend.
-    if (!await reachable) return;
-    final client = await SupabaseService.init().timeout(
-      const Duration(seconds: 8),
-    );
-    backendReady = client != null;
+    // Supabase.initialize may restore an expired session and wait on token
+    // refresh. Bound it while the unauthenticated health probe runs in parallel.
+    final results = await Future.wait<Object?>([
+      reachable,
+      SupabaseService.init().timeout(const Duration(seconds: 8)),
+    ]);
+    backendReady = results[0] == true && results[1] != null;
   });
 
   final target = await _readSavedSession(
@@ -103,9 +103,10 @@ Future<void> startBackgroundServices() async {
   );
 }
 
-/// Restores the first-run permission prompts before a new customer reaches
-/// Welcome. The OS owns the final decision; this flag only prevents asking on
-/// every subsequent launch after the customer has answered once.
+/// Requests first-run permissions after Welcome is visible. The OS owns the
+/// final decision; record completion only after both system APIs return, so a
+/// startup interruption or missing Firebase setup does not permanently skip
+/// a permission request that never reached the operating system.
 Future<void> requestFirstLaunchPermissions() async {
   if (kIsWeb ||
       await SharedPref.getValue(key: 'first_launch_permissions_requested') ==
@@ -113,24 +114,37 @@ Future<void> requestFirstLaunchPermissions() async {
     return;
   }
 
-  // Save before opening system UI, so an app pause/restart while a prompt is
-  // visible cannot cause the next launch to stack the same prompt again.
-  await SharedPref.setValue(
-    key: 'first_launch_permissions_requested',
-    value: 'true',
-  );
-
-  await runGuarded(
-    'Location.first_launch_permission',
-    () async => LocationPermissionService.requestForUserIntent(),
-  );
+  var locationResponded = false;
+  var pushResponded = false;
+  try {
+    await LocationPermissionService.requestForUserIntent();
+    locationResponded = true;
+  } catch (error, stackTrace) {
+    logFailure('Location.first_launch_permission', error, stackTrace);
+  }
 
   await _ensureFirebaseInitialized();
-  if (Firebase.apps.isEmpty) return;
-  await runGuarded(
-    'Push.first_launch_permission',
-    () async => FirebaseMessaging.instance.requestPermission(),
-  );
+  if (Firebase.apps.isNotEmpty) {
+    try {
+      await FirebaseMessaging.instance.requestPermission();
+      pushResponded = true;
+      // Sign-in may finish while the OS prompt is open. Reconcile after its
+      // answer as well, otherwise the earlier auth callback can have checked
+      // the device before permission was granted and never register the token.
+      if (SupabaseService.isSignedIn) {
+        await PushService.syncGrantedPermission(const PushRepositoryImpl());
+      }
+    } catch (error, stackTrace) {
+      logFailure('Push.first_launch_permission', error, stackTrace);
+    }
+  }
+
+  if (locationResponded && pushResponded) {
+    await SharedPref.setValueConfirmed(
+      key: 'first_launch_permissions_requested',
+      value: 'true',
+    );
+  }
 }
 
 /// A missing platform setup is logged but never blocks the app from starting.

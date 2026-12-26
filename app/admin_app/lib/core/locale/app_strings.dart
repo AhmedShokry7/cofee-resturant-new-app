@@ -505,13 +505,14 @@ class S {
   static String get subscriptionPickupCollect =>
       _ar ? 'تأكيد التسليم' : 'Confirm collection';
   static String get subscriptionPickupCode => _ar
-      ? 'أدخل كود الاستلام الظاهر لدى العميل'
-      : 'Enter the pickup code shown by the customer';
+      ? 'أدخل كود الطلب أو رقم QR الاشتراك الظاهر لدى العميل'
+      : 'Enter the request code or the customer’s subscription QR number';
   static String get subscriptionPickupWrongCode => _ar
       ? 'كود الاستلام غير صحيح. لم يتم الخصم.'
       : 'The pickup code is incorrect. No credits were used.';
   static String get subscriptionPickupConfirm => _ar ? 'تأكيد' : 'Confirm';
-  static String get subscriptionPickupLoading => _ar ? 'جارٍ التحميل…' : 'Loading…';
+  static String get subscriptionPickupLoading =>
+      _ar ? 'جارٍ التحميل…' : 'Loading…';
   static String get subscriptionPickupCancelConfirm => _ar
       ? 'إلغاء طلب التجهيز وإعادة الرصيد المحجوز للعميل؟'
       : 'Cancel this preparation request and release the customer’s reserved credits?';
@@ -1219,6 +1220,12 @@ class S {
   static String get fulfillmentType => _ar ? 'نوع الطلب' : 'Order type';
   static String get orderSubscriptionPreorder =>
       _ar ? 'طلب مسبق من الاشتراك' : 'Subscription pre-order';
+  static String get orderPaidBySubscription =>
+      _ar ? 'مدفوع من رصيد الاشتراك' : 'Paid from subscription credits';
+  static String get orderPaidBySubscriptionShort =>
+      _ar ? 'مدفوع بالاشتراك' : 'Subscription paid';
+  static String get orderSubscriptionRequest =>
+      _ar ? 'طلب اشتراك' : 'Subscription order';
   static String get subscriptionPlanLabel => _ar ? 'الباقة' : 'Plan';
   static String get subscriptionIdLabel =>
       _ar ? 'رقم الاشتراك' : 'Subscription ID';
@@ -6668,6 +6675,14 @@ class S {
       _ar ? 'طلبات العميل' : 'Customer orders';
   static String get customerSubscriptionsLabel =>
       _ar ? 'اشتراكات العميل' : 'Customer subscriptions';
+  static String get customerLoyaltyLabel =>
+      _ar ? 'ولاء العميل' : 'Customer loyalty';
+  static String get customerNoLoyaltyTransactions => _ar
+      ? 'لا توجد حركات ولاء لهذا العميل بعد'
+      : 'No loyalty activity for this customer yet';
+  static String get customerActiveSubscriptions =>
+      _ar ? 'اشتراكات نشطة' : 'Active subscriptions';
+  static String get customerRemainingCups => _ar ? 'المتبقي' : 'Remaining';
   static String get branchAddress => _ar ? 'عنوان الفرع' : 'Branch address';
   static String get mapPlaceSearchTitle =>
       _ar ? 'ابحث عن مكان' : 'Find a place';

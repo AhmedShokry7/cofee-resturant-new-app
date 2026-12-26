@@ -10,6 +10,7 @@ class SubscriptionPlanProduct {
     this.descriptionEn = '',
     this.imageUrl,
     this.price = 0,
+    this.quantity = 1,
     this.canPreorder = true,
     this.unavailableReason = '',
   });
@@ -21,8 +22,24 @@ class SubscriptionPlanProduct {
   final String descriptionEn;
   final String? imageUrl;
   final double price;
+  final int quantity;
   final bool canPreorder;
   final String unavailableReason;
+
+  SubscriptionPlanProduct copyWith({int? quantity}) {
+    return SubscriptionPlanProduct(
+      id: id,
+      nameAr: nameAr,
+      nameEn: nameEn,
+      descriptionAr: descriptionAr,
+      descriptionEn: descriptionEn,
+      imageUrl: imageUrl,
+      price: price,
+      quantity: quantity ?? this.quantity,
+      canPreorder: canPreorder,
+      unavailableReason: unavailableReason,
+    );
+  }
 
   String get name =>
       pickText((ar: nameAr, en: nameEn), isArabic: AppLocale.instance.isArabic);
@@ -44,6 +61,7 @@ class SubscriptionPlanProduct {
         map['branch_price'],
         fallback: Db.asDouble(map['base_price']),
       ),
+      quantity: Db.asInt(map['quantity'], fallback: 1),
       canPreorder: Db.asBool(map['can_preorder'], fallback: true),
       unavailableReason: Db.text(map['unavailable_reason']),
     );

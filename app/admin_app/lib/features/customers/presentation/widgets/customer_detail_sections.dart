@@ -355,16 +355,23 @@ class _ProfileTag extends StatelessWidget {
 }
 
 class _CustomerStatsGrid extends StatelessWidget {
-  const _CustomerStatsGrid({required this.customer, required this.joinedAt});
+  const _CustomerStatsGrid({
+    required this.customer,
+    required this.joinedAt,
+    required this.loyaltyPoints,
+    required this.activeSubscriptions,
+  });
 
   final AdminCustomer customer;
   final DateTime? joinedAt;
+  final int loyaltyPoints;
+  final int activeSubscriptions;
 
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final columns = constraints.maxWidth >= 560 ? 4 : 2;
+        final columns = constraints.maxWidth >= 560 ? 3 : 2;
         const gap = AppSpacing.sm;
         final width = (constraints.maxWidth - gap * (columns - 1)) / columns;
         final tiles = <Widget>[
@@ -382,6 +389,20 @@ class _CustomerStatsGrid extends StatelessWidget {
             money: customer.totalSpent,
             moneyFormatter: customerMoney,
             label: S.totalSpent,
+          ),
+          AdminStatTile(
+            icon: AppIcons.star,
+            tint: AppColor.adminWarning,
+            surface: AppColor.adminWarningSurface,
+            value: customerCount(loyaltyPoints),
+            label: S.loyaltyPointsColumn,
+          ),
+          AdminStatTile(
+            icon: AppIcons.refresh,
+            tint: AppColor.adminInfo,
+            surface: AppColor.adminInfoSurface,
+            value: customerCount(activeSubscriptions),
+            label: S.customerActiveSubscriptions,
           ),
           AdminStatTile(
             icon: AppIcons.clock01,
@@ -406,6 +427,167 @@ class _CustomerStatsGrid extends StatelessWidget {
           ],
         );
       },
+    );
+  }
+}
+
+class _LoyaltySection extends StatelessWidget {
+  const _LoyaltySection({required this.loyalty, required this.transactions});
+
+  final Map<String, dynamic> loyalty;
+  final List<dynamic> transactions;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final balance = (loyalty['points_balance'] as num?)?.toInt() ?? 0;
+    final lifetime = (loyalty['lifetime_points'] as num?)?.toInt() ?? 0;
+    final tier = '${loyalty['tier'] ?? 'bronze'}'.trim();
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(color: _rowBorderColor(theme)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              AdminIconTile(
+                icon: AppIcons.star,
+                tint: AppColor.adminWarning,
+                surface: AppColor.adminWarningSurface,
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      customerCount(balance),
+                      maxLines: 1,
+                      style: _textStyle(
+                        theme,
+                        size: 17,
+                        color: _headingColor(theme),
+                        weight: AppFontWeights.bold,
+                        height: 1.4,
+                      ),
+                    ),
+                    Text(
+                      '${S.loyaltyPointsColumn} • '
+                      '${S.loyaltyLifetimeColumn}: ${customerCount(lifetime)}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: _textStyle(
+                        theme,
+                        size: 11,
+                        color: _mutedColor(theme),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              _ProfileTag(
+                label: loyaltyTierLabel(tier),
+                icon: AppIcons.star,
+                foreground: AppColor.adminWarning,
+                background: AppColor.adminWarningSurface,
+              ),
+            ],
+          ),
+          if (transactions.isEmpty) ...[
+            const SizedBox(height: AppSpacing.md),
+            Text(
+              S.customerNoLoyaltyTransactions,
+              style: _textStyle(theme, size: 11, color: _mutedColor(theme)),
+            ),
+          ] else ...[
+            const SizedBox(height: AppSpacing.md),
+            Divider(height: AppSizes.px1, color: _rowBorderColor(theme)),
+            for (var i = 0; i < transactions.length; i++) ...[
+              if (i > 0)
+                Divider(
+                  height: AppSizes.px1,
+                  indent: AppSpacing.sm,
+                  endIndent: AppSpacing.sm,
+                  color: _rowBorderColor(theme),
+                ),
+              _LoyaltyTransactionRow(transaction: transactions[i]),
+            ],
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _LoyaltyTransactionRow extends StatelessWidget {
+  const _LoyaltyTransactionRow({required this.transaction});
+
+  final dynamic transaction;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    if (transaction is! Map) return const SizedBox.shrink();
+    final points = (transaction['points'] as num?)?.toInt() ?? 0;
+    final positive = points >= 0;
+    final color = positive ? AppColor.trendPositive : AppColor.trendNegative;
+    final sign = positive ? '+' : '-';
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  loyaltyReasonLabel('${transaction['reason'] ?? ''}'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: _textStyle(
+                    theme,
+                    size: 11,
+                    color: _bodyColor(theme),
+                    weight: AppFontWeights.semiBold,
+                  ),
+                ),
+                Text(
+                  customerDate(_parseDate(transaction['created_at'])),
+                  maxLines: 1,
+                  style: _textStyle(theme, size: 10, color: _mutedColor(theme)),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: AppSpacing.md),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                localizeDigits('$sign${customerCount(points.abs())}'),
+                maxLines: 1,
+                style: _textStyle(
+                  theme,
+                  size: 11.5,
+                  color: _flagForeground(theme, color),
+                  weight: AppFontWeights.bold,
+                ),
+              ),
+              Text(
+                '${S.loyaltyBalanceColumn}: '
+                '${customerCount((transaction['balance_after'] as num?)?.toInt() ?? 0)}',
+                maxLines: 1,
+                style: _textStyle(theme, size: 9.5, color: _subtleColor(theme)),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
@@ -1017,6 +1199,9 @@ class _SubscriptionCard extends StatelessWidget {
     final entitled =
         ((subscription['cups_entitled'] as num?)?.toInt() ?? 0) +
         ((subscription['cups_carried_over'] as num?)?.toInt() ?? 0);
+    final reserved = (subscription['cups_reserved'] as num?)?.toInt() ?? 0;
+    final remaining = (entitled - used - reserved).clamp(0, entitled);
+    final planPrice = plan is Map ? (plan['price'] as num?)?.toDouble() : null;
     final progress = entitled > 0
         ? (used / entitled).clamp(0.0, 1.0).toDouble()
         : 0.0;
@@ -1056,7 +1241,8 @@ class _SubscriptionCard extends StatelessWidget {
           const SizedBox(height: AppSpacing.xs),
           Text(
             '${S.subscriptionStarts}: ${customerDate(startsAt)}  \u2022  '
-            '${S.subscriptionEnds}: ${customerDate(endsAt)}',
+            '${S.subscriptionEnds}: ${customerDate(endsAt)}'
+            '${planPrice != null && planPrice > 0 ? '  \u2022  ${customerMoney(planPrice)}' : ''}',
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: _textStyle(theme, size: 10.5, color: _mutedColor(theme)),
@@ -1064,7 +1250,8 @@ class _SubscriptionCard extends StatelessWidget {
           const SizedBox(height: AppSpacing.sm),
           Text(
             '${S.subscriptionCups}: '
-            '${customerCount(used)} / ${customerCount(entitled)}',
+            '${customerCount(used)} / ${customerCount(entitled)}'
+            '  \u2022  ${S.customerRemainingCups}: ${customerCount(remaining)}',
             style: _textStyle(theme, size: 10.5),
           ),
           const SizedBox(height: AppSpacing.xs),

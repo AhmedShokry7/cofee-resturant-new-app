@@ -1,3 +1,55 @@
+# Latest: Personal bundle, QR closure and pickup queue · 2026-12-25
+
+Personal bundle cards now use a neutral card/image surface, and adding one
+keeps the saved bundle as one visible cart row with its own image. The second
+published Home banner section gets additional space above it. Subscription QR
+dialog listens to the subscription cubit's realtime refresh and closes when
+the QR token is cleared after collection; returning to the app also refreshes
+the subscription. Admin subscription pickup cards show customer name/phone in
+a bordered identity block and search includes both. Prepared local migration
+`20261225050000_subscription_pickup_kitchen_access_and_customer_summary.sql`
+to return customer identity and let branch-authorized kitchen staff read pickup
+requests. Admin targeted analysis passed; Customer targeted analysis passed.
+No tests/build/device session or live database migration was run. Production
+remains unchanged pending the documented backup/recovery verification.
+
+# Latest: Personal bundle image, startup and permissions · 2026-12-25
+
+Saved customer bundles now add their own signed image to cart, falling back to
+the first product only when the bundle has no image. Restoring a signed-in
+customer bundle refreshes its private signed URL so an expired URL cannot
+replace its image. Splash handover starts from cached/default settings without
+waiting for the published-design request; first-run permission prompts begin
+after Welcome is visible, and the completion flag is written only after both
+system APIs respond. Startup health check and Supabase initialization now run
+in parallel. Targeted `flutter analyze` passed for five changed app files;
+no tests/build/device verification or live integration was run.
+
+# Latest: Profile photo refresh and product allergens · 2026-12-25
+
+ProfileCubit remains shared by Settings and Home. Profile photo loading and
+upload now publish the server-confirmed/new bytes before best-effort device
+cache writes, so a cache write failure cannot leave the old avatar displayed.
+Returning from edit profile reloads both user details and photo when no upload
+is still in flight. Product allergens moved from the top of the details sheet
+beside calories, with RTL-aware text wrapping. Not deployed or device-verified.
+
+# Latest: Numeric subscription QR rejected by Admin pickup queue · 2026-12-25
+
+Customer screenshot confirms the rejected input is the numeric code under the
+subscription QR and the Admin Orders → Subscription pickups → Confirm
+collection action. Existing production RPC checks only the private pickup
+request code, while the customer dialog shows the separate QR number. It raises
+`invalid pickup code` before moving reserved credits, explaining the displayed
+no-deduction message. Prepared migration
+`20261225030000_subscription_pickup_accepts_subscription_qr.sql` to accept a
+fresh QR only for that request's same user/subscription and burn it atomically
+with completion. Admin copy and synthetic SQL test updated. Admin pickup suite
+8/8, Customer subscription-details/consume 22/22, both targeted analyzers clean.
+The synthetic SQL test was not run (no Supabase CLI, Docker, or psql available).
+Do not apply to Production: backup/recovery remains unverified under AGENTS.md.
+The live project is still on the old behavior pending recovery verification.
+
 # Resume Point
 
 ## Latest: Subscription pickup fulfilment · 2026-12-24
@@ -1487,3 +1539,12 @@ in this environment, so provider Edge tests and a fresh SQL contract replay
 were not run here. No Production data, schema or function was changed. Live
 Moyasar, authenticated backend checkout, webhook recovery and representative
 device performance remain unverified.
+
+## Latest: subscription pickup notification delivery · 2026-12-25
+Read [SUBSCRIPTION_NOTIFICATION_DELIVERY_20261225.md](SUBSCRIPTION_NOTIFICATION_DELIVERY_20261225.md). SUB-1 is completed; its in-app completion notification exists unread and system notifications are enabled. Push preference is off, so all recorded delivery attempts were skipped despite three registered devices. No production writes or resend; customer must enable Push in app Settings → Notifications (and allow the OS permission).
+
+### Customer route after staff collection · 2026-12-25
+The pickup page now pops to subscription details only after an observed open→completed status transition for its active ticket; details reload server entitlement/usage and confirm collection. Formatting completed. Flutter analyze stalled with no result and was interrupted; no test suite was run. Details in SUBSCRIPTION_NOTIFICATION_DELIVERY_20261225.md.
+
+## Latest: subscription pickup requests in Kitchen · 2026-12-25
+Root cause and fix details in [SUBSCRIPTION_NOTIFICATION_DELIVERY_20261225.md](SUBSCRIPTION_NOTIFICATION_DELIVERY_20261225.md). Requests are in a separate table, not kitchen.tickets. A live Subscription pickups tab was added to Kitchen; branch-scoped kitchen managers can prepare/ready/complete, not cancel. Migration 20261225040000 is prepared, preserving one-time QR validation and deduction. Do not deploy before recovery safeguards are verified. Formatting and diff check completed; targeted Admin Flutter analysis passed; tests not run.

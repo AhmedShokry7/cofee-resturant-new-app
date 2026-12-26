@@ -61,7 +61,9 @@ class OrderCards extends StatelessWidget {
         onChangeStatus: canManage
             ? (status) => onChangeStatus(order, status)
             : null,
-        allowedStatuses: statusRules?.allowedFor(order.status),
+        allowedStatuses:
+            order.subscriptionPickupAllowedStatuses ??
+            statusRules?.allowedFor(order.status),
         onTap: () => onOpen(order),
       );
     },
@@ -182,6 +184,29 @@ class OrderCard extends StatelessWidget {
                     ),
                   ),
                 ),
+              if (order.isSubscriptionPickup)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: AppSizes.px8),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.sm,
+                      vertical: AppSpacing.xs,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColor.adminAccentSurface,
+                      borderRadius: BorderRadius.circular(AppRadius.sm),
+                    ),
+                    child: Text(
+                      S.orderSubscriptionRequest,
+                      style: const TextStyle(
+                        color: AppColor.adminAccent,
+                        fontSize: AppFontSizes.size10_5,
+                        fontWeight: AppFontWeights.semiBold,
+                        height: AppTextHeights.line1_5,
+                      ),
+                    ),
+                  ),
+                ),
               Row(
                 children: [
                   AdminAvatarImage(url: order.customerAvatarUrl, size: 38),
@@ -238,27 +263,39 @@ class OrderCard extends StatelessWidget {
                   Expanded(
                     child: _Info(
                       label: S.total,
-                      child: Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              orderMoney(order.grandTotal),
-                              maxLines: 1,
+                      child: order.isSubscriptionPickup
+                          ? Text(
+                              S.orderPaidBySubscriptionShort,
+                              maxLines: 2,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: dark
-                                    ? AppColor.darkText
-                                    : AppColor.adminAmount,
-                                fontSize: AppFontSizes.size11,
+                              style: const TextStyle(
+                                color: AppColor.adminAccent,
+                                fontSize: AppFontSizes.size10_5,
                                 fontWeight: AppFontWeights.semiBold,
                                 height: AppTextHeights.line1_5,
                               ),
+                            )
+                          : Row(
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    orderMoney(order.grandTotal),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: dark
+                                          ? AppColor.darkText
+                                          : AppColor.adminAmount,
+                                      fontSize: AppFontSizes.size11,
+                                      fontWeight: AppFontWeights.semiBold,
+                                      height: AppTextHeights.line1_5,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: AppSizes.px4),
+                                const CurrencyIcon(size: 13),
+                              ],
                             ),
-                          ),
-                          const SizedBox(width: AppSizes.px4),
-                          const CurrencyIcon(size: 13),
-                        ],
-                      ),
                     ),
                   ),
                 ],

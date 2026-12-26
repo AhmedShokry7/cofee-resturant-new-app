@@ -361,7 +361,9 @@ void main() {
       );
       await tester.drag(find.byType(ListView), const Offset(0, 1000));
       await tester.pumpAndSettle();
-      expect(find.text('ABC12345'), findsOneWidget);
+      // The pickup secret is no longer shown on this page: the only numbers
+      // a customer relays are the ones under Show QR code.
+      expect(find.text('ABC12345'), findsNothing);
       expect(find.text(S.cancel), findsNothing);
       expect(tester.takeException(), isNull);
       await capture(

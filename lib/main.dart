@@ -72,6 +72,10 @@ class _StartupGateState extends State<StartupGate> {
       widget.designReadTimeout,
       onTimeout: () => null,
     );
+    // Start backend/session bootstrap alongside the cosmetic splash cache read.
+    // Waiting for that read first used to add its full timeout to cold starts.
+    final startupFuture =
+        (widget.load ?? () => bootstrapApp(lastKnownDesign: designRead))();
     PublishedDesign? cachedDesign;
     try {
       cachedDesign = await designRead;
@@ -82,18 +86,15 @@ class _StartupGateState extends State<StartupGate> {
       // قراءة محلية فاشلة تعني علامة افتراضية كما هي، لا عطل إقلاع.
     }
     try {
-      final startup =
-          await (widget.load ??
-                  () => bootstrapApp(lastKnownDesign: designRead))()
-              .timeout(
-                widget.startupTimeout,
-                onTimeout: () => (
-                  currentRoute: null,
-                  onboardingDone: false,
-                  backendReady: false,
-                  initialDesign: cachedDesign,
-                ),
-              );
+      final startup = await startupFuture.timeout(
+        widget.startupTimeout,
+        onTimeout: () => (
+          currentRoute: null,
+          onboardingDone: false,
+          backendReady: false,
+          initialDesign: cachedDesign,
+        ),
+      );
       if (!mounted || generation != _startGeneration) return;
       setState(() => _startup = startup);
       if (startup.backendReady) unawaited(startBackgroundServices());

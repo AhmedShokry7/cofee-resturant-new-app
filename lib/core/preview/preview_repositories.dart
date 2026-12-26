@@ -197,6 +197,8 @@ class PreviewSubscriptionRepository implements SubscriptionRepository {
     required String token,
     required String branchId,
   }) async => throw _blocked;
+  @override
+  Future<String?> qrNumericCode(String token) async => throw _blocked;
 }
 
 class PreviewProductSubscriptionReader implements ProductSubscriptionReader {

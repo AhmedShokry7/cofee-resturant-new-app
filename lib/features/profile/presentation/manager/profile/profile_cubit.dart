@@ -108,10 +108,14 @@ class ProfileCubit extends Cubit<ProfileState> {
       final path = (await _repository.loadAvatarPath())?.trim();
       if (isClosed || generation != _generation) return;
       if (path == null || path.isEmpty) {
-        if (cacheKey != null) {
-          await SharedPref.setValue(key: cacheKey, value: '');
-        }
         emit(state.copyWith(clearAvatar: true, isLoading: false));
+        if (cacheKey != null) {
+          try {
+            await SharedPref.setValue(key: cacheKey, value: '');
+          } catch (_) {
+            // A local cache failure cannot override the authoritative profile.
+          }
+        }
         return;
       }
       if (cachedPath == path && state.imageBytes != null) {
@@ -120,15 +124,19 @@ class ProfileCubit extends Cubit<ProfileState> {
       }
       final bytes = await _repository.downloadAvatar(path);
       if (isClosed || generation != _generation) return;
-      if (cacheKey != null) {
-        await SharedPref.setValue(
-          key: cacheKey,
-          value: jsonEncode({'path': path, 'bytes': base64Encode(bytes)}),
-        );
-      }
       emit(
         state.copyWith(imageBytes: bytes, avatarPath: path, isLoading: false),
       );
+      if (cacheKey != null) {
+        try {
+          await SharedPref.setValue(
+            key: cacheKey,
+            value: jsonEncode({'path': path, 'bytes': base64Encode(bytes)}),
+          );
+        } catch (_) {
+          // The downloaded profile photo is already visible; cache is optional.
+        }
+      }
     } on ProfilePhotoException catch (error) {
       if (isClosed || generation != _generation) return;
       if (error.failure == ProfilePhotoFailure.notSignedIn) {
@@ -211,10 +219,18 @@ class ProfileCubit extends Cubit<ProfileState> {
       );
       final userId = _identity;
       if (userId != null) {
-        await SharedPref.setValue(
-          key: _cacheKey(userId),
-          value: jsonEncode({'path': path, 'bytes': base64Encode(bytes)}),
-        );
+        // The database path is authoritative. A device cache failure after a
+        // successful upload must never roll the visible avatar back to the
+        // previous photo or report the saved upload as failed.
+        try {
+          await SharedPref.setValue(
+            key: _cacheKey(userId),
+            value: jsonEncode({'path': path, 'bytes': base64Encode(bytes)}),
+          );
+        } catch (_) {
+          // The next load will compare the cached path with the saved path and
+          // download the current photo from Storage.
+        }
       }
     } on ProfilePhotoException catch (error) {
       if (isClosed || generation != _generation) return;

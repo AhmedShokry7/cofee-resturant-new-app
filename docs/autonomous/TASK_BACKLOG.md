@@ -1,5 +1,46 @@
 # Task Backlog
 
+## Personal bundle, QR closure and pickup queue · 2026-12-25
+
+- [x] Remove green tint from saved bundle card and image placeholder.
+- [x] Keep saved bundle as one visible cart row and preserve its bundle image.
+- [x] Add spacing above the second published Home banner section.
+- [x] Refresh subscription after pickup changes and close a consumed QR dialog.
+- [x] Show pickup customer identity in Admin queue and include it in search.
+- [x] Prepare kitchen queue read access in local migration.
+- [x] Targeted Customer and Admin Flutter analysis passed.
+- [ ] Verify live QR closure, queue customer details, and kitchen visibility on a
+  rebuilt customer/Admin session.
+- [ ] Verify Production recovery safeguards before any migration deployment.
+
+## Personal bundle image, startup and permissions · 2026-12-25
+
+- [x] Keep saved bundle art on cart addition and refresh its private URL when
+  resolving a restored cart.
+- [x] Remove remote design and permission-prompt waits from splash handover.
+- [x] Run startup health and Supabase initialization concurrently; mark first
+  permission requests complete only after both system calls return.
+- [ ] Verify first cold launch, Android permission acceptance, and personal
+  bundle add/reopen on a customer Android build; no device check run.
+
+## Profile photo refresh and product allergens · 2026-12-25
+
+- [x] Make server-confirmed photo bytes visible independently of local cache writes.
+- [x] Refresh profile photo after returning from edit profile without cancelling
+  an active upload.
+- [x] Place product allergens beside calories in product details.
+- [ ] Verify customer app on Android after rebuilding; no build/device check run.
+
+## Subscription pickup accepts customer QR · 2026-12-25
+
+- [x] Trace Admin Orders → Subscription pickups completion and customer QR.
+- [x] Prepare atomic same-subscription QR verification/consumption migration.
+- [x] Clarify the Admin code field; Admin pickup tests and customer QR tests pass.
+- [ ] Run the isolated SQL acceptance test; local Supabase/PostgreSQL tooling is
+  unavailable in this workspace.
+- [ ] Verify Production target, ledger, backup, and recovery, then deploy only
+  when recovery is proven. Current policy blocks applying the migration.
+
 ## Subscription pickup fulfilment · completed scope 2026-12-24
 
 - [x] Remove top Payment description; preserve payment verification/recovery.
@@ -1299,3 +1340,7 @@ by `docs/ai-agent/AI_LEARNING_CENTER_STATUS.md`.
 - [ ] Measure release performance on representative Android/iOS devices and
   validate memory/frame behavior. No baseline or representative hardware
   measurement is available; iOS cannot be built on this Windows host.
+
+- [x] Diagnose missing pickup completion notice for SUB-1: in-app row exists unread; Push is skipped while customer push_enabled=false. See [SUBSCRIPTION_NOTIFICATION_DELIVERY_20261225.md](SUBSCRIPTION_NOTIFICATION_DELIVERY_20261225.md). Customer opt-in and OS permission are required for future Push alerts; do not mutate Production before recovery safeguards are verified.
+
+- [ ] Deploy and verify live subscription pickup queue in Kitchen after production recovery safeguards are verified; local UI and migration are prepared. Production rollout remains blocked until backup/recovery verification; migration 20261225040000_kitchen_subscription_pickup_queue.sql is local only. See SUBSCRIPTION_NOTIFICATION_DELIVERY_20261225.md.

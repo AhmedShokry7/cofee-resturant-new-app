@@ -19,9 +19,9 @@ import 'support/fake_design_repository.dart';
 /// a real device:
 ///
 ///  * the splash used to stay on screen forever, because the handover was
-///    sequenced after a location prompt that never came back. The splash owns
-///    the handover alone now, and the prompt belongs to the home shell, which
-///    fires it without waiting (see `location_first_launch_prompt_test.dart`);
+///    sequenced after a location prompt that never came back. The splash now
+///    hands off immediately and launches first-run prompts after Welcome is
+///    visible (see `location_first_launch_prompt_test.dart`);
 ///  * the onboarding marker used to be written without being confirmed, so a
 ///    customer could meet the onboarding again on the next launch;
 ///  * a missing route value sent a returning customer back to the welcome

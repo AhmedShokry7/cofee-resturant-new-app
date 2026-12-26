@@ -6,27 +6,33 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:new_coffee/core/locale/app_locale.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/services/supabase_service.dart';
+import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
+import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/features/product_subscriptions/data/model/product_subscription.dart';
 import 'package:new_coffee/features/product_subscriptions/data/repositories/product_subscription_repository.dart';
 import 'package:new_coffee/features/product_subscriptions/presentation/views/my_product_subscriptions_page.dart';
 import 'package:new_coffee/features/product_subscriptions/presentation/views/product_subscription_form_page.dart';
 import 'package:new_coffee/features/subscriptions/data/model/customer_subscription.dart';
+import 'package:new_coffee/features/subscriptions/data/model/subscription_plan.dart';
 import 'package:new_coffee/features/subscriptions/data/customer_subscription_realtime_feed.dart';
 import 'package:new_coffee/features/subscriptions/data/repositories/subscription_repository.dart';
 import 'package:new_coffee/features/subscriptions/presentation/views/subscription_details_page.dart';
 import 'package:new_coffee/features/subscriptions/presentation/views/subscription_plans_page.dart';
+import 'package:new_coffee/features/subscriptions/presentation/views/widgets/subscription_status_badge.dart';
 import 'package:new_coffee/shared/widgets/app_back_button.dart';
 import 'package:new_coffee/shared/widgets/auth_guard.dart';
-import 'package:new_coffee/features/product_subscriptions/presentation/views/product_subscription_summary_card.dart';
+import 'package:new_coffee/features/subscriptions/presentation/views/widgets/product_subscription_overview_card.dart';
 import 'package:new_coffee/shared/widgets/custom_btn.dart';
+import 'package:new_coffee/shared/widgets/db_image.dart';
 import 'package:new_coffee/shared/widgets/empty_state.dart';
 import 'package:new_coffee/shared/widgets/page_tabs.dart';
 
 typedef _SubscriptionOverview = ({
   List<CustomerSubscription> plans,
   List<ProductSubscription> products,
+  Map<String, SubscriptionPlan> plansById,
 });
 
 /// One customer entry point for plan entitlements and recurring product orders.
@@ -48,10 +54,7 @@ class MySubscriptionsPage extends StatefulWidget {
 
 class _MySubscriptionsPageState extends State<MySubscriptionsPage>
     with WidgetsBindingObserver {
-  late Future<
-    ({List<CustomerSubscription> plans, List<ProductSubscription> products})
-  >
-  _load;
+  late Future<_SubscriptionOverview> _load;
   CustomerSubscriptionLiveUpdates? _liveUpdates;
   Future<void>? _refreshInFlight;
   bool _refreshQueued = false;
@@ -105,19 +108,22 @@ class _MySubscriptionsPageState extends State<MySubscriptionsPage>
     super.dispose();
   }
 
-  Future<
-    ({List<CustomerSubscription> plans, List<ProductSubscription> products})
-  >
-  _read() async {
+  Future<_SubscriptionOverview> _read() async {
     final plansRepository = context.read<SubscriptionRepository>();
     final productsRepository = context.read<ProductSubscriptionReader>();
     final result = await Future.wait<Object>([
       plansRepository.mySubscriptions().timeout(widget.requestTimeout),
       productsRepository.listMine().timeout(widget.requestTimeout),
+      plansRepository
+          .plans()
+          .timeout(widget.requestTimeout)
+          .catchError((_) => const <SubscriptionPlan>[]),
     ]);
+    final catalog = result[2] as List<SubscriptionPlan>;
     return (
       plans: result[0] as List<CustomerSubscription>,
       products: result[1] as List<ProductSubscription>,
+      plansById: {for (final plan in catalog) plan.id: plan},
     );
   }
 
@@ -208,12 +214,12 @@ class _MySubscriptionsPageState extends State<MySubscriptionsPage>
         onAction: _refresh,
       );
     }
+    final data = snapshot.data!;
     bool active(String status) => !{
       'cancelled',
       'canceled',
       'expired',
     }.contains(status.trim().toLowerCase());
-    final data = snapshot.data!;
     final plans = data.plans.where((s) => active(s.status)).toList();
     final products = data.products.where((s) => active(s.status)).toList();
     final previousPlans = data.plans.where((s) => !active(s.status)).toList();
@@ -260,12 +266,13 @@ class _MySubscriptionsPageState extends State<MySubscriptionsPage>
             for (final item in plans) ...[
               _PlanSubscriptionCard(
                 item: item,
+                imageUrl: data.plansById[item.planId]?.imageUrl,
                 onTap: () => _open(
                   SubscriptionDetailsPage.routeName,
                   arguments: item.id,
                 ),
               ),
-              const SizedBox(height: AppSpacing.sm),
+              const SizedBox(height: AppSpacing.md),
             ],
           ],
           if (tab == 1) ...[
@@ -273,14 +280,16 @@ class _MySubscriptionsPageState extends State<MySubscriptionsPage>
               title: S.productSubscriptions,
               count: products.length,
             ),
-            for (final item in products)
-              ProductSubscriptionSummaryCard(
+            for (final item in products) ...[
+              ProductSubscriptionOverviewCard(
                 subscription: item,
                 onOpen: () => _open(
                   MyProductSubscriptionsPage.routeName,
                   arguments: item.id,
                 ),
               ),
+              const SizedBox(height: AppSpacing.md),
+            ],
           ],
           if (tab == 2) ...[
             if (previousPlans.isNotEmpty)
@@ -288,33 +297,32 @@ class _MySubscriptionsPageState extends State<MySubscriptionsPage>
                 title: S.planSubscriptionsTitle,
                 count: previousPlans.length,
               ),
-            for (final item in previousPlans)
-              Card(
-                child: ListTile(
-                  title: Text(item.planName),
-                  subtitle: Text(item.statusLabel),
-                  onTap: () => _open(
-                    SubscriptionDetailsPage.routeName,
-                    arguments: item.id,
-                  ),
+            for (final item in previousPlans) ...[
+              _PlanSubscriptionCard(
+                item: item,
+                imageUrl: data.plansById[item.planId]?.imageUrl,
+                onTap: () => _open(
+                  SubscriptionDetailsPage.routeName,
+                  arguments: item.id,
                 ),
               ),
+              const SizedBox(height: AppSpacing.sm),
+            ],
             if (previousProducts.isNotEmpty)
               _SectionTitle(
                 title: S.productSubscriptions,
                 count: previousProducts.length,
               ),
-            for (final item in previousProducts)
-              Card(
-                child: ListTile(
-                  title: Text(item.name ?? S.productSubscriptions),
-                  subtitle: Text(item.status),
-                  onTap: () => _open(
-                    MyProductSubscriptionsPage.routeName,
-                    arguments: item.id,
-                  ),
+            for (final item in previousProducts) ...[
+              ProductSubscriptionOverviewCard(
+                subscription: item,
+                onOpen: () => _open(
+                  MyProductSubscriptionsPage.routeName,
+                  arguments: item.id,
                 ),
               ),
+              const SizedBox(height: AppSpacing.sm),
+            ],
           ],
         ],
       ),
@@ -322,12 +330,17 @@ class _MySubscriptionsPageState extends State<MySubscriptionsPage>
   }
 }
 
-/// One plan subscription as a balance card: what is left is the loudest
-/// number on it, because that is the only figure the customer came for.
+/// One plan subscription as a balance card: shows the package artwork,
+/// remaining cups prominently, usage breakdown, expiry, and details action.
 class _PlanSubscriptionCard extends StatelessWidget {
-  const _PlanSubscriptionCard({required this.item, required this.onTap});
+  const _PlanSubscriptionCard({
+    required this.item,
+    required this.onTap,
+    this.imageUrl,
+  });
 
   final CustomerSubscription item;
+  final String? imageUrl;
   final VoidCallback onTap;
 
   @override
@@ -336,75 +349,227 @@ class _PlanSubscriptionCard extends StatelessWidget {
     final progress = total == 0
         ? 0.0
         : (item.availableCups / total).clamp(0.0, 1.0).toDouble();
+    final isActive = item.isActive;
+
     return Card(
       margin: EdgeInsets.zero,
+      elevation: 0,
+      color: AppColor.cardSurface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.r20),
+        side: BorderSide(color: AppColor.borderColor),
+      ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
+        borderRadius: BorderRadius.circular(AppRadius.r20),
         child: Padding(
-          padding: EdgeInsets.all(AppSpacing.md),
+          padding: const EdgeInsets.all(AppSpacing.lg),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
+                  _PlanThumbnail(imageUrl: imageUrl),
+                  const SizedBox(width: AppSpacing.md),
                   Expanded(
-                    child: Text(
-                      item.planName,
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                  ),
-                  Container(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: AppSpacing.sm,
-                      vertical: AppSpacing.xxs,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.primaryContainer,
-                      borderRadius: BorderRadius.circular(AppSpacing.lg),
-                    ),
-                    child: Text(
-                      item.statusLabel,
-                      style: Theme.of(context).textTheme.labelSmall,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          item.planName,
+                          style: AppFonts.semiBold16(context)
+                              .copyWith(color: AppColor.textPrimary),
+                        ),
+                        const SizedBox(height: AppSpacing.xs),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            SubscriptionStatusBadge(
+                              status: item.status,
+                              label: item.statusLabel,
+                            ),
+                            if (item.endsAt != null) ...[
+                              const SizedBox(height: AppSpacing.xs),
+                              Row(
+                                children: [
+                                  Icon(
+                                    AppIcons.calendar,
+                                    size: AppSizes.px14,
+                                    color: AppColor.textSecondary,
+                                  ),
+                                  const SizedBox(width: AppSpacing.xs),
+                                  Expanded(
+                                    child: Text(
+                                      '${S.subscriptionEnd}: ${MaterialLocalizations.of(context).formatShortDate(item.endsAt!)}',
+                                      style: AppFonts.regular12(
+                                        context,
+                                      ).copyWith(color: AppColor.textSecondary),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ],
+                        ),
+                      ],
                     ),
                   ),
                 ],
               ),
-              SizedBox(height: AppSpacing.sm),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+                child: Divider(
+                  height: AppSizes.px1,
+                  color: AppColor.borderColor,
+                ),
+              ),
               Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
                 children: [
                   Text(
                     '${item.availableCups}',
-                    style: Theme.of(context).textTheme.displaySmall,
+                    style: AppFonts.bold28(context).copyWith(
+                      color: isActive
+                          ? AppColor.primaryColor
+                          : AppColor.textPrimary,
+                    ),
                   ),
-                  SizedBox(width: AppSpacing.xs),
-                  Padding(
-                    padding: EdgeInsets.only(bottom: AppSpacing.xs),
+                  const SizedBox(width: AppSpacing.xs),
+                  Expanded(
                     child: Text(
                       '/ $total ${AppLocale.instance.isArabic ? 'أكواب متاحة' : 'cups available'}',
-                      style: Theme.of(context).textTheme.bodyMedium,
+                      style: AppFonts.regular14(context)
+                          .copyWith(color: AppColor.textSecondary),
                     ),
                   ),
                 ],
               ),
-              SizedBox(height: AppSpacing.xs),
+              const SizedBox(height: AppSpacing.sm),
               ClipRRect(
-                borderRadius: BorderRadius.circular(AppSpacing.xs),
-                child: LinearProgressIndicator(value: progress, minHeight: 8),
-              ),
-              if (item.endsAt != null) ...[
-                SizedBox(height: AppSpacing.xs),
-                Text(
-                  '${S.subscriptionEnd}: ${MaterialLocalizations.of(context).formatShortDate(item.endsAt!)}',
-                  style: Theme.of(context).textTheme.bodySmall,
+                borderRadius: BorderRadius.circular(AppRadius.pill),
+                child: LinearProgressIndicator(
+                  value: progress,
+                  minHeight: AppSizes.px6,
+                  backgroundColor: AppColor.borderColor,
+                  valueColor: AlwaysStoppedAnimation<Color>(
+                    isActive ? AppColor.primaryColor : AppColor.greyColor,
+                  ),
                 ),
-              ],
+              ),
+              const SizedBox(height: AppSpacing.md),
+              Row(
+                children: [
+                  Expanded(
+                    child: _MiniStat(
+                      label: S.consumedCount,
+                      value: '${item.cupsUsed}',
+                    ),
+                  ),
+                  Container(
+                    width: AppSizes.px1,
+                    height: AppSizes.px32,
+                    color: AppColor.borderColor,
+                  ),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsetsDirectional.only(
+                        start: AppSpacing.md,
+                      ),
+                      child: _MiniStat(
+                        label: S.subscriptionPreorderReserved,
+                        value: '${item.cupsReserved}',
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+                child: Divider(
+                  height: AppSizes.px1,
+                  color: AppColor.borderColor,
+                ),
+              ),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      S.subscriptionDetailsAction,
+                      style: AppFonts.semiBold14(context)
+                          .copyWith(color: AppColor.primaryColor),
+                    ),
+                  ),
+                  Icon(
+                    Directionality.of(context) == TextDirection.rtl
+                        ? Icons.chevron_left
+                        : Icons.chevron_right,
+                    size: AppSizes.px20,
+                    color: AppColor.primaryColor,
+                  ),
+                ],
+              ),
             ],
           ),
         ),
       ),
+    );
+  }
+}
+
+class _PlanThumbnail extends StatelessWidget {
+  const _PlanThumbnail({this.imageUrl});
+
+  final String? imageUrl;
+
+  @override
+  Widget build(BuildContext context) {
+    final hasImage = imageUrl != null && imageUrl!.trim().isNotEmpty;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(AppRadius.r12),
+      child: Container(
+        width: AppSizes.px64,
+        height: AppSizes.px64,
+        color: AppColor.primarySoft,
+        child: hasImage
+            ? DbImage(
+                image: imageUrl,
+                fit: BoxFit.cover,
+                width: AppSizes.px64,
+                height: AppSizes.px64,
+              )
+            : Icon(
+                AppIcons.coffee,
+                size: AppSizes.px28,
+                color: AppColor.primaryColor,
+              ),
+      ),
+    );
+  }
+}
+
+class _MiniStat extends StatelessWidget {
+  const _MiniStat({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          label,
+          style: AppFonts.regular12(context)
+              .copyWith(color: AppColor.textSecondary),
+        ),
+        const SizedBox(height: AppSpacing.xxs),
+        Text(value, style: AppFonts.semiBold14(context)),
+      ],
     );
   }
 }
@@ -415,13 +580,25 @@ class _SectionTitle extends StatelessWidget {
   final int count;
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsetsDirectional.only(bottom: AppSpacing.xs),
+    padding: const EdgeInsetsDirectional.only(bottom: AppSpacing.sm),
     child: Row(
       children: [
-        Expanded(
-          child: Text(title, style: Theme.of(context).textTheme.titleMedium),
+        Expanded(child: Text(title, style: AppFonts.semiBold16(context))),
+        Container(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.sm,
+            vertical: AppSpacing.xxs,
+          ),
+          decoration: BoxDecoration(
+            color: AppColor.primarySoft,
+            borderRadius: BorderRadius.circular(AppRadius.pill),
+          ),
+          child: Text(
+            '$count',
+            style: AppFonts.semiBold12(context)
+                .copyWith(color: AppColor.primaryColor),
+          ),
         ),
-        Text('$count', style: Theme.of(context).textTheme.labelLarge),
       ],
     ),
   );

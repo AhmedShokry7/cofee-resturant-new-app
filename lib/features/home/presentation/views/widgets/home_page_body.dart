@@ -300,6 +300,11 @@ double _gapBetween(Widget previous, Widget current) {
       (previousKind == _GreenKind.header && currentKind == _GreenKind.search) ||
       (previousKind == _GreenKind.search && currentKind == _GreenKind.header);
   if (fused) return AppSpacing.none;
+  // فوق بانر منتصف الصفحة (بعد «الأكثر طلبًا») فراغ ضيّق مقصود: الكروت
+  // فوقه مباشرة بصريًا، فلا يحتاج إلا نفس إزاحة العنوان الاسمية تقريبًا.
+  if (currentKind == _GreenKind.banner && previousKind == _GreenKind.popular) {
+    return AppSpacing.xs;
+  }
   // المسافة قبل البانر وبعده 8dp، أقل قليلًا من المسافة المعتادة بين
   // أقسام الصفحة.
   if (currentKind == _GreenKind.banner || previousKind == _GreenKind.banner) {

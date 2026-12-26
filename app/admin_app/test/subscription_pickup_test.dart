@@ -203,11 +203,11 @@ void main() {
         const ValueKey('confirm-subscription-collection'),
       );
       expect(tester.widget<FilledButton>(submit).onPressed, isNull);
-      await tester.enterText(find.byType(TextField), 'ABCD1234');
+      await tester.enterText(find.byType(TextField), '12345678');
       await tester.pump();
       await tester.tap(submit);
       await tester.pumpAndSettle();
-      expect(updates.single['p_pickup_code'], 'ABCD1234');
+      expect(updates.single['p_pickup_code'], '12345678');
       expect(cubit.state.items.single.status, 'completed');
       expect(tester.takeException(), isNull);
     },

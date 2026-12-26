@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:new_coffee/core/feedback/app_toastification.dart';
 import 'package:new_coffee/shared/widgets/custom_btn.dart';
 import 'package:new_coffee/shared/widgets/design_text.dart';
@@ -5,24 +7,31 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
+import 'package:new_coffee/core/services/supabase_service.dart';
+import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/features/branch/presentation/manager/branch/branch_cubit.dart';
 import 'package:new_coffee/features/payment/presentation/views/card_payment_page.dart';
 import 'package:new_coffee/features/subscriptions/data/model/customer_subscription.dart';
+import 'package:new_coffee/features/subscriptions/data/model/subscription_plan.dart';
+import 'package:new_coffee/features/subscriptions/data/model/subscription_plan_product.dart';
+import 'package:new_coffee/features/subscriptions/data/model/subscription_pickup_request.dart';
 import 'package:new_coffee/features/subscriptions/data/model/subscription_usage.dart';
+import 'package:new_coffee/features/subscriptions/data/customer_subscription_realtime_feed.dart';
 import 'package:new_coffee/features/subscriptions/data/repositories/subscription_repository.dart';
 import 'package:new_coffee/features/subscriptions/presentation/manager/subscription/subscription_cubit.dart';
 import 'package:new_coffee/features/subscriptions/presentation/views/subscription_plans_page.dart';
 import 'package:new_coffee/features/subscriptions/presentation/views/widgets/subscription_detail_row.dart';
 import 'package:new_coffee/shared/utils/formatters.dart';
 import 'package:new_coffee/shared/widgets/auth_guard.dart';
+import 'package:new_coffee/shared/widgets/db_image.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
-import 'package:qr/qr.dart';
 import 'package:new_coffee/shared/widgets/app_back_button.dart';
 import 'package:new_coffee/features/subscriptions/data/repositories/subscription_preorder_repository.dart';
 import 'package:new_coffee/features/subscriptions/data/repositories/subscription_pickup_repository.dart';
 import 'package:new_coffee/features/subscriptions/presentation/views/subscription_pickup_page.dart';
+import 'package:qr/qr.dart';
 
 class SubscriptionDetailsPage extends StatelessWidget {
   const SubscriptionDetailsPage({
@@ -94,10 +103,49 @@ class _SubscriptionDetailsView extends StatefulWidget {
       _SubscriptionDetailsViewState();
 }
 
-class _SubscriptionDetailsViewState extends State<_SubscriptionDetailsView> {
+class _SubscriptionDetailsViewState extends State<_SubscriptionDetailsView>
+    with WidgetsBindingObserver {
   late bool _showDetails = widget.initiallyShowingDetails;
   bool _openingPendingPayment = false;
   bool _openingPickup = false;
+  int _pickupQrRefreshToken = 0;
+  late final SubscriptionPickupRepository _pickupRepository =
+      widget.pickupRepository ?? SubscriptionPickupRepository();
+  CustomerSubscriptionRealtimeFeed? _subscriptionFeed;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    if (SupabaseService.isReady && SupabaseService.isSignedIn) {
+      final feed = CustomerSubscriptionRealtimeFeed(
+        client: SupabaseService.client,
+      );
+      _subscriptionFeed = feed;
+      feed.start(
+        onChanged: _reloadSubscription,
+        onIdentityChanged: _reloadSubscription,
+      );
+    }
+  }
+
+  void _reloadSubscription() {
+    if (!mounted) return;
+    unawaited(context.read<SubscriptionCubit>().load());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _reloadSubscription();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    unawaited(_subscriptionFeed?.dispose());
+    _subscriptionFeed = null;
+    super.dispose();
+  }
 
   Future<void> _openPickup(SubscriptionCubit cubit) async {
     final subscription = cubit.state.subscription;
@@ -113,20 +161,25 @@ class _SubscriptionDetailsViewState extends State<_SubscriptionDetailsView> {
       _openingPickup = true;
     });
     try {
-      await Navigator.of(context).push(
-        MaterialPageRoute<void>(
+      final collected = await Navigator.of(context).push<bool>(
+        MaterialPageRoute<bool>(
           builder: (_) => SubscriptionPickupPage(
             subscription: subscription,
-            repository: widget.pickupRepository,
+            repository: _pickupRepository,
             preferredBranchId: context.read<BranchCubit>().state.selected?.id,
           ),
         ),
       );
       if (mounted) await cubit.load();
+      if (mounted && collected == true) {
+        ScaffoldMessenger.of(context)
+            .showAppToast(SnackBar(content: Text(S.pickupRequestCollected)));
+      }
     } finally {
       if (mounted) {
         setState(() {
           _openingPickup = false;
+          _pickupQrRefreshToken++;
         });
       }
     }
@@ -193,6 +246,7 @@ class _SubscriptionDetailsViewState extends State<_SubscriptionDetailsView> {
           label: 'mySubscription',
         ),
       ),
+      backgroundColor: AppColor.surfaceColor,
       body: BlocBuilder<SubscriptionCubit, SubscriptionState>(
         builder: (context, state) {
           final subscription = state.subscription;
@@ -248,6 +302,7 @@ class _SubscriptionDetailsViewState extends State<_SubscriptionDetailsView> {
           if (!_showDetails) {
             return _MySubscriptionsOverview(
               subscriptions: state.subscriptions,
+              plans: state.plans,
               onOpen: (item) {
                 cubit.selectSubscription(item.id);
                 setState(() => _showDetails = true);
@@ -258,6 +313,8 @@ class _SubscriptionDetailsViewState extends State<_SubscriptionDetailsView> {
             subscription: subscription,
             state: state,
             cubit: context.read<SubscriptionCubit>(),
+            pickupRepository: _pickupRepository,
+            pickupQrRefreshToken: _pickupQrRefreshToken,
             onPickup:
                 _openingPickup ||
                     state.loading ||
@@ -282,14 +339,17 @@ class _SubscriptionDetailsViewState extends State<_SubscriptionDetailsView> {
 class _MySubscriptionsOverview extends StatelessWidget {
   const _MySubscriptionsOverview({
     required this.subscriptions,
+    required this.plans,
     required this.onOpen,
   });
 
   final List<CustomerSubscription> subscriptions;
+  final List<SubscriptionPlan> plans;
   final ValueChanged<CustomerSubscription> onOpen;
 
   @override
   Widget build(BuildContext context) {
+    final plansById = {for (final plan in plans) plan.id: plan};
     final current = subscriptions.where((item) => item.isActive).toList();
     final pending = subscriptions
         .where((item) => item.isPendingPayment)
@@ -305,83 +365,200 @@ class _MySubscriptionsOverview extends StatelessWidget {
               }.contains(item.status.trim().toLowerCase()),
         )
         .toList();
-    return ListView(
-      padding: EdgeInsets.all(AppSpacing.lg),
-      children: [
-        Text(S.mySubscription, style: AppFonts.semiBold20(context)),
-        SizedBox(height: AppSpacing.xs),
-        Text(S.mySubscriptionsIntro),
-        SizedBox(height: AppSpacing.md),
-        if (current.isEmpty && pending.isEmpty) ...[
-          Card(
-            margin: EdgeInsets.zero,
-            child: Padding(
-              padding: EdgeInsets.all(AppSpacing.md),
-              child: Column(
-                children: [
-                  Text(S.noSubscriptionYet),
-                  SizedBox(height: AppSpacing.sm),
-                  CustomFilledButton(
-                    onPressed: () =>
-                        Navigator.of(context)
-                            .pushNamed(SubscriptionPlansPage.routeName),
-                    child: Text(S.browsePlans),
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          maxWidth: AppBreakpoints.readingColumnMaxWidth,
+        ),
+        child: ListView(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          children: [
+            Text(S.mySubscription, style: AppFonts.semiBold20(context)),
+            SizedBox(height: AppSpacing.xs),
+            Text(
+              S.mySubscriptionsIntro,
+              style: AppFonts.regular14(context)
+                  .copyWith(color: AppColor.textSecondary),
+            ),
+            SizedBox(height: AppSpacing.md),
+            if (current.isEmpty && pending.isEmpty) ...[
+              Card(
+                margin: EdgeInsets.zero,
+                elevation: 0,
+                color: AppColor.cardSurface,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(AppRadius.r16),
+                  side: BorderSide(color: AppColor.borderColor),
+                ),
+                child: Padding(
+                  padding: EdgeInsets.all(AppSpacing.md),
+                  child: Column(
+                    children: [
+                      Text(S.noSubscriptionYet),
+                      SizedBox(height: AppSpacing.sm),
+                      CustomFilledButton(
+                        onPressed: () =>
+                            Navigator.of(context)
+                                .pushNamed(SubscriptionPlansPage.routeName),
+                        child: Text(S.browsePlans),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
-            ),
-          ),
-          SizedBox(height: AppSpacing.sm),
-        ],
-        for (final item in current) _subscriptionCard(item, context),
-        if (pending.isNotEmpty) ...[
-          Text(S.pendingSubscriptionPayment),
-          for (final item in pending) _subscriptionCard(item, context),
-        ],
-        if (previous.isNotEmpty)
-          Card(
-            margin: EdgeInsets.zero,
-            child: ExpansionTile(
-              title: Text(S.previousSubscriptions(previous.length)),
-              children: [
-                for (final item in previous) _subscriptionCard(item, context),
+              SizedBox(height: AppSpacing.sm),
+            ],
+            for (final item in current) ...[
+              _subscriptionCard(
+                item,
+                plansById[item.planId]?.imageUrl,
+                context,
+              ),
+              SizedBox(height: AppSpacing.sm),
+            ],
+            if (pending.isNotEmpty) ...[
+              SizedBox(height: AppSpacing.xs),
+              Text(
+                S.pendingSubscriptionPayment,
+                style: AppFonts.semiBold14(context),
+              ),
+              SizedBox(height: AppSpacing.xs),
+              for (final item in pending) ...[
+                _subscriptionCard(
+                  item,
+                  plansById[item.planId]?.imageUrl,
+                  context,
+                ),
+                SizedBox(height: AppSpacing.sm),
               ],
-            ),
-          ),
-      ],
+            ],
+            if (previous.isNotEmpty)
+              Card(
+                margin: EdgeInsets.zero,
+                elevation: 0,
+                color: AppColor.cardSurface,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(AppRadius.r16),
+                  side: BorderSide(color: AppColor.borderColor),
+                ),
+                child: ExpansionTile(
+                  title: Text(S.previousSubscriptions(previous.length)),
+                  children: [
+                    for (final item in previous)
+                      _subscriptionCard(
+                        item,
+                        plansById[item.planId]?.imageUrl,
+                        context,
+                      ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 
-  Widget _subscriptionCard(CustomerSubscription item, BuildContext context) =>
-      ListTile(
-        contentPadding: EdgeInsets.all(AppSpacing.md),
-        title: Text(item.planName, style: AppFonts.semiBold16(context)),
-        subtitle: Padding(
-          padding: EdgeInsets.only(top: AppSpacing.xs),
-          child: Column(
+  Widget _subscriptionCard(
+    CustomerSubscription item,
+    String? imageUrl,
+    BuildContext context,
+  ) {
+    final total = item.cupsEntitled + item.cupsCarriedOver;
+    final progress = total == 0
+        ? 0.0
+        : (item.availableCups / total).clamp(0.0, 1.0).toDouble();
+    final hasImage = imageUrl != null && imageUrl.trim().isNotEmpty;
+    return Card(
+      margin: EdgeInsets.zero,
+      elevation: 0,
+      color: AppColor.cardSurface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.r16),
+        side: BorderSide(color: AppColor.borderColor),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => onOpen(item),
+        borderRadius: BorderRadius.circular(AppRadius.r16),
+        child: Padding(
+          padding: EdgeInsets.all(AppSpacing.md),
+          child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('${S.subscriptionStatus}: ${item.statusLabel}'),
-              SizedBox(height: AppSpacing.xs),
-              Text(
-                S.remainingSubscriptionProducts(
-                  item.availableCups,
-                  item.cupsEntitled + item.cupsCarriedOver,
+              ClipRRect(
+                borderRadius: BorderRadius.circular(AppRadius.r12),
+                child: Container(
+                  width: AppSizes.px56,
+                  height: AppSizes.px56,
+                  color: AppColor.primarySoft,
+                  child: hasImage
+                      ? DbImage(
+                          image: imageUrl,
+                          fit: BoxFit.cover,
+                          width: AppSizes.px56,
+                          height: AppSizes.px56,
+                        )
+                      : Icon(
+                          AppIcons.coffee,
+                          size: AppSizes.px24,
+                          color: AppColor.primaryColor,
+                        ),
                 ),
               ),
-              SizedBox(height: AppSpacing.xs),
-              Text('${S.cupsUsed}: ${item.cupsUsed}'),
-              Text('${S.subscriptionPreorderReserved}: ${item.cupsReserved}'),
-              if (item.endsAt != null) ...[
-                SizedBox(height: AppSpacing.xs),
-                Text('${S.subscriptionEnd}: ${Formatters.date(item.endsAt!)}'),
-              ],
+              SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(item.planName, style: AppFonts.semiBold16(context)),
+                    SizedBox(height: AppSpacing.xs),
+                    Text('${S.subscriptionStatus}: ${item.statusLabel}'),
+                    SizedBox(height: AppSpacing.xs),
+                    Text(
+                      S.remainingSubscriptionProducts(
+                        item.availableCups,
+                        total,
+                      ),
+                    ),
+                    SizedBox(height: AppSpacing.xs),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                      child: LinearProgressIndicator(
+                        value: progress,
+                        minHeight: AppSizes.px6,
+                        backgroundColor: AppColor.borderColor,
+                        valueColor: AlwaysStoppedAnimation<Color>(
+                          AppColor.primaryColor,
+                        ),
+                      ),
+                    ),
+                    SizedBox(height: AppSpacing.xs),
+                    Text('${S.cupsUsed}: ${item.cupsUsed}'),
+                    Text(
+                      '${S.subscriptionPreorderReserved}: ${item.cupsReserved}',
+                    ),
+                    if (item.endsAt != null) ...[
+                      SizedBox(height: AppSpacing.xs),
+                      Text(
+                        '${S.subscriptionEnd}: ${Formatters.date(item.endsAt!)}',
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              Icon(
+                Directionality.of(context) == TextDirection.rtl
+                    ? Icons.chevron_left
+                    : Icons.chevron_right,
+                color: AppColor.textSecondary,
+              ),
             ],
           ),
         ),
-        trailing: const Icon(Icons.chevron_right),
-        onTap: () => onOpen(item),
-      );
+      ),
+    );
+  }
 }
 
 class _SubscriptionBody extends StatelessWidget {
@@ -389,6 +566,8 @@ class _SubscriptionBody extends StatelessWidget {
     required this.subscription,
     required this.state,
     required this.cubit,
+    required this.pickupRepository,
+    required this.pickupQrRefreshToken,
     required this.onResumePayment,
     required this.onPickup,
   });
@@ -396,6 +575,8 @@ class _SubscriptionBody extends StatelessWidget {
   final CustomerSubscription subscription;
   final SubscriptionState state;
   final SubscriptionCubit cubit;
+  final SubscriptionPickupRepository pickupRepository;
+  final int pickupQrRefreshToken;
   final VoidCallback? onResumePayment;
   final VoidCallback? onPickup;
 
@@ -403,100 +584,199 @@ class _SubscriptionBody extends StatelessWidget {
   Widget build(BuildContext context) {
     // A write is in flight, so no button on this page can say what it would do.
     final busy = state.isMutating;
-    return ListView(
-      padding: EdgeInsets.all(AppSpacing.lg),
-      children: [
-        if (state.loadError != null) ...[
-          _StaleNotice(onRetry: () => cubit.load()),
-          SizedBox(height: AppSpacing.md),
-        ],
-        _SubscriptionSummary(subscription: subscription),
-        SizedBox(height: AppSpacing.md),
-        if (subscription.isActive) ...[
-          CustomFilledButton(
-            onPressed: onPickup,
-            child: Text(S.pickupRequestTitle),
-          ),
-          SizedBox(height: AppSpacing.sm),
-          CustomOutlinedButton(
-            onPressed: busy ? null : () => _showQr(context),
-            child: Text(S.redeemAtBranch),
-          ),
-          SizedBox(height: AppSpacing.sm),
-          Text(S.pickupRequestIntro),
-          SizedBox(height: AppSpacing.md),
-        ],
-        _SubscriptionFacts(subscription: subscription),
-        SizedBox(height: AppSpacing.md),
-        Card(
-          margin: EdgeInsets.zero,
-          child: SwitchListTile(
-            contentPadding: EdgeInsets.symmetric(horizontal: AppSpacing.md),
-            title: DesignText(
-              S.autoRenew,
-              page: 'subscription_details',
-              label: 'autoRenew',
-            ),
-            value: subscription.autoRenew,
-            onChanged: subscription.isActive && !busy
-                ? (value) => _setAutoRenew(context, value)
-                : null,
-          ),
+    final plan = cubit.renewalPlan;
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          maxWidth: AppBreakpoints.readingColumnMaxWidth,
         ),
-        SizedBox(height: AppSpacing.md),
-        Wrap(
-          spacing: AppSpacing.sm,
-          runSpacing: AppSpacing.sm,
+        child: ListView(
+          padding: const EdgeInsets.all(AppSpacing.lg),
           children: [
-            if (subscription.isPendingPayment)
-              CustomFilledButton(
-                onPressed: onResumePayment,
-                child: Text(S.continueToPayment),
-              ),
-            if (subscription.isPendingPayment)
-              CustomOutlinedButton(
-                onPressed: busy ? null : () => cubit.load(),
-                child: DesignText(
-                  S.checkPaymentStatus,
-                  page: 'subscription_details',
-                  label: 'checkPaymentStatus',
+            if (state.loadError != null) ...[
+              _StaleNotice(onRetry: () => cubit.load()),
+              SizedBox(height: AppSpacing.md),
+            ],
+            _SubscriptionSummary(subscription: subscription, plan: plan),
+            SizedBox(height: AppSpacing.md),
+            if (subscription.isActive) ...[
+              Card(
+                margin: EdgeInsets.zero,
+                elevation: 0,
+                color: AppColor.cardSurface,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(AppRadius.r20),
+                  side: BorderSide(color: AppColor.borderColor),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpacing.lg),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            width: AppSizes.px40,
+                            height: AppSizes.px40,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: AppColor.primarySoft,
+                              borderRadius: BorderRadius.circular(
+                                AppRadius.r12,
+                              ),
+                            ),
+                            child: Icon(
+                              AppIcons.repeat,
+                              size: AppSizes.px20,
+                              color: AppColor.primaryColor,
+                            ),
+                          ),
+                          SizedBox(width: AppSpacing.md),
+                          Expanded(
+                            child: Text(
+                              S.pickupRequestIntro,
+                              style: AppFonts.regular14(context)
+                                  .copyWith(color: AppColor.textSecondary),
+                            ),
+                          ),
+                        ],
+                      ),
+                      SizedBox(height: AppSpacing.md),
+                      CustomFilledButton(
+                        onPressed: onPickup,
+                        child: Text(S.pickupRequestTitle),
+                      ),
+                      _PickupRequestQrAction(
+                        key: ValueKey(
+                          '${subscription.id}:$pickupQrRefreshToken',
+                        ),
+                        subscriptionId: subscription.id,
+                        repository: pickupRepository,
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            if (!subscription.isPendingPayment)
-              CustomOutlinedButton(
-                onPressed: busy ? null : () => _renew(context),
-                child: DesignText(
-                  S.renew,
-                  page: 'subscription_details',
-                  label: 'renew',
-                ),
+              SizedBox(height: AppSpacing.lg),
+            ],
+            _IncludedProductsQuota(
+              subscription: subscription,
+              plan: plan,
+              state: state,
+              onRetry: () => cubit.loadPlanProducts(subscription.planId),
+            ),
+            SizedBox(height: AppSpacing.lg),
+            _SubscriptionFacts(subscription: subscription),
+            SizedBox(height: AppSpacing.md),
+            Card(
+              margin: EdgeInsets.zero,
+              elevation: 0,
+              color: AppColor.cardSurface,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppRadius.r16),
+                side: BorderSide(color: AppColor.borderColor),
               ),
-            CustomOutlinedButton(
-              onPressed: subscription.isActive && !busy
-                  ? () => _cancel(context)
-                  : null,
-              child: DesignText(
-                S.cancel,
-                page: 'subscription_details',
-                label: 'cancel',
+              child: SwitchListTile(
+                contentPadding: EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                title: DesignText(
+                  S.autoRenew,
+                  page: 'subscription_details',
+                  label: 'autoRenew',
+                ),
+                value: subscription.autoRenew,
+                onChanged: subscription.isActive && !busy
+                    ? (value) => _setAutoRenew(context, value)
+                    : null,
+              ),
+            ),
+            SizedBox(height: AppSpacing.md),
+            if (subscription.isPendingPayment)
+              Wrap(
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.sm,
+                children: [
+                  CustomFilledButton(
+                    onPressed: onResumePayment,
+                    child: Text(S.continueToPayment),
+                  ),
+                  CustomOutlinedButton(
+                    onPressed: busy ? null : () => cubit.load(),
+                    child: DesignText(
+                      S.checkPaymentStatus,
+                      page: 'subscription_details',
+                      label: 'checkPaymentStatus',
+                    ),
+                  ),
+                ],
+              )
+            else
+              Row(
+                children: [
+                  Expanded(
+                    child: CustomFilledButton.icon(
+                      onPressed: busy ? null : () => _renew(context),
+                      icon: const Icon(Icons.autorenew),
+                      label: DesignText(
+                        S.renew,
+                        page: 'subscription_details',
+                        label: 'renew',
+                      ),
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(0, AppSizes.px48),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.md,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: CustomOutlinedButton.icon(
+                      onPressed: subscription.isActive && !busy
+                          ? () => _cancel(context)
+                          : null,
+                      icon: const Icon(Icons.close_rounded),
+                      label: DesignText(
+                        S.cancel,
+                        page: 'subscription_details',
+                        label: 'cancel',
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(0, AppSizes.px48),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.md,
+                        ),
+                        foregroundColor: AppColor.errorColor,
+                        side: BorderSide(
+                          color: AppColor.errorColor.withValues(alpha: 0.6),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            SizedBox(height: AppSpacing.lg),
+            Text(S.usageHistory, style: AppFonts.semiBold16(context)),
+            SizedBox(height: AppSpacing.xs),
+            Card(
+              margin: EdgeInsets.zero,
+              elevation: 0,
+              color: AppColor.cardSurface,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppRadius.r16),
+                side: BorderSide(color: AppColor.borderColor),
+              ),
+              child: Padding(
+                padding: EdgeInsets.all(AppSpacing.md),
+                child: _UsageHistory(
+                  state: state,
+                  onRetry: () => cubit.loadUsage(subscription.id),
+                ),
               ),
             ),
           ],
         ),
-        SizedBox(height: AppSpacing.lg),
-        Text(S.usageHistory, style: AppFonts.semiBold16(context)),
-        SizedBox(height: AppSpacing.xs),
-        Card(
-          margin: EdgeInsets.zero,
-          child: Padding(
-            padding: EdgeInsets.all(AppSpacing.md),
-            child: _UsageHistory(
-              state: state,
-              onRetry: () => cubit.loadUsage(subscription.id),
-            ),
-          ),
-        ),
-      ],
+      ),
     );
   }
 
@@ -510,68 +790,6 @@ class _SubscriptionBody extends StatelessWidget {
           page: 'subscription_details',
           label: 'couldNotSaveAutoRenew',
         ),
-      ),
-    );
-  }
-
-  /// Makes a pass, or says why there is none.
-  ///
-  /// A token the cashier would refuse is worse than no token at all, so the
-  /// page only ever shows what the server handed back.
-  Future<void> _showQr(BuildContext context) async {
-    final messenger = ScaffoldMessenger.of(context);
-    if (!await cubit.showQr()) {
-      messenger.showAppToast(
-        SnackBar(
-          content: DesignText(
-            S.couldNotShowQr,
-            page: 'subscription_details',
-            label: 'couldNotShowQr',
-          ),
-        ),
-      );
-      return;
-    }
-    if (!context.mounted || cubit.state.qrToken == null) return;
-    final qrSize = (MediaQuery.sizeOf(context).width - 128)
-        .clamp(128.0, 240.0)
-        .toDouble();
-    await showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: DesignText(
-          S.showQrCode,
-          page: 'subscription_details',
-          label: 'showQrCode',
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              padding: EdgeInsets.all(AppSpacing.md),
-              decoration: BoxDecoration(
-                color: AppColor.whiteColor,
-                borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
-              ),
-              child: CustomPaint(
-                size: Size.square(qrSize),
-                painter: _SubscriptionQrPainter(cubit.state.qrToken!),
-              ),
-            ),
-            SizedBox(height: AppSpacing.md),
-            Text(S.qrSingleUseHint, textAlign: TextAlign.center),
-          ],
-        ),
-        actions: [
-          CustomTextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: DesignText(
-              S.ok,
-              page: 'subscription_details',
-              label: 'closeQr',
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -637,10 +855,172 @@ class _SubscriptionBody extends StatelessWidget {
   }
 }
 
+class _PickupRequestQrAction extends StatefulWidget {
+  const _PickupRequestQrAction({
+    super.key,
+    required this.subscriptionId,
+    required this.repository,
+  });
+
+  final String subscriptionId;
+  final SubscriptionPickupRepository repository;
+
+  @override
+  State<_PickupRequestQrAction> createState() => _PickupRequestQrActionState();
+}
+
+class _PickupRequestQrActionState extends State<_PickupRequestQrAction>
+    with WidgetsBindingObserver {
+  SubscriptionPickupRequest? _request;
+  int _generation = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    unawaited(_load());
+  }
+
+  @override
+  void didUpdateWidget(covariant _PickupRequestQrAction oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.subscriptionId != widget.subscriptionId ||
+        oldWidget.repository != widget.repository) {
+      unawaited(_load());
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) unawaited(_load());
+  }
+
+  @override
+  void dispose() {
+    ++_generation;
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    final generation = ++_generation;
+    try {
+      final history = await widget.repository.history(widget.subscriptionId);
+      final active = history.where((item) => item.isOpen).firstOrNull;
+      if (!mounted || generation != _generation) return;
+      setState(() => _request = active);
+    } catch (_) {
+      if (!mounted || generation != _generation) return;
+      setState(() => _request = null);
+    }
+  }
+
+  Future<void> _showQr(SubscriptionPickupRequest request) async {
+    final code = _numericPickupCode(request.pickupCode!);
+    if (code == null) return;
+    final size = (MediaQuery.sizeOf(context).width - AppSizes.px96)
+        .clamp(128.0, 224.0)
+        .toDouble();
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(S.pickupRequestCode),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              decoration: BoxDecoration(
+                color: AppColor.whiteColor,
+                borderRadius: BorderRadius.circular(AppRadius.r16),
+                border: Border.all(color: AppColor.borderColor),
+              ),
+              child: CustomPaint(
+                size: Size.square(size),
+                painter: _PickupRequestQrPainter(code),
+              ),
+            ),
+            SizedBox(height: AppSpacing.md),
+            SelectableText(
+              code,
+              textDirection: TextDirection.ltr,
+              textAlign: TextAlign.center,
+              style: AppFonts.bold20(context)
+                  .copyWith(color: AppColor.primaryColor, letterSpacing: 2),
+            ),
+          ],
+        ),
+        actions: [
+          CustomTextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(S.ok),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final request = _request;
+    final canShowQr = request?.status == 'ready' && request?.pickupCode != null;
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.sm),
+      child: CustomOutlinedButton.icon(
+        onPressed: canShowQr ? () => _showQr(request!) : null,
+        icon: const Icon(Icons.qr_code_2_rounded),
+        label: Text(S.showQrCode),
+      ),
+    );
+  }
+}
+
+String? _numericPickupCode(String code) {
+  final value = int.tryParse(code.trim(), radix: 16);
+  if (value == null || value < 0 || value > 0xffffffff) return null;
+  return value.toString().padLeft(10, '0');
+}
+
+class _PickupRequestQrPainter extends CustomPainter {
+  _PickupRequestQrPainter(String code)
+    : _image = QrImage(
+        QrCode.fromData(data: code, errorCorrectLevel: QrErrorCorrectLevel.M),
+      );
+
+  final QrImage _image;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final moduleSize = size.width / (_image.moduleCount + 8);
+    final quietZone = moduleSize * 4;
+    final paint = Paint()..color = AppColor.blackColor;
+    for (var row = 0; row < _image.moduleCount; row++) {
+      for (var column = 0; column < _image.moduleCount; column++) {
+        if (_image.isDark(row, column)) {
+          canvas.drawRect(
+            Rect.fromLTWH(
+              quietZone + column * moduleSize,
+              quietZone + row * moduleSize,
+              moduleSize,
+              moduleSize,
+            ),
+            paint,
+          );
+        }
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _PickupRequestQrPainter oldDelegate) =>
+      oldDelegate._image != _image;
+}
+
 class _SubscriptionSummary extends StatelessWidget {
-  const _SubscriptionSummary({required this.subscription});
+  const _SubscriptionSummary({required this.subscription, this.plan});
 
   final CustomerSubscription subscription;
+  final SubscriptionPlan? plan;
 
   @override
   Widget build(BuildContext context) {
@@ -648,69 +1028,554 @@ class _SubscriptionSummary extends StatelessWidget {
     final progress = total == 0
         ? 0.0
         : (subscription.availableCups / total).clamp(0.0, 1.0).toDouble();
-    return Card(
-      margin: EdgeInsets.zero,
-      child: Padding(
-        padding: EdgeInsets.all(AppSpacing.md),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    final imageUrl = plan?.imageUrl;
+    final hasImage = imageUrl != null && imageUrl.trim().isNotEmpty;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(AppRadius.r20),
+      child: Container(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: AlignmentDirectional.topStart,
+            end: AlignmentDirectional.bottomEnd,
+            colors: [AppColor.primaryColor, AppColor.primaryColorEnd],
+          ),
+          borderRadius: BorderRadius.circular(AppRadius.r20),
+          border: Border.all(
+            color: AppColor.whiteColor.withValues(alpha: 0.16),
+          ),
+        ),
+        child: Stack(
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    subscription.planName,
-                    style: AppFonts.semiBold20(context),
-                  ),
-                ),
-                Container(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: AppSpacing.sm,
-                    vertical: AppSpacing.xxs,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColor.primaryColor.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(AppRadius.pill),
-                  ),
-                  child: Text(
-                    subscription.statusLabel,
-                    style: AppFonts.semiBold12(context)
-                        .copyWith(color: AppColor.primaryColor),
-                  ),
-                ),
-              ],
-            ),
-            SizedBox(height: AppSpacing.md),
-            Text(
-              S.availableCups,
-              style: AppFonts.regular12(context)
-                  .copyWith(color: AppColor.textSecondary),
-            ),
-            Text(
-              '${subscription.availableCups} / $total',
-              style: AppFonts.semiBold20(context),
-            ),
-            SizedBox(height: AppSpacing.xs),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
-              child: LinearProgressIndicator(
-                value: progress,
-                minHeight: 8,
-                backgroundColor: AppColor.borderColor,
+            const Positioned.fill(
+              child: IgnorePointer(
+                child: CustomPaint(painter: _SubscriptionCardPatternPainter()),
               ),
             ),
-            SizedBox(height: AppSpacing.xs),
-            SubscriptionDetailRow(
-              label: S.cupsUsed,
-              value: '${subscription.cupsUsed}',
+            PositionedDirectional(
+              top: -AppSizes.px48 * 1.4,
+              end: -AppSizes.px48 * 1.2,
+              child: IgnorePointer(
+                child: Container(
+                  width: AppSizes.px48 * 4,
+                  height: AppSizes.px48 * 4,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: RadialGradient(
+                      colors: [
+                        AppColor.whiteColor.withValues(alpha: 0.12),
+                        AppColor.whiteColor.withValues(alpha: 0.025),
+                      ],
+                    ),
+                    border: Border.all(
+                      color: AppColor.whiteColor.withValues(alpha: 0.15),
+                    ),
+                  ),
+                ),
+              ),
             ),
-            SizedBox(height: AppSpacing.xs),
-            SubscriptionDetailRow(
-              label: S.subscriptionPreorderReserved,
-              value: '${subscription.cupsReserved}',
+            PositionedDirectional(
+              top: -AppSizes.px48 * 0.8,
+              end: -AppSizes.px48 * 0.55,
+              child: IgnorePointer(
+                child: Container(
+                  width: AppSizes.px48 * 2.7,
+                  height: AppSizes.px48 * 2.7,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: AppColor.whiteColor.withValues(alpha: 0.14),
+                      width: AppSizes.px1,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            PositionedDirectional(
+              bottom: -AppSizes.px48 - AppSpacing.md,
+              start: -AppSizes.px48 * 0.9,
+              child: IgnorePointer(
+                child: Container(
+                  width: AppSizes.px48 * 2.5,
+                  height: AppSizes.px48 * 2.5,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: AppColor.whiteColor.withValues(alpha: 0.05),
+                    border: Border.all(
+                      color: AppColor.whiteColor.withValues(alpha: 0.12),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(AppRadius.r12),
+                        child: Container(
+                          width: AppSizes.px56,
+                          height: AppSizes.px56,
+                          color: AppColor.onPrimarySurface,
+                          child: hasImage
+                              ? DbImage(
+                                  image: imageUrl,
+                                  fit: BoxFit.cover,
+                                  width: AppSizes.px56,
+                                  height: AppSizes.px56,
+                                )
+                              : const Icon(
+                                  AppIcons.coffee,
+                                  size: AppSizes.px24,
+                                  color: AppColor.whiteColor,
+                                ),
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.md),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              subscription.planName,
+                              style: AppFonts.semiBold18(context)
+                                  .copyWith(color: AppColor.whiteColor),
+                            ),
+                            const SizedBox(height: AppSpacing.xs),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.sm,
+                                vertical: AppSpacing.xs,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColor.onPrimarySurface,
+                                borderRadius: BorderRadius.circular(
+                                  AppRadius.pill,
+                                ),
+                              ),
+                              child: Text(
+                                subscription.statusLabel,
+                                style: AppFonts.semiBold12(context)
+                                    .copyWith(color: AppColor.whiteColor),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  Text(
+                    S.availableCups,
+                    style: AppFonts.regular12(context)
+                        .copyWith(color: AppColor.whiteMuted),
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      Text(
+                        '${subscription.availableCups} / $total',
+                        style: AppFonts.bold28(context)
+                            .copyWith(color: AppColor.whiteColor),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                    child: LinearProgressIndicator(
+                      value: progress,
+                      minHeight: AppSizes.px6,
+                      backgroundColor: AppColor.onPrimarySurface,
+                      valueColor: const AlwaysStoppedAnimation<Color>(
+                        AppColor.whiteColor,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _SubscriptionSummaryStat(
+                          label: S.cupsUsed,
+                          value: '${subscription.cupsUsed}',
+                        ),
+                      ),
+                      Container(
+                        width: AppSizes.px1,
+                        height: AppSizes.px32,
+                        color: AppColor.onPrimarySurface,
+                      ),
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsetsDirectional.only(
+                            start: AppSpacing.md,
+                          ),
+                          child: _SubscriptionSummaryStat(
+                            label: S.subscriptionPreorderReserved,
+                            value: '${subscription.cupsReserved}',
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _SubscriptionSummaryStat extends StatelessWidget {
+  const _SubscriptionSummaryStat({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Text(
+        label,
+        style: AppFonts.regular12(context).copyWith(color: AppColor.whiteMuted),
+      ),
+      const SizedBox(height: AppSpacing.xxs),
+      Text(
+        value,
+        style: AppFonts.semiBold14(context)
+            .copyWith(color: AppColor.whiteColor),
+      ),
+    ],
+  );
+}
+
+class _SubscriptionCardPatternPainter extends CustomPainter {
+  const _SubscriptionCardPatternPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final linePaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = AppSizes.px1
+      ..color = AppColor.whiteColor.withValues(alpha: 0.11);
+    final center = Offset(size.width * 1.02, size.height * 0.12);
+    for (final radius in [size.width * 0.24, size.width * 0.31]) {
+      canvas.drawArc(
+        Rect.fromCircle(center: center, radius: radius),
+        1.25,
+        2.0,
+        false,
+        linePaint,
+      );
+    }
+
+    final dotPaint = Paint()
+      ..color = AppColor.whiteColor.withValues(alpha: 0.22);
+    final dots = [
+      Offset(size.width * 0.78, size.height * 0.23),
+      Offset(size.width * 0.84, size.height * 0.29),
+      Offset(size.width * 0.91, size.height * 0.21),
+    ];
+    for (final dot in dots) {
+      canvas.drawCircle(dot, AppSizes.px2, dotPaint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _SubscriptionCardPatternPainter oldDelegate) =>
+      false;
+}
+
+class _IncludedProductsQuota extends StatelessWidget {
+  const _IncludedProductsQuota({
+    required this.subscription,
+    required this.plan,
+    required this.state,
+    required this.onRetry,
+  });
+
+  final CustomerSubscription subscription;
+  final SubscriptionPlan? plan;
+  final SubscriptionState state;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final products = state.planProducts;
+    final coversAll = plan?.productScope == 'all';
+    if (coversAll && (products == null || products.isEmpty)) {
+      final total = subscription.cupsEntitled + subscription.cupsCarriedOver;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(S.includedProductsAndQuota, style: AppFonts.semiBold16(context)),
+          SizedBox(height: AppSpacing.xs),
+          Card(
+            margin: EdgeInsets.zero,
+            elevation: 0,
+            color: AppColor.cardSurface,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadius.r16),
+              side: BorderSide(color: AppColor.borderColor),
+            ),
+            child: Padding(
+              padding: EdgeInsets.all(AppSpacing.md),
+              child: Row(
+                children: [
+                  Container(
+                    width: AppSizes.px40,
+                    height: AppSizes.px40,
+                    decoration: BoxDecoration(
+                      color: AppColor.primarySoft,
+                      borderRadius: BorderRadius.circular(AppRadius.r10),
+                    ),
+                    child: Icon(
+                      AppIcons.coffee,
+                      size: AppSizes.px20,
+                      color: AppColor.primaryColor,
+                    ),
+                  ),
+                  SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          S.allProducts,
+                          style: AppFonts.semiBold14(context),
+                        ),
+                        SizedBox(height: AppSpacing.xs),
+                        Text(
+                          S.allProductsCoveredHint,
+                          style: AppFonts.regular12(context)
+                              .copyWith(color: AppColor.textSecondary),
+                        ),
+                      ],
+                    ),
+                  ),
+                  SizedBox(width: AppSpacing.sm),
+                  Container(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: AppSpacing.sm,
+                      vertical: AppSpacing.xs,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColor.primarySoft,
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                    ),
+                    child: Text(
+                      '${subscription.availableCups}/$total',
+                      style: AppFonts.semiBold12(context)
+                          .copyWith(color: AppColor.primaryColor),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
+    if (state.planProductsError == null &&
+        products != null &&
+        products.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    final usageByProduct = <String, int>{};
+    for (final entry in state.usage ?? const <SubscriptionUsage>[]) {
+      final productId = entry.productId;
+      if (productId != null && productId.isNotEmpty) {
+        usageByProduct[productId] =
+            (usageByProduct[productId] ?? 0) + entry.quantity;
+      }
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(S.includedProductsAndQuota, style: AppFonts.semiBold16(context)),
+        SizedBox(height: AppSpacing.xs),
+        Card(
+          margin: EdgeInsets.zero,
+          elevation: 0,
+          color: AppColor.cardSurface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.r16),
+            side: BorderSide(color: AppColor.borderColor),
+          ),
+          child: Padding(
+            padding: EdgeInsets.all(AppSpacing.md),
+            child: state.planProductsError != null
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        S.couldNotLoadPlanProducts,
+                        style: AppFonts.regular14(context),
+                      ),
+                      CustomTextButton(
+                        onPressed: onRetry,
+                        child: Text(S.retry),
+                      ),
+                    ],
+                  )
+                : products == null
+                ? const Center(child: CircularProgressIndicator())
+                : Column(
+                    children: [
+                      for (var i = 0; i < products.length; i++) ...[
+                        _ProductQuotaRow(
+                          product: products[i],
+                          used: usageByProduct[products[i].id] ?? 0,
+                          subscriptionAvailable: subscription.availableCups,
+                        ),
+                        if (i < products.length - 1)
+                          Divider(
+                            height: AppSpacing.lg,
+                            color: AppColor.borderColor,
+                          ),
+                      ],
+                    ],
+                  ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ProductQuotaRow extends StatelessWidget {
+  const _ProductQuotaRow({
+    required this.product,
+    required this.used,
+    required this.subscriptionAvailable,
+  });
+
+  final SubscriptionPlanProduct product;
+  final int used;
+  final int subscriptionAvailable;
+
+  @override
+  Widget build(BuildContext context) {
+    final allowed = product.quantity > 0 ? product.quantity : 1;
+    final remaining = subscriptionAvailable <= 0
+        ? 0
+        : (allowed - used).clamp(0, allowed);
+    final progress = allowed == 0
+        ? 0.0
+        : (remaining / allowed).clamp(0.0, 1.0).toDouble();
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(AppRadius.r10),
+          child: Container(
+            width: AppSizes.px48,
+            height: AppSizes.px48,
+            color: AppColor.surfaceColor,
+            child: DbImage(
+              image: product.imageUrl,
+              fit: BoxFit.cover,
+              width: AppSizes.px48,
+              height: AppSizes.px48,
+            ),
+          ),
+        ),
+        SizedBox(width: AppSpacing.md),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                product.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppFonts.semiBold14(context),
+              ),
+              SizedBox(height: AppSpacing.xs),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(AppRadius.pill),
+                child: LinearProgressIndicator(
+                  value: progress,
+                  minHeight: AppSizes.px6,
+                  backgroundColor: AppColor.borderColor,
+                  valueColor: AlwaysStoppedAnimation<Color>(
+                    remaining > 0 ? AppColor.primaryColor : AppColor.greyColor,
+                  ),
+                ),
+              ),
+              SizedBox(height: AppSpacing.sm),
+              Wrap(
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.xs,
+                children: [
+                  _QuotaBadge(
+                    label: '${S.allowedConsumption}: $allowed',
+                    background: AppColor.surfaceColor,
+                    foreground: AppColor.textPrimary,
+                  ),
+                  _QuotaBadge(
+                    label: '${S.consumedCount}: $used',
+                    background: AppColor.surfaceColor,
+                    foreground: AppColor.textSecondary,
+                  ),
+                  _QuotaBadge(
+                    label: '${S.remainingCount}: $remaining',
+                    background: remaining > 0
+                        ? AppColor.primarySoft
+                        : AppColor.lightGreyColor,
+                    foreground: remaining > 0
+                        ? AppColor.primaryColor
+                        : AppColor.greyColor,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _QuotaBadge extends StatelessWidget {
+  const _QuotaBadge({
+    required this.label,
+    required this.background,
+    required this.foreground,
+  });
+
+  final String label;
+  final Color background;
+  final Color foreground;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: AppSpacing.sm,
+        vertical: AppSpacing.xs,
+      ),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+      ),
+      child: Text(
+        label,
+        style: AppFonts.semiBold12(context).copyWith(color: foreground),
       ),
     );
   }
@@ -724,6 +1589,12 @@ class _SubscriptionFacts extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Card(
     margin: EdgeInsets.zero,
+    elevation: 0,
+    color: AppColor.cardSurface,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(AppRadius.r16),
+      side: BorderSide(color: AppColor.borderColor),
+    ),
     child: Padding(
       padding: EdgeInsets.all(AppSpacing.md),
       child: Column(
@@ -756,41 +1627,6 @@ class _SubscriptionFacts extends StatelessWidget {
       ),
     ),
   );
-}
-
-class _SubscriptionQrPainter extends CustomPainter {
-  _SubscriptionQrPainter(String token)
-    : _image = QrImage(
-        QrCode.fromData(data: token, errorCorrectLevel: QrErrorCorrectLevel.M),
-      );
-
-  final QrImage _image;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final moduleSize = size.width / (_image.moduleCount + 8);
-    final quietZone = moduleSize * 4;
-    final paint = Paint()..color = AppColor.blackColor;
-    for (var row = 0; row < _image.moduleCount; row++) {
-      for (var column = 0; column < _image.moduleCount; column++) {
-        if (_image.isDark(row, column)) {
-          canvas.drawRect(
-            Rect.fromLTWH(
-              quietZone + column * moduleSize,
-              quietZone + row * moduleSize,
-              moduleSize,
-              moduleSize,
-            ),
-            paint,
-          );
-        }
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _SubscriptionQrPainter oldDelegate) =>
-      oldDelegate._image != _image;
 }
 
 /// A re-read that failed while the page still holds the answer from before.
@@ -844,21 +1680,37 @@ class _StaleNotice extends StatelessWidget {
 ///
 /// "Not read yet" and "read, nothing there" are shown apart, so an empty
 /// history never looks like a spinner that never stops.
-class _UsageHistory extends StatelessWidget {
+class _UsageHistory extends StatefulWidget {
   const _UsageHistory({required this.state, required this.onRetry});
 
   final SubscriptionState state;
   final VoidCallback onRetry;
 
   @override
+  State<_UsageHistory> createState() => _UsageHistoryState();
+}
+
+class _UsageHistoryState extends State<_UsageHistory> {
+  static const _initialVisibleCount = 3;
+  bool _showAll = false;
+
+  @override
+  void didUpdateWidget(covariant _UsageHistory oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.state.usage, widget.state.usage)) {
+      _showAll = false;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    if (state.usageError != null) {
+    if (widget.state.usageError != null) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(S.couldNotLoadUsage, style: AppFonts.regular14(context)),
           CustomTextButton(
-            onPressed: onRetry,
+            onPressed: widget.onRetry,
             child: DesignText(
               S.retry,
               page: 'subscription_details',
@@ -868,7 +1720,7 @@ class _UsageHistory extends StatelessWidget {
         ],
       );
     }
-    final usage = state.usage;
+    final usage = widget.state.usage;
     if (usage == null) {
       return Padding(
         padding: EdgeInsets.all(AppSpacing.sm),
@@ -882,8 +1734,24 @@ class _UsageHistory extends StatelessWidget {
         label: 'noUsageYet',
       );
     }
+    final visibleCount = _showAll
+        ? usage.length
+        : usage.length.clamp(0, _initialVisibleCount).toInt();
     return Column(
-      children: [for (final entry in usage) _UsageRow(entry: entry)],
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final entry in usage.take(visibleCount)) _UsageRow(entry: entry),
+        if (usage.length > _initialVisibleCount && !_showAll) ...[
+          const SizedBox(height: AppSpacing.xs),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: CustomTextButton(
+              onPressed: () => setState(() => _showAll = true),
+              child: Text(S.viewMore),
+            ),
+          ),
+        ],
+      ],
     );
   }
 }

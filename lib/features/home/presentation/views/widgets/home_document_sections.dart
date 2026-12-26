@@ -20,20 +20,31 @@ import 'package:new_coffee/features/home/presentation/views/widgets/home_section
 ///
 /// قائمة فارغة تعني أن المستند لا يحمل قسمًا يرسمه هذا التطبيق — لا أن الصفحة
 /// فارغة: الجسم يرجع عندئذ لترتيبه المكتوب في مصدره.
-List<Widget> buildHomeDocumentSections(List<PublishedSection> document) =>
-    <Widget>[
-      for (final section in document)
-        if (buildHomeDocumentSection(section) case Widget widget)
-          previewSectionWrap(
-            section,
-            pageId: 'home',
-            // أقسام المحتوى الحر لا تحشو نفسها: أعلى الصفحة يغلّفها
-            // بحشو الصفحة. العمود وحده يستثنى، لأنه يحشو نفسه بـ inset.
-            child: _isFreeContent(section.type)
-                ? HomeSection(child: widget)
-                : widget,
-          ),
-    ];
+List<Widget> buildHomeDocumentSections(List<PublishedSection> document) {
+  final widgets = <Widget>[];
+  var bannerSectionCount = 0;
+  for (final section in document) {
+    final widget = buildHomeDocumentSection(section);
+    if (widget == null) continue;
+    if ((section.type == DesignWidgetTypes.promoBanner ||
+            section.type == DesignWidgetTypes.bannerCarousel) &&
+        ++bannerSectionCount == 2) {
+      widgets.add(SizedBox(height: AppSpacing.md));
+    }
+    widgets.add(
+      previewSectionWrap(
+        section,
+        pageId: 'home',
+        // أقسام المحتوى الحر لا تحشو نفسها: أعلى الصفحة يغلّفها
+        // بحشو الصفحة. العمود وحده يستثنى، لأنه يحشو نفسه بـ inset.
+        child: _isFreeContent(section.type)
+            ? HomeSection(child: widget)
+            : widget,
+      ),
+    );
+  }
+  return widgets;
+}
 
 /// هل النوع من محتوى حر يرسم عاريًا ولا يحشو نفسه.
 bool _isFreeContent(String type) => switch (type) {

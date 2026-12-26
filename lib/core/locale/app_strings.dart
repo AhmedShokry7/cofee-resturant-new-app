@@ -1407,7 +1407,8 @@ class S {
       : 'Could not change the password. Check the current one.';
   static String get consumeSubscription =>
       _ar ? 'استهلاك اشتراك' : 'Consume a subscription';
-  static String get qrTokenLabel => _ar ? 'رمز QR' : 'QR token';
+  static String get qrTokenLabel =>
+      _ar ? 'رمز QR أو أرقام الاستلام' : 'QR code or collection numbers';
   static String get productIdLabel => _ar ? 'معرّف المنتج' : 'Product id';
   static String get deduct => _ar ? 'خصم' : 'Deduct';
   static String get invalidQuantity =>
@@ -2287,6 +2288,9 @@ class S {
   static String get pickupRequestCancelConfirm => _ar
       ? 'إلغاء طلب التجهيز وإعادة الكمية المحجوزة لرصيد اشتراكك؟'
       : 'Cancel this preparation request and release its reserved credits?';
+  static String get pickupRequestCancelUnavailable => _ar
+      ? 'بدأ الفرع تجهيز الطلب أو تغيّرت حالته، لذلك لم يتم إلغاؤه. تواصل مع الفرع للمساعدة.'
+      : 'The branch has started preparing this request or its status changed, so it was not cancelled. Contact the branch for help.';
   static String pickupRequestBalance(int available, int reserved) => _ar
       ? 'المتاح: $available · المحجوز: $reserved'
       : 'Available: $available · Reserved: $reserved';
@@ -2473,6 +2477,11 @@ class S {
   static String get qrSingleUseHint => _ar
       ? 'رمز QR (صالح 5 دقائق، لمرة واحدة):'
       : 'QR code (valid 5 minutes, single use):';
+  static String get qrNumericCodeLabel =>
+      _ar ? 'أرقام الاستلام' : 'Collection numbers';
+  static String get qrNumericCodeHint => _ar
+      ? 'أو قُل هذه الأرقام للموظف عند الاستلام من الفرع'
+      : 'Or say these numbers to staff when collecting at the branch';
   static String get usageHistory => _ar ? 'سجل الاستخدام' : 'Usage history';
   static String get noUsageYet => _ar ? 'لا توجد عمليات' : 'No usage yet';
   static String get cupUnit => _ar ? 'كوب' : 'cup';
@@ -2495,6 +2504,18 @@ class S {
       _ar ? 'منتجات محددة' : 'Selected products';
   static String get includedProducts =>
       _ar ? 'المنتجات المشمولة' : 'Included products';
+  static String get includedProductsAndQuota => _ar
+      ? 'المنتجات المشمولة وحدود الاستهلاك'
+      : 'Included products & allowance';
+  static String get allowedConsumption => _ar ? 'المسموح' : 'Allowed';
+  static String get consumedCount => _ar ? 'المستهلك' : 'Used';
+  static String get remainingCount => _ar ? 'المتبقي' : 'Remaining';
+  static String get totalAllowedLabel => _ar ? 'الإجمالي' : 'Total';
+  static String get pickupProductExhausted =>
+      _ar ? 'تم استهلاك الحصة بالكامل' : 'Quota reached';
+  static String get allProductsCoveredHint => _ar
+      ? 'تشمل هذه الباقة جميع المنتجات المتاحة ضمن رصيد الأكواب المتبقي.'
+      : 'This plan covers all available products within your remaining cup balance.';
 
   static String get couldNotLoadSubscription =>
       _ar ? 'تعذر تحميل الاشتراك.' : 'Could not load the subscription.';
@@ -2530,8 +2551,8 @@ class S {
   static String get subscriptionQrVerified =>
       _ar ? 'اشتراك تم التحقق منه' : 'Subscription verified';
   static String get cashierConsumeHint => _ar
-      ? 'الصق رمز QR من هاتف العميل، تحقق من الاشتراك والرصيد، ثم اختر المنتج والكمية واضغط خصم. يصل الخصم فورًا إلى سجل استخدام العميل ولوحة التحكم.'
-      : 'Paste the QR code from the customer phone, verify the subscription and balance, then choose the product and quantity and deduct. The deduction reaches the customer usage history and the admin dashboard immediately.';
+      ? 'الصق رمز QR من هاتف العميل أو اكتب أرقام الاستلام التي يقولها العميل، تحقق من الاشتراك والرصيد، ثم اختر المنتج والكمية واضغط خصم. يصل الخصم فورًا إلى سجل استخدام العميل ولوحة التحكم.'
+      : 'Paste the QR code from the customer phone or type the collection numbers the customer says, verify the subscription and balance, then choose the product and quantity and deduct. The deduction reaches the customer usage history and the admin dashboard immediately.';
   static String get subscriptionRedeemInstructionsTitle =>
       _ar ? 'كيف تستخدم اشتراكك؟' : 'How to use your subscription?';
   static String get subscriptionStepShowQr => _ar

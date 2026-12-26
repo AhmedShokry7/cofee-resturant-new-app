@@ -106,7 +106,6 @@ class _Row extends StatelessWidget {
                 AdminAvatarImage(
                   url: transaction.avatarUrl,
                   size: 27,
-                  borderRadius: BorderRadius.circular(AppRadius.md),
                   fallbackText: initialsOf(name),
                 ),
                 const SizedBox(width: AppSizes.px8),

@@ -67,16 +67,45 @@ class OrderTableRow extends StatelessWidget {
             children: [
               Expanded(
                 flex: 2,
-                child: Text(
-                  '#${order.orderNumber}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: AppColor.adminAccent,
-                    fontSize: AppFontSizes.size11,
-                    fontWeight: AppFontWeights.semiBold,
-                    height: AppTextHeights.line1_5,
-                  ),
+                child: Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        '#${order.orderNumber}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: AppColor.adminAccent,
+                          fontSize: AppFontSizes.size11,
+                          fontWeight: AppFontWeights.semiBold,
+                          height: AppTextHeights.line1_5,
+                        ),
+                      ),
+                    ),
+                    if (order.isSubscriptionPickup) ...[
+                      const SizedBox(width: AppSpacing.xs),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.xs,
+                          vertical: AppSpacing.xxs,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColor.adminAccentSurface,
+                          borderRadius: BorderRadius.circular(AppRadius.sm),
+                        ),
+                        child: Text(
+                          S.orderSubscriptionRequest,
+                          maxLines: 1,
+                          style: const TextStyle(
+                            color: AppColor.adminAccent,
+                            fontSize: AppFontSizes.size9,
+                            fontWeight: AppFontWeights.bold,
+                            height: AppTextHeights.line1_4,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
               ),
               Expanded(
@@ -146,27 +175,39 @@ class OrderTableRow extends StatelessWidget {
               ),
               Expanded(
                 flex: 2,
-                child: Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        orderMoney(order.grandTotal),
+                child: order.isSubscriptionPickup
+                    ? Text(
+                        S.orderPaidBySubscriptionShort,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: dark
-                              ? AppColor.darkText
-                              : AppColor.adminAmount,
-                          fontSize: AppFontSizes.size11,
+                        style: const TextStyle(
+                          color: AppColor.adminAccent,
+                          fontSize: AppFontSizes.size10_5,
                           fontWeight: AppFontWeights.semiBold,
                           height: AppTextHeights.line1_5,
                         ),
+                      )
+                    : Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              orderMoney(order.grandTotal),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: dark
+                                    ? AppColor.darkText
+                                    : AppColor.adminAmount,
+                                fontSize: AppFontSizes.size11,
+                                fontWeight: AppFontWeights.semiBold,
+                                height: AppTextHeights.line1_5,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: AppSizes.px4),
+                          const CurrencyIcon(size: 13),
+                        ],
                       ),
-                    ),
-                    const SizedBox(width: AppSizes.px4),
-                    const CurrencyIcon(size: 13),
-                  ],
-                ),
               ),
               Expanded(
                 flex: 2,

@@ -97,7 +97,9 @@ class _HomePersonalBundlesSectionState
         title: bundle.localizedName.isEmpty
             ? S.unnamedBundle
             : bundle.localizedName,
-        image: firstProduct.displayImageUrl ?? firstProduct.image,
+        image: bundle.imageUrl?.trim().isNotEmpty == true
+            ? bundle.imageUrl!.trim()
+            : firstProduct.displayImageUrl ?? firstProduct.image,
         price: totalFor(bundle, products),
         components: components,
       );
@@ -281,7 +283,7 @@ class _PersonalBundleCard extends StatelessWidget {
     return SizedBox(
       width: AppDimensions.personalBundleCardWidth,
       child: Card(
-        color: AppColor.primarySoft,
+        color: AppColor.cardSurface,
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onManage,
@@ -450,7 +452,7 @@ class _BundleHeroImage extends StatelessWidget {
   }
 
   Widget _placeholder() => ColoredBox(
-    color: AppColor.primarySoft,
+    color: AppColor.cardSurface,
     child: ClipRect(
       child: Stack(
         children: [

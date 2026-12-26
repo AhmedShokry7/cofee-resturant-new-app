@@ -49,17 +49,11 @@ class _SplashViewState extends State<SplashView> {
     super.initState();
     if (PreviewBridge().isActive) return;
     _visibleTime.start();
-    _scheduleInitialHandover(context.read<DesignCubit>());
-  }
-
-  Future<void> _scheduleInitialHandover(DesignCubit cubit) async {
-    try {
-      await cubit.initialLoad;
-    } catch (_) {
-      // If the first read fails, retain the documented one-second default.
-    }
-    if (!mounted || PreviewBridge().isActive) return;
-    _scheduleHandover(_settings(cubit.state).duration);
+    // Start the handover from the cached/default settings immediately. A cold
+    // published-design request can take several seconds and must not hold the
+    // customer on the splash; the listener below can still apply a fresh
+    // duration if the response arrives before handover.
+    _scheduleHandover(_settings(context.read<DesignCubit>().state).duration);
   }
 
   void _scheduleHandover(Duration duration) {
@@ -73,14 +67,18 @@ class _SplashViewState extends State<SplashView> {
     );
   }
 
-  Future<void> _openTargetRoute() async {
+  void _openTargetRoute() {
     if (_hasNavigated || !mounted) return;
     _hasNavigated = true;
-    if (widget.targetRoute == WelcomePage.routeName) {
-      await widget.firstLaunchPermissionRequester();
-      if (!mounted) return;
-    }
     Navigator.of(context).pushReplacementNamed(widget.targetRoute);
+    if (widget.targetRoute == WelcomePage.routeName) {
+      // Permission sheets are system UI. Let Welcome open first so a customer
+      // decision never leaves the branded splash on screen waiting for a tap.
+      final requestPermissions = widget.firstLaunchPermissionRequester;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        unawaited(requestPermissions().catchError((Object _) {}));
+      });
+    }
   }
 
   @override

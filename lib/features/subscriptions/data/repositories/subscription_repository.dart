@@ -55,6 +55,13 @@ abstract class SubscriptionRepository {
     required String token,
     required String branchId,
   }) => throw UnimplementedError('previewQr is not implemented');
+
+  /// The 8-digit numbers belonging to a just-minted QR token.
+  ///
+  /// Concrete on the interface for the same reason as [previewQr]: the
+  /// customer can still show the QR when the numbers cannot be read, so the
+  /// default is "unavailable", never a fabricated code.
+  Future<String?> qrNumericCode(String token) async => null;
 }
 
 class SubscriptionRepositoryImpl implements SubscriptionRepository {
@@ -95,11 +102,39 @@ class SubscriptionRepositoryImpl implements SubscriptionRepository {
       params: {'p_plan_id': planId},
     );
     if (rows is! List) return const [];
-    return [
+    final products = [
       for (final row in rows)
         if (row is Map<String, dynamic>)
           SubscriptionPlanProduct.fromDatabase(row),
     ];
+    final hasQuantity = rows.any(
+      (row) => row is Map<String, dynamic> && row.containsKey('quantity'),
+    );
+    if (hasQuantity || products.isEmpty) return products;
+    try {
+      final qtyRows = await client
+          .schema('subscriptions')
+          .from('plan_products')
+          .select('product_id, quantity')
+          .eq('plan_id', planId);
+      final quantities = <String, int>{};
+      for (final row in qtyRows) {
+        final id = Db.text(row['product_id']);
+        if (id.isNotEmpty) {
+          quantities[id] = Db.asInt(row['quantity'], fallback: 1);
+        }
+      }
+      if (quantities.isEmpty) return products;
+      return [
+        for (final product in products)
+          if (quantities.containsKey(product.id))
+            product.copyWith(quantity: quantities[product.id])
+          else
+            product,
+      ];
+    } catch (_) {
+      return products;
+    }
   }
 
   @override
@@ -264,6 +299,18 @@ class SubscriptionRepositoryImpl implements SubscriptionRepository {
   }
 
   @override
+  Future<String?> qrNumericCode(String token) async {
+    final client = _client;
+    if (client == null) return null;
+    final result = await client.rpc(
+      'subscription_qr_numeric_code',
+      params: {'p_token': token.trim()},
+    );
+    final code = result?.toString().trim() ?? '';
+    return code.isEmpty ? null : code;
+  }
+
+  @override
   Future<int> consumeQr({
     required String token,
     required String branchId,
@@ -278,7 +325,9 @@ class SubscriptionRepositoryImpl implements SubscriptionRepository {
     final result = await client.rpc(
       'consume_subscription_qr',
       params: {
-        'p_token': token,
+        // The cashier may type the collection numbers instead of scanning:
+        // group separators typed between digits never reach the server.
+        'p_token': token.replaceAll(RegExp(r'[\s-]'), ''),
         'p_branch_id': branchId,
         'p_product_id': productId,
         'p_quantity': quantity,
@@ -299,7 +348,10 @@ class SubscriptionRepositoryImpl implements SubscriptionRepository {
     }
     final rows = await client.rpc(
       'preview_subscription_qr',
-      params: {'p_token': token.trim(), 'p_branch_id': branchId},
+      params: {
+        'p_token': token.replaceAll(RegExp(r'[\s-]'), ''),
+        'p_branch_id': branchId,
+      },
     );
     if (rows is! List || rows.isEmpty || rows.first is! Map<String, dynamic>) {
       throw StateError('Subscription QR was not verified.');

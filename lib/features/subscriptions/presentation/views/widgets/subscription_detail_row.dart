@@ -9,16 +9,24 @@ class SubscriptionDetailRow extends StatelessWidget {
     super.key,
     required this.label,
     required this.value,
+    this.style,
   });
 
   final String label;
   final String value;
 
+  /// Optional emphasis for this one line (for example the plan price);
+  /// the wording stays a single sentence either way.
+  final TextStyle? style;
+
   @override
   Widget build(BuildContext context) {
     return Padding(
       padding: EdgeInsets.only(bottom: AppSpacing.xs),
-      child: Text('$label: $value', style: AppFonts.regular14(context)),
+      child: Text(
+        '$label: $value',
+        style: style ?? AppFonts.regular14(context),
+      ),
     );
   }
 }

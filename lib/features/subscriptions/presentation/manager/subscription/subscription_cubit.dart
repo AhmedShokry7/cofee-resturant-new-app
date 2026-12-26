@@ -104,12 +104,18 @@ class SubscriptionCubit extends Cubit<SubscriptionState> {
           clearQrError: true,
           clearUsage: true,
           clearUsageError: true,
+          clearPlanProducts: true,
+          clearPlanProductsError: true,
         ),
       );
-      // The history belongs to the subscription the customer just opened the
-      // page for, so it is read here instead of by another widget holding the
-      // repository.
-      if (subscription != null) await loadUsage(subscription.id);
+      // The history and covered products belong to the subscription the
+      // customer just opened the page for, so they are read here together.
+      if (subscription != null) {
+        await Future.wait([
+          loadUsage(subscription.id),
+          loadPlanProducts(subscription.planId),
+        ]);
+      }
     } catch (error, stackTrace) {
       if (isClosed || generation != _loadGeneration) return;
       emit(state.copyWith(loading: false, loadError: _failureMarker));
@@ -128,10 +134,15 @@ class SubscriptionCubit extends Cubit<SubscriptionState> {
         subscription: selected,
         clearUsage: true,
         clearUsageError: true,
+        clearPlanProducts: true,
+        clearPlanProductsError: true,
         clearQr: true,
       ),
     );
-    await loadUsage(selected.id);
+    await Future.wait([
+      loadUsage(selected.id),
+      loadPlanProducts(selected.planId),
+    ]);
   }
 
   /// The cups already spent, read apart from the subscription so a failed
@@ -342,7 +353,23 @@ class SubscriptionCubit extends Cubit<SubscriptionState> {
         subscriptionId: current.id,
       );
       if (isClosed) return false;
-      emit(state.copyWith(isMutating: false, qrToken: token));
+      // The numbers are a second way to redeem the same pass, never a
+      // requirement for it: if they cannot be read, the QR alone is shown.
+      String? numericCode;
+      try {
+        numericCode = await _repository.qrNumericCode(token);
+      } catch (_) {
+        numericCode = null;
+      }
+      if (isClosed) return false;
+      emit(
+        state.copyWith(
+          isMutating: false,
+          qrToken: token,
+          qrNumericCode: numericCode,
+          clearQrNumericCode: numericCode == null,
+        ),
+      );
       return true;
     } catch (error, stackTrace) {
       if (isClosed) return false;

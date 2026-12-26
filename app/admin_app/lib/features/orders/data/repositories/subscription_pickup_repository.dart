@@ -1,3 +1,4 @@
+import 'package:admin_app/core/services/admin_avatar_links.dart';
 import 'package:admin_app/core/services/supabase_service.dart';
 import 'package:admin_app/features/orders/domain/entities/admin_subscription_pickup.dart';
 
@@ -11,14 +12,23 @@ class AdminSubscriptionPickupRepository {
   Future<List<AdminSubscriptionPickup>> list({
     String? branchId,
     String? status,
-  }) async => [
-    for (final row in await _call('staff_subscription_pickup_requests', {
-      'p_branch_id': branchId,
-      'p_status': status,
-      'p_limit': 100,
-    }) as List)
-      AdminSubscriptionPickup.fromJson(Map<String, dynamic>.from(row as Map)),
-  ];
+  }) async {
+    // Avatar paths live in the private bucket: exchange them for signed
+    // display URLs here, like the orders directory does, so the entity
+    // only ever carries something the avatar widget can actually show.
+    final response = await AdminAvatarLinks.signTree(
+      await _call('staff_subscription_pickup_requests', {
+        'p_branch_id': branchId,
+        'p_status': status,
+        'p_limit': 100,
+      }),
+    );
+    return [
+      for (final row in response as List)
+        AdminSubscriptionPickup.fromJson(Map<String, dynamic>.from(row as Map)),
+    ];
+  }
+
   Future<AdminSubscriptionPickup> update(
     String id,
     String status, {

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
+import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/features/payment/presentation/views/card_payment_page.dart';
 import 'package:new_coffee/features/subscriptions/data/model/subscription_plan.dart';
@@ -93,41 +94,86 @@ class _PlanDetailsView extends StatelessWidget {
               Text(plan.name, style: AppFonts.semiBold20(context)),
               if (plan.description.isNotEmpty) ...[
                 SizedBox(height: AppSpacing.sm),
-                Text(plan.description, style: AppFonts.regular14(context)),
+                Text(
+                  plan.description,
+                  style: AppFonts.regular14(context)
+                      .copyWith(color: AppColor.textSecondary),
+                ),
               ],
               SizedBox(height: AppSpacing.md),
-              SubscriptionDetailRow(
-                label: S.priceLabel,
-                value: Formatters.price(plan.price, plan.currencyCode),
-              ),
-              SubscriptionDetailRow(
-                label: S.durationLabel,
-                value: plan.durationLabel,
-              ),
-              SubscriptionDetailRow(
-                label: S.cupsPerCycle,
-                value: S.cupsCount(plan.cupsPerCycle),
-              ),
-              SubscriptionDetailRow(
-                label: S.rolloverCap,
-                value: S.cupsCount(plan.rolloverCapCups),
-              ),
-              if (plan.offersBonus)
-                SubscriptionDetailRow(
-                  label: S.extraCredit,
-                  value: Formatters.amount(plan.bonusValue),
+              Container(
+                padding: EdgeInsets.all(AppSpacing.md),
+                decoration: BoxDecoration(
+                  color: AppColor.primarySoft,
+                  borderRadius: BorderRadius.circular(AppRadius.r16),
+                  border: Border.all(color: AppColor.primaryColor),
                 ),
-              SubscriptionDetailRow(
-                label: S.renewalLabel,
-                value: plan.renewalPolicyLabel,
+                child: SubscriptionDetailRow(
+                  label: S.priceLabel,
+                  value: Formatters.price(plan.price, plan.currencyCode),
+                  style: AppFonts.semiBold20(context)
+                      .copyWith(color: AppColor.primaryColor),
+                ),
               ),
-              SubscriptionDetailRow(
-                label: S.branchLabel,
-                value: plan.allBranches ? S.allBranches : S.selectedBranches,
-              ),
-              SubscriptionDetailRow(
-                label: S.productsLabel,
-                value: plan.productScopeLabel,
+              SizedBox(height: AppSpacing.md),
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final tileWidth = (constraints.maxWidth - AppSpacing.sm) / 2;
+                  final specs = <Widget>[
+                    SubscriptionDetailRow(
+                      label: S.durationLabel,
+                      value: plan.durationLabel,
+                    ),
+                    SubscriptionDetailRow(
+                      label: S.cupsPerCycle,
+                      value: S.cupsCount(plan.cupsPerCycle),
+                    ),
+                    SubscriptionDetailRow(
+                      label: S.rolloverCap,
+                      value: S.cupsCount(plan.rolloverCapCups),
+                    ),
+                    if (plan.offersBonus)
+                      SubscriptionDetailRow(
+                        label: S.extraCredit,
+                        value: Formatters.amount(plan.bonusValue),
+                      ),
+                    SubscriptionDetailRow(
+                      label: S.renewalLabel,
+                      value: plan.renewalPolicyLabel,
+                    ),
+                    SubscriptionDetailRow(
+                      label: S.branchLabel,
+                      value: plan.allBranches
+                          ? S.allBranches
+                          : S.selectedBranches,
+                    ),
+                    SubscriptionDetailRow(
+                      label: S.productsLabel,
+                      value: plan.productScopeLabel,
+                    ),
+                  ];
+                  return Wrap(
+                    spacing: AppSpacing.sm,
+                    runSpacing: AppSpacing.sm,
+                    children: [
+                      for (final spec in specs)
+                        SizedBox(
+                          width: tileWidth,
+                          child: Container(
+                            padding: EdgeInsets.all(AppSpacing.md),
+                            decoration: BoxDecoration(
+                              color: AppColor.cardSurface,
+                              borderRadius: BorderRadius.circular(
+                                AppRadius.r16,
+                              ),
+                              border: Border.all(color: AppColor.borderColor),
+                            ),
+                            child: spec,
+                          ),
+                        ),
+                    ],
+                  );
+                },
               ),
               if (plan.coversSelectedProducts) ...[
                 SizedBox(height: AppSpacing.md),
@@ -141,14 +187,42 @@ class _PlanDetailsView extends StatelessWidget {
                       .loadPlanProducts(plan.id),
                 ),
               ],
-              SizedBox(height: AppSpacing.lg),
-              CustomFilledButton(
-                // A second tap cannot tell whether the first created a
-                // subscription, and paying twice is the worse answer.
-                onPressed: state.isMutating ? null : () => _subscribe(context),
-                child: Text(S.subscribeNow),
-              ),
             ],
+          );
+        },
+      ),
+      bottomNavigationBar: BlocBuilder<SubscriptionCubit, SubscriptionState>(
+        builder: (context, state) {
+          return Container(
+            decoration: BoxDecoration(
+              color: AppColor.cardSurface,
+              border: Border(top: BorderSide(color: AppColor.borderColor)),
+            ),
+            child: SafeArea(
+              child: Padding(
+                padding: EdgeInsets.all(AppSpacing.lg),
+                child: Row(
+                  children: [
+                    Text(
+                      Formatters.price(plan.price, plan.currencyCode),
+                      style: AppFonts.bold20(context)
+                          .copyWith(color: AppColor.primaryColor),
+                    ),
+                    SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: CustomFilledButton(
+                        // A second tap cannot tell whether the first created a
+                        // subscription, and paying twice is the worse answer.
+                        onPressed: state.isMutating
+                            ? null
+                            : () => _subscribe(context),
+                        child: Text(S.subscribeNow),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           );
         },
       ),
@@ -192,17 +266,69 @@ class _IncludedProducts extends StatelessWidget {
     if (products.isEmpty) return Text(S.noProductsYet);
     return Column(
       children: [
-        for (final product in products)
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: SizedBox(
-              width: AppSizes.px40,
-              height: AppSizes.px40,
-              child: DbImage(image: product.imageUrl),
+        for (final product in products) ...[
+          Card(
+            margin: EdgeInsets.zero,
+            elevation: 0,
+            color: AppColor.cardSurface,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadius.r16),
+              side: BorderSide(color: AppColor.borderColor),
             ),
-            title: Text(product.name),
-            subtitle: Text(Formatters.price(product.price, currencyCode)),
+            child: Padding(
+              padding: EdgeInsets.all(AppSpacing.md),
+              child: Row(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(AppRadius.r12),
+                    child: Container(
+                      width: AppSizes.px48,
+                      height: AppSizes.px48,
+                      color: AppColor.surfaceColor,
+                      child: DbImage(
+                        image: product.imageUrl,
+                        fit: BoxFit.cover,
+                        width: AppSizes.px48,
+                        height: AppSizes.px48,
+                      ),
+                    ),
+                  ),
+                  SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(product.name, style: AppFonts.semiBold14(context)),
+                        SizedBox(height: AppSpacing.xxs),
+                        Text(
+                          Formatters.price(product.price, currencyCode),
+                          style: AppFonts.regular14(context)
+                              .copyWith(color: AppColor.primaryColor),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.sm,
+                      vertical: AppSpacing.xxs,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColor.primarySoft,
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                    ),
+                    child: Text(
+                      '${S.allowedConsumption}: ${product.quantity}',
+                      style: AppFonts.semiBold12(context)
+                          .copyWith(color: AppColor.primaryColor),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
+          SizedBox(height: AppSpacing.sm),
+        ],
       ],
     );
   }

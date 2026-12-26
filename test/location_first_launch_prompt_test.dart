@@ -2,15 +2,13 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-/// A new installation is asked once, before its first Welcome screen.
+/// A new installation is asked once after Welcome is already visible.
 void main() {
-  test('first-run prompts are awaited before navigating to Welcome', () {
+  test('first-run prompts do not hold the splash before Welcome', () {
     final splash = File(
       'lib/features/splash/presentation/views/splash_view.dart',
     ).readAsStringSync();
-    final permissionCall = splash.indexOf(
-      'await widget.firstLaunchPermissionRequester()',
-    );
+    final permissionCall = splash.indexOf('requestPermissions().catchError');
     final navigation = splash.indexOf(
       'Navigator.of(context).pushReplacementNamed(widget.targetRoute)',
     );
@@ -21,7 +19,8 @@ void main() {
         'this.firstLaunchPermissionRequester = requestFirstLaunchPermissions',
       ),
     );
-    expect(navigation, greaterThan(permissionCall));
+    expect(navigation, greaterThanOrEqualTo(0));
+    expect(permissionCall, greaterThan(navigation));
     expect(splash, contains('widget.targetRoute == WelcomePage.routeName'));
 
     final bootstrap = File('lib/core/startup/app_bootstrap.dart')

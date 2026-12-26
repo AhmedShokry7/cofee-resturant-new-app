@@ -11,6 +11,7 @@ class SubscriptionState {
     this.loadError,
     this.actionError,
     this.qrToken,
+    this.qrNumericCode,
     this.qrError,
     this.usage,
     this.usageError,
@@ -46,6 +47,10 @@ class SubscriptionState {
 
   final String? qrToken;
 
+  /// The 8-digit numbers belonging to [qrToken], when the server sent them.
+  /// Null simply means the pass is shown as a QR only.
+  final String? qrNumericCode;
+
   /// Whether a QR token could not be made. Kept apart for the same reason as
   /// [actionError]: the pass is one button on a page full of facts.
   final String? qrError;
@@ -75,6 +80,8 @@ class SubscriptionState {
     String? actionError,
     bool clearActionError = false,
     String? qrToken,
+    String? qrNumericCode,
+    bool clearQrNumericCode = false,
     bool clearQr = false,
     String? qrError,
     bool clearQrError = false,
@@ -83,6 +90,7 @@ class SubscriptionState {
     String? usageError,
     bool clearUsageError = false,
     List<SubscriptionPlanProduct>? planProducts,
+    bool clearPlanProducts = false,
     String? planProductsError,
     bool clearPlanProductsError = false,
   }) {
@@ -97,10 +105,15 @@ class SubscriptionState {
       loadError: clearLoadError ? null : (loadError ?? this.loadError),
       actionError: clearActionError ? null : (actionError ?? this.actionError),
       qrToken: clearQr ? null : (qrToken ?? this.qrToken),
+      qrNumericCode: clearQr || clearQrNumericCode
+          ? null
+          : (qrNumericCode ?? this.qrNumericCode),
       qrError: clearQrError ? null : (qrError ?? this.qrError),
       usage: clearUsage ? null : (usage ?? this.usage),
       usageError: clearUsageError ? null : (usageError ?? this.usageError),
-      planProducts: planProducts ?? this.planProducts,
+      planProducts: clearPlanProducts
+          ? null
+          : (planProducts ?? this.planProducts),
       planProductsError: clearPlanProductsError
           ? null
           : (planProductsError ?? this.planProductsError),

@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:cached_network_image/cached_network_image.dart';
+
 import 'package:admin_app/core/theme/app_icons.dart';
 import 'package:admin_app/shared/widgets/admin_avatar_image.dart';
 
@@ -26,6 +28,27 @@ void main() {
 
     await tester.pumpWidget(wrap(const AdminAvatarImage(url: '   ')));
     expect(find.byIcon(AppIcons.user), findsOneWidget);
+  });
+
+  testWidgets('a fetched photo fills the circle like the customer app', (
+    tester,
+  ) async {
+    // Same rendering as the customer app's profile photo: a CircleAvatar
+    // background image, whose cover fit fills the circle instead of
+    // letterboxing a wide photo into bands above and below.
+    await tester.pumpWidget(
+      wrap(
+        const AdminAvatarImage(
+          url: 'https://example.invalid/avatar.jpg',
+          size: 44,
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final avatar = tester.widget<CircleAvatar>(find.byType(CircleAvatar));
+    expect(avatar.backgroundImage, isA<CachedNetworkImageProvider>());
+    expect(avatar.radius, 22);
   });
 
   testWidgets('the circle keeps the size the caller asked for', (tester) async {

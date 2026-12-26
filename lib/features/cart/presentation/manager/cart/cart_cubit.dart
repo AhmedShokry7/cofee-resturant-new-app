@@ -13,6 +13,7 @@ import 'package:new_coffee/features/cart/data/model/cart_line.dart';
 import 'package:new_coffee/features/cart/data/model/cart_mutation.dart';
 import 'package:new_coffee/features/cart/data/model/cart_snapshot.dart';
 import 'package:new_coffee/features/cart/data/repositories/cart_repository.dart';
+import 'package:new_coffee/features/customer_bundles/data/repositories/customer_bundle_repository.dart';
 import 'package:new_coffee/features/menu/data/model/product_model.dart';
 import 'package:new_coffee/features/menu/data/repositories/batch_product_repository.dart';
 import 'package:new_coffee/features/menu/data/repositories/product_repository.dart';
@@ -1435,6 +1436,19 @@ class CartCubit extends Cubit<CartState> {
           }
         }
         var image = entry['bundleImage']?.toString().trim() ?? '';
+        if (customerBundleId != null && customerBundleId.isNotEmpty) {
+          try {
+            final savedBundle = await CustomerBundleRepository().getBundle(
+              customerBundleId,
+            );
+            final savedImage = savedBundle?.imageUrl?.trim();
+            if (savedImage != null && savedImage.isNotEmpty) {
+              image = savedImage;
+            }
+          } catch (_) {
+            // Keep the locally stored URL as an offline fallback.
+          }
+        }
         if (image.isEmpty) {
           image = await _bundleFallbackImage(components, catalog);
         }

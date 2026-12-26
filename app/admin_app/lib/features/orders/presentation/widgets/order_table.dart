@@ -67,7 +67,9 @@ class OrderTable extends StatelessWidget {
                     onChangeStatus: onChangeStatus == null || !canManage
                         ? null
                         : (status) => onChangeStatus!(order, status),
-                    allowedStatuses: statusRules?.allowedFor(order.status),
+                    allowedStatuses:
+                        order.subscriptionPickupAllowedStatuses ??
+                        statusRules?.allowedFor(order.status),
                   ),
               ],
             ),

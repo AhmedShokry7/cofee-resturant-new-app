@@ -12,6 +12,8 @@ import 'package:admin_app/features/customers/domain/entities/admin_customer.dart
 import 'package:admin_app/features/customers/presentation/manager/admin_customer_cubit.dart';
 import 'package:admin_app/features/customers/presentation/widgets/customer_avatar.dart';
 import 'package:admin_app/features/customers/presentation/widgets/customer_format.dart';
+import 'package:admin_app/core/utils/localized_digits.dart';
+import 'package:admin_app/features/loyalty/presentation/widgets/loyalty_format.dart';
 import 'package:admin_app/shared/widgets/admin_stat_tile.dart';
 import 'package:admin_app/shared/widgets/app_icon.dart';
 import 'package:admin_app/shared/widgets/admin_surface.dart';
@@ -152,6 +154,11 @@ class _CustomerDetailDialogState extends State<CustomerDetailDialog> {
     final orders = (details['orders'] as List<dynamic>?) ?? const <dynamic>[];
     final subscriptions =
         (details['subscriptions'] as List<dynamic>?) ?? const <dynamic>[];
+    final loyalty =
+        details['loyalty'] as Map<String, dynamic>? ?? <String, dynamic>{};
+    final loyaltyTransactions =
+        (details['loyalty_transactions'] as List<dynamic>?) ??
+        const <dynamic>[];
     final email = '${profile['email'] ?? customer.email ?? ''}'.trim();
     final phone = '${profile['phone'] ?? customer.phone ?? ''}'.trim();
     final joinedAt = _parseDate(profile['created_at'] ?? customer.createdAt);
@@ -188,7 +195,15 @@ class _CustomerDetailDialogState extends State<CustomerDetailDialog> {
                       isBlacklisted: _isBlacklisted,
                     ),
                     const SizedBox(height: AppSpacing.md),
-                    _CustomerStatsGrid(customer: customer, joinedAt: joinedAt),
+                    _CustomerStatsGrid(
+                      customer: customer,
+                      joinedAt: joinedAt,
+                      loyaltyPoints:
+                          (loyalty['points_balance'] as num?)?.toInt() ?? 0,
+                      activeSubscriptions: subscriptions
+                          .where((s) => s is Map && s['status'] == 'active')
+                          .length,
+                    ),
                     const SizedBox(height: AppSpacing.xxl),
                     _SectionTitle(title: S.customerManagement),
                     const SizedBox(height: AppSpacing.md),
@@ -202,15 +217,22 @@ class _CustomerDetailDialogState extends State<CustomerDetailDialog> {
                           setState(() => _isBlacklisted = value),
                     ),
                     const SizedBox(height: AppSpacing.xxl),
+                    _SectionTitle(title: S.customerLoyaltyLabel),
+                    const SizedBox(height: AppSpacing.md),
+                    _LoyaltySection(
+                      loyalty: loyalty,
+                      transactions: loyaltyTransactions,
+                    ),
+                    const SizedBox(height: AppSpacing.xxl),
                     _SectionTitle(
-                      title: S.customerAddressesLabel,
-                      count: addresses.length,
+                      title: S.customerSubscriptionsLabel,
+                      count: subscriptions.length,
                     ),
                     const SizedBox(height: AppSpacing.md),
-                    if (addresses.isEmpty)
-                      _EmptySection(text: S.noAddresses)
+                    if (subscriptions.isEmpty)
+                      _EmptySection(text: S.noSubscriptions)
                     else
-                      _AddressList(addresses: addresses),
+                      _SubscriptionList(subscriptions: subscriptions),
                     const SizedBox(height: AppSpacing.xxl),
                     _SectionTitle(
                       title: S.customerOrdersLabel,
@@ -221,15 +243,16 @@ class _CustomerDetailDialogState extends State<CustomerDetailDialog> {
                       _EmptySection(text: S.noOrders)
                     else
                       _OrderList(orders: orders),
-                    if (subscriptions.isNotEmpty) ...[
-                      const SizedBox(height: AppSpacing.xxl),
-                      _SectionTitle(
-                        title: S.customerSubscriptionsLabel,
-                        count: subscriptions.length,
-                      ),
-                      const SizedBox(height: AppSpacing.md),
-                      _SubscriptionList(subscriptions: subscriptions),
-                    ],
+                    const SizedBox(height: AppSpacing.xxl),
+                    _SectionTitle(
+                      title: S.customerAddressesLabel,
+                      count: addresses.length,
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    if (addresses.isEmpty)
+                      _EmptySection(text: S.noAddresses)
+                    else
+                      _AddressList(addresses: addresses),
                   ],
                 ),
               ),

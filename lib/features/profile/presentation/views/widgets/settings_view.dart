@@ -90,8 +90,12 @@ class _SettingsEntries extends StatelessWidget {
   /// deactivated and looking it up through its context throws.
   Future<void> _openProfile(BuildContext context) async {
     final cubit = context.read<CurrentUserCubit>();
+    final profile = context.read<ProfileCubit>();
     await Navigator.of(context).pushNamed(EditProfilePage.routeName);
-    cubit.load();
+    await cubit.load();
+    // Photo selection starts its upload without blocking navigation. Let that
+    // operation finish instead of invalidating it with a competing reload.
+    if (!profile.state.isUploading) await profile.load();
   }
 
   @override

@@ -17,7 +17,6 @@ class CustomerAvatar extends StatelessWidget {
     return AdminAvatarImage(
       url: customer.avatarUrl,
       size: size,
-      borderRadius: BorderRadius.circular(size * 0.31),
       fallbackText: customerInitials(customer),
       placeholderColor: colors.$1,
       fallbackColor: colors.$2,

@@ -1,5 +1,6 @@
 import 'admin_order_item.dart';
 import 'admin_order_json.dart';
+import 'admin_subscription_pickup.dart';
 import 'admin_subscription_preorder.dart';
 
 class AdminOrder {
@@ -33,6 +34,7 @@ class AdminOrder {
     this.placedAt,
     this.scheduledPickupAt,
     this.subscriptionPreorder,
+    this.subscriptionPickup,
     this.items = const <AdminOrderItem>[],
   });
 
@@ -50,7 +52,19 @@ class AdminOrder {
   final DateTime? placedAt;
   final DateTime? scheduledPickupAt;
   final AdminSubscriptionPreorder? subscriptionPreorder;
+  final AdminSubscriptionPickup? subscriptionPickup;
   final List<AdminOrderItem> items;
+
+  bool get isSubscriptionPickup => subscriptionPickup != null;
+
+  List<String>? get subscriptionPickupAllowedStatuses =>
+      switch (subscriptionPickup?.status) {
+        'pending' => const ['preparing', 'cancelled'],
+        'preparing' => const ['ready', 'cancelled'],
+        'ready' => const ['completed', 'cancelled'],
+        null => null,
+        _ => const <String>[],
+      };
 
   /// Supported refund paths are intentionally tied to the recorded capture.
   String? get refundMethod => switch (paymentProvider) {
