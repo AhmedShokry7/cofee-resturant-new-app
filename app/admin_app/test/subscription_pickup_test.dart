@@ -213,7 +213,7 @@ void main() {
     },
   );
   testWidgets(
-    'Orders and subscription tabs remain independent and swipe together',
+    'subscription pickups appear in the unified read-only orders queue',
     (tester) async {
       final normal = AdminOrderCubit();
       addTearDown(normal.close);
@@ -240,15 +240,9 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.byType(Tab).at(1));
-      await tester.pumpAndSettle();
-      expect(find.text('SUB-42'), findsOneWidget);
-      await tester.drag(find.byType(TabBarView), const Offset(800, 0));
-      await tester.pumpAndSettle();
-      expect(
-        DefaultTabController.of(tester.element(find.byType(TabBar))).index,
-        0,
-      );
+      expect(find.text('#SUB-42'), findsOneWidget);
+      expect(find.byType(TabBarView), findsNothing);
+      expect(pickup.state.items.single.number, 'SUB-42');
       expect(tester.takeException(), isNull);
     },
   );

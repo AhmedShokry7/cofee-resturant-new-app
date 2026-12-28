@@ -1,0 +1,15 @@
+import fs from 'node:fs';
+import {createDecipheriv,scryptSync} from 'node:crypto';
+const p='.tmp/supabase-migration/zurich-rehearsal/restore-failure.enc';
+const key=process.env.MIGRATION_BACKUP_PASSPHRASE;
+if(!key)throw new Error('Portable recovery key is not loaded');
+const b=fs.readFileSync(p);
+if(b.subarray(0,8).toString('ascii')!=='NCER0001')throw new Error('Diagnostic envelope format mismatch');
+const d=createDecipheriv('aes-256-gcm',scryptSync(key,b.subarray(8,24),32),b.subarray(24,36));
+d.setAuthTag(b.subarray(-16));
+const s=Buffer.concat([d.update(b.subarray(36,-16)),d.final()]).toString('utf8');
+const lines=s.split(/\r?\n/);
+const errors=lines.filter(x=>/pg_restore: error|ERROR:|FATAL:|warning: errors ignored/.test(x)).slice(0,12).map(x=>x.replace(/'[^']*'/g,"'[redacted]'").slice(0,350));
+const context=lines.filter(x=>/^pg_restore:/.test(x)&&!/error:/.test(x)).slice(0,10).map(x=>x.slice(0,350));
+const command=s.match(/Command was:\s*([^\r\n]*)/i)?.[1]?.replace(/'[^']*'/g,"'[redacted]'").slice(0,240);
+console.log(JSON.stringify({errors,context,command,total_bytes:s.length}));

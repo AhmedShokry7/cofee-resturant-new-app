@@ -33,11 +33,13 @@ class MainPage extends StatelessWidget {
     return BlocProvider(
       create: (context) => MainCubit(
         initialTab: initialTab,
-        refreshCategories: context.read<CategoriesCubit>().load,
+        // Resolve feature providers when the callback runs. Method tear-offs
+        // would create unopened tabs and their branch listeners at shell entry.
+        refreshCategories: () => context.read<CategoriesCubit>().load(),
         refreshHome: () => context.read<HomeCubit>().load(forceRefresh: true),
-        refreshCart: context.read<CartCubit>().load,
-        refreshFavorites: context.read<FavoritesCubit>().load,
-        refreshSettings: context.read<CurrentUserCubit>().load,
+        refreshCart: () => context.read<CartCubit>().load(),
+        refreshFavorites: () => context.read<FavoritesCubit>().load(),
+        refreshSettings: () => context.read<CurrentUserCubit>().load(),
       ),
       child: const MainScaffold(),
     );

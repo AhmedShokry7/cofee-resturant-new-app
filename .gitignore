@@ -58,6 +58,8 @@ app.*.map.json
 !.env.example
 !.env.llm.example
 !.env.phase2.example
+!.env.migration.example
+/.env copy
 *.env
 !.env.example
 secrets.json

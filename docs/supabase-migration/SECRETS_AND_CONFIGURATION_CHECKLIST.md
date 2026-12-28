@@ -1,0 +1,25 @@
+# Project settings and Edge environment handoff
+
+The [27-row operator table](EDGE_OPERATOR_HANDOFF.md) is the current names-only handoff, including deployed Function references and exact acquisition steps. No independent off-machine recovery medium is available yet; that custody gate remains pending.
+
+The source project configuration capture is encrypted outside Git. It contains the effective API, Auth, database/pooler, Realtime and Storage settings, the 244-key Auth response, and 34 Edge secret names with **SHA-256 digests**, not their plaintext values. Seven `SUPABASE_` entries are platform injected. The other 27 entries are custom. A digest match against authorized local environment, private backup and deployment/config files recovered and authenticated 10 exact values; 17 require secure reprovisioning. Matching a digest does not prove the provider credential will work in Zurich.
+
+The private `edge-secret-escrow-deep-20261226` archive contains the 10 verified values and source provenance under AES-256-GCM. No secret value, Vault root key or recovery passphrase belongs in Git, logs, chat or either Flutter application. Do not rotate or revoke source credentials during preparation.
+
+| Missing names | Provider / purpose | Destination dependency and verification |
+|---|---|---|
+| `GROQ_API_KEY`, `GROQ_MODEL` | Groq AI routing | Obtain authorized server credential and exact permitted model; keep AI outbound calls disabled until policy and synthetic requests pass. |
+| `OPENROUTER_MODEL` | OpenRouter AI routing | Recover exact configured model or approve a documented substitution; validate with escrowed API credential under controlled test. |
+| `GEMINI_MODEL`, `GEMINI_BUSINESS_DATA_CONFIRMED_NONCONFIDENTIAL` | Google Gemini routing and data-use consent flag | Restore approved model and explicit business-data policy decision; do not infer consent from the old deployment. |
+| `PUSH_WEBHOOK_SECRET`, `FIREBASE_SERVICE_ACCOUNT` | Push webhook authentication and Firebase Cloud Messaging | Provision destination webhook shared secret and a scoped Firebase service account through the owner; test signature rejection and synthetic push only. |
+| `EMAIL_WEBHOOK_SECRET`, `EMAIL_FROM`, `BREVO_API_KEY`, `SEND_EMAIL_HOOK_SECRET` | Email provider, sender identity, inbound/outbound hook authentication | Verify authorized domain/sender, Brevo account/key and webhook signatures; stage routes inert before any send. The escrowed `RESEND_API_KEY` does not replace these. |
+| `INFOBIP_API_KEY`, `INFOBIP_BASE_URL`, `SEND_SMS_HOOK_SECRET` | Infobip SMS and hook authentication | Recover account endpoint/credential and hook secret; test non-delivering status and denied calls first. |
+| `MOYASAR_SECRET_KEY`, `MOYASAR_WEBHOOK_SECRET_TOKEN`, `MOYASAR_MERCHANT_VERIFIED_METHODS` | Moyasar server payments and webhook verification | Provision merchant-scoped destination credentials/verified methods; preserve environment mode, callback ownership, event IDs and idempotency; keep payment calls disabled until provider-approved synthetic rehearsal. |
+
+The function references are in `supabase/functions/` and deployment helpers under `tools/`; the names were cross-checked against deployed configuration digests. Where a value is unavailable, the provider owner must provision a new **destination-only** value in a private vault, document its scope, callback URLs and expiry, then verify the destination function receives it without returning or logging it. Exact source-to-destination hash parity is impossible for newly issued credentials; record the approved substitution and prove equivalent scope and behavior. No silently omitted variable passes acceptance.
+
+Additional managed configuration requiring destination-specific work: Auth signing and session keys, OAuth client secrets and redirects, SMTP/SMS providers and hooks, Site URL and allowed redirects, templates, rate limits, API/JWT keys, Data API exposed schemas, database/pooler/SSL/network settings, Realtime publication and capacity, Storage buckets/limits/policies, backup/PITR policy, webhooks, cron and pg_net workers, and payment/AI/push provider callbacks. The encrypted source responses are evidence; they are not an automatically applicable destination configuration. Inventory each configured value and test its dependency during approved rehearsal.
+
+The Vault root key is separately encrypted and verified for format. Supabase's supported root-key migration procedure requires an empty compatible target and explicit authorization; test all five Vault plaintext decryptions on the target before accepting it. Never overwrite a target key with existing target ciphertext. Keep all outbound networking, jobs, webhooks and workers inactive during data import and validation.
+
+**Open gates:** external custody of the portable recovery passphrase; retrieval/provisioning of the 17 custom values; exact Zurich managed settings and extension compatibility; controlled destination restore and service/security tests. None requires changing production now.

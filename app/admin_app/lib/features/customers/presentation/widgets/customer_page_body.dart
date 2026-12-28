@@ -8,6 +8,7 @@ import 'package:admin_app/features/customers/presentation/models/customer_filter
 import 'package:admin_app/features/customers/presentation/widgets/customer_directory.dart';
 import 'package:admin_app/features/customers/presentation/widgets/customer_metrics_cards.dart';
 import 'package:admin_app/features/customers/presentation/widgets/customer_page_header.dart';
+import 'package:admin_app/shared/widgets/admin_directory_page_layout.dart';
 import 'package:admin_app/shared/widgets/admin_inline_error.dart';
 import 'package:admin_app/shared/widgets/admin_page_frame.dart';
 
@@ -48,31 +49,28 @@ class CustomerPageBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AdminPageFrame(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
+      child: AdminDirectoryPageLayout(
+        sections: [
           const CustomerPageHeader(),
           if (errorMessage != null)
             AdminInlineError(message: errorMessage!, onRetry: onRefresh),
           const SizedBox(height: AppSizes.px8),
           CustomerMetricsCards(metrics: metrics),
           const SizedBox(height: AppSizes.px16),
-          Expanded(
-            child: CustomerDirectory(
-              customers: customers,
-              total: total ?? customers.length,
-              page: page,
-              search: search,
-              filter: filter,
-              onSearchChanged: onSearchChanged,
-              onFilterChanged: onFilterChanged,
-              onPageChanged: onPageChanged,
-              onOpen: onOpen,
-              onExport: onExport,
-              exporting: exporting,
-            ),
-          ),
         ],
+        directory: CustomerDirectory(
+          customers: customers,
+          total: total ?? customers.length,
+          page: page,
+          search: search,
+          filter: filter,
+          onSearchChanged: onSearchChanged,
+          onFilterChanged: onFilterChanged,
+          onPageChanged: onPageChanged,
+          onOpen: onOpen,
+          onExport: onExport,
+          exporting: exporting,
+        ),
       ),
     );
   }

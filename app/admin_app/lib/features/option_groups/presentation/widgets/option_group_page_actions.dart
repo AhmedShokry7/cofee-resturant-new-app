@@ -29,6 +29,7 @@ void confirmDeleteOptionGroup(
   showConfirmDeleteDialog(
     context,
     message: deleteConfirmationText(group.nameAr, group.nameEn),
+    deletedMessage: S.deleted,
     onConfirm: () async {
       try {
         await cubit.deleteGroup(group.id);

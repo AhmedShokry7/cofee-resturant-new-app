@@ -13,6 +13,7 @@ import 'package:admin_app/features/ai_knowledge/data/ai_knowledge_repository.dar
 import 'package:admin_app/features/ai_knowledge/presentation/widgets/ai_learning_center.dart';
 import 'package:admin_app/features/ai_knowledge/presentation/widgets/live_ai_diagnostics_workspace.dart';
 import 'package:admin_app/shared/widgets/admin_empty_state.dart';
+import 'package:admin_app/shared/widgets/admin_feedback.dart';
 import 'package:admin_app/shared/widgets/admin_page_frame.dart';
 import 'package:admin_app/shared/widgets/admin_page_header.dart';
 import 'package:admin_app/shared/widgets/admin_create_button.dart';
@@ -462,16 +463,22 @@ class _AiKnowledgePageState extends State<AiKnowledgePage> {
         ],
       ),
     );
-    if (confirmed != true) return;
-    setState(() => _busy = true);
-    try {
-      await _repository.deleteArticle(_text(article['id'], ''));
-      await _loadArticles();
-    } catch (error) {
-      if (mounted) _showError(error);
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+    if (confirmed != true || !mounted) return;
+    showUndoableDelete(
+      context,
+      deletedMessage: S.deleted,
+      onCommit: () async {
+        if (mounted) setState(() => _busy = true);
+        try {
+          await _repository.deleteArticle(_text(article['id'], ''));
+          await _loadArticles();
+        } catch (error) {
+          if (mounted) _showError(error);
+        } finally {
+          if (mounted) setState(() => _busy = false);
+        }
+      },
+    );
   }
 
   Future<void> _editReplyExample([Map<String, dynamic>? example]) async {
@@ -512,16 +519,22 @@ class _AiKnowledgePageState extends State<AiKnowledgePage> {
         ],
       ),
     );
-    if (confirmed != true) return;
-    setState(() => _busy = true);
-    try {
-      await _repository.deleteReplyExample(_text(example['id'], ''));
-      await _loadExamples();
-    } catch (error) {
-      if (mounted) _showError(error);
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+    if (confirmed != true || !mounted) return;
+    showUndoableDelete(
+      context,
+      deletedMessage: S.deleted,
+      onCommit: () async {
+        if (mounted) setState(() => _busy = true);
+        try {
+          await _repository.deleteReplyExample(_text(example['id'], ''));
+          await _loadExamples();
+        } catch (error) {
+          if (mounted) _showError(error);
+        } finally {
+          if (mounted) setState(() => _busy = false);
+        }
+      },
+    );
   }
 
   @override

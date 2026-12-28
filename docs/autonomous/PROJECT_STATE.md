@@ -1,3 +1,244 @@
+# Latest migration status · 2026-12-29
+
+## Final cutover executed · 2026-12-29
+
+- Customer and Admin runtime defaults, development and production Supabase
+  settings, and release build defines now target Zurich
+  (`rvmrcmxktkfjaknohopv`). Customer production Moyasar is explicitly disabled;
+  the sandbox configuration remains in the development environment.
+- The 14 prepared Zurich pg_cron jobs are active through `cron.alter_job`.
+  Their names and commands are unique, all functions exist, no job command
+  references Seoul, and the two Moyasar dispatch workers remain disabled.
+  Read-back found 14/14 active and the first four due runs succeeded. No pg_net
+  request or worker run is pending.
+- The Zurich Firebase Android config and matching iOS plist are staged. An
+  Android emulator received a real Zurich FCM test message. The Customer Web
+  OAuth client default now matches the private Zurich client configuration.
+- Authenticated Customer and Admin Flutter smoke tests passed against Zurich;
+  Customer catalog and Admin dashboard reads succeeded. Google OAuth, Brevo
+  SMTP, 18-object Storage parity and Realtime had already passed their recorded
+  checks and were not repeated unnecessarily.
+- Final release artifacts are in
+  `.tmp/supabase-migration/final-release/`: signed Customer Android AAB,
+  Customer Web output, and Admin Web output. Compiled artifacts contain zero
+  Seoul Supabase project-reference strings. No app-store publication occurred.
+- Removed the unavailable Seoul design-image URL from both Zurich
+  `app_design_draft` and `app_design_published` settings; the app's existing
+  empty-image fallback now applies. Read-back confirms zero Seoul URL
+  occurrences and migration `20261229105000` is recorded with rollback data.
+- Final TLS-verified Zurich read-back confirms 14/14 cron jobs active, zero
+  Seoul cron commands, zero stale design-setting references, both payment
+  dispatch workers disabled, and required Vault names present. Artifact hashes:
+  Customer AAB `1888EF8C42258F1860F6E77C8D53D133F76F1CD0DD998630496F57AF5B98F1FC`,
+  Customer Web JS `B3F3FF90A6282BE3487A281A99C114AC688CD58A2AF9EA45D98BF7A305C7085A`,
+  Admin Web JS `680528FC120062A8C5BC7AE70A501AAFDFEF62A640873E83021597359E8C4F6F`.
+- Separate release gates: Customer Live card/Mada activation needs valid
+  Moyasar Live credentials; Apple Pay needs physical iOS Wallet verification.
+  No Live payment or charge was made. Seoul and all existing backups remain.
+
+## Zurich scoped corrections and performance · 2026-12-29
+
+- Applied the two owner-approved, reversible Zurich configuration migrations:
+  email/push endpoint rebinding, disabled Zurich-bound Moyasar workers,
+  Zurich-bound Admin AI scheduler guard, and least-privilege profile-view
+  UPDATE grants. Both ledger entries and rollback statements are recorded.
+  All 14 scheduled jobs remain inactive.
+- The affected authenticated Customer profile update passed through the
+  Flutter repository. No payment, checkout, Storage, or unrelated parity
+  check was repeated.
+- On the same Jazan workstation and matched 4,831-byte catalog response,
+  Zurich p50/p95/p99 was 381.8/661.6/812.7 ms versus the existing frozen Seoul
+  measurement of 1092.3/1700.1/1881.7 ms. Actual authenticated Zurich app
+  repository timings and limits are in
+  `docs/supabase-migration/ZURICH_APPLICATION_BENCHMARK_20261229.md`.
+- Both app configs were staged to Zurich for review builds. Customer release
+  review build disables Moyasar; Admin release review build succeeded. Customer
+  card/Mada release config still needs an authorized `pk_live_` key. Seoul
+  `.env.production` files were restored byte-for-byte; no app cutover occurred.
+- Managed PITR and off-device backup custody remain unverified and were
+  explicitly accepted only for these two scoped configuration migrations.
+  No wider repository production safeguard was relaxed.
+
+## Authenticated checkout/refund continuation · 2026-12-29
+
+- The real Customer Flutter app completed an authenticated Zurich checkout in
+  Moyasar Test Environment, including 3DS. Order `ORD-2026-001170` was
+  server-verified paid for 12 SAR.
+- The authenticated Admin app loaded the order and executed its supported full
+  refund method. Zurich readback shows `orders.orders.status=cancelled`,
+  `payment_status=refunded`; `payment_transactions.status=refunded`; and the
+  related refund record succeeded for 12.00 SAR. Provider readback reports
+  `refunded=1200` minor units, SAR.
+- `payment_paid` and `payment_refunded` webhook receipts are processed and
+  reconciliation-verified, with one attempt and zero duplicates each.
+- The Admin refund-effects result was `legacy_no_allocation`. The refund and
+  order state are complete. The refund snapshot exists; the direct repository
+  test bypassed the UI review/allocation-plan workflow. No audited order,
+  payment, or refund history was edited.
+- The tested checkout order's successful payment transaction is
+  `07af6a53-bd01-4b83-a702-79853a58ae6a`, provider payment
+  `ab4f5546-cfe1-47e0-a3f7-7a4266ca2d33`, and refund
+  `f6c7b675-37ee-464b-943e-cd2a088cca6b`. The exact test commands and
+  outcomes are in `RESUME.md`.
+- Temporary integration probes and Admin runtime define were removed. The
+  financial audit rows remain. No Seoul or Moyasar Live settings were changed.
+- A repository and live Zurich Seoul-reference audit is recorded in
+  `docs/supabase-migration/SEOUL_REFERENCE_AUDIT_20261229.md`. Service endpoint,
+  worker-dispatch and Admin AI scheduler corrections are prepared and passed
+  in an isolated PostgreSQL fixture; the profile-view ACL correction also
+  passed in isolation. No production write was made.
+- pg_net discrepancy is resolved as response TTL/archive lifecycle: 78
+  historical responses stay archived, 10 remain unexpired in the live table,
+  and the queue is empty. No history was replayed.
+- Managed Zurich backup inventory has no restorable record, the detached
+  bundle's independent custody/read-back is unverified, and a fresh encrypted
+  read-only dump stalled before producing data. Production migration gate is
+  not satisfied. Remaining work includes resolving recovery safeguards, two
+  missing Zurich design-image objects, broader authenticated workflows, live
+  Edge Function behavior, Vault/job activation readiness, and authenticated
+  performance measurement. Both app defaults remain unchanged pending final
+  cutover approval; all 14 jobs remain inactive.
+
+- Seoul is in Supabase read-only mode with its database default read-only,
+  14 preserved cron jobs inactive, and an empty pg_net queue. This is a soft
+  freeze; privileged sessions can request writes. Seoul and the 117-file D:
+  encrypted recovery set remain intact.
+- The approved atomic delta sync committed to Zurich. Exact content checks
+  passed for the 12 persistent changed tables; one Zurich Google identity
+  linked to an existing user was preserved. All 529 foreign keys are
+  validated. Realtime migration versions and Storage migration names/hashes
+  match Seoul; only managed execution timestamps differ.
+- Source Storage object-set/metadata matches all 18 archived objects and all
+  18 Zurich object bytes match the archive. Source bytes were not independently
+  re-read after freeze. Seoul and Zurich downloaded Edge source trees match
+  the accepted 23-function / 49-file snapshot. Deno tests: 467/467. Direct
+  live behavior remains verified only for two safe GET paths.
+- Earlier tests verified Google OAuth sign-in, Brevo SMTP delivery, and an
+  FCM test push. Moyasar tokenization passed; sandbox charge/refund and Apple
+  Pay are unverified. Authenticated Admin workflows and full live behavior
+  coverage remain open.
+- Both checked-in app defaults still point to Seoul. No app switch or final
+  cutover occurred. Off-machine backup custody remains an accepted,
+  unverified risk.
+
+# Historical OAuth checkpoint before consent · 2026-12-27 (superseded above)
+
+- The private Web OAuth JSON is validated and Zurich Auth now has its matching
+  Web client ID and secret. The provider handshake reaches Google's account
+  flow; Seoul was not contacted.
+- The owner account exists in Zurich. Customer web OAuth reached Google
+  consent for name, profile picture and email. No successful sign-in is
+  recorded until consent and callback complete.
+- Fixed the Customer web Google defect: `google_sign_in_web` does not support
+  `authenticate()`. Web now starts Supabase PKCE OAuth; native sign-in remains
+  on the ID-token flow. Focused tests passed 20/20.
+- Temporary local callback `http://127.0.0.1:8767` is in Zurich's Auth
+  allow-list. The previous empty setting is backed up outside Git for cleanup.
+  App source configuration remains unchanged.
+- Full database parity, authenticated Customer/Admin workflows and final
+  synchronization/cutover remain unverified or approval-gated.
+
+# Google OAuth UI state · 2026-12-27
+
+- Authenticated native Brave session is scoped to Google project
+  `new-coffee-zurich`; it lists one Web client, `Zurich Supabase Auth`, with the
+  exact Zurich Supabase callback. No Android/iOS clients are listed. A stale
+  in-app browser session reports missing access; do not broaden IAM from that
+  stale context.
+- Zurich Supabase Auth read-only check reports Google disabled and a
+  nonmatching client ID; no Auth settings changed. The exposed Zurich Web
+  secret is not used. The computer-use credential handoff requires the owner
+  to create/reset and save the replacement JSON in the private config folder.
+- The Zurich Web ID was since staged into Supabase Auth while disabled; the
+  management API read-back verified the secret digest unchanged and Seoul
+  untouched. Its redirect URI was already correct. Firebase config snapshots
+  have no Android/iOS OAuth client entries.
+- Customer `AppConfig` now supports an isolated iOS OAuth client define without
+  changing its existing default. The config regression passed 37 checks, and
+  both the override test and existing source sign-in config test passed.
+- No actual Google sign-in has passed. The existing 100-request benchmark is
+  network/API evidence, not authenticated Customer/Admin workload evidence.
+- Existing network benchmark remains valid as API/transport evidence only;
+  authenticated Customer/Admin application workload latency is not measured.
+
+# Zurich integration and app verification · 2026-12-27
+
+- Brevo Auth SMTP is configured in Zurich; TLS/Auth passed. The SMTP test
+  message was found in the owner inbox and the REST email test returned HTTP
+  201. `/v3/account` still returns 403; send works, account-read scope is not
+  verified.
+- Moyasar test-key API auth returned HTTP 200. Mada save-only tokenization
+  passed and its token was deleted (204). No payment/refund was attempted
+  because the same merchant has verified Seoul and Zurich webhooks.
+- Zurich Firebase Android/iOS configs are staged outside Git and identity
+  checked. A real FCM notification and integration assertion passed on the
+  Pixel 10 Pro XL emulator. iOS delivery remains untested; original app config
+  files were preserved.
+- Both Zurich web builds passed. Customer Welcome rendered; Admin remained at
+  its startup auth gate. All four local E2E account candidates are absent in
+  Zurich, so authenticated workflows have not passed. No app config switch
+  occurred.
+- Google OAuth awaits owner acceptance of the Google API services user-data
+  policy in the new Cloud project. Off-machine backup custody remains the
+  accepted unverified risk; Seoul is unchanged.
+
+# Zurich Firebase continuation · 2026-12-27
+
+- The new Firebase service-account JSON is stored in the private config
+  directory outside Git. Its project ID was checked as `new-coffee-zurich`.
+- Zurich Edge secret `FIREBASE_SERVICE_ACCOUNT` was provisioned and its
+  Management API digest read-back matched. Google service-account OAuth
+  succeeded; an FCM `validate_only` request returned `400 INVALID_ARGUMENT`
+  for a synthetic invalid token and sent no notification. Real device delivery
+  is not verified.
+- Local Deno regressions passed for the shared FCM client (11/11) and
+  `send-push` handler (27/27); these tests use local doubles.
+- Android/iOS public client configs remain private and are not wired into app
+  builds. Both apps remain unswitched; OAuth sign-in, authenticated workflows,
+  final source sync, and cutover remain pending.
+
+# Supabase migration source recovery checkpoint · 2026-12-26
+
+- Prepared sanitized 27-row Edge operator handoff from decrypted deployed
+  bundles scanned in memory. Ten names have exact encrypted escrow; 17 need
+  authorized destination-only provisioning. Brave Search is unresolved rather
+  than asserted present or absent.
+- Created private Zurich placeholder configuration outside Git, protected by
+  current-user/SYSTEM ACL. Initial read-only loader rejects placeholders;
+  seven credential/path fields are pending. Read-only destination checkers now
+  accept the actual dashboard pooler host and require `verify-full` TLS.
+- No independent external medium is currently available. The accepted v8
+  recovery set remains unchanged and verified; no Zurich access/write occurred.
+- A synthetic filled private-config fixture for the `LoadReadOnly` branch was
+  blocked by automatic approval review (`blocked by policy`). It was not
+  created. The real placeholder check, placeholder rejection and syntax checks
+  passed; actual loading awaits owner-supplied Zurich fields.
+
+- The consistent source archive covers 324 table roots and seven child
+  partitions, with separate pg_net runtime records and 30 sequence states.
+  Archive content, Auth (two users/hashes/identities), 594 ledger rows, Storage
+  bytes, Edge bodies and encrypted Vault root capture passed offline checks.
+- The 117-file detached bundle includes toolkit, public operator docs and
+  portable encrypted key envelope. Local independent-envelope verification
+  passed; a new private stage from the bundle passed database content, Storage
+  byte and Edge body checks without source access. External USB/password-manager
+  passphrase custody remains unverified.
+- Ten custom Edge environment values matched remote SHA-256 digests after an
+  authorized private file search. Seventeen remain for destination-only secure
+  reprovisioning. Source credentials have not been changed.
+- Exact local role/membership restore passed. A complete Supabase restore is
+  blocked by missing authentic managed extensions/runtime on this Windows host.
+  Managed Zurich restoration and all service/security parity checks remain
+  pending explicit destination-write approval. Production remains unchanged.
+
+# In progress: Performance and Saudi region evaluation · 2026-12-26
+
+See [PERFORMANCE_EXECUTION_20261226.md](PERFORMANCE_EXECUTION_20261226.md).
+Cache, independent Admin order reads and lazy shell callbacks changed locally;
+profile synthetic before/after evidence captured. Full suites and Jazan/
+Riyadh/Jeddah region comparison are running. No production writes or migration.
+Do not treat this checkpoint as completed acceptance.
+
 # Project State
 
 ## Personal bundle, QR closure and pickup queue · 2026-12-25
@@ -105,6 +346,11 @@
   ledger 589→593, avatar key verified read-back). Admin analyze clean;
   pickup/kitchen/token-ratchet tests pass (one kitchen expectation updated
   for the new tab label). No live pickup completion was performed by tools.
+  First-launch permissions: the splash requester is no longer gated on the
+  Welcome route, and the location request now times out into a system-status
+  check because the Geolocator plugin can lose the sheet result ("without a
+  valid Activity instance") and hang forever — verified on a fresh emulator
+  install (location granted, then the notification sheet appears and grants).
   Customer-app `ProfileAvatar` was briefly switched to `BoxFit.fill` at user
   request, then reverted to the original `CircleAvatar` rendering at the
   user's direction (customer app only; profile/settings tests pass, Debug APK
@@ -1428,3 +1674,22 @@ Read-only Production evidence and customer action: [SUBSCRIPTION_NOTIFICATION_DE
 
 ## Kitchen subscription request routing · 2026-12-25
 Source table/UI root cause and local integration are documented in [SUBSCRIPTION_NOTIFICATION_DELIVERY_20261225.md](SUBSCRIPTION_NOTIFICATION_DELIVERY_20261225.md). The migration is local-only pending verified production recovery safeguards.
+
+Zurich migration continuation: see RESUME.md checkpoint dated 2026-12-27. Full cutover remains blocked; Seoul unchanged.
+
+Provider checkpoint (2026-12-27): Zurich Moyasar sandbox API key and verified
+test webhook are staged; no payment/refund was created. Brevo REST delivery
+was tested successfully to the authorized inbox after matching the verified
+sender. Supabase Auth SMTP still fails AUTH (535) on both projects and needs a
+separate Zurich SMTP key. Google Cloud/Firebase project access is unavailable
+to the current account session. See the latest RESUME.md subsection for exact
+evidence and remaining gates. No Seoul changes or app switch.
+
+New provider continuation (2026-12-27): Customer Firebase token refresh was
+already implemented; its focused test passes 14/14. Customer Android/iOS
+identifiers are known, while the new Firebase project still requires Google
+account authorization. Admin has no Firebase SDK integration. Operator has
+approved a Zurich-only SMTP key, pending action-time confirmation before
+creation. Do not freeze Seoul or switch either app without separate approval.
+
+Firebase/SMTP update (2026-12-27): new Spark Firebase project `new-coffee-zurich` created under the requested account; Customer Android and iOS client configs are downloaded and parsed in the private config directory, matching project and app identifiers. They remain outside app source pending final switch approval. Firebase service account, FCM delivery, web registration/VAPID, OAuth, and authenticated flows remain pending. Zurich Auth SMTP AUTH and recovery-email acceptance plus Brevo delivered-event evidence passed. No source freeze or app switch.

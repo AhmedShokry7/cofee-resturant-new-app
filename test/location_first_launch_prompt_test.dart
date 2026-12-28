@@ -21,7 +21,9 @@ void main() {
     );
     expect(navigation, greaterThanOrEqualTo(0));
     expect(permissionCall, greaterThan(navigation));
-    expect(splash, contains('widget.targetRoute == WelcomePage.routeName'));
+    // Not gated on the Welcome route: a first launch resuming elsewhere must
+    // still get its once-only location + notification prompts.
+    expect(splash, isNot(contains('widget.targetRoute == WelcomePage')));
 
     final bootstrap = File('lib/core/startup/app_bootstrap.dart')
         .readAsStringSync();

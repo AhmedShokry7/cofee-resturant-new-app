@@ -10,7 +10,6 @@ import 'package:new_coffee/features/design/data/model/native_section.dart';
 import 'package:new_coffee/features/design/presentation/manager/design/design_cubit.dart';
 import 'package:new_coffee/features/design/presentation/manager/design/design_state.dart';
 import 'package:new_coffee/features/splash/presentation/views/widgets/splash_brand_mark.dart';
-import 'package:new_coffee/features/welcome/presentation/views/welcome_view.dart';
 import 'package:new_coffee/shared/widgets/design_page_sections.dart';
 
 /// شاشة الافتتاحية: تعرض إعداداتها المنشورة ثم تسلّم للمسار الذي اختاره
@@ -71,14 +70,16 @@ class _SplashViewState extends State<SplashView> {
     if (_hasNavigated || !mounted) return;
     _hasNavigated = true;
     Navigator.of(context).pushReplacementNamed(widget.targetRoute);
-    if (widget.targetRoute == WelcomePage.routeName) {
-      // Permission sheets are system UI. Let Welcome open first so a customer
-      // decision never leaves the branded splash on screen waiting for a tap.
-      final requestPermissions = widget.firstLaunchPermissionRequester;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        unawaited(requestPermissions().catchError((Object _) {}));
-      });
-    }
+    // Permission sheets are system UI. Let the target screen open first so a
+    // customer decision never leaves the branded splash on screen waiting
+    // for a tap. This runs for every destination, not only Welcome: the
+    // requester itself owns the once-only flag, so a first launch that
+    // resumes elsewhere (or whose push step failed silently before) still
+    // gets its location and notification prompts exactly once.
+    final requestPermissions = widget.firstLaunchPermissionRequester;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(requestPermissions().catchError((Object _) {}));
+    });
   }
 
   @override

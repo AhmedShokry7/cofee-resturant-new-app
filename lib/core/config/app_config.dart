@@ -93,14 +93,18 @@ class AppConfig {
   /// empty at runtime, even when no dart-define is passed.
   static const String googleServerClientId = String.fromEnvironment(
     'GOOGLE_SERVER_CLIENT_ID',
-    defaultValue: '496541472556-j23g42irr9r93rmeuo078513nj6skiu7.apps.googleusercontent.com',
+    defaultValue: '307455761880-o56lvpspamphhjjij7juia7sid0utu3h.apps.googleusercontent.com',
   );
 
   /// Native iOS OAuth client registered for the Runner bundle identifier.
   /// The iOS sign-in plugin needs this at initialization; the web client above
-  /// remains the audience for the token exchanged with Supabase.
-  static const String googleIosClientId =
-      '496541472556-734j0e36372lcaf1uu8449sms321doef.apps.googleusercontent.com';
+  /// remains the audience for the token exchanged with Supabase. Supply this
+  /// only from the registered iOS client for the Customer bundle identifier.
+  static const String googleIosClientId = String.fromEnvironment(
+    'GOOGLE_IOS_CLIENT_ID',
+    defaultValue:
+        '496541472556-734j0e36372lcaf1uu8449sms321doef.apps.googleusercontent.com',
+  );
 
   /// Shown if public configuration was intentionally cleared. Never includes
   /// a key value, and speaks the language the customer is reading the app in:

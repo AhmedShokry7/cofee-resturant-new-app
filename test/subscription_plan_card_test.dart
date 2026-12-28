@@ -101,7 +101,8 @@ void main() {
 
       expect(tester.takeException(), isNull);
       expect(find.text('الباقة الأساسية'), findsOneWidget);
-      expect(find.text('${S.cupsLabel}: 30'), findsOneWidget);
+      expect(find.text(S.cupsLabel), findsOneWidget);
+      expect(find.text('30'), findsOneWidget);
       // The picture takes the free space of the card.
       expect(find.byType(DbImage), findsOneWidget);
     });

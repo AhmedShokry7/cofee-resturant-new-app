@@ -1,13 +1,13 @@
 {
   "project_info": {
-    "project_number": "644544428760",
-    "project_id": "new-coffee-4d196",
-    "storage_bucket": "new-coffee-4d196.firebasestorage.app"
+    "project_number": "307455761880",
+    "project_id": "new-coffee-zurich",
+    "storage_bucket": "new-coffee-zurich.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:644544428760:android:bd1ecd1816b0952ba035ad",
+        "mobilesdk_app_id": "1:307455761880:android:b9b65a6bb43b64cc19e6ad",
         "android_client_info": {
           "package_name": "com.example.new_coffee"
         }
@@ -15,7 +15,7 @@
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyDqwrx4Woa4gu26ryeG3TQ59Kt-_G_GVRk"
+          "current_key": "AIzaSyAiQaE41yScbJai5lr011lAWRl72DOmAlk"
         }
       ],
       "services": {

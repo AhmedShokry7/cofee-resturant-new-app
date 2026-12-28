@@ -62,6 +62,18 @@ try {
   $config = Get-Content -LiteralPath (Join-Path $tempRoot '.env.flutter.json') -Raw | ConvertFrom-Json
   Assert-ConfigTest ($config.SUPABASE_READ_URL -eq 'https://sample-project-read.supabase.co' -and $config.PASSWORD_RECOVERY_REDIRECT -eq 'coffee://reset') 'optional public settings are passed through'
 
+  $webGoogleId = '307455761880-samplewebclient.apps.googleusercontent.com'
+  $iosGoogleId = '307455761880-sampleiosclient.apps.googleusercontent.com'
+  [IO.File]::WriteAllLines($envPath, @('SUPABASE_URL=https://sample-project.supabase.co','SUPABASE_PUBLISHABLE_KEY=sb_publishable_sample_value',"GOOGLE_SERVER_CLIENT_ID=$webGoogleId","GOOGLE_IOS_CLIENT_ID=$iosGoogleId"))
+  & $scriptPath -ProjectRoot $tempRoot | Out-Null
+  $config = Get-Content -LiteralPath (Join-Path $tempRoot '.env.flutter.json') -Raw | ConvertFrom-Json
+  Assert-ConfigTest ($config.GOOGLE_SERVER_CLIENT_ID -eq $webGoogleId) 'Google Web client passes through to isolated builds'
+  Assert-ConfigTest ($config.GOOGLE_IOS_CLIENT_ID -eq $iosGoogleId) 'Google iOS client passes through to isolated builds'
+  [IO.File]::WriteAllLines($envPath, @('SUPABASE_URL=https://sample-project.supabase.co','SUPABASE_PUBLISHABLE_KEY=sb_publishable_sample_value','GOOGLE_IOS_CLIENT_ID=not-a-google-client'))
+  $failed = $false
+  try { & $scriptPath -ProjectRoot $tempRoot 2>$null | Out-Null } catch { $failed = $true }
+  Assert-ConfigTest $failed 'invalid Google iOS client ID fails closed'
+
   [IO.File]::WriteAllLines($envPath, @('SUPABASE_URL=https://sample-project.supabase.co','USE_MOYASAR=true','MOYASAR_MODE=sandbox','MOYASAR_PUBLISHABLE_KEY=pk_test_sandbox_fixture_key','MOYASAR_ENABLED_PAYMENT_METHODS=card,mada'))
   Remove-Item -LiteralPath (Join-Path $tempRoot '.env.flutter.json') -ErrorAction SilentlyContinue
   $failed = $false
@@ -87,6 +99,11 @@ try {
   Assert-ConfigTest ($productionConfig.FLUTTER_BUILD_ENV -eq 'production' -and $productionConfig.MOYASAR_MODE -eq 'production' -and $productionConfig.MOYASAR_PUBLISHABLE_KEY -like 'pk_live_*') 'production values stay in a separate config file'
   Assert-ConfigTest ((Get-Content -LiteralPath (Join-Path $tempRoot '.env.flutter.json') -Raw | ConvertFrom-Json).MOYASAR_MODE -eq 'sandbox') 'production preparation does not overwrite the development config'
 
+  [IO.File]::WriteAllLines((Join-Path $tempRoot '.env.production'), @('SUPABASE_URL=https://production-project.supabase.co','SUPABASE_PUBLISHABLE_KEY=sb_publishable_production_value','USE_MOYASAR=false','MOYASAR_MODE=production','MOYASAR_ENABLED_PAYMENT_METHODS=card,mada'))
+  & $scriptPath -ProjectRoot $tempRoot -Environment production | Out-Null
+  $productionConfig = Get-Content -LiteralPath (Join-Path $tempRoot '.env.production.flutter.json') -Raw | ConvertFrom-Json
+  Assert-ConfigTest ($productionConfig.FLUTTER_BUILD_ENV -eq 'production' -and $productionConfig.USE_MOYASAR -eq 'false' -and -not $productionConfig.MOYASAR_PUBLISHABLE_KEY) 'production release can build safely with online payments explicitly disabled'
+
   [IO.File]::WriteAllLines((Join-Path $tempRoot '.env.production'), @('SUPABASE_URL=https://production-project.supabase.co','SUPABASE_PUBLISHABLE_KEY=sb_publishable_production_value','USE_MOYASAR=true','MOYASAR_MODE=sandbox','MOYASAR_PUBLISHABLE_KEY=pk_test_sandbox_fixture_key','MOYASAR_ENABLED_PAYMENT_METHODS=card,mada'))
   $failed = $false
   try { & $scriptPath -ProjectRoot $tempRoot -Environment production 2>$null | Out-Null } catch { $failed = $true }
@@ -98,7 +115,7 @@ try {
   $failed = $false
   try { & $scriptPath -ProjectRoot $tempRoot -Environment production -AdminWeb 2>$null | Out-Null } catch { $failed = $true }
   Assert-ConfigTest $failed 'Admin production cannot reuse the root or development environment'
-  $approvedUrl = 'SUPABASE_URL=https://webzzasosevzymftgszn.supabase.co'
+  $approvedUrl = 'SUPABASE_URL=https://rvmrcmxktkfjaknohopv.supabase.co'
   $adminKey = 'SUPABASE_PUBLISHABLE_KEY=sb_publishable_admin_fixture'
   [IO.File]::WriteAllLines($adminInput, @($approvedUrl, $adminKey, 'MOYASAR_PUBLISHABLE_KEY=pk_test_disallowed', 'SUPABASE_SERVICE_ROLE_KEY=server_only_sentinel'))
   & $scriptPath -ProjectRoot $tempRoot -Environment production -AdminWeb | Out-Null

@@ -103,13 +103,16 @@ class AdminOrderRepository implements OrderRepository {
 
   @override
   Future<List<AdminOrder>> loadOrders() async {
-    final response = await AdminAvatarLinks.signTree(
-      await _supabase.rpc('admin_orders'),
-      client: _supabase,
-    );
     // Pickup times are an add-on to the order list: a missing or failing
     // schedule RPC must not hide every order behind the load error.
-    final schedules = await _pickupSchedules();
+    // Both reads are independent. Attach error handlers together so an early
+    // order failure is propagated even while the optional schedule read runs.
+    final results = await Future.wait<Object?>([
+      _ordersWithAvatars(),
+      _pickupSchedules(),
+    ], eagerError: true);
+    final response = results[0];
+    final schedules = results[1] as Map<String, dynamic>;
     if (response is List) {
       return response
           .whereType<Map>()
@@ -122,6 +125,11 @@ class AdminOrderRepository implements OrderRepository {
     }
     return const <AdminOrder>[];
   }
+
+  Future<Object?> _ordersWithAvatars() async => AdminAvatarLinks.signTree(
+    await _supabase.rpc('admin_orders'),
+    client: _supabase,
+  );
 
   @override
   Future<void> updateOrderStatus(String orderId, String status) async {

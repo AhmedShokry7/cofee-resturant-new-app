@@ -22,6 +22,7 @@ import 'package:admin_app/features/loyalty/presentation/widgets/loyalty_reward_d
 import 'package:admin_app/features/loyalty/presentation/widgets/loyalty_rule_dialog.dart';
 import 'package:admin_app/features/loyalty/presentation/widgets/loyalty_tier_dialog.dart';
 import 'package:admin_app/core/search/admin_search_controller.dart';
+import 'package:admin_app/shared/widgets/admin_feedback.dart';
 import 'package:admin_app/shared/widgets/admin_state_view.dart';
 
 class LoyaltyPage extends StatefulWidget {
@@ -176,23 +177,27 @@ class _LoyaltyPageState extends State<LoyaltyPage> {
     final confirmed = await _confirmDelete(reward);
     if (confirmed != true || !mounted) return;
     _pendingRewards.add(reward.id);
-    try {
-      final outcome = await _cubit.deleteReward(reward.id);
-      if (!mounted) return;
-      final message = switch (outcome) {
-        LoyaltyRewardMutationOutcome.success => S.loyaltyRewardDeleted,
-        LoyaltyRewardMutationOutcome.hasRedemptions =>
-          S.loyaltyRewardDeleteHasRedemptions,
-        LoyaltyRewardMutationOutcome.notFound => S.loyaltyRewardNotFound,
-        _ => S.loyaltyRewardActionFailed,
-      };
-      _showMessage(
-        message,
-        error: outcome != LoyaltyRewardMutationOutcome.success,
-      );
-    } finally {
-      _pendingRewards.remove(reward.id);
-    }
+    showUndoableDelete(
+      context,
+      deletedMessage: S.loyaltyRewardDeleted,
+      onCommit: () async {
+        try {
+          final outcome = await _cubit.deleteReward(reward.id);
+          if (!mounted) return;
+          final message = switch (outcome) {
+            LoyaltyRewardMutationOutcome.success => null,
+            LoyaltyRewardMutationOutcome.hasRedemptions =>
+              S.loyaltyRewardDeleteHasRedemptions,
+            LoyaltyRewardMutationOutcome.notFound => S.loyaltyRewardNotFound,
+            _ => S.loyaltyRewardActionFailed,
+          };
+          if (message != null) _showMessage(message, error: true);
+        } finally {
+          _pendingRewards.remove(reward.id);
+        }
+      },
+      onSettled: () => _pendingRewards.remove(reward.id),
+    );
   }
 
   Future<bool?> _confirmDelete(AdminLoyaltyReward reward) {

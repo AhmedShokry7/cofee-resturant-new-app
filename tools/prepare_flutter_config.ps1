@@ -2,11 +2,17 @@ param(
   [string]$ProjectRoot = (Split-Path -Parent $PSScriptRoot),
   [ValidateSet('development', 'production')]
   [string]$Environment = 'development',
-  [switch]$AdminWeb
+  [switch]$AdminWeb,
+  [string]$MigrationTargetRef
 )
 
 $ErrorActionPreference = 'Stop'
 $isDevelopment = $Environment -eq 'development'
+if ($MigrationTargetRef) {
+  if ($isDevelopment -or $MigrationTargetRef -cnotmatch '^[a-z0-9]{20}$' -or $MigrationTargetRef -ceq 'webzzasosevzymftgszn') {
+    throw 'MigrationTargetRef requires production mode and a distinct target project.'
+  }
+}
 $envFileName = if ($isDevelopment) { '.env' } else { '.env.production' }
 $configFileName = if ($isDevelopment) {
   '.env.flutter.json'
@@ -30,7 +36,7 @@ if (-not (Test-Path -LiteralPath $envPath -PathType Leaf) -and -not $isDevelopme
 
 $publicKeys = @(
   'SUPABASE_URL', 'SUPABASE_PUBLISHABLE_KEY', 'SUPABASE_READ_URL',
-  'PASSWORD_RECOVERY_REDIRECT', 'GOOGLE_SERVER_CLIENT_ID',
+  'PASSWORD_RECOVERY_REDIRECT', 'GOOGLE_SERVER_CLIENT_ID', 'GOOGLE_IOS_CLIENT_ID',
   'MOYASAR_PUBLISHABLE_KEY', 'MOYASAR_STC_PAY_ENABLED',
   'MOYASAR_ENABLED_PAYMENT_METHODS',
   'MOYASAR_APPLE_PAY_MERCHANT_ID', 'MOYASAR_SAMSUNG_PAY_SERVICE_ID',
@@ -56,6 +62,9 @@ foreach ($line in Get-Content -LiteralPath $envPath) {
 
 $url = $values['SUPABASE_URL']
 $key = $values['SUPABASE_PUBLISHABLE_KEY']
+if ($MigrationTargetRef -and $url -cne "https://$MigrationTargetRef.supabase.co") {
+  throw 'Production migration URL does not match MigrationTargetRef.'
+}
 $includeSupabase = $false
 if ($url -or $key -or -not $isDevelopment) {
   if ($url -notmatch '^https://[a-z0-9-]+\.supabase\.co$') {
@@ -67,7 +76,8 @@ if ($url -or $key -or -not $isDevelopment) {
   $includeSupabase = $true
 }
 if ($AdminWeb) {
-  if ($url -cne 'https://webzzasosevzymftgszn.supabase.co') {
+  $expectedAdminUrl = if ($MigrationTargetRef) { "https://$MigrationTargetRef.supabase.co" } else { 'https://rvmrcmxktkfjaknohopv.supabase.co' }
+  if ($url -cne $expectedAdminUrl) {
     throw 'Admin production builds must use the approved Supabase project.'
   }
   $adminJson = [ordered]@{
@@ -109,7 +119,12 @@ $moyasarReady =
   $validMoyasarKey -and
   $hasCardAndMada
 if (-not $isDevelopment -and -not $moyasarReady) {
-  throw '.env.production must explicitly configure production mode, USE_MOYASAR=true, a pk_live_ key, and both card and mada.'
+  if ($values['USE_MOYASAR'] -eq 'true') {
+    throw '.env.production cannot enable Moyasar without production mode, a valid pk_live_ key, and both card and mada.'
+  }
+  if ($values['USE_MOYASAR'] -cne 'false' -or $values['MOYASAR_MODE'] -cne 'production') {
+    throw '.env.production must explicitly set MOYASAR_MODE=production and USE_MOYASAR=false until Live credentials are configured.'
+  }
 }
 
 $jsonValues = [ordered]@{
@@ -124,13 +139,25 @@ if ($includeSupabase) {
 if ($moyasarReady) {
   $jsonValues['MOYASAR_PUBLISHABLE_KEY'] = $moyasarPublicKey
   $jsonValues['MOYASAR_MODE'] = $expectedMode
+} elseif (-not $isDevelopment) {
+  $jsonValues['MOYASAR_MODE'] = $expectedMode
 }
 foreach ($setting in @('SUPABASE_READ_URL', 'PASSWORD_RECOVERY_REDIRECT')) {
   if ($values[$setting]) { $jsonValues[$setting] = $values[$setting] }
 }
 $googleClientId = $values['GOOGLE_SERVER_CLIENT_ID']
 if ($googleClientId) {
+  if ($googleClientId -notmatch '^\d+-[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$') {
+    throw 'GOOGLE_SERVER_CLIENT_ID in the environment file is invalid.'
+  }
   $jsonValues['GOOGLE_SERVER_CLIENT_ID'] = $googleClientId
+}
+$googleIosClientId = $values['GOOGLE_IOS_CLIENT_ID']
+if ($googleIosClientId) {
+  if ($googleIosClientId -notmatch '^\d+-[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$') {
+    throw 'GOOGLE_IOS_CLIENT_ID in the environment file is invalid.'
+  }
+  $jsonValues['GOOGLE_IOS_CLIENT_ID'] = $googleIosClientId
 }
 foreach ($publicSetting in @('MOYASAR_STC_PAY_ENABLED','MOYASAR_APPLE_PAY_MERCHANT_ID','MOYASAR_SAMSUNG_PAY_SERVICE_ID','MOYASAR_MERCHANT_NAME')) {
   if ($values[$publicSetting]) { $jsonValues[$publicSetting] = $values[$publicSetting] }

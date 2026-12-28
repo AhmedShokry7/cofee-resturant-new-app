@@ -30,7 +30,9 @@ class SubscriptionPlansPage extends StatelessWidget {
         crossAxisCount: 2,
         crossAxisSpacing: AppSpacing.md,
         mainAxisSpacing: AppSpacing.md,
-        childAspectRatio: 0.6,
+        // A slightly taller cell keeps the price/cup facts readable at the
+        // compact phone grid width without clipping their labels.
+        childAspectRatio: 0.58,
       );
 
   @override

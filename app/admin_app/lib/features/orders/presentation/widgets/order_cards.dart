@@ -262,6 +262,7 @@ class OrderCard extends StatelessWidget {
                   ),
                   Expanded(
                     child: _Info(
+                      alignToEnd: true,
                       label: S.total,
                       child: order.isSubscriptionPickup
                           ? Text(
@@ -276,6 +277,7 @@ class OrderCard extends StatelessWidget {
                               ),
                             )
                           : Row(
+                              mainAxisAlignment: MainAxisAlignment.end,
                               children: [
                                 Flexible(
                                   child: Text(
@@ -320,6 +322,7 @@ class OrderCard extends StatelessWidget {
                   ),
                   Expanded(
                     child: _Info(
+                      alignToEnd: true,
                       label: S.paymentStatusLabelTitle,
                       child: Text(
                         payment.label,
@@ -366,16 +369,26 @@ class OrderCard extends StatelessWidget {
 }
 
 class _Info extends StatelessWidget {
-  const _Info({required this.label, required this.child});
+  const _Info({
+    required this.label,
+    required this.child,
+    this.alignToEnd = false,
+  });
 
   final String label;
   final Widget child;
+
+  /// العمود الأيسر (الإجمالي وحالة الدفع) يلتصق بالطرف البعيد من البطاقة
+  /// بدل أن يقف عند منتصفها، في الاتجاهين معًا.
+  final bool alignToEnd;
 
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: alignToEnd
+          ? CrossAxisAlignment.end
+          : CrossAxisAlignment.start,
       children: [
         Text(
           label,

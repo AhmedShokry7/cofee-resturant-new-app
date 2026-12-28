@@ -6,6 +6,29 @@ void main() {
 
   setUp(cache.clear);
 
+  test('reads and membership never return an expired entry', () {
+    cache.set('expired-read', 'old', ttl: const Duration(seconds: -1));
+    expect(cache.get<String>('expired-read'), isNull);
+    cache.set('expired-member', 'old', ttl: const Duration(seconds: -1));
+    expect(cache.contains('expired-member'), isFalse);
+    expect(cache.get<String>('missing'), isNull);
+    expect(cache.contains('missing'), isFalse);
+    expect(cache.size, 0);
+  });
+
+  test('membership refreshes LRU without extending expiry', () {
+    for (var i = 0; i < CacheManager.maxEntries; i++) {
+      cache.set('key_$i', i);
+    }
+    expect(cache.contains('key_0'), isTrue);
+    cache.set('overflow', 0);
+    expect(cache.contains('key_0'), isTrue);
+    expect(cache.contains('key_1'), isFalse);
+    cache.set('key_0', 1, ttl: const Duration(seconds: -1));
+    expect(cache.contains('key_0'), isFalse);
+    expect(cache.size, CacheManager.maxEntries - 1);
+  });
+
   test('expired entries are removed as the cache is written', () {
     cache.set('expired', 'old', ttl: Duration.zero);
     cache.set('fresh', 'current');

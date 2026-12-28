@@ -3334,8 +3334,8 @@ class S {
   static String get loyaltyRewardDeleteTitle =>
       _ar ? 'حذف المكافأة؟' : 'Delete this reward?';
   static String loyaltyRewardDeleteMessage(String name) => _ar
-      ? 'سيتم حذف "$name" من كتالوج المكافآت. لا يمكن التراجع عن هذا الإجراء.'
-      : '"$name" will be removed from the rewards catalogue. This cannot be undone.';
+      ? 'سيتم حذف "$name" من كتالوج المكافآت. يمكنك التراجع خلال ١٠ ثوانٍ من ظهور التنبيه.'
+      : '"$name" will be removed from the rewards catalogue. You can undo within 10 seconds from the notification.';
   static String get loyaltyRewardDeleteConfirm =>
       _ar ? 'نعم، احذف المكافأة' : 'Yes, delete reward';
   static String get loyaltyRewardDeleteKeep =>
@@ -3486,8 +3486,8 @@ class S {
   static String get couponsDeleteTitle =>
       _ar ? 'حذف الكوبون؟' : 'Delete coupon?';
   static String couponsDeleteMessage(String code) => _ar
-      ? 'سيتم حذف الكوبون «$code» نهائيًا، ولا يمكن التراجع عن هذا الإجراء.'
-      : 'The coupon “$code” will be permanently deleted. This cannot be undone.';
+      ? 'سيتم حذف الكوبون «$code» نهائيًا. يمكنك التراجع خلال ١٠ ثوانٍ من ظهور التنبيه.'
+      : 'The coupon “$code” will be permanently deleted. You can undo within 10 seconds from the notification.';
   static String get couponsDeleteConfirm =>
       _ar ? 'حذف نهائي' : 'Delete permanently';
   static String get couponsDeleteHasRedemptions => _ar
@@ -3800,8 +3800,8 @@ class S {
   static String get reviewsDelete => _ar ? 'حذف التقييم' : 'Delete review';
   static String get reviewsDeleteTitle => _ar ? 'حذف التقييم' : 'Delete review';
   static String reviewsDeleteMessage(String name) => _ar
-      ? 'سيتم حذف تقييم $name نهائيًا ولا يمكن التراجع. هل تريد المتابعة؟'
-      : 'The review by $name will be permanently deleted. Continue?';
+      ? 'سيتم حذف تقييم $name نهائيًا. يمكنك التراجع خلال ١٠ ثوانٍ من ظهور التنبيه. هل تريد المتابعة؟'
+      : 'The review by $name will be permanently deleted. You can undo within 10 seconds from the notification. Continue?';
   static String get reviewsDeleteConfirm => _ar ? 'حذف نهائي' : 'Delete';
   static String get reviewsDeleteFailed => _ar
       ? 'تعذر حذف التقييم. حاول مرة أخرى.'
@@ -4111,8 +4111,8 @@ class S {
   static String get notificationsDeleteTitle =>
       _ar ? 'حذف الإشعار' : 'Delete notification';
   static String notificationsDeleteMessage(String customer) => _ar
-      ? 'سيُحذف هذا الإشعار نهائيًا من حساب $customer. لا يمكن التراجع عن الحذف.'
-      : 'This notification will be permanently removed from $customer\'s account. This cannot be undone.';
+      ? 'سيُحذف هذا الإشعار نهائيًا من حساب $customer. يمكنك التراجع خلال ١٠ ثوانٍ من ظهور التنبيه.'
+      : 'This notification will be permanently removed from $customer\'s account. You can undo within 10 seconds from the notification.';
   static String get notificationsDeleteConfirm => _ar ? 'حذف نهائي' : 'Delete';
   static String get notificationsDeleteFailed => _ar
       ? 'تعذر حذف الإشعار. حاول مرة أخرى.'
@@ -4139,8 +4139,8 @@ class S {
   static String get notificationsBulkDeleteTitle =>
       _ar ? 'حذف الإشعارات المحددة' : 'Delete selected notifications';
   static String notificationsBulkDeleteMessage(int count) => _ar
-      ? 'سيُحذف $count إشعار نهائيًا من سجل الإشعارات ومن صندوق وارد العميل، وستُحذف سجلات تسليمها المرتبطة بها. لا يمكن التراجع عن الحذف، ولا يُستدعى أي إشعار وصل بالفعل إلى جهاز العميل أو بريده الإلكتروني. القوالب وسجلات الحملات نفسها لن تُحذف.'
-      : 'This will permanently delete $count notification(s) from the notification history and the customer inbox, along with their delivery logs. This cannot be undone, and it will not recall any push or email already delivered to a device. Templates and campaign records themselves are not deleted.';
+      ? 'سيُحذف $count إشعار نهائيًا من سجل الإشعارات ومن صندوق وارد العميل، وستُحذف سجلات تسليمها المرتبطة بها. يمكنك التراجع خلال ١٠ ثوانٍ من ظهور التنبيه، ولا يُستدعى أي إشعار وصل بالفعل إلى جهاز العميل أو بريده الإلكتروني. القوالب وسجلات الحملات نفسها لن تُحذف.'
+      : 'This will permanently delete $count notification(s) from the notification history and the customer inbox, along with their delivery logs. You can undo within 10 seconds from the notification, and it will not recall any push or email already delivered to a device. Templates and campaign records themselves are not deleted.';
   static String get notificationsBulkDeleteConfirm =>
       _ar ? 'حذف نهائي' : 'Delete permanently';
   static String notificationsBulkDeletedToast(int count) =>
@@ -4790,8 +4790,8 @@ class S {
   static String get contentDeleteTitle =>
       _ar ? 'تأكيد الحذف' : 'Confirm deletion';
   static String contentDeleteMessage(String title) => _ar
-      ? 'هل تريد حذف "$title"؟ لا يمكن التراجع عن هذا الإجراء.'
-      : 'Delete "$title"? This action cannot be undone.';
+      ? 'هل تريد حذف "$title"؟ يمكنك التراجع خلال ١٠ ثوانٍ من ظهور التنبيه.'
+      : 'Delete "$title"? You can undo within 10 seconds from the notification.';
   static String get contentLoadFailed =>
       _ar ? 'تعذر تحميل المحتوى.' : 'Could not load content.';
   static String get contentActionFailed =>
@@ -5368,8 +5368,8 @@ class S {
   static String get materialDeleteTitle =>
       _ar ? 'حذف المادة الخام' : 'Delete raw material';
   static String materialDeleteMessage(String name) => _ar
-      ? 'سيتم حذف «$name» نهائيًا. لا يمكن التراجع عن هذا الإجراء.'
-      : '“$name” will be deleted permanently. This cannot be undone.';
+      ? 'سيتم حذف «$name» نهائيًا. يمكنك التراجع خلال ١٠ ثوانٍ من ظهور التنبيه.'
+      : '“$name” will be deleted permanently. You can undo within 10 seconds from the notification.';
   static String get materialSku => _ar ? 'كود المادة (SKU)' : 'Material SKU';
   static String get materialSkuHint =>
       _ar ? 'اختياري، مثال: BEANS-ARABICA' : 'Optional, e.g. BEANS-ARABICA';
@@ -5930,8 +5930,8 @@ class S {
       ? 'إيقاف «$name» سيخفيها من نقطة البيع. هل تريد المتابعة؟'
       : 'Deactivating “$name” hides it from the point of sale. Continue?';
   static String tableDeleteQuestion(String name) => _ar
-      ? 'حذف «$name» نهائيًا؟ لا يمكن التراجع عن هذا الإجراء.'
-      : 'Delete “$name” permanently? This cannot be undone.';
+      ? 'حذف «$name» نهائيًا؟ يمكنك التراجع خلال ١٠ ثوانٍ من ظهور التنبيه.'
+      : 'Delete “$name” permanently? You can undo within 10 seconds from the notification.';
   static String get tableDeleteTitle => _ar ? 'حذف الطاولة' : 'Delete table';
   static String get tableDeactivateTitle =>
       _ar ? 'إيقاف الطاولة' : 'Deactivate table';

@@ -1,0 +1,56 @@
+name: Flutter performance regression guards
+
+on:
+  pull_request:
+    paths: ['lib/**', 'test/**', 'app/admin_app/**', 'tool/performance/**', 'pubspec.*', '.github/workflows/performance-regression.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: performance-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [customer, admin]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          path: source
+          persist-credentials: false
+      # Match this repository's installed SDK and split UI SDK libraries.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: AhmedShokry7/flutter
+          ref: 8c85eb0017f1b07bd47289d3cde6b573c833ea01
+          path: flutter-sdk
+          persist-credentials: false
+      - name: Configure SDK
+        run: echo "$GITHUB_WORKSPACE/flutter-sdk/bin" >> "$GITHUB_PATH"
+      - name: Run correctness and network concurrency guards
+        working-directory: source
+        shell: bash
+        run: |
+          if [ '${{ matrix.app }}' = admin ]; then cd app/admin_app; fi
+          flutter pub get --enforce-lockfile
+          flutter test --no-pub --concurrency=2 --reporter expanded
+      - name: Guard cache lookup scaling in AOT
+        if: matrix.app == 'customer'
+        working-directory: source
+        run: |
+          mkdir -p build/performance
+          dart compile exe tool/performance/cache_benchmark.dart -o build/performance/cache-benchmark
+          build/performance/cache-benchmark --check build/performance/cache.json
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.app == 'customer'
+        with:
+          name: customer-cache-microbenchmark
+          path: source/build/performance/cache.json
+          if-no-files-found: ignore

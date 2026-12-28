@@ -27,9 +27,8 @@ class CacheManager {
   /// The cached value for [key], or null when it was never stored or has
   /// expired.
   T? get<T>(String key, {Duration? ttl}) {
-    _removeExpiredEntries(DateTime.now());
     final entry = _cache.remove(key);
-    if (entry == null) return null;
+    if (entry == null || !entry.expiry.isAfter(DateTime.now())) return null;
     // Reinsertion moves a hit to the newest position for bounded LRU eviction.
     _cache[key] = entry;
     return entry.value as T?;
@@ -75,14 +74,15 @@ class CacheManager {
 
   /// Whether [key] holds a value that has not expired.
   bool contains(String key) {
-    _removeExpiredEntries(DateTime.now());
     final entry = _cache.remove(key);
-    if (entry == null) return false;
+    if (entry == null || !entry.expiry.isAfter(DateTime.now())) return false;
     _cache[key] = entry;
     return true;
   }
 
   void _removeExpiredEntries(DateTime now) {
+    // Sweep on writes and diagnostics only. Reads validate the requested entry
+    // in constant time; unrelated expired entries remain bounded by maxEntries.
     _cache.removeWhere((_, entry) => !entry.expiry.isAfter(now));
   }
 }

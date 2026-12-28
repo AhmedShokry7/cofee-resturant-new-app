@@ -1,0 +1,11 @@
+import fs from 'node:fs';
+import {createDecipheriv,scryptSync} from 'node:crypto';
+const set=String.raw`D:\source-backup-set-20261226-v8`;
+if(process.env.MIGRATION_BACKUP_SET_DIR!==set||!process.env.MIGRATION_BACKUP_PASSPHRASE)throw new Error('Detached verified backup not loaded');
+const manifest=JSON.parse(fs.readFileSync(`${set}\\database\\manifest.json`,'utf8'));
+const entry=manifest.files.find(x=>x.kind==='snapshot_counts');
+const b=fs.readFileSync(`${set}\\database\\${entry.file}`),d=createDecipheriv('aes-256-gcm',scryptSync(process.env.MIGRATION_BACKUP_PASSPHRASE,b.subarray(8,24),32),b.subarray(24,36));d.setAuthTag(b.subarray(-16));
+const rows=Buffer.concat([d.update(b.subarray(36,-16)),d.final()]).toString('utf8').split(/\r?\n/);
+const names=new Set(process.argv.slice(2));
+const managed=/^(auth|storage|realtime|vault|cron|net|graphql|graphql_public|pgbouncer)\./;
+console.log(JSON.stringify({snapshot:manifest.snapshot_sha256,counts:rows.filter(x=>names.size?names.has(x.slice(0,x.lastIndexOf('|'))):managed.test(x))}));

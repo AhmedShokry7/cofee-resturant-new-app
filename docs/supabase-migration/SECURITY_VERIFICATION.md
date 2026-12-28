@@ -1,0 +1,3 @@
+# Security acceptance
+
+State: **source evidence captured; managed destination tests pending**. Source role rehearsal proved 32 role definitions, password hashes and 25 membership edges exactly, including grantor provenance. The source catalog contains RLS/FORCE RLS, grants, exposed schemas, function ownership, `SECURITY DEFINER` settings, Auth hooks, Storage policies and project network/API settings; the 25-section comparator is prepared for read-only destination inventory. Run anonymous, customer, staff, branch and owner allowed/denied tests on the managed rehearsal, and verify Auth and Vault functions really work. A destination with schedules and provider calls enabled is unsafe for rehearsal; keep all external side effects disabled until explicitly approved.

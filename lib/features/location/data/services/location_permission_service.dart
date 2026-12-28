@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:geolocator/geolocator.dart';
 
 /// Permission checks for customer location features.
@@ -17,7 +19,17 @@ class LocationPermissionService {
   static Future<LocationPermission> requestForUserIntent() async {
     var permission = await Geolocator.checkPermission();
     if (permission == LocationPermission.denied) {
-      permission = await Geolocator.requestPermission();
+      try {
+        permission = await Geolocator.requestPermission().timeout(
+          const Duration(seconds: 30),
+        );
+      } on TimeoutException {
+        // The plugin can lose the sheet's result ("without a valid Activity
+        // instance" in logcat) and never complete its future, even though
+        // the customer answered. Fall back to the system's own state so
+        // callers waiting on this request are not hung forever.
+        permission = await Geolocator.checkPermission();
+      }
     }
     return permission;
   }

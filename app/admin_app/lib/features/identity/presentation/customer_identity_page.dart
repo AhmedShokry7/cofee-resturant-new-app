@@ -4,9 +4,13 @@ import 'dart:convert';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/locale/app_locale.dart';
+import 'package:admin_app/core/theme/app_color.dart';
+import 'package:admin_app/core/theme/typography.dart';
 import 'package:admin_app/shared/widgets/admin_page_frame.dart';
 import 'package:admin_app/shared/widgets/admin_page_header.dart';
+import 'package:admin_app/shared/widgets/admin_surface.dart';
 
 /// Read-only readiness surface for Authentication & Identity. Supabase
 /// provider configuration remains a project-level concern; the page reports
@@ -71,7 +75,7 @@ class _CustomerIdentityPageState extends State<CustomerIdentityPage> {
               'Application policy status. Supabase provider setup is project-level.',
             ),
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: AppSpacing.lg),
           FutureBuilder<Map<String, dynamic>>(
             future: _policyFuture,
             builder: (context, snapshot) {
@@ -115,7 +119,7 @@ class _CustomerIdentityPageState extends State<CustomerIdentityPage> {
             },
           ),
           if (widget.canManage) ...[
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.md),
             FutureBuilder<Map<String, dynamic>>(
               future: _policyFuture,
               builder: (context, snapshot) {
@@ -134,16 +138,11 @@ class _CustomerIdentityPageState extends State<CustomerIdentityPage> {
                     _selectedMode ??
                     policy['mode']?.toString() ??
                     'email_first';
-                return Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          _tr('وضع التحقق', 'Verification mode'),
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
+                return AdminSectionCard(
+                  title: _tr('وضع التحقق', 'Verification mode'),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
                         RadioGroup<String>(
                           groupValue: mode,
                           onChanged: (value) {
@@ -194,12 +193,19 @@ class _CustomerIdentityPageState extends State<CustomerIdentityPage> {
                             ),
                           ),
                         ),
+                        const SizedBox(height: AppSpacing.sm),
                         Text(
                           _tr(
                             'تسجيل الدخول برقم الهاتف غير متاح حتى تفعيل مزود SMS.',
                             'Phone sign-in remains unavailable until the SMS provider is activated.',
                           ),
+                          style: TextStyle(
+                            color: adminMutedColor(Theme.of(context)),
+                            fontSize: AppFontSizes.size10_5,
+                            height: AppTextHeights.line1_5,
+                          ),
                         ),
+                        const SizedBox(height: AppSpacing.md),
                         TextField(
                           controller: _reason,
                           maxLength: 500,
@@ -210,7 +216,11 @@ class _CustomerIdentityPageState extends State<CustomerIdentityPage> {
                             ),
                           ),
                         ),
-                        if (_saveMessage != null) Text(_saveMessage!),
+                        if (_saveMessage != null) ...[
+                          const SizedBox(height: AppSpacing.sm),
+                          _notice(context, _saveMessage!),
+                        ],
+                        const SizedBox(height: AppSpacing.md),
                         Align(
                           alignment: AlignmentDirectional.centerEnd,
                           child: FilledButton(
@@ -224,14 +234,13 @@ class _CustomerIdentityPageState extends State<CustomerIdentityPage> {
                             ),
                           ),
                         ),
-                      ],
-                    ),
+                    ],
                   ),
                 );
               },
             ),
           ],
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.md),
           FutureBuilder<Map<String, dynamic>>(
             future: _smsStatusFuture,
             builder: (context, snapshot) {
@@ -258,16 +267,11 @@ class _CustomerIdentityPageState extends State<CustomerIdentityPage> {
                 _smsDailyLimit.text = usageLimits['daily_request_limit']
                     .toString();
               }
-              return Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        _tr('إدارة الرسائل النصية', 'SMS management'),
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
+              return AdminSectionCard(
+                title: _tr('إدارة الرسائل النصية', 'SMS management'),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
                       if (data != null)
                         Text(
                           _tr(
@@ -275,7 +279,7 @@ class _CustomerIdentityPageState extends State<CustomerIdentityPage> {
                             'Submitted: ${deliveryCounts['submitted'] ?? 0} · Delivered: ${deliveryCounts['delivered'] ?? 0} · Rejected: ${deliveryCounts['rejected'] ?? 0} · Failed: ${deliveryCounts['failed'] ?? 0} · Uncertain: ${deliveryCounts['uncertain'] ?? 0}',
                           ),
                         ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: AppSpacing.sm),
                       Text(_smsStatusLabel(snapshot, data)),
                       Text(
                         _tr(
@@ -313,7 +317,7 @@ class _CustomerIdentityPageState extends State<CustomerIdentityPage> {
                           ),
                         ),
                       if (recentAudit.isNotEmpty) ...[
-                        const SizedBox(height: 8),
+                        const SizedBox(height: AppSpacing.sm),
                         Text(
                           _tr(
                             'سجل إجراءات SMS الأخير',
@@ -418,16 +422,18 @@ class _CustomerIdentityPageState extends State<CustomerIdentityPage> {
                                 ),
                               ),
                             ),
-                            if (_saveMessage != null) Text(_saveMessage!),
+                            if (_saveMessage != null) ...[
+                              const SizedBox(height: AppSpacing.sm),
+                              _notice(context, _saveMessage!),
+                            ],
                           ],
                         ),
-                    ],
-                  ),
+                  ],
                 ),
               );
             },
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.md),
           _statusCard(
             context,
             _tr('طرق الدخول', 'Sign-in methods'),
@@ -436,7 +442,7 @@ class _CustomerIdentityPageState extends State<CustomerIdentityPage> {
               'Email/password and email OTP are implemented. Google and Apple require project configuration. SMS is unavailable until its provider is operational.',
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.md),
           _statusCard(
             context,
             _tr('الهوية المرتبطة', 'Linked identities'),
@@ -787,17 +793,46 @@ class _CustomerIdentityPageState extends State<CustomerIdentityPage> {
     }
   }
 
-  Widget _statusCard(BuildContext context, String title, String detail) => Card(
-    child: Padding(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(title, style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 8),
-          Text(detail, style: Theme.of(context).textTheme.bodyMedium),
-        ],
+  Widget _statusCard(BuildContext context, String title, String detail) {
+    final theme = Theme.of(context);
+    return AdminSectionCard(
+      title: title,
+      child: Text(
+        detail,
+        style: TextStyle(
+          color: adminBodyColor(theme),
+          fontSize: AppFontSizes.size11_5,
+          height: AppTextHeights.line1_6,
+        ),
       ),
-    ),
-  );
+    );
+  }
+
+  /// رسالة حفظ/حالة داخل البطاقة: خلفية هادئة مميزة بدل نص عارٍ يلتصق بالحقول.
+  Widget _notice(BuildContext context, String message) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.sm,
+      ),
+      decoration: BoxDecoration(
+        color: adminFlagBackground(
+          theme,
+          AppColor.adminAccent,
+          AppColor.adminAccentSurface,
+        ),
+        borderRadius: BorderRadius.circular(AppRadius.md),
+      ),
+      child: Text(
+        message,
+        style: TextStyle(
+          color: adminFlagForeground(theme, AppColor.adminAccent),
+          fontSize: AppFontSizes.size10_5,
+          fontWeight: AppFontWeights.semiBold,
+          height: AppTextHeights.line1_5,
+        ),
+      ),
+    );
+  }
 }

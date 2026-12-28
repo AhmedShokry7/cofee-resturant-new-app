@@ -12,6 +12,7 @@ import 'package:admin_app/features/staff/presentation/manager/admin_staff_state.
 import 'package:admin_app/features/staff/presentation/widgets/staff_code_block.dart';
 import 'package:admin_app/features/staff/presentation/widgets/staff_format.dart';
 import 'package:admin_app/features/staff/presentation/widgets/staff_messages.dart';
+import 'package:admin_app/shared/widgets/admin_feedback.dart';
 import 'package:admin_app/shared/widgets/admin_inline_error.dart';
 import 'package:admin_app/shared/widgets/admin_status_badge.dart';
 import 'package:admin_app/shared/widgets/admin_surface.dart';
@@ -167,13 +168,22 @@ class _StaffInvitationsDialogState extends State<StaffInvitationsDialog> {
       _error = null;
       _notice = null;
     });
-    final outcome = await widget.cubit.deleteInvitation(invitation.id);
-    if (!mounted) return;
-    if (outcome == StaffInviteOutcome.success) {
-      setState(() => _notice = S.staffInvitationDeleted);
-      return;
-    }
-    setState(() => _error = staffInviteErrorMessage(outcome));
+    showUndoableDelete(
+      context,
+      deletedMessage: S.staffInvitationDeleted,
+      onCommit: () async {
+        final outcome = await widget.cubit.deleteInvitation(invitation.id);
+        if (!mounted) return;
+        if (outcome == StaffInviteOutcome.success) {
+          setState(() => _notice = S.staffInvitationDeleted);
+          return;
+        }
+        setState(() => _error = staffInviteErrorMessage(outcome));
+      },
+      onUndo: () {
+        if (mounted) setState(() => _notice = null);
+      },
+    );
   }
 }
 

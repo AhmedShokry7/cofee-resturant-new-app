@@ -4,6 +4,7 @@ import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/features/bundles/domain/entities/admin_bundle.dart';
 import 'package:admin_app/features/bundles/presentation/widgets/bundle_page_header.dart';
 import 'package:admin_app/features/bundles/presentation/widgets/bundle_records.dart';
+import 'package:admin_app/shared/widgets/admin_directory_page_layout.dart';
 import 'package:admin_app/shared/widgets/admin_page_frame.dart';
 
 /// The header and the list of the bundles, the whole content of the page.
@@ -45,9 +46,8 @@ class BundlePageBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AdminPageFrame(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
+      child: AdminDirectoryPageLayout(
+        sections: [
           BundlePageHeader(
             count: filterBundles(bundles, search).length,
             onAdd: onAdd,
@@ -58,19 +58,17 @@ class BundlePageBody extends StatelessWidget {
             isDeletingSelected: isDeletingSelected,
           ),
           const SizedBox(height: AppSpacing.lg),
-          Expanded(
-            child: BundleRecords(
-              bundles: bundles,
-              search: search,
-              selectedIds: selectedIds,
-              onSelect: onSelect,
-              onEdit: onEdit,
-              onDelete: onDelete,
-              onToggleActive: onToggleActive,
-              onChangeImage: onChangeImage,
-            ),
-          ),
         ],
+        directory: BundleRecords(
+          bundles: bundles,
+          search: search,
+          selectedIds: selectedIds,
+          onSelect: onSelect,
+          onEdit: onEdit,
+          onDelete: onDelete,
+          onToggleActive: onToggleActive,
+          onChangeImage: onChangeImage,
+        ),
       ),
     );
   }

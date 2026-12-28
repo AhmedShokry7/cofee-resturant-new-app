@@ -885,6 +885,28 @@ class SupabaseAuthRepository
   @override
   Future<AuthUser> signInWithGoogle() async {
     _guard;
+    if (kIsWeb) {
+      // google_sign_in_web intentionally does not implement authenticate().
+      // Use Supabase's PKCE redirect flow on web; native platforms retain the
+      // ID-token flow below.
+      try {
+        final launched = await _client.auth.signInWithOAuth(
+          OAuthProvider.google,
+          redirectTo: Uri.base.origin,
+          authScreenLaunchMode: LaunchMode.platformDefault,
+        );
+        if (!launched) {
+          throw const AuthException('google_sign_in_unavailable');
+        }
+      } on AuthException {
+        rethrow;
+      } catch (error) {
+        throw AuthException(_mapAuthError(error));
+      }
+      // The same-tab OAuth flow is replacing this page. The fresh app instance
+      // restores the PKCE session from Supabase after the callback completes.
+      return Completer<AuthUser>().future;
+    }
     GoogleSignInAccount account;
     try {
       // Setup can refuse before a single sheet opens: an OAuth client that no
@@ -1022,15 +1044,35 @@ class SupabaseAuthRepository
 
   Future<void> _ensureGoogleInitialized() async {
     if (_googleInitialized) return;
+    final configuration = googleSignInClientConfiguration();
     await GoogleSignIn.instance.initialize(
-      clientId: defaultTargetPlatform == TargetPlatform.iOS
-          ? AppConfig.googleIosClientId
-          : null,
-      serverClientId: AppConfig.googleServerClientId.isEmpty
-          ? null
-          : AppConfig.googleServerClientId,
+      clientId: configuration.clientId,
+      serverClientId: configuration.serverClientId,
     );
     _googleInitialized = true;
+  }
+
+  /// Platform-specific IDs for the `google_sign_in` plugin.
+  ///
+  /// Web requires the OAuth Web client as `clientId` and rejects
+  /// `serverClientId`. Native Android uses the Web client as its server
+  /// audience, while iOS also needs its bundle-specific native client.
+  @visibleForTesting
+  static ({String? clientId, String? serverClientId})
+  googleSignInClientConfiguration({bool? isWeb, TargetPlatform? platform}) {
+    final web = isWeb ?? kIsWeb;
+    final target = platform ?? defaultTargetPlatform;
+    final serverClientId = AppConfig.googleServerClientId.isEmpty
+        ? null
+        : AppConfig.googleServerClientId;
+    return (
+      clientId: web
+          ? serverClientId
+          : target == TargetPlatform.iOS
+          ? AppConfig.googleIosClientId
+          : null,
+      serverClientId: web ? null : serverClientId,
+    );
   }
 
   // -------------------------------------------------------------------------

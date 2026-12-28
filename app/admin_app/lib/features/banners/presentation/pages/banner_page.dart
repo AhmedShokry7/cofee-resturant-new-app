@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:admin_app/core/error/admin_error_message.dart';
+import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/core/search/admin_search_controller.dart';
 import 'package:admin_app/features/banners/domain/entities/admin_banner.dart';
 import 'package:admin_app/features/banners/presentation/manager/admin_banner_cubit.dart';
@@ -10,6 +11,7 @@ import 'package:admin_app/features/banners/presentation/manager/admin_banner_sta
 import 'package:admin_app/features/banners/presentation/widgets/banner_data_dialog.dart';
 import 'package:admin_app/features/banners/presentation/widgets/banner_image_dialog.dart';
 import 'package:admin_app/features/banners/presentation/widgets/banner_page_body.dart';
+import 'package:admin_app/shared/widgets/admin_feedback.dart';
 import 'package:admin_app/shared/widgets/admin_state_view.dart';
 
 /// البانرز يقرؤه الجميع (022 يجعله عامًا)، أما كتابته فتطلب `settings.write`.
@@ -80,13 +82,16 @@ class _BannerPageState extends State<BannerPage> {
   /// لمن ضغط: سطر `catchError((_) {})` كان يترك البانر في مكانه بلا كلمة.
   Future<void> _deleteBanner(AdminBanner banner) async {
     if (!widget.canManage) return;
-    try {
-      await _cubit.deleteBanner(banner.id);
-    } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showAppToast(SnackBar(content: Text(adminErrorMessage(error))));
-    }
+    showUndoableDelete(
+      context,
+      deletedMessage: S.deleted,
+      onCommit: () => _cubit.deleteBanner(banner.id),
+      onCommitError: (error) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context)
+            .showAppToast(SnackBar(content: Text(adminErrorMessage(error))));
+      },
+    );
   }
 
   @override

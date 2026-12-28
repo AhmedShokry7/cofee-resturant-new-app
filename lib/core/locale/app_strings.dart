@@ -2265,6 +2265,38 @@ class S {
       _ar ? 'تم الاستلام والخصم' : 'Collected and credits used';
   static String get pickupRequestCancelled =>
       _ar ? 'ملغى — تمت إعادة الرصيد' : 'Cancelled — credits released';
+  static String? pickupRequestStatusNotification(
+    String status,
+    String? requestNumber,
+  ) {
+    final request = requestNumber?.trim().isNotEmpty == true
+        ? (_ar
+              ? 'طلب الاشتراك رقم $requestNumber'
+              : 'Subscription pickup $requestNumber')
+        : (_ar ? 'طلب الاشتراك' : 'Your subscription pickup');
+    return switch (status) {
+      'pending' =>
+        _ar
+            ? '$request وصل للفرع وبانتظار بدء التحضير.'
+            : '$request was received by the branch and is waiting to be prepared.',
+      'preparing' =>
+        _ar
+            ? 'بدأ الفرع تجهيز $request.'
+            : 'The branch started preparing $request.',
+      'ready' =>
+        _ar ? '$request جاهز للاستلام.' : '$request is ready for pickup.',
+      'completed' =>
+        _ar
+            ? 'تم استلام $request وخصم المنتجات من رصيدك.'
+            : '$request was collected and the items were deducted from your credits.',
+      'cancelled' =>
+        _ar
+            ? 'تم إلغاء $request وإعادة الرصيد المحجوز.'
+            : '$request was cancelled and the reserved credits were released.',
+      _ => null,
+    };
+  }
+
   static String get pickupRequestCode => _ar
       ? 'كود الاستلام — أظهره للموظف عند الاستلام فقط'
       : 'Pickup code — show it to staff only at collection';

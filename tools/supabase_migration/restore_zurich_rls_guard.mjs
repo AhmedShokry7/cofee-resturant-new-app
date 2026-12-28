@@ -1,0 +1,21 @@
+import fs from 'node:fs';
+import {createHash,createDecipheriv,scryptSync} from 'node:crypto';
+import {spawn} from 'node:child_process';
+import {createRequire} from 'node:module';
+const require=createRequire(import.meta.url),{Client}=require('../../.tmp/pg-bench/node_modules/pg');
+const REF='rvmrcmxktkfjaknohopv',SET=String.raw`D:\source-backup-set-20261226-v8`;
+if(process.env.APPROVE_ZURICH_REHEARSAL!==REF||process.env.DEST_PROJECT_REF!==REF||process.env.MIGRATION_BACKUP_SET_DIR!==SET||!process.env.MIGRATION_BACKUP_PASSPHRASE||process.env.PGSSLMODE!=='verify-full')throw new Error('Approved Zurich rehearsal required');
+const m=JSON.parse(fs.readFileSync(`${SET}\\database\\manifest.json`)),e=m.files.find(x=>x.kind==='database'),b=fs.readFileSync(`${SET}\\database\\${e.file}`);
+if(createHash('sha256').update(b).digest('hex')!==e.encrypted_sha256)throw new Error('Archive checksum mismatch');
+const d=createDecipheriv('aes-256-gcm',scryptSync(process.env.MIGRATION_BACKUP_PASSPHRASE,b.subarray(8,24),32),b.subarray(24,36));d.setAuthTag(b.subarray(-16));const plain=Buffer.concat([d.update(b.subarray(36,-16)),d.final()]);
+if(createHash('sha256').update(plain).digest('hex')!==e.plaintext_sha256)throw new Error('Archive plaintext mismatch');
+const original=fs.readFileSync('.tmp/supabase-migration/zurich-restore-main.toc','utf8').split(/\r?\n/);
+if(!original.some(x=>/^6378;.* EVENT TRIGGER - ensure_rls postgres$/.test(x)))throw new Error('Source RLS event trigger not found');
+const toc=original.map(x=>/^\d+;/.test(x)&&!/^6378;/.test(x)?`; ${x}`:x).join('\n');const list='.tmp/supabase-migration/zurich-rehearsal/rls-guard.toc';fs.writeFileSync(list,toc,{mode:0o600});
+const render=spawn('.tmp/postgresql-17.12-portable/pgsql/bin/pg_restore.exe',['--use-list',list,'--no-owner','--file=-'],{stdio:['pipe','pipe','pipe'],windowsHide:true});const chunks=[];render.stdout.on('data',x=>chunks.push(x));render.stderr.resume();render.stdin.on('error',()=>{});render.stdin.end(plain);if(await new Promise(resolve=>render.once('close',resolve))!==0)throw new Error('RLS guard SQL rendering failed');
+const sql=Buffer.concat(chunks).toString('utf8');if(!sql.includes('CREATE EVENT TRIGGER ensure_rls')||/COPY |INSERT INTO |cron\.schedule|net\.http_/i.test(sql))throw new Error('RLS guard SQL unexpected');
+const cfg={host:process.env.PGHOST,port:5432,user:process.env.PGUSER,password:process.env.PGPASSWORD,database:'postgres',ssl:{ca:fs.readFileSync(process.env.PGSSLROOTCERT,'utf8'),rejectUnauthorized:true}};
+const check=async()=>{const c=new Client(cfg);try{await c.connect();await c.query('BEGIN READ ONLY');const r=await c.query("SELECT t.evtname,t.evtenabled,pg_get_userbyid(t.evtowner) AS owner,p.prosecdef,p.proconfig FROM pg_event_trigger t JOIN pg_proc p ON p.oid=t.evtfoid WHERE t.evtname='ensure_rls'");await c.query('COMMIT');return r.rows[0]}finally{await c.end().catch(()=>{})}};
+let state=await check();if(!state){const p=spawn('.tmp/postgresql-17.12-portable/pgsql/bin/psql.exe',['-X','-q','-v','ON_ERROR_STOP=1','-w','-h',process.env.PGHOST,'-p','5432','-U',process.env.PGUSER,'-d','postgres'],{env:{...process.env,PGOPTIONS:''},stdio:['pipe','ignore','pipe'],windowsHide:true});const errors=[];p.stderr.on('data',x=>errors.push(x));p.stdin.on('error',()=>{});p.stdin.end(`BEGIN;\n${sql}\nCOMMIT;\n`);if(await new Promise(resolve=>p.once('close',resolve))!==0){const x=Buffer.concat(errors).toString('utf8').split(/\r?\n/).find(x=>x.includes('ERROR:'))??'';throw new Error(`RLS guard transaction failed: ${x.slice(0,180)}`)}state=await check()}
+if(!state||state.evtenabled!=='O'||state.owner!=='postgres'||!state.prosecdef||!state.proconfig?.some(x=>x.startsWith('search_path=pg_catalog')))throw new Error('RLS guard security verification failed');
+console.log(JSON.stringify({status:'rls_guard_restored_and_verified',enabled:true,security_definer:true,search_path_pinned:true,source_unchanged:true}));

@@ -94,6 +94,7 @@ void confirmDeleteCategory(
   showConfirmDeleteDialog(
     context,
     message: S.deleteCategoryConfirm(category.nameAr),
+    deletedMessage: S.deleted,
     onConfirm: () async {
       try {
         await cubit.deleteCategory(category.id);
@@ -122,6 +123,7 @@ Future<void> confirmDeleteSelectedCategories(
     onDelete: cubit.deleteSelected,
     deletedMessage: S.categoriesDeleted,
     partialMessage: S.categoriesDeletePartial,
+    totalCount: count,
   );
 }
 

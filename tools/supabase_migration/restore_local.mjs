@@ -1,0 +1,37 @@
+// Rehearsal only: decrypt and restore into a guarded loopback PostgreSQL cluster.
+import { createDecipheriv, createHash, scryptSync } from 'node:crypto';
+import { spawn } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
+
+const SOURCE = 'webzzasosevzymftgszn';
+const root = resolve(import.meta.dirname, '../..');
+const privateRoot = resolve(root,'.tmp/supabase-migration');
+const directory = resolve(root,process.argv[2] ?? '.tmp/supabase-migration/database-backup-20261226');
+if (!directory.startsWith(privateRoot + '\\')) throw new Error('Archive path must be private.');
+if (process.env.LOCAL_RESTORE_HOST !== '127.0.0.1' || !['55432','55433'].includes(process.env.LOCAL_RESTORE_PORT)) throw new Error('Restore target is not an approved loopback fixture.');
+const port = process.env.LOCAL_RESTORE_PORT;
+const operator = port === '55433' ? 'supabase_admin' : 'postgres';
+const passphrase = process.env.MIGRATION_BACKUP_PASSPHRASE;
+if (!passphrase) throw new Error('Backup encryption key is unavailable.');
+const manifest = JSON.parse(await readFile(join(directory,'manifest.json'),'utf8'));
+if (manifest.source_project_ref !== SOURCE || !manifest.complete) throw new Error('Archive manifest is incomplete or from another source.');
+const entry = manifest.files.find(file => file.kind === 'database');
+if (!entry) throw new Error('Database archive is missing.');
+const encrypted = await readFile(join(directory,entry.file));
+if (encrypted.length !== entry.encrypted_size_bytes || createHash('sha256').update(encrypted).digest('hex') !== entry.encrypted_sha256) throw new Error('Encrypted archive checksum mismatch.');
+const decipher = createDecipheriv('aes-256-gcm',scryptSync(passphrase,encrypted.subarray(8,24),32),encrypted.subarray(24,36));
+decipher.setAuthTag(encrypted.subarray(-16));
+const plain = Buffer.concat([decipher.update(encrypted.subarray(36,-16)),decipher.final()]);
+if (plain.length !== entry.plaintext_size_bytes || createHash('sha256').update(plain).digest('hex') !== entry.plaintext_sha256) throw new Error('Decrypted archive checksum mismatch.');
+const binary = resolve(root,'.tmp/postgresql-17.12-portable/pgsql/bin/pg_restore.exe');
+const child = spawn(binary,['--single-transaction','--exit-on-error','--no-password','--host=127.0.0.1',`--port=${port}`,`--username=${operator}`,'--dbname=postgres'], { env: { ...process.env, PGHOST:'127.0.0.1', PGPORT:port, PGUSER:operator, PGDATABASE:'postgres', PGSSLMODE:'disable' }, stdio:['pipe','ignore','pipe'],windowsHide:true });
+let diagnostic = '';
+child.stderr.on('data', bytes => { diagnostic += bytes.toString('utf8').slice(0,4096); });
+child.stdin.on('error', () => {});
+const exit = new Promise(resolveExit => child.once('close',code => resolveExit(code)));
+child.stdin.end(plain);
+const code = await exit;
+const blocker = code === 0 ? null : /extension.*(not available|could not open|does not exist)|could not open extension/i.test(diagnostic) ? 'missing_extension' : /role .*does not exist/i.test(diagnostic) ? 'missing_role' : /permission denied|must be superuser/i.test(diagnostic) ? 'role_permission' : /already exists/i.test(diagnostic) ? 'object_conflict' : 'other_restore_error';
+process.stdout.write(JSON.stringify({ source_project_ref: SOURCE, target: 'isolated_loopback_pg17', pg_restore_exit: code, blocker, full_restore_verified: code === 0, error_text_printed: false }) + '\n');
+process.exitCode = code ?? 1;

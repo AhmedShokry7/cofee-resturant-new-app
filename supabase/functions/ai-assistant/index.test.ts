@@ -53,11 +53,12 @@ Deno.test("shared memory recall selects the customer-aware RPC overload", async 
   Deno.env.set("SUPABASE_URL", "http://127.0.0.1:54321");
   Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", "local-test-service-key");
   globalThis.fetch = (async (input, init) => {
-    const url = new URL(
-      input instanceof Request ? input.url : input.toString(),
-    );
+    const request = input instanceof Request ? input : undefined;
+    const url = new URL(request ? request.url : input.toString());
     assertEquals(url.pathname, "/rest/v1/rpc/recall_learned_answer");
-    rpcParams = JSON.parse(String(init?.body));
+    const body = init?.body ?? (request ? await request.clone().text() : null);
+    assert(typeof body === "string", "RPC request body must be text");
+    rpcParams = JSON.parse(body);
     return new Response(
       JSON.stringify([{
         answer: "Espresso is concentrated coffee.",

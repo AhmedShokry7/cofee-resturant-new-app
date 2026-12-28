@@ -11,6 +11,7 @@ import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/core/theme/app_color.dart';
 import 'package:admin_app/shared/widgets/admin_dialog_chrome.dart';
+import 'package:admin_app/shared/widgets/admin_feedback.dart';
 import 'package:admin_app/shared/widgets/admin_surface.dart';
 import 'package:admin_app/core/models/admin_branch.dart';
 import 'package:admin_app/core/locale/app_locale.dart';
@@ -158,17 +159,22 @@ class _BranchPageState extends State<BranchPage> with WidgetsBindingObserver {
     final confirmed = await confirmBranchDeletion(context, branch);
     if (!confirmed || !mounted) return;
     _pendingBranches.add(branch.id);
-    try {
-      final outcome = await _cubit.deleteBranch(branch.id);
-      if (!mounted) return;
-      if (outcome == BranchMutationOutcome.success) {
-        _showMessage(S.branchDeleted);
-      } else {
-        _showMessage(branchMutationErrorMessage(outcome), error: true);
-      }
-    } finally {
-      _pendingBranches.remove(branch.id);
-    }
+    showUndoableDelete(
+      context,
+      deletedMessage: S.branchDeleted,
+      onCommit: () async {
+        try {
+          final outcome = await _cubit.deleteBranch(branch.id);
+          if (!mounted) return;
+          if (outcome != BranchMutationOutcome.success) {
+            _showMessage(branchMutationErrorMessage(outcome), error: true);
+          }
+        } finally {
+          _pendingBranches.remove(branch.id);
+        }
+      },
+      onSettled: () => _pendingBranches.remove(branch.id),
+    );
   }
 
   void _manageDelivery(AdminBranch branch) {

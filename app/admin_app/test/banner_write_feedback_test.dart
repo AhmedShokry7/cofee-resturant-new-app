@@ -171,6 +171,9 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump(const Duration(milliseconds: 500));
+    // الحذف قابل للتراجع: لا يُنفَّذ على الخادم إلا بعد انتهاء النافذة.
+    await tester.pump(const Duration(seconds: 11));
+    await tester.pumpAndSettle();
 
     expect(find.text(S.errorRejectedValues), findsOneWidget);
     expect(find.textContaining('banner is still pinned'), findsNothing);

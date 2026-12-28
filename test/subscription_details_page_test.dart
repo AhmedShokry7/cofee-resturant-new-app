@@ -426,18 +426,46 @@ void main() {
       subscriptionToReturn: _subscription(),
     );
 
-    await _pumpPage(tester, repository);
+    await _pumpPage(
+      tester,
+      repository,
+      pickupRepository: SubscriptionPickupRepository(
+        rpc: (name, params) async => [
+          {
+            'id': 'pickup-1',
+            'request_number': 'SUB-1',
+            'subscription_id': repository.subscriptionToReturn!.id,
+            'branch_id': 'branch-1',
+            'branch_name_ar': 'فرع',
+            'branch_name_en': 'Branch',
+            'pickup_date': '2026-12-26',
+            'status': 'ready',
+            'quantity': 1,
+            'pickup_code': '00000001',
+            'remaining_cups': 4,
+            'cups_reserved': 1,
+            'created_at': '2026-12-26T12:00:00Z',
+            'lines': <dynamic>[],
+          },
+        ],
+      ),
+    );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text(S.redeemAtBranch));
+    await tester.tap(find.text(S.showQrCode));
     await tester.pumpAndSettle();
 
-    expect(repository.qrCalls, 1);
-    expect(find.text(S.qrSingleUseHint), findsOneWidget);
+    expect(
+      repository.qrCalls,
+      0,
+      reason:
+          'display the confirmed pickup code without issuing a new redemption',
+    );
+    expect(find.text(S.pickupRequestCode), findsOneWidget);
     expect(
       find.byWidgetPredicate(
         (widget) =>
-            widget is CustomPaint && widget.size == const Size.square(240),
+            widget is CustomPaint && widget.size == const Size.square(224),
       ),
       findsOneWidget,
     );
@@ -445,31 +473,43 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('a pass that could not be made keeps the page on screen', (
-    tester,
-  ) async {
-    _setSurface(tester);
-    SupabaseService.debugSetSignedIn(true);
-    final repository = _FakeRepository(
-      plansToReturn: const [_plan],
-      subscriptionToReturn: _subscription(),
-    )..qrError = StateError('offline');
+  testWidgets(
+    'failed pickup history disables QR but keeps subscription facts',
+    (tester) async {
+      _setSurface(tester);
+      SupabaseService.debugSetSignedIn(true);
+      final repository = _FakeRepository(
+        plansToReturn: const [_plan],
+        subscriptionToReturn: _subscription(),
+      )..qrError = StateError('offline');
 
-    await _pumpPage(tester, repository);
-    await tester.pumpAndSettle();
+      await _pumpPage(
+        tester,
+        repository,
+        pickupRepository: SubscriptionPickupRepository(
+          rpc: (name, params) async => throw StateError('offline'),
+        ),
+      );
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.text(S.redeemAtBranch));
-    await tester.pumpAndSettle();
-
-    expect(find.text(S.couldNotShowQr), findsOneWidget);
-    expect(
-      find.text('Monthly plan'),
-      findsOneWidget,
-      reason: 'the pass is one button on a page full of facts',
-    );
-    expect(find.text(S.couldNotLoadSubscription), findsNothing);
-    await tester.pump(const Duration(seconds: 5));
-  });
+      expect(
+        tester
+            .widget<OutlinedButton>(
+              find.widgetWithText(OutlinedButton, S.showQrCode),
+            )
+            .onPressed,
+        isNull,
+      );
+      expect(repository.qrCalls, 0);
+      expect(
+        find.text('Monthly plan'),
+        findsOneWidget,
+        reason: 'the pass is one button on a page full of facts',
+      );
+      expect(find.text(S.couldNotLoadSubscription), findsNothing);
+      await tester.pump(const Duration(seconds: 5));
+    },
+  );
 
   testWidgets('an auto-renew the server refused is its own line', (
     tester,
@@ -596,7 +636,7 @@ void main() {
     await _pumpPage(tester, repository);
     await tester.pumpAndSettle();
 
-    await tester.tap(find.widgetWithText(OutlinedButton, S.renew));
+    await tester.tap(find.widgetWithText(FilledButton, S.renew));
     // The card form animates while it waits for the hosted session.
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
@@ -632,7 +672,7 @@ void main() {
     await _pumpPage(tester, repository);
     await tester.pumpAndSettle();
 
-    await tester.tap(find.widgetWithText(OutlinedButton, S.renew));
+    await tester.tap(find.widgetWithText(FilledButton, S.renew));
     await tester.pumpAndSettle();
 
     expect(find.text(S.couldNotPriceRenewal), findsOneWidget);
@@ -656,12 +696,12 @@ void main() {
     await _pumpPage(tester, repository);
     await tester.pumpAndSettle();
 
-    await tester.tap(find.widgetWithText(OutlinedButton, S.renew));
+    await tester.tap(find.widgetWithText(FilledButton, S.renew));
     await tester.pump();
 
     expect(
       tester
-          .widget<OutlinedButton>(find.widgetWithText(OutlinedButton, S.renew))
+          .widget<FilledButton>(find.widgetWithText(FilledButton, S.renew))
           .onPressed,
       isNull,
     );

@@ -1,0 +1,10 @@
+{
+  "source_project_ref": "webzzasosevzymftgszn",
+  "status": "source_object_bytes_verified; destination_parity_pending",
+  "objects": 18,
+  "plaintext_bytes": 3918077,
+  "per_object_paths_and_sha256": "Encrypted private manifest only",
+  "source_download_and_authenticated_decryption_verified": true,
+  "destination_object_bytes_verified": false,
+  "note": "Storage was exported separately from the database snapshot while production remained writable. Reconcile uploads, updates and deletes at the final write fence."
+}

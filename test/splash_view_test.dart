@@ -456,7 +456,7 @@ void main() {
     },
   );
 
-  testWidgets('initial handover waits for a late published splash duration', (
+  testWidgets('initial handover does not wait for a late published design', (
     tester,
   ) async {
     final repository = _DeferredDesignRepository();
@@ -464,7 +464,9 @@ void main() {
     await _pumpSplash(tester, const Size(360, 690), cubit: cubit);
 
     await tester.pump(const Duration(seconds: 2));
-    expect(find.byType(SplashView), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.byType(WelcomePage), findsOneWidget);
+    expect(find.byType(SplashView), findsNothing);
 
     repository.completer.complete(
       const PublishedDesign(
@@ -483,9 +485,7 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    await tester.pump(const Duration(milliseconds: 2499));
-    expect(find.byType(SplashView), findsOneWidget);
-    await tester.pump(const Duration(milliseconds: 1));
+    await tester.pump(const Duration(milliseconds: 2500));
     await tester.pumpAndSettle();
     expect(find.byType(WelcomePage), findsOneWidget);
 

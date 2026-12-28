@@ -22,15 +22,9 @@ import 'package:new_coffee/features/home/presentation/views/widgets/home_section
 /// فارغة: الجسم يرجع عندئذ لترتيبه المكتوب في مصدره.
 List<Widget> buildHomeDocumentSections(List<PublishedSection> document) {
   final widgets = <Widget>[];
-  var bannerSectionCount = 0;
   for (final section in document) {
     final widget = buildHomeDocumentSection(section);
     if (widget == null) continue;
-    if ((section.type == DesignWidgetTypes.promoBanner ||
-            section.type == DesignWidgetTypes.bannerCarousel) &&
-        ++bannerSectionCount == 2) {
-      widgets.add(SizedBox(height: AppSpacing.md));
-    }
     widgets.add(
       previewSectionWrap(
         section,

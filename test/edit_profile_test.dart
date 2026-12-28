@@ -458,7 +458,7 @@ void main() {
         expect(entries, findsNWidgets(3));
 
         await tester.enterText(entries.at(0), '123456');
-        await tester.enterText(entries.at(1), '654321');
+        await tester.enterText(entries.at(1), '87654321');
         await tester.enterText(entries.at(2), '65432');
         await tester.tap(
           find.descendant(of: dialog, matching: find.text(S.save)),
@@ -470,13 +470,13 @@ void main() {
         expect(find.text(S.passwordsNoMatch), findsOneWidget);
         expect(repository.newPasswordSent, isNull);
 
-        await tester.enterText(entries.at(2), '654321');
+        await tester.enterText(entries.at(2), '87654321');
         await tester.tap(
           find.descendant(of: dialog, matching: find.text(S.save)),
         );
         await tester.pumpAndSettle();
 
-        expect(repository.newPasswordSent, '654321');
+        expect(repository.newPasswordSent, '87654321');
         expect(dialog, findsNothing);
         expect(find.text(S.passwordChanged), findsOneWidget);
       },

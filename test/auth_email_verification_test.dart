@@ -148,8 +148,8 @@ void main() {
       await tester.enterText(fields.at(0), 'Ahmed');
       await tester.enterText(fields.at(1), 'a@b.com');
       await tester.enterText(fields.at(2), '0501234567');
-      await tester.enterText(fields.at(3), 'secret');
-      await tester.enterText(fields.at(4), 'secret');
+      await tester.enterText(fields.at(3), 'testPass8');
+      await tester.enterText(fields.at(4), 'testPass8');
       await tester.tap(find.byType(CustomBtn));
       await tester.pumpAndSettle();
     }

@@ -1,0 +1,5 @@
+00:00 +0: loading D:/final app/new_cofee/test/main_page_lazy_initialization_test.dart
+00:00 +0: D:/final app/new_cofee/test/main_cubit_initial_tab_test.dart: the tab the shell opens on is already built
+00:00 +1: D:/final app/new_cofee/test/main_cubit_initial_tab_test.dart: production opens on the home tab as before
+00:00 +2: D:/final app/new_cofee/test/main_page_lazy_initialization_test.dart: shell callbacks resolve only the feature being refreshed
+00:00 +3: All tests passed!

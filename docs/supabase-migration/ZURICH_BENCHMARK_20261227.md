@@ -1,0 +1,36 @@
+# Jazan-network Seoul → Zurich read-only benchmark · 2026-12-27
+
+The user identifies this workstation as using its normal Jazan, Saudi Arabia connection without a VPN or proxy. An external IP geolocation service placed the egress in Jeddah; this can reflect ISP routing and does not independently prove the device location. No source or destination writes, test tables, data transfer, app switch, or cutover occurred. Each phase used 100 attempts per project with four workers and an 8-second timeout. HTTPS cold mode opened a fresh connection per attempt; reused mode used keep-alive. PostgreSQL cold mode opened a new verified-TLS session per transaction; reused mode held four sessions. Every SQL sample used `BEGIN READ ONLY; EXPLAIN (ANALYZE, FORMAT JSON) SELECT 1; COMMIT`.
+
+| Phase | Seoul P50 / P95 / P99 ms | Zurich P50 / P95 / P99 ms | Zurich P50 change | Errors / timeouts |
+|---|---:|---:|---:|---:|
+| API-host DNS | 1.17 / 1.71 / 53 | 0.41 / 1.29 / 83 | 65% lower | 0 / 0 on both |
+| API-host TCP | 146 / 173 / 208 | 144 / 226 / 535 | 1% lower | 0 / 0 on both |
+| API-host TLS | 320 / 420 / 459 | 306 / 499 / 628 | 4% lower | 0 / 0 on both |
+| HTTPS Auth health, cold | 745 / 1318 / 1450 | 534 / 967 / 1244 | 28% lower | 0 / 0 on both |
+| HTTPS Auth health, reused | 446 / 723 / 1103 | 203 / 367 / 389 | 55% lower | 0 / 0 on both |
+| REST absent-relation probe, cold | 720 / 1219 / 1423 | 526 / 893 / 1330 | 27% lower | 0 / 0 on both |
+| REST absent-relation probe, reused | 438 / 530 / 584 | 171 / 225 / 248 | 61% lower | 0 / 0 on both |
+| PostgreSQL read-only transaction, cold | 2211 / 2585 / 2828 | 1334 / 1515 / 1666 | 40% lower | 0 / 0 on both |
+| PostgreSQL read-only transaction, reused | 720 / 746 / 806 | 469 / 621 / 663 | 35% lower | 0 / 0 on both |
+| Pooler-host DNS | 1.27 / 2.83 / 133 | 1.10 / 1.46 / 97 | 13% lower | 0 / 0 on both |
+| Pooler TCP, fresh | 237 / 514 / 777 | 144 / 171 / 192 | 39% lower | 0 / 0 on both |
+| Pooler PostgreSQL SSL upgrade | 249 / 319 / 328 | 159 / 230 / 262 | 36% lower | 0 / 0 on both |
+| Pooler PostgreSQL SSL handshake total, fresh | 729 / 1036 / 1301 | 456 / 518 / 558 | 37% lower | 0 / 0 on both |
+
+Every row contains 100 attempts per project. Full status distributions are in the local `.tmp/supabase-migration/region-benchmark.json`, `region-http-benchmark.json`, `pooler-transport-benchmark.json`, and `postgres-benchmark-comparable.json`. The successful Auth health response was HTTP 200 on all 400 measured GETs. The REST probe deliberately addressed the same nonexistent relation on both projects and returned expected PostgREST `PGRST205` HTTP 404 on all 400 measured GETs; this measures gateway/schema lookup, not a successful application query. [Supabase documents](https://supabase.com/docs/guides/getting-started/api-keys) that the OpenAPI root rejects publishable keys, so it was not used as the REST comparison. The source has live data; Zurich is empty. These numbers cannot predict loaded business queries, cold caches, or write throughput.
+
+The PostgreSQL server execution median was 0.017 ms on each project. Most measured time is connection and network round trips. The initial API host DNS/TCP/TLS samples had no errors or timeouts; some Zurich HTTPS TCP/TLS tail samples were slower than Seoul, so the conclusion is based on complete endpoint and pooler measurements rather than one layer.
+
+## Read-only compatibility findings
+
+- Management API verified Seoul `webzzasosevzymftgszn` in `ap-northeast-2` (PostgreSQL 17.11) and Zurich `rvmrcmxktkfjaknohopv` in `eu-central-2` (PostgreSQL 17.12, `ACTIVE_HEALTHY`). The Zurich session pooler host was returned by the authorized Management API. Direct Zurich PostgreSQL DNS had only AAAA and this workstation could not route IPv6; the session pooler passed TLS `verify-full` and read-only SQL.
+- Both projects reported `max_connections=60`, `shared_buffers=224MB`, `work_mem=2184kB`, and `max_worker_processes=6`. No selected compute add-on appeared in either project's read-only billing API result; the exact plan and disk IOPS remain unproven by this check. [Compute limits vary by tier](https://supabase.com/docs/guides/platform/compute-and-disk).
+- All eight source extension versions and their dependencies are available in Zurich. `pg_cron` 1.6.4, `pg_net` 0.20.4, and `pg_trgm` 1.6 are not installed yet. Zurich has Vault 0.3.2 versus Seoul 0.3.1; no 0.3.2 → 0.3.1 update path exists. Vault's two relation layouts match (17 columns); two security-definer functions have a changed search-path setting. Only an approved restore/decryption rehearsal can prove five-secret recovery.
+- Forty-six existing managed relations and their common columns match the source. All 142 common managed constraints, 147 indexes, and 12 triggers match by catalog definition. Seven source Realtime partitions are absent in the new empty project. Zurich has 0 scheduled jobs, 0 Storage buckets, 0 application migration records, and 0 deployed Edge Functions. Its `cron.launch_active_jobs` is `on`; the 14 source jobs must be withheld/inactive through rehearsal.
+- Destination managed roles have project-specific password hashes, and `cli_login_postgres` / `supabase_functions_admin` are not yet present. [Supabase documents](https://supabase.com/docs/guides/database/postgres/roles) that these are platform roles created by CLI and Database Webhooks/pg_net. They must not be overwritten to force source-hash parity. Application privileges, ownership and membership effects require post-restore proof.
+- The password currently supplied for the empty destination matches the production database password. A unique destination password is required before any restoration or app switch; the source password must remain unchanged. No password value or hash was printed or copied into Git.
+- The source custom archive has 6,427 TOC entries. A read-only Zurich inventory found only three nonempty tables, all platform migration ledgers (`auth.schema_migrations`, `realtime.schema_migrations`, `storage.migrations`). These must retain Zurich's platform history; the source application migration ledger is separate. `cron.job` data (14 jobs) must be withheld and staged inactive. `net.http_request_queue` had zero rows at the accepted source snapshot; 78 historical responses remain in the encrypted supplemental member and must never be replayed.
+- The seven source Realtime child partitions each held zero rows in the consistent snapshot. They are service-managed transient partitions; restoring them as `postgres` would change their owner from `supabase_realtime_admin`. The managed service must be allowed to create its own partitions, with row and behavior parity checked after the rehearsal. This is an explicit managed-object exception, not a missing data export.
+
+**Recommendation:** GO for a separately approved, isolated Zurich restoration rehearsal with all outbound effects and source jobs disabled; **NO-GO for cutover**. The performance benefit is meaningful for lightweight network-bound requests, but Vault decryption, managed-role equivalence, complete data/security parity, actual application workloads, 17 unavailable Edge settings, and independent off-machine backup custody have not passed. The source remains the production system.

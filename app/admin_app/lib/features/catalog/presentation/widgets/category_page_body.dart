@@ -8,6 +8,7 @@ import 'package:admin_app/features/catalog/presentation/widgets/category_actions
 import 'package:admin_app/features/catalog/presentation/widgets/category_excel_actions.dart';
 import 'package:admin_app/features/catalog/presentation/widgets/category_page_header.dart';
 import 'package:admin_app/features/catalog/presentation/widgets/category_records.dart';
+import 'package:admin_app/shared/widgets/admin_directory_page_layout.dart';
 import 'package:admin_app/shared/widgets/admin_page_frame.dart';
 
 /// The header and the grid of the categories, the whole content of the page.
@@ -40,9 +41,8 @@ class CategoryPageBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final visible = filterCategories(categories, search);
     return AdminPageFrame(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
+      child: AdminDirectoryPageLayout(
+        sections: [
           CategoryPageHeader(
             count: visible.length,
             onAdd: () => showCategoryDataDialog(context: context, cubit: cubit),
@@ -60,29 +60,27 @@ class CategoryPageBody extends StatelessWidget {
             isDeletingSelected: isDeletingSelected,
           ),
           const SizedBox(height: AppSpacing.lg),
-          Expanded(
-            child: CategoryRecords(
-              categories: categories,
-              search: search,
-              selectedIds: selectedIds,
-              onSelect: (category) => cubit.toggleSelection(category.id),
-              onEdit: (category) => showCategoryDataDialog(
-                context: context,
-                cubit: cubit,
-                initialCategory: category,
-              ),
-              onDelete: (category) =>
-                  confirmDeleteCategory(context, cubit, category),
-              onToggleActive: (category) =>
-                  toggleCategoryActive(context, cubit, category),
-              onChangeImage: (category) => showCategoryImageDialog(
-                context: context,
-                cubit: cubit,
-                category: category,
-              ),
-            ),
-          ),
         ],
+        directory: CategoryRecords(
+          categories: categories,
+          search: search,
+          selectedIds: selectedIds,
+          onSelect: (category) => cubit.toggleSelection(category.id),
+          onEdit: (category) => showCategoryDataDialog(
+            context: context,
+            cubit: cubit,
+            initialCategory: category,
+          ),
+          onDelete: (category) =>
+              confirmDeleteCategory(context, cubit, category),
+          onToggleActive: (category) =>
+              toggleCategoryActive(context, cubit, category),
+          onChangeImage: (category) => showCategoryImageDialog(
+            context: context,
+            cubit: cubit,
+            category: category,
+          ),
+        ),
       ),
     );
   }

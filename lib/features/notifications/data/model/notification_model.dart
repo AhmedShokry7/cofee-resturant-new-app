@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/core/data/db_values.dart';
 import 'package:new_coffee/core/locale/app_locale.dart';
+import 'package:new_coffee/core/locale/app_strings.dart';
 
 class NotificationModel {
   const NotificationModel({
@@ -20,6 +21,8 @@ class NotificationModel {
     this.relatedEntityId,
     this.imageUrl,
     this.destination,
+    this.subscriptionPickupStatus,
+    this.subscriptionPickupNumber,
     this.createdAt,
     this.isRead = true,
   }) : _legacyTitle = title ?? '',
@@ -41,6 +44,8 @@ class NotificationModel {
 
   /// The screen the composer chose for this message, as a code, never a path.
   final String? destination;
+  final String? subscriptionPickupStatus;
+  final String? subscriptionPickupNumber;
   final DateTime? createdAt;
   final bool isRead;
 
@@ -58,6 +63,13 @@ class NotificationModel {
   }
 
   String get body {
+    final pickupStatusText = subscriptionPickupStatus == null
+        ? null
+        : S.pickupRequestStatusNotification(
+            subscriptionPickupStatus!,
+            subscriptionPickupNumber,
+          );
+    if (pickupStatusText != null) return pickupStatusText;
     final text = pickText((
       ar: bodyAr ?? '',
       en: bodyEn ?? '',
@@ -109,12 +121,34 @@ class NotificationModel {
       relatedEntityId: Db.textOrNull(map['related_entity_id']),
       imageUrl: imageUrlOf(payload['image_url']),
       destination: destinationOf(payload['destination']),
+      subscriptionPickupStatus: payload['request_id'] == null
+          ? null
+          : Db.textOrNull(payload['status']),
+      subscriptionPickupNumber: _pickupRequestNumber(
+        payload['request_number'],
+        Db.textOrNull(map['body_ar']),
+        Db.textOrNull(map['body_en']),
+      ),
       createdAt: createdAt == null
           ? null
           : DateTime.tryParse(createdAt)?.toLocal(),
       isRead: Db.asBool(map['is_read']),
     );
   }
+}
+
+String? _pickupRequestNumber(
+  Object? payloadNumber,
+  String? bodyAr,
+  String? bodyEn,
+) {
+  final provided = Db.textOrNull(payloadNumber)?.trim();
+  if (provided != null && provided.isNotEmpty) return provided;
+  final body = '${bodyAr ?? ''} ${bodyEn ?? ''}';
+  return RegExp(
+    r'\b[A-Z][A-Z0-9]*-\d+\b',
+    caseSensitive: false,
+  ).firstMatch(body)?.group(0);
 }
 
 /// The picture of a row, or null when the value cannot be one.

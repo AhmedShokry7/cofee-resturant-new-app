@@ -9,6 +9,7 @@ import 'package:admin_app/features/staff/data/models/admin_staff.dart';
 import 'package:admin_app/features/staff/presentation/models/staff_filter.dart';
 import 'package:admin_app/features/staff/presentation/widgets/staff_directory.dart';
 import 'package:admin_app/features/staff/presentation/widgets/staff_metrics_cards.dart';
+import 'package:admin_app/shared/widgets/admin_directory_page_layout.dart';
 import 'package:admin_app/shared/widgets/admin_inline_error.dart';
 import 'package:admin_app/shared/widgets/admin_page_frame.dart';
 import 'package:admin_app/shared/widgets/admin_page_header.dart';
@@ -76,9 +77,8 @@ class StaffPageBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AdminPageFrame(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
+      child: AdminDirectoryPageLayout(
+        sections: [
           AdminPageHeader(
             title: S.staffLabel,
             subtitle: S.staffDescription,
@@ -132,25 +132,23 @@ class StaffPageBody extends StatelessWidget {
                 staff.where((m) => m.status == 'suspended').length,
           ),
           const SizedBox(height: AppSizes.px16),
-          Expanded(
-            child: StaffDirectory(
-              staff: staff,
-              search: search,
-              onSearchChanged: onSearchChanged,
-              total: total ?? staff.length,
-              page: page,
-              filter: filter,
-              onFilterChanged: onFilterChanged ?? (_) {},
-              onPageChanged: onPageChanged ?? (_) {},
-              canManagePermissions: canManagePermissions,
-              canReadEmployeeFiles: canReadEmployeeFiles,
-              onRemove: onRemove,
-              onManage: onManage,
-              onEdit: onEdit,
-              onEmployeeFile: onEmployeeFile,
-            ),
-          ),
         ],
+        directory: StaffDirectory(
+          staff: staff,
+          search: search,
+          onSearchChanged: onSearchChanged,
+          total: total ?? staff.length,
+          page: page,
+          filter: filter,
+          onFilterChanged: onFilterChanged ?? (_) {},
+          onPageChanged: onPageChanged ?? (_) {},
+          canManagePermissions: canManagePermissions,
+          canReadEmployeeFiles: canReadEmployeeFiles,
+          onRemove: onRemove,
+          onManage: onManage,
+          onEdit: onEdit,
+          onEmployeeFile: onEmployeeFile,
+        ),
       ),
     );
   }

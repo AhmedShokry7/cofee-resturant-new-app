@@ -165,11 +165,13 @@ class _PaymentPageState extends State<PaymentPage> {
                   ],
                 ),
                 Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Align(
-                    alignment: AlignmentDirectional.centerStart,
+                  padding: const EdgeInsets.only(top: AppSpacing.sm),
+                  // كل أدوات التنقل في سطر واحد دائمًا؛ على الشاشات الضيقة
+                  // يمرّر السطر أفقيًا بدل أن ينكسر لسطر ثانٍ.
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
                     child: Wrap(
-                      spacing: 8,
+                      spacing: AppSpacing.sm,
                       children: [
                         TextButton.icon(
                           icon: const Icon(Icons.tune),

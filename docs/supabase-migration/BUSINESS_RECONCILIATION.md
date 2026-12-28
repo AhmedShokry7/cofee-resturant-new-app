@@ -1,0 +1,3 @@
+# Business reconciliation
+
+State: **consistent source content captured; destination reconciliation pending**. The accepted archive checks every captured table's row content, including business domains. During approved managed rehearsal, run read-only destination content parity for accounts, branches, catalog, prices, stock/movements, orders/items/status, delivery, payments/refunds, financial entries/balances, coupons, loyalty, subscriptions/pickups, marketing, notifications and AI data. Compare aggregate invariants in addition to every table hash. Payment totals, stock balances, order ownership and idempotency/queue records are hard gates. Reconcile changes created after the source snapshot, including deletes. Do not issue real provider calls in rehearsal.

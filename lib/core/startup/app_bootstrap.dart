@@ -126,7 +126,22 @@ Future<void> requestFirstLaunchPermissions() async {
   await _ensureFirebaseInitialized();
   if (Firebase.apps.isNotEmpty) {
     try {
-      await FirebaseMessaging.instance.requestPermission();
+      // The location sheet's result can reach us a beat before the host
+      // activity has fully resumed, and the messaging plugin answers
+      // denied without ever showing its sheet in that window. Give the
+      // resume a moment, and retry once if the first answer was not a
+      // grant, so the notification sheet actually gets its chance.
+      await Future<void>.delayed(const Duration(milliseconds: 600));
+      var settings = await FirebaseMessaging.instance.requestPermission();
+      if (settings.authorizationStatus == AuthorizationStatus.denied) {
+        await Future<void>.delayed(const Duration(milliseconds: 800));
+        settings = await FirebaseMessaging.instance.requestPermission();
+      }
+      if (kDebugMode) {
+        debugPrint(
+          '[Push.first_launch_permission] ${settings.authorizationStatus}',
+        );
+      }
       pushResponded = true;
       // Sign-in may finish while the OS prompt is open. Reconcile after its
       // answer as well, otherwise the earlier auth callback can have checked
