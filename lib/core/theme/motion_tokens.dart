@@ -67,6 +67,10 @@ class MotionTokens {
   /// the moment it is asked for instead of easing in.
   static const Duration pageSlide = Duration(milliseconds: 280);
 
+  /// A destination change should begin immediately and settle before it reads
+  /// as a pause. Platform route builders use this shorter token for push/pop.
+  static const Duration routeTransition = Duration(milliseconds: 180);
+
   /// A product card morphing into its details page (expandable transition).
   ///
   /// Slower than [pageSlide] on purpose: the customer watches the card itself

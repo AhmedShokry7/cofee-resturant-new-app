@@ -21,6 +21,11 @@ void main() {
         httpClient: MockClient((request) async {
           if (request.url.path.endsWith('/functions/v1/catalog-search')) {
             expect(request.method, 'POST');
+            expect(
+              request.url.queryParameters['forceFunctionRegion'],
+              'eu-central-2',
+            );
+            expect(request.headers.containsKey('x-region'), isFalse);
             sentBody = jsonDecode(request.body) as Map<String, dynamic>;
             return http.Response(
               jsonEncode([

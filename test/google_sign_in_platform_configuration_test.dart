@@ -14,15 +14,19 @@ void main() {
       expect(config.serverClientId, isNull);
     });
 
-    test('Android receives the Web client as serverClientId', () {
-      final config = SupabaseAuthRepository.googleSignInClientConfiguration(
-        isWeb: false,
-        platform: TargetPlatform.android,
-      );
+    test(
+      'Android receives the Web client from its registered Google project',
+      () {
+        final config = SupabaseAuthRepository.googleSignInClientConfiguration(
+          isWeb: false,
+          platform: TargetPlatform.android,
+        );
 
-      expect(config.clientId, isNull);
-      expect(config.serverClientId, AppConfig.googleServerClientId);
-    });
+        expect(config.clientId, isNull);
+        expect(config.serverClientId, AppConfig.googleAndroidServerClientId);
+        expect(config.serverClientId, startsWith('496541472556-'));
+      },
+    );
 
     test(
       'iOS receives native and server client IDs in their correct slots',

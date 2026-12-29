@@ -51,7 +51,7 @@ class SubscriptionPlanCard extends StatelessWidget {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    DbImage(image: plan.imageUrl, fit: BoxFit.cover),
+                    DbImage(image: plan.imageUrl, fit: BoxFit.fill),
                     PositionedDirectional(
                       top: AppSpacing.md,
                       start: AppSpacing.md,

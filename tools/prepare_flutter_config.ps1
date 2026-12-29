@@ -36,7 +36,7 @@ if (-not (Test-Path -LiteralPath $envPath -PathType Leaf) -and -not $isDevelopme
 
 $publicKeys = @(
   'SUPABASE_URL', 'SUPABASE_PUBLISHABLE_KEY', 'SUPABASE_READ_URL',
-  'PASSWORD_RECOVERY_REDIRECT', 'GOOGLE_SERVER_CLIENT_ID', 'GOOGLE_IOS_CLIENT_ID',
+  'PASSWORD_RECOVERY_REDIRECT', 'GOOGLE_SERVER_CLIENT_ID', 'GOOGLE_ANDROID_SERVER_CLIENT_ID', 'GOOGLE_IOS_CLIENT_ID',
   'MOYASAR_PUBLISHABLE_KEY', 'MOYASAR_STC_PAY_ENABLED',
   'MOYASAR_ENABLED_PAYMENT_METHODS',
   'MOYASAR_APPLE_PAY_MERCHANT_ID', 'MOYASAR_SAMSUNG_PAY_SERVICE_ID',
@@ -151,6 +151,13 @@ if ($googleClientId) {
     throw 'GOOGLE_SERVER_CLIENT_ID in the environment file is invalid.'
   }
   $jsonValues['GOOGLE_SERVER_CLIENT_ID'] = $googleClientId
+}
+$googleAndroidClientId = $values['GOOGLE_ANDROID_SERVER_CLIENT_ID']
+if ($googleAndroidClientId) {
+  if ($googleAndroidClientId -notmatch '^\d+-[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$') {
+    throw 'GOOGLE_ANDROID_SERVER_CLIENT_ID in the environment file is invalid.'
+  }
+  $jsonValues['GOOGLE_ANDROID_SERVER_CLIENT_ID'] = $googleAndroidClientId
 }
 $googleIosClientId = $values['GOOGLE_IOS_CLIENT_ID']
 if ($googleIosClientId) {

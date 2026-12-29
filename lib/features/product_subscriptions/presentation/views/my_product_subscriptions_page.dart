@@ -1,3 +1,4 @@
+import 'package:new_coffee/core/navigation/customer_page_route.dart';
 import 'package:new_coffee/core/feedback/app_toastification.dart';
 import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/shared/widgets/custom_btn.dart';
@@ -327,7 +328,7 @@ class _ProductSubscriptionsView extends StatelessWidget {
                           subscription: subscription,
                           onOpen: () async {
                             await Navigator.of(context).push(
-                              MaterialPageRoute<void>(
+                              CustomerPageRoute<void>(
                                 builder: (_) => BlocProvider.value(
                                   value: context
                                       .read<ProductSubscriptionsCubit>(),

@@ -338,7 +338,7 @@ void main() {
       expect(AppConfig.googleServerClientId, isNotEmpty);
       expect(
         AppConfig.googleServerClientId,
-        '496541472556-j23g42irr9r93rmeuo078513nj6skiu7.apps.googleusercontent.com',
+        '307455761880-o56lvpspamphhjjij7juia7sid0utu3h.apps.googleusercontent.com',
       );
     });
   });

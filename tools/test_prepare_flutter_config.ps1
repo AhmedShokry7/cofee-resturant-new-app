@@ -63,12 +63,18 @@ try {
   Assert-ConfigTest ($config.SUPABASE_READ_URL -eq 'https://sample-project-read.supabase.co' -and $config.PASSWORD_RECOVERY_REDIRECT -eq 'coffee://reset') 'optional public settings are passed through'
 
   $webGoogleId = '307455761880-samplewebclient.apps.googleusercontent.com'
+  $androidGoogleId = '496541472556-sampleandroidwebclient.apps.googleusercontent.com'
   $iosGoogleId = '307455761880-sampleiosclient.apps.googleusercontent.com'
-  [IO.File]::WriteAllLines($envPath, @('SUPABASE_URL=https://sample-project.supabase.co','SUPABASE_PUBLISHABLE_KEY=sb_publishable_sample_value',"GOOGLE_SERVER_CLIENT_ID=$webGoogleId","GOOGLE_IOS_CLIENT_ID=$iosGoogleId"))
+  [IO.File]::WriteAllLines($envPath, @('SUPABASE_URL=https://sample-project.supabase.co','SUPABASE_PUBLISHABLE_KEY=sb_publishable_sample_value',"GOOGLE_SERVER_CLIENT_ID=$webGoogleId","GOOGLE_ANDROID_SERVER_CLIENT_ID=$androidGoogleId","GOOGLE_IOS_CLIENT_ID=$iosGoogleId"))
   & $scriptPath -ProjectRoot $tempRoot | Out-Null
   $config = Get-Content -LiteralPath (Join-Path $tempRoot '.env.flutter.json') -Raw | ConvertFrom-Json
   Assert-ConfigTest ($config.GOOGLE_SERVER_CLIENT_ID -eq $webGoogleId) 'Google Web client passes through to isolated builds'
+  Assert-ConfigTest ($config.GOOGLE_ANDROID_SERVER_CLIENT_ID -eq $androidGoogleId) 'Google Android server client passes through to isolated builds'
   Assert-ConfigTest ($config.GOOGLE_IOS_CLIENT_ID -eq $iosGoogleId) 'Google iOS client passes through to isolated builds'
+  [IO.File]::WriteAllLines($envPath, @('SUPABASE_URL=https://sample-project.supabase.co','SUPABASE_PUBLISHABLE_KEY=sb_publishable_sample_value','GOOGLE_ANDROID_SERVER_CLIENT_ID=not-a-google-client'))
+  $failed = $false
+  try { & $scriptPath -ProjectRoot $tempRoot 2>$null | Out-Null } catch { $failed = $true }
+  Assert-ConfigTest $failed 'invalid Google Android server client ID fails closed'
   [IO.File]::WriteAllLines($envPath, @('SUPABASE_URL=https://sample-project.supabase.co','SUPABASE_PUBLISHABLE_KEY=sb_publishable_sample_value','GOOGLE_IOS_CLIENT_ID=not-a-google-client'))
   $failed = $false
   try { & $scriptPath -ProjectRoot $tempRoot 2>$null | Out-Null } catch { $failed = $true }

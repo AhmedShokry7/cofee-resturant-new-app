@@ -418,18 +418,26 @@ class _DesignProductGrid extends StatelessWidget {
           final weather = weatherState is WeatherLoaded
               ? weatherState.weather
               : null;
+          final pricePending = home.hasPendingCachedProducts;
           final products = home.recommendations(
             weather: weather,
             favoriteIds: favoriteIds,
           );
           final loading =
-              home.recommendationPool.isEmpty && !home.isProductsResolved;
+              home.recommendationPool.isEmpty &&
+              !pricePending &&
+              !home.isProductsResolved;
           final rows = loading && products.isEmpty
               ? SkeletonPlaceholders.products(_placeholderCount())
               : products;
           return AppSkeletonizer(
             enabled: loading,
-            child: _grid(context, rows, isPlaceholder: loading),
+            child: _grid(
+              context,
+              rows,
+              isPlaceholder: loading,
+              pricePending: pricePending,
+            ),
           );
         },
       );
@@ -446,6 +454,7 @@ class _DesignProductGrid extends StatelessWidget {
     BuildContext context,
     List<ProductModel> products, {
     bool isPlaceholder = false,
+    bool pricePending = false,
   }) {
     final maxItems = section.numberProperty('maxItems')?.round() ?? 20;
     final columns = (section.numberProperty('columns')?.round() ?? 2).clamp(
@@ -480,6 +489,7 @@ class _DesignProductGrid extends StatelessWidget {
             product: shown[index],
             showPrice: showPrice,
             isPlaceholder: isPlaceholder,
+            pricePending: pricePending,
             showFavorite: !isPlaceholder,
             enableExpandableTransition: !isPlaceholder,
           ),

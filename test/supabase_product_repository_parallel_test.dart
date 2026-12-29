@@ -130,6 +130,47 @@ void main() {
   ];
 
   group('getProducts', () {
+    test('embedded image metadata avoids a gallery request and coalesces identical reads', () async {
+      final gate = Completer<void>();
+      final images = imageRows();
+      final prices = pricingRows();
+      final catalog = _Catalog(
+        products: [
+          for (final row in productRows())
+            {
+              ...row,
+              'product_images': [
+                for (final image in images.reversed)
+                  if (image['product_id'] == row['id']) image,
+              ],
+              'branch_product_pricing': [
+                for (final price in prices)
+                  if (price['product_id'] == row['id']) price,
+              ],
+            },
+        ],
+        pricing: prices,
+        hooks: {'products': () => gate.future},
+      );
+      final repository = catalog.repository();
+      final first = repository.getProducts(branchId: branch);
+      final second = repository.getProducts(branchId: branch);
+      await Future<void>.delayed(Duration.zero);
+      expect(catalog.productsRequests, 1);
+      gate.complete();
+      final results = await Future.wait([first, second]);
+      expect(catalog.productsRequests, 1);
+      expect(catalog.imageRequests, 0);
+      expect(catalog.pricingRequests, 0);
+      expect(results.first.first.price, 15);
+      expect(results.first.first.imageUrls, [
+        'https://img.test/p1-a.png',
+        'https://img.test/p1-b.png',
+      ]);
+      expect(results.first.first.primaryImageUrl, 'https://img.test/p1-b.png');
+      expect(results[1].first.id, results.first.first.id);
+    });
+
     test(
       'returns the products in catalogue order with the branch price applied',
       () async {
@@ -281,8 +322,8 @@ void main() {
       );
       expect(catalog.imageRequests, 1);
       expect(catalog.productsRequests, 1);
-      expect(catalog.totalRequests, 3);
-      expect(catalog.requestEndingWith('/product_reviews'), isNotNull);
+      expect(catalog.totalRequests, 2);
+      expect(catalog.requestEndingWith('/product_reviews'), isNull);
       expect(items[0].price, 20, reason: 'the base price is used');
     });
 
@@ -363,7 +404,7 @@ void main() {
           .timeout(const Duration(seconds: 5));
       expect(catalog.imageRequests, 2);
       expect(catalog.pricingRequests, 2);
-      expect(catalog.totalRequests, 6);
+      expect(catalog.totalRequests, 5);
     });
 
     test('has the image and the branch price request in flight together', () async {
@@ -406,8 +447,8 @@ void main() {
       expect(items, hasLength(3));
       expect(catalog.imageRequests, 1);
       expect(catalog.pricingRequests, 1);
-      expect(catalog.totalRequests, 4);
-      expect(catalog.requestEndingWith('/product_reviews'), isNotNull);
+      expect(catalog.totalRequests, 3);
+      expect(catalog.requestEndingWith('/product_reviews'), isNull);
     });
   });
 

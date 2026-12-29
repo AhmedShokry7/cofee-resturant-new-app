@@ -1,4 +1,115 @@
-# Latest verified checkpoint · 2026-12-29
+# Project resume
+
+## Customer permissions, phone inputs, and navigation · 2026-12-29
+
+- First launch calls the native location and notification permission requests
+  sequentially; the two duplicate in-app rationale dialogs and their Settings
+  paths were removed. A new once-only marker lets installations that previously
+  skipped those explanations reach the native requests after upgrading.
+  Customer phone hints and reduced-motion-aware 180 ms route transitions remain.
+  Android permission declarations and iOS usage/push configuration were reviewed.
+- Earlier focused batches passed **106 tests**, including Google Sign-In
+  regression coverage; the prior permission, phone-hint, and route set passed
+  **9/9** before this UI removal. The current edit has not been test-run or
+  analyzed.
+- Built and verified the signed Release APK at
+  `.tmp/customer-permissions-phone-navigation-20261229/customer-release.apk`
+  (SHA-256 `535E7F2EA3F4D524F83D69BB1E1AE4EDB0571DDE58478726C21206C8428620CB`).
+- A later clean `flutter build apk --release` passed in **293.6s** and produced
+  `build/app/outputs/flutter-apk/app-release.apk` (**83.1 MB**). The initial
+  compile errors came from stale Gradle plugin compile jars; the
+  `flutter_image_compress_common` KGP compatibility warning remains.
+- Android runtime permission prompts and comparable Profile/Release route
+  timings remain unverified: the existing emulator stalled and then stayed
+  offline, and the fresh QA AVD also failed to come online. No usable baseline
+  or after measurements were captured. The temporary QA AVD was removed. iOS
+  runtime testing was unavailable on this Windows host.
+
+## Current continuation
+
+- The owner's Google account is now registered on the Android emulator and is
+  on Zurich's OAuth Testing audience. A real native sign-in using the Zurich
+  Web server client failed in Google Credential Manager (`28444`). A diagnostic
+  build using the existing legacy-project Web client passed native account
+  selection and reached Zurich Auth, where the ID-token exchange returned 400.
+  Zurich's Auth log gives the exact reason: `Unacceptable audience in id token`
+  for that legacy Web client. A fresh Zurich Google provider page showed Google
+  enabled, Skip nonce checks on, and only the Zurich Web Client ID saved. The
+  earlier four-client readback was stale and is superseded. The owner confirmed
+  adding that specific legacy Web client as a second accepted audience. A
+  fresh provider navigation read back both saved IDs. The real Android build
+  then signed in through native Google, reached the signed-in Home/profile,
+  restored its session after force-stop/relaunch, and returned to Sign In on
+  logout. Web and iOS continue using their Zurich client IDs. Public availability
+  through the legacy Google project has not been verified.
+- The emulator had a System UI ANR at its original 1344x2992, 480 dpi
+  display setting. A temporary 720x1600, 280 dpi override made Home and
+  Add Account responsive. The original display settings were restored after
+  the native sign-in test. The account was added through Android's own UI;
+  its credentials were not read or handled.
+- Matched authenticated Zurich workstation search calls (3 warmups, n=30)
+  improved p95 **2445.6 → 632.9 ms** after the Customer app requested
+  `forceFunctionRegion=eu-central-2`. All pinned calls reported the Zurich
+  region and returned the same body as the default route. Admin dashboard
+  and order RPCs on this workstation measured p95 231.9 and 235.3 ms;
+  Admin first-load order/branch reads now start together. These are not
+  physical-device or full-screen performance claims.
+- Focused Customer search tests passed 11/11 and Admin Orders tests passed
+  14/14. Targeted analysis passed for both changes. The two temporary private
+  test-password define files under `.tmp/supabase-migration/` were removed.
+  The Customer AAB and Web release outputs were rebuilt and staged as `-v3`;
+  the unchanged Admin Web output remains `-v2`. The signed AAB's signer matches
+  the recorded production key. Both Web JS bundles and the new AAB contain
+  Zurich and no Seoul project reference; the AAB contains Android's approved
+  legacy-project Web audience. Current hashes are in
+  `.tmp/supabase-migration/final-release/manifest.json`. The earlier password
+  scan covered 10,424 Git-visible, log and `-v2` staged-artifact files (one
+  active PostgreSQL log separately) and found zero test-password matches.
+  Google configuration tests passed 18/18 after the native sign-in fix.
+  Details are in
+  `FINAL_SERVER_INDEPENDENCE_PERFORMANCE_20261228.md`.
+
+## Previous finalization checkpoint · 2026-12-29
+
+- The earlier Zurich access-control deep-link observation is superseded by
+  the current browser session's direct project/provider access above.
+- Both app endpoint guards reject Seoul before HTTP client creation.
+- Authenticated Customer and Admin Zurich runtime probes both passed with
+  Seoul routed to a dead local proxy and zero Seoul attempts. The Admin probe
+  verified a staff session and dashboard read, then signed out. Migration and
+  server-independence work is closed.
+- Offline Profile sweeps captured 53 Customer routes and 46 Admin
+  destinations. Focused Add Card raster p95 improved 118.291 to 58.810 ms;
+  Product Details raster p50/p90 improved while p95 remained flat. These are
+  synthetic emulator measurements, not a physical-device acceptance claim.
+- The Admin full suite completed once (1,977 passed, 5 skipped, 0 failed).
+  The Customer full suite completed once before the final golden correction
+  (2,108 passed, 44 skipped, 1 failed); its remaining Product Details test now
+  passes 1/1. No full suite was repeated.
+- Final optimized release artifacts have been rebuilt and staged: signed
+  Customer AAB plus Customer and Admin Web outputs. AAB signature and SHA-1
+  match the preserved production key. Current hashes and paths are in
+  `.tmp/supabase-migration/final-release/manifest.json`.
+- The earlier project-permissions blocker was superseded by direct provider
+  access in the current native browser session.
+
+## Current continuation · 2026-12-28
+
+- The mandatory native Google flow and current remote setup gates are recorded
+  in [FINAL_SERVER_INDEPENDENCE_PERFORMANCE_20261228.md](FINAL_SERVER_INDEPENDENCE_PERFORMANCE_20261228.md).
+- Native Android SDK UI opened on the emulator and cancellation returned to the
+  app. No Google account was configured on that emulator, so a successful token
+  exchange was not verified. Auth/session focused tests passed 92/92.
+- Existing Android clients map to the current local debug/release fingerprints
+  and can be reused through Zurich's accepted Google client list. Zurich
+  provider access, consent publication, Play App Signing SHA-1 and real-device
+  account sign-in remain open.
+- Existing performance measurements are in
+  `docs/supabase-migration/ZURICH_APPLICATION_BENCHMARK_20261229.md` and
+  `PERFORMANCE_EXECUTION_20261226.md`. Search/Admin p95 tails and broad
+  screen/device coverage remain open; no broad performance pass is claimed.
+
+## Prior verified checkpoint · 2026-12-29
 
 ## Final application cutover · 2026-12-29
 
@@ -2088,3 +2199,117 @@ Root cause and fix details in [SUBSCRIPTION_NOTIFICATION_DELIVERY_20261225.md](S
   categories, and active_branches, 100 requests each); authenticated full-app
   performance/workflows remain unverified because Zurich test accounts are
   absent. No benchmark was repeated here.
+
+### Customer catalog responsiveness · 2026-12-29
+- Corrected the stale authorized project reference in root `AGENTS.md` to
+  `rvmrcmxktkfjaknohopv` after the owner confirmed the Customer app target.
+- Read-only public catalog probes against that target from Jeddah and Riyadh
+  (20 requests per city) measured p50/p95 of 166/366 ms and 231/409 ms.
+- On the Android 17 emulator, the Customer repository probe measured product
+  reads at p50/p95 747/921 ms and categories at 172/239 ms (3 warmups, 20
+  samples). These are repository timings on an emulator, not a representative
+  release-device or full-screen benchmark.
+- Home recommendations now render the persisted names/images while the live
+  branch catalog refreshes. Cached cards show a pending price and keep
+  navigation, favorites, and cart actions disabled until live pricing arrives.
+  This removes the cold-refresh skeleton for returning customers; the product
+  request latency itself remains open for optimization.
+- No database migration or deployment was attempted. No test or analyzer was
+  rerun after the UI change; Dart formatting reported no changes.
+
+### Customer performance and Release delivery · 2026-12-29 continuation
+- The Customer catalog now embeds ordered product image metadata and selected
+  branch pricing in the product response. Missing embeds retain bounded read
+  fallbacks. Identical concurrent product requests share one in-flight read.
+  Anonymous reads skip `public.product_reviews`, which Zurich rejects for anon
+  with HTTP 401; signed-in review reads remain batched and available.
+- Comparable anonymous Android 17 emulator probe (`getProducts(limit: 20)`
+  alongside categories, 3 warmups and 20 samples) changed from product
+  p50/p95 **747/921 ms** to **251/343 ms**. A selected-branch probe measured
+  product p50/p95 **200/443 ms** across 10 samples after 3 warmups. These are
+  Debug emulator repository measurements; physical Release performance remains
+  for the owner to check.
+- Cached Home cards now allow navigation and independent favorite toggles;
+  prices and cart actions stay pending until live data arrives. Product detail
+  hero remains visible during validation; companion reads no longer delay the
+  priced product. Home tab re-entry within the catalog cache TTL avoids a
+  forced refresh, while explicit invalidation and resume still refresh.
+- All direct Customer `MaterialPageRoute` uses now use the 180 ms shared route.
+  All seven phone input hints resolve to Arabic `رقم الهاتف` or English
+  `Phone number` through `S.phoneHint`.
+- On a clean Android 17 emulator install, the system showed the location sheet,
+  then the notification sheet. Granting the latter left
+  `POST_NOTIFICATIONS` granted with `USER_SET`. The Android request now comes
+  from the Activity even if Firebase startup has not completed.
+- Final focused Customer tests: **68 passed**. Targeted Flutter analysis of
+  22 Dart files: **no issues**. Release build with
+  `.env.production.flutter.json` passed; local Release keystore was present.
+  `apksigner verify` confirmed APK Signature Scheme v2. Deliverable:
+  `.tmp/customer-speed-release-20261229/customer-zurich-release.apk`,
+  85,961,372 bytes, SHA-256
+  `FCA7B7D8A03113AC98AD1E9A816E7ADBF628F532A5D87605272563E1D71DB06C`.
+- No migration or function deployment was performed. The existing
+  `flutter_image_compress_common` KGP warning remains in the build output.
+
+### Customer first-launch notification follow-up · 2026-12-29
+
+- The owner saw the location sheet on a physical phone but no notification
+  sheet; its Android version is unknown. An Android 17 clean-install replay of
+  the first native sequence reproduced the omission when location was denied.
+  Logcat reported overlapping permission requests from automatic branch
+  location lookup and first-launch consent.
+- Automatic branch lookup now checks existing location permission without
+  opening a second sheet. After first-launch consent, an unselected branch is
+  re-evaluated if location was granted. Android Activity owns the location →
+  notification sequence and waits briefly for the first system sheet to close.
+  A v2 local completion marker retries the corrected flow once on existing
+  installations. Android 12 and earlier have no notification runtime sheet.
+- Exact focused run: 28/28 permission/splash/release-readiness tests passed;
+  targeted analysis of three changed Dart files reported no issues. Release
+  build passed with `.env.production.flutter.json`. On a clean Android 17
+  Release install, denying location opened the notification sheet; granting
+  notifications yielded `POST_NOTIFICATIONS: granted=true, USER_SET`. Logcat
+  contained zero overlapping-permission warnings in that run.
+- Signed v2 Release APK: `.tmp/customer-notification-permission-fix-20261229/customer-zurich-release.apk`,
+  85,961,372 bytes, SHA-256
+  `9163966FFA26A36B0EE312862E2D5C73CE4BBB589844BB4A8D7E0E608B7A8B9C`.
+  `apksigner verify` passed and the signer matches the previous Release APK.
+  Physical-phone verification remains for the owner; the phone OS version is
+  still unknown. No backend migration or deployment occurred.
+
+### Customer language and theme switch responsiveness · 2026-12-29
+
+- Source inspection found that a language change discarded the shared catalog
+  cache after the preference write, even though product/category/banner models
+  retain Arabic and English values. This could trigger fresh catalog requests
+  across the mounted tab tree after switching languages.
+- Removed the language-triggered cache clear and corrected cache lifecycle
+  comments. Language persistence and the existing localization refresh remain
+  intact. Theme persistence and color-role updates are unchanged.
+- No device timing comparison or test run was made for this follow-up. The
+  app's global locale/theme rebuild traversal remains a possible source of
+  frame jank and needs profile-mode measurement on representative hardware.
+
+### Subscription card and reservation empty state · 2026-12-29
+
+- Subscription plan card image now uses `BoxFit.fill` so its full source frame
+  occupies the existing image area without the prior `cover` crop.
+- The empty My Reservations tab now uses the same centered `EmptyState` layout
+  as Event requests. Removed the extra gradient overview card; reservations
+  with entries continue to show their list and section heading.
+- Formatted the two changed Dart files and checked their diff for whitespace.
+  Tests and analyzer were not run for this follow-up.
+
+### Help and privacy starter content · 2026-12-29
+
+- Customer help and privacy pages previously depended on published FAQ/legal
+  rows and showed empty/unavailable states when those tables returned no rows.
+  Added bilingual starter FAQs and a privacy copy based on existing Customer
+  app features; the repository uses published CMS content whenever present.
+- Admin → Content already owns the bilingual FAQ and legal-document CRUD. Its
+  create editor now starts with editable sample content for an FAQ and the
+  `privacy` legal document, so a manager can publish or customize the customer
+  fallback from the existing design-system CMS screen.
+- No Supabase migration, production write, test, analyzer, or deployment was
+  run for this change. The privacy text is general starter copy and should be
+  reviewed/adjusted by the business before publication.

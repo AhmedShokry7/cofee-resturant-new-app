@@ -132,7 +132,7 @@ class _PhoneAuthPageBodyState extends State<PhoneAuthPageBody> {
                   CustomTextFormField(
                     showFocusTint: false,
                     controller: _phoneController,
-                    hint: S.localPhoneExample,
+                    hint: S.phoneHint,
                     icon: AppIcons.smartphone,
                     keyboardType: TextInputType.phone,
                     textInputAction: TextInputAction.done,

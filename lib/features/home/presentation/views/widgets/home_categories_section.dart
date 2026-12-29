@@ -1,3 +1,4 @@
+import 'package:new_coffee/core/navigation/customer_page_route.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -33,7 +34,7 @@ class HomeCategoriesSection extends StatelessWidget {
   void _openCategory(BuildContext context, String? categoryId) {
     if (categoryId == null || categoryId.isEmpty) return;
     Navigator.of(context).push(
-      MaterialPageRoute(
+      CustomerPageRoute(
         builder: (_) => CategoriesPage(initialCategoryId: categoryId),
       ),
     );

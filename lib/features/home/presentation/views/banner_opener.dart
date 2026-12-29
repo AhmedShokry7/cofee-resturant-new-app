@@ -1,3 +1,4 @@
+import 'package:new_coffee/core/navigation/customer_page_route.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -48,7 +49,7 @@ bool _openCategory(NavigatorState nav, BannerModel banner) {
   final id = banner.targetId;
   if (id == null) return false;
   nav.push(
-    MaterialPageRoute(builder: (_) => CategoriesPage(initialCategoryId: id)),
+    CustomerPageRoute(builder: (_) => CategoriesPage(initialCategoryId: id)),
   );
   return true;
 }

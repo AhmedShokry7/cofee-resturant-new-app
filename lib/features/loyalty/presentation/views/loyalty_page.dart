@@ -1,3 +1,4 @@
+import 'package:new_coffee/core/navigation/customer_page_route.dart';
 import 'package:new_coffee/core/feedback/app_toastification.dart';
 import 'package:new_coffee/shared/widgets/custom_btn.dart';
 import 'package:new_coffee/shared/widgets/design_text.dart';
@@ -37,7 +38,7 @@ class _LoyaltyPageState extends State<LoyaltyPage> {
 
   void _openRewards(BuildContext context, List<RewardModel> rewards) {
     Navigator.of(context).push(
-      MaterialPageRoute<void>(
+      CustomerPageRoute<void>(
         builder: (_) =>
             LoyaltyRewardsPage(onRedeem: (reward) => _redeem(context, reward)),
       ),
@@ -233,7 +234,7 @@ class _LoyaltyPageState extends State<LoyaltyPage> {
                     subtitle: S.loyaltyHistoryCount(state.transactions.length),
                     action: CustomTextButton(
                       onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
+                        CustomerPageRoute<void>(
                           builder: (_) => const LoyaltyHistoryPage(),
                         ),
                       ),

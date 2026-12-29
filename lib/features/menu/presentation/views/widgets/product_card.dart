@@ -210,7 +210,7 @@ class ProductCard extends StatelessWidget {
             ),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
-              onTap: isPlaceholder || _priceUnverified ? null : onOpenDetails,
+              onTap: isPlaceholder ? null : onOpenDetails,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -226,7 +226,7 @@ class ProductCard extends StatelessWidget {
                           slotTag: slotTag,
                           suppressGlobalKeys: suppressGlobalKeys,
                         ),
-                        if (showFavorite && !_priceUnverified)
+                        if (showFavorite && !isPlaceholder)
                           Positioned(
                             top: AppSpacing.xs,
                             left: AppSpacing.xs,

@@ -334,7 +334,7 @@ class _EventRequestFormPageState extends State<EventRequestFormPage> {
                   maxLength: 20,
                   decoration: InputDecoration(
                     labelText: S.phoneHint,
-                    hintText: S.localPhoneExample,
+                    hintText: S.phoneHint,
                   ),
                 ),
                 const SizedBox(height: AppSizes.px12),

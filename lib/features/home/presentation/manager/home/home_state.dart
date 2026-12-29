@@ -57,6 +57,17 @@ class HomeState {
   /// change never triggers a query.
   final List<ProductModel> recommendationPool;
 
+  /// Whether non-financial presentation data can keep the recommendations
+  /// section visible while the current branch price is being refreshed.
+  ///
+  /// A successfully loaded empty catalogue must win over an older snapshot;
+  /// cached cards are only a temporary fallback while loading or after a
+  /// failed refresh.
+  bool get hasPendingCachedProducts =>
+      cachedPresentationProducts.isNotEmpty &&
+      recommendationPool.isEmpty &&
+      (!isProductsResolved || degradedSections.contains('products'));
+
   /// Category affinity derived from the customer's completed order history.
   final Map<String, int> purchaseCategoryCounts;
 
@@ -142,6 +153,12 @@ class HomeState {
     Set<String> favoriteIds = const {},
     Map<String, int> purchaseCategoryCounts = const {},
   }) {
+    if (recommendationPool.isEmpty && hasPendingCachedProducts) {
+      return cachedPresentationProducts
+          .take(maxRecommendations)
+          .map((product) => product.toCardModel())
+          .toList(growable: false);
+    }
     final seasonalSlugs = weather == null
         ? const <String>{}
         : weather.isHot

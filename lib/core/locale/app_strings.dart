@@ -1263,8 +1263,6 @@ class S {
       _ar ? 'تأكيد كلمة المرور' : 'Confirm Password';
   static String get newPasswordHint => _ar ? 'كلمة مرور جديدة' : 'New Password';
   static String get phoneHint => _ar ? 'رقم الهاتف' : 'Phone number';
-  static String get localPhoneExample =>
-      _ar ? 'مثال: 05××××××××' : 'e.g. 05xxxxxxxx';
   static String get alreadyHaveAccount =>
       _ar ? 'لديك حساب بالفعل؟ ' : 'Already have an account? ';
   static String get enterNewPassword => _ar
@@ -1391,7 +1389,7 @@ class S {
   static String get profilePhoneChangeUnavailable => _ar
       ? 'تم حفظ الاسم، لكن لم يتغير رقم الهاتف لأن التحقق عبر الرسائل غير مفعّل.'
       : 'Name saved, but the phone number was not changed because SMS verification is disabled.';
-  static String get phoneNumberHint => _ar ? 'رقم الهاتف' : 'Phone Number';
+  static String get phoneNumberHint => phoneHint;
   static String get profileUpdated =>
       _ar ? 'تم تحديث الحساب بنجاح' : 'Profile updated successfully';
   static String get changePassword =>

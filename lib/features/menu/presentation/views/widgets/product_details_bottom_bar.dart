@@ -49,13 +49,22 @@ class ProductDetailsBottomBar extends StatelessWidget {
               // SnackBar is shown for a successful add.
               Row(
                 children: [
-                  PriceLabel(
-                    amount: total,
-                    style: AppFonts.semiBold16(context)
-                        .copyWith(color: AppColor.primaryColor),
-                    iconSize: 16,
-                    iconColor: AppColor.primaryColor,
-                  ),
+                  if (state.isLoading ||
+                      !total.isFinite ||
+                      state.product?.presentationOnly == true)
+                    Text(
+                      S.pricePending,
+                      style: AppFonts.semiBold16(context)
+                          .copyWith(color: AppColor.primaryColor),
+                    )
+                  else
+                    PriceLabel(
+                      amount: total,
+                      style: AppFonts.semiBold16(context)
+                          .copyWith(color: AppColor.primaryColor),
+                      iconSize: 16,
+                      iconColor: AppColor.primaryColor,
+                    ),
                   SizedBox(width: AppSpacing.md),
                   Expanded(
                     child: AnimatedAddToCartButton(

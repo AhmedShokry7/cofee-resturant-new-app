@@ -64,11 +64,31 @@ Future<void> main() async {
         ),
     ...fixtures,
   ];
-  for (final route in cases) {
+  const requestedRoutes = String.fromEnvironment('PERF_ROUTES');
+  const requestedRoute = String.fromEnvironment('PERF_ROUTE');
+  final routeFilter = requestedRoutes.isNotEmpty
+      ? requestedRoutes.split(',').map((route) => route.trim()).toSet()
+      : requestedRoute.isNotEmpty
+      ? {requestedRoute}
+      : <String>{};
+  final selectedCases = routeFilter.isEmpty
+      ? cases
+      : cases.where((route) => routeFilter.contains(route.route)).toList();
+  if (routeFilter.isNotEmpty && selectedCases.length != routeFilter.length) {
+    final found = selectedCases.map((route) => route.route).toSet();
+    final missing = routeFilter.difference(found).join(', ');
+    throw StateError('PERF_ROUTE was not discovered: $missing');
+  }
+  const repetitions = int.fromEnvironment('PERF_REPEATS', defaultValue: 5);
+  const settleMilliseconds = int.fromEnvironment(
+    'PERF_SETTLE_MS',
+    defaultValue: 1200,
+  );
+  for (final route in selectedCases) {
     final samples = <double>[];
     errors.clear();
     frameTimes.clear();
-    for (var repeat = 0; repeat < 5; repeat++) {
+    for (var repeat = 0; repeat < repetitions; repeat++) {
       final watch = Stopwatch()..start();
       unawaited(
         rootNavigatorKey.currentState!.pushNamedAndRemoveUntil<void>(
@@ -80,7 +100,9 @@ Future<void> main() async {
       await SchedulerBinding.instance.endOfFrame;
       samples.add(watch.elapsedMicroseconds / 1000);
       // Let animations run unchanged and allow delayed frame reports to arrive.
-      await Future<void>.delayed(const Duration(milliseconds: 1200));
+      await Future<void>.delayed(
+        const Duration(milliseconds: settleMilliseconds),
+      );
     }
     emit({
       'event': 'route',
@@ -99,10 +121,11 @@ Future<void> main() async {
       'rssBytes': ProcessInfo.currentRss,
       'imageCacheBytes': PaintingBinding.instance.imageCache.currentSizeBytes,
       'errors': [...errors],
-      'conditions': 'Profile/release emulator, English light, offline preview/synthetic arguments, 5 navigations; no tail-latency acceptance claim',
+      'conditions':
+          'Profile/release emulator, English light, offline preview/synthetic arguments, $repetitions navigations; no tail-latency acceptance claim',
     });
   }
-  emit({'event': 'complete', 'routes': cases.length});
+  emit({'event': 'complete', 'routes': selectedCases.length});
   binding.removeTimingsCallback(frameTimes.addAll);
 }
 

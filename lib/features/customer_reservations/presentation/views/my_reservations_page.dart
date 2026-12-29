@@ -350,14 +350,20 @@ class _MyReservationsViewState extends State<_MyReservationsView> {
             _openRouteAndReload(context, EventRequestFormPage.routeName),
       );
     }
+    if (tab == 0 && state.items.isEmpty) {
+      return EmptyState(
+        icon: AppIcons.calendar,
+        title: S.reservationsEmptyTitle,
+        subtitle: S.reservationsEmptyHint,
+        actionLabel: S.newReservation,
+        onAction: () =>
+            _openRouteAndReload(context, ReservationFormPage.routeName),
+      );
+    }
     return ListView(
       key: PageStorageKey('my-reservations-$tab'),
       padding: AppLayout.pageBody,
       children: [
-        if (tab == 0) ...[
-          _ReservationsOverview(reservationCount: state.items.length),
-          const SizedBox(height: AppSpacing.lg),
-        ],
         if (tab == 1 && eventRequests.isNotEmpty) ...[
           _ReservationsSectionTitle(
             title: S.eventRequests,
@@ -639,15 +645,6 @@ class _MyReservationsViewState extends State<_MyReservationsView> {
             );
           }),
         ],
-        if (tab == 0 && state.items.isEmpty)
-          EmptyState(
-            icon: AppIcons.calendar,
-            title: S.reservationsEmptyTitle,
-            subtitle: S.reservationsEmptyHint,
-            actionLabel: S.newReservation,
-            onAction: () =>
-                _openRouteAndReload(context, ReservationFormPage.routeName),
-          ),
         if (tab == 0 && state.items.isNotEmpty) ...[
           _ReservationsSectionTitle(
             title: S.myReservations,
@@ -774,82 +771,6 @@ class _MyReservationsViewState extends State<_MyReservationsView> {
       ],
     );
   }
-}
-
-class _ReservationsOverview extends StatelessWidget {
-  const _ReservationsOverview({required this.reservationCount});
-
-  final int reservationCount;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.px18),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [colors.primary, colors.primary.withValues(alpha: .82)],
-          begin: AlignmentDirectional.topStart,
-          end: AlignmentDirectional.bottomEnd,
-        ),
-        borderRadius: BorderRadius.circular(AppRadius.r22),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            S.allReservationsInOnePlace,
-            style: Theme.of(context).textTheme.titleLarge?.copyWith(
-              color: colors.onPrimary,
-              fontWeight: AppFontWeights.bold,
-            ),
-          ),
-          const SizedBox(height: AppSizes.px6),
-          Text(
-            S.trackBookingsHint,
-            style: Theme.of(context).textTheme.bodyMedium
-                ?.copyWith(color: colors.onPrimary.withValues(alpha: .84)),
-          ),
-          const SizedBox(height: AppSizes.px16),
-          Wrap(
-            spacing: AppSpacing.sm,
-            runSpacing: AppSpacing.sm,
-            children: [
-              _OverviewCount(
-                label: S.reservationsWord,
-                count: reservationCount,
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _OverviewCount extends StatelessWidget {
-  const _OverviewCount({required this.label, required this.count});
-  final String label;
-  final int count;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(
-      horizontal: AppSpacing.md,
-      vertical: AppSpacing.sm,
-    ),
-    decoration: BoxDecoration(
-      color: AppColor.whiteColor.withValues(alpha: .16),
-      borderRadius: BorderRadius.circular(AppRadius.r30),
-    ),
-    child: Text(
-      label.isEmpty ? '$count' : '$count $label',
-      style: Theme.of(context).textTheme.labelLarge?.copyWith(
-        color: AppColor.whiteColor,
-        fontWeight: AppFontWeights.semiBold,
-      ),
-    ),
-  );
 }
 
 class _ReservationsSectionTitle extends StatelessWidget {

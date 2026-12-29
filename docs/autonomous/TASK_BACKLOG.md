@@ -1,4 +1,125 @@
-# Migration acceptance blockers · 2026-12-28
+# Active task backlog
+
+## Customer permissions, phone inputs, and navigation · 2026-12-29
+
+- [x] Remove the duplicate first-launch location and push rationale dialogs;
+  keep sequential native OS permission requests and use a new once-only marker
+  so installations that skipped the previous explanations reach the native
+  requests after upgrading. Keep standardized phone hints and reduced-motion
+  route transitions.
+- [x] Run focused permission, phone, navigation, and Google Sign-In regression
+  coverage (106 tests); rerun the directly affected set after the last change
+  (9 tests). Targeted analysis completed with no issues before the current
+  rationale removal; the current edit has not been tested or analyzed.
+- [x] Build and verify one signed Release APK at
+  `.tmp/customer-permissions-phone-navigation-20261229/customer-release.apk`.
+- [x] Recover the local release build from stale Gradle plugin compile jars
+  with `flutter clean`, lockfile-enforced offline dependency resolution, and a
+  clean `flutter build apk --release` (**293.6s**, **83.1 MB**). The future KGP
+  compatibility warning for `flutter_image_compress_common` remains.
+- [ ] Verify first-launch grant, deny, and Settings-return behavior on an
+  operational Android 13+ device. The existing emulator stalled and went
+  offline; the fresh QA AVD also failed to boot.
+- [ ] Capture comparable Profile and Release route performance before/after
+  metrics on a responsive device. The stalled emulator produced no valid
+  baseline, so no performance improvement is claimed from measurements.
+- [ ] Verify the flow at runtime on iOS using an available iOS build host and
+  device. Configuration was reviewed but could not be exercised on Windows.
+
+## Current closeout
+
+- [x] Open Zurich Supabase Auth provider and Zurich Google Cloud Branding,
+  Audience and Clients in the existing native browser session. The old
+  access-control deep link returns 404, but project/provider access works.
+- [x] Add the signed-in owner Google account to Zurich's OAuth Testing
+  audience; read back 1 listed test user.
+- [x] Register the Google account on the Android emulator through Android's
+  own UI; verify AccountManager reports one Google account. Credentials were
+  not read or handled.
+- [x] Diagnose the real native failure: Zurich Web server client causes Google
+  Credential Manager `28444`; the legacy-project Web client reaches Zurich
+  Auth and is rejected as an `Unacceptable audience` (HTTP 400). A fresh
+  provider readback shows only Zurich Web saved; the earlier four-client
+  readback was stale.
+- [x] With the owner's action-time confirmation, save the legacy-project Web
+  client as Zurich's second accepted audience and read back both IDs after a
+  fresh navigation. Use it as Android's native server audience. Real emulator
+  sign-in, signed-in Home/profile, session restoration after force-stop and
+  logout passed. Play publication, public consent publication and iOS were
+  not needed for this Android test.
+- [x] Restore emulator display to its original 1344x2992, 480 dpi after the
+  real native test. The temporary 720x1600, 280 dpi override relieved a
+  System UI ANR and preserved emulator data.
+- [x] Measure authenticated Zurich default and pinned-region search on the
+  same workstation workload (three warmups, n=30); p95 improved
+  **2445.6 → 632.9 ms** with identical response bodies. Ship the supported
+  `forceFunctionRegion=eu-central-2` query parameter in the Customer app.
+- [x] Measure current authenticated Admin dashboard/orders RPC p95 at 231.9/
+  235.3 ms on workstation; overlap independent first-load order/branch reads.
+  Do not infer a screen-level or physical-device before/after from RPCs.
+- [x] Run focused Customer search tests (11/11), Admin Orders tests (14/14),
+  and targeted analysis (no issues).
+- [x] Remove the two temporary password-bearing Zurich test define files;
+  preserve legitimate private configuration and backups.
+- [x] Complete current Customer Web build, restage all three release outputs,
+  verify AAB signature and Zurich-only configuration, and update manifest
+  hashes. After the native Android fix, Customer AAB and Web were rebuilt and
+  staged as `-v3` with new manifest values; unchanged Admin Web remains `-v2`.
+- [x] Scan 10,424 Git-visible, log and staged-artifact files for the two
+  temporary test passwords (including one PostgreSQL log read separately and
+  AAB entries); zero matches. Record the result in the manifest.
+- [x] Update the Google configuration record to the observed one-user Testing
+  audience and the native Android result; focused configuration tests passed
+  18/18.
+- [ ] For later public availability, obtain genuine homepage/privacy-policy
+  URLs and Play App Signing SHA-1 after an app listing exists. Verify the
+  legacy Google project's consent publishing/test-user status for Android's
+  now-active Web client before serving users beyond the owner test account.
+  Native iOS
+  success needs the Zurich iOS client added to the provider's accepted IDs,
+  a physical iOS build host/device, and Apple Pay registration.
+
+## Previous final delivery closeout · 2026-12-29
+
+- [x] Keep Android and iOS on native Google SDK flows, preserve package and
+  signing keys, and keep Web on its supported PKCE flow.
+- [x] Record existing Android OAuth client IDs that match the current local
+  debug/release package and SHA-1 pairs; use the supported accepted-client-ID
+  reuse path instead of requiring legacy-project edits.
+- [x] Build the Android debug APK, observe Google's native sign-in UI, and
+  verify cancellation returns to the app without creating a session.
+- [x] Run the focused auth/platform/session regression set (92/92) and analyze
+  the changed auth/configuration files (no issues).
+- [x] Reject non-Zurich Supabase build overrides in Customer and Admin before
+  any HTTP client is created; both targeted guard tests passed.
+- [x] Run authenticated Customer Zurich sign-in/catalog read with Seoul
+  blocked by the test proxy; zero Seoul host attempts were observed.
+- [x] Run authenticated Admin Zurich staff/dashboard read with Seoul blocked
+  by a dead local proxy; zero Seoul host attempts were observed, then sign out.
+  Migration and server-independence work is closed.
+- [x] Complete offline Profile route sweeps (Customer 53 routes, Admin 46)
+  and record limitations and the measured optimization evidence. Customer
+  Add Card raster p95 improved 118.291 to 58.810 ms; Product Details p50/p90
+  improved with raster p95 flat.
+- [x] Resolve the last Customer Product Details golden failure; its targeted
+  Classic/Modern test passes 1/1. Admin full suite passed 1,977 tests with 5
+  skips. Customer's single full run was 2,108 passed, 44 skipped, 1 failed
+  before that targeted correction; no full suite was rerun.
+- [x] Inspect the delivery golden differences and update only the reviewed
+  product-detail and Admin delivery baselines; focused post-update tests pass.
+- [x] Build the final signed Customer Android AAB and both Customer/Admin Web
+  release bundles. Verify the AAB signature and production-key SHA-1, scan Web
+  bundles for the Seoul project reference, and update the manifest.
+- [x] The prior project-access/test-audience blocker was resolved through the
+  existing native browser sessions. Current remaining steps are listed above.
+
+Details and exact observed gates: `FINAL_SERVER_INDEPENDENCE_PERFORMANCE_20261228.md`.
+
+## Historical migration backlog · superseded 2026-12-29
+
+The dated entries below are retained as history. Their former cutover,
+server-independence, and runtime-verification blockers are closed by the
+completed delivery checkpoint above; they are not active work.
 
 ## Final application cutover · 2026-12-29
 
@@ -1661,3 +1782,37 @@ by `docs/ai-agent/AI_LEARNING_CENTER_STATUS.md`.
 - [ ] Configure service-account/FCM, Web, Google OAuth clients and Zurich callbacks/Auth, then test actual token delivery/sign-in. Keep Seoul app configuration unchanged before final switch approval.
 - [ ] Restore valid Zurich test-user access (candidate accounts absent; sign-in HTTP 400) to run authenticated Customer/Admin workflow tests. Existing local suites are not authenticated Zurich parity evidence.
 - [ ] Run authorized Moyasar sandbox payment/refund tests through the client UI; do not simulate success. Apple Pay still requires domain/certificate and physical iOS Wallet verification.
+
+## Customer responsiveness · 2026-12-29
+- [x] Confirm the Customer target with the owner and update the stale root
+  `AGENTS.md` project reference to `rvmrcmxktkfjaknohopv`.
+- [x] Measure read-only catalog response from Jeddah/Riyadh and the Customer
+  product/category repository reads on Android 17 emulator.
+- [x] Render persisted, non-financial home product cards while live pricing
+  refreshes; block price-dependent actions until the response is current.
+- [ ] Measure cold and warm release startup and catalog flows on representative
+  Android/iOS devices; profile the remaining product repository latency and
+  screen-level waits. Do not use production writes as a benchmark.
+- [x] Consolidate product images and branch pricing into the first catalog
+  response, skip inaccessible anonymous review reads, and coalesce concurrent
+  identical requests. Measure the anonymous repository path before and after.
+- [x] Permit safe details/favorite actions on presentation-only cached cards;
+  keep current pricing and cart actions gated.
+- [x] Observe both Android first-launch system permission sheets and verify
+  the notification grant on the Android 17 emulator.
+- [x] Standardize Customer phone hints and route transitions; keep explicit
+  catalog invalidation while avoiding rapid Home tab refreshes.
+- [x] Run focused tests and analysis, build and verify the signed Customer
+  Release APK for physical device testing. See RESUME.md delivery path/hash.
+- [x] Correct the physical-phone first-launch notification omission caused by
+  competing location requests; replay location denial → notification consent
+  on a clean Android 17 Release install. Deliver a newly signed APK.
+- [ ] Confirm the new APK's permission flow and Release performance on the
+  owner's physical phone; record its Android version if the sheet is still absent.
+- [ ] Profile locale/theme switching in Release profile mode on a representative
+  device; global rebuild traversal remains a possible jank source.
+- [x] Show the full subscription plan image in its card and align the empty
+  My Reservations tab with the Event requests empty state.
+- [x] Add bilingual starter FAQ/privacy content and prefill the existing Admin
+  Content editor so a manager can publish and customize both pages.
+- [ ] Review the starter privacy text with the business before publishing it.

@@ -85,7 +85,7 @@ class EditProfileForm extends StatelessWidget {
           ),
           CustomTextFormField(
             controller: phone,
-            hint: S.localPhoneExample,
+            hint: S.phoneHint,
             icon: AppIcons.smartphone,
             keyboardType: TextInputType.phone,
             textInputAction: TextInputAction.done,

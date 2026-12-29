@@ -12,13 +12,9 @@ import 'support/mock_product_repository.dart';
 /// How the product details page fills itself in.
 ///
 /// The page used to issue eight requests one after another, and then to paint
-/// the screen in pieces as they answered: the product first, the price when the
-/// price call landed, the companion carousel after that — each arrival shifting
-/// content the customer had already started reading. These tests pin the shape
-/// the screen has now: one render, issued when every read of the open has
-/// answered, with the price and the companion read open at the same time, and a
-/// second visit to the same product served from the catalogue cache while the
-/// price is still asked of the server.
+/// the screen in pieces as they answered. The current page starts independent
+/// reads together and shows the priced product before the decorative companion
+/// carousel completes.
 ///
 /// Everything here runs against an in-memory double - no database, no network.
 void main() {
@@ -51,6 +47,9 @@ void main() {
           'the price read and the companion read both started before '
           'either answered: $log',
     );
+    if (cubit.state.pairs.isEmpty) {
+      await cubit.stream.firstWhere((state) => state.pairs.isNotEmpty);
+    }
     expect(
       cubit.state.pairs,
       isNotEmpty,
@@ -58,30 +57,34 @@ void main() {
     );
   });
 
-  test('the screen holds nothing back: no content renders before every read answers', () async {
-    // One emit at the end of the load is the whole contract. A page that
-    // emitted the product and then emitted again for the price would show the
-    // customer two frames of the same screen.
-    final cubit = ProductDetailsCubit(
-      repository: _TrackingRepository(
-        readDelay: const Duration(milliseconds: 40),
-      ),
-      productId: _productId,
-    );
-    addTearDown(cubit.close);
+  test(
+    'slow companions do not hold the priced product behind loading',
+    () async {
+      final cubit = ProductDetailsCubit(
+        repository: _TrackingRepository(
+          readDelay: const Duration(milliseconds: 10),
+          pairsDelay: const Duration(milliseconds: 120),
+        ),
+        productId: _productId,
+      );
+      addTearDown(cubit.close);
 
-    final frames = <ProductDetailsState>[];
-    cubit.stream.listen(frames.add);
-    await awaitLoaded(cubit);
+      final frames = <ProductDetailsState>[];
+      cubit.stream.listen(frames.add);
+      await awaitLoaded(cubit);
 
-    expect(frames, hasLength(1));
-    final rendered = frames.single;
-    expect(rendered.isLoading, isFalse);
-    expect(rendered.product, isNotNull);
-    expect(rendered.groups, isNotEmpty);
-    expect(rendered.pairs, isNotEmpty);
-    expect(rendered.resolvedPrice, isNotNull);
-  });
+      final rendered = frames.firstWhere((state) => !state.isLoading);
+      expect(rendered.isLoading, isFalse);
+      expect(rendered.product, isNotNull);
+      expect(rendered.groups, isNotEmpty);
+      expect(rendered.pairs, isEmpty);
+      expect(rendered.resolvedPrice, isNotNull);
+      final withPairs = await cubit.stream.firstWhere(
+        (state) => state.pairs.isNotEmpty,
+      );
+      expect(withPairs.pairs, isNotEmpty);
+    },
+  );
 
   test(
     'the second open of one product reads the payload once but still prices it',
@@ -206,7 +209,11 @@ const String _productId = '2';
 /// The offline catalogue, counting the reads a details open performs and able to
 /// hold two of them open until both have started.
 class _TrackingRepository extends MockProductRepository {
-  _TrackingRepository({this.log, this.readDelay = Duration.zero});
+  _TrackingRepository({
+    this.log,
+    this.readDelay = Duration.zero,
+    this.pairsDelay,
+  });
 
   /// Records `price:start`, `price:end`, `pairs:start`, `pairs:end` in the order
   /// the reads actually ran.
@@ -214,6 +221,7 @@ class _TrackingRepository extends MockProductRepository {
 
   /// How long each read takes to answer, so an overlap is wide enough to see.
   final Duration readDelay;
+  final Duration? pairsDelay;
 
   int optionReads = 0;
   int priceReads = 0;
@@ -252,7 +260,9 @@ class _TrackingRepository extends MockProductRepository {
   }) async {
     pairsReads++;
     log?.add('pairs:start');
-    if (readDelay > Duration.zero) await Future<void>.delayed(readDelay);
+    if ((pairsDelay ?? readDelay) > Duration.zero) {
+      await Future<void>.delayed(pairsDelay ?? readDelay);
+    }
     final rows = await super.getProducts(
       branchId: branchId,
       categoryId: categoryId,

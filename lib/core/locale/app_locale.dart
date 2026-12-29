@@ -1,8 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:new_coffee/shared/utils/cache_manager.dart';
-
 /// Which language the UI should render.
 ///
 /// Held in one place so a model can expose a locale-aware `name` without every
@@ -58,10 +56,6 @@ class AppLocale extends ChangeNotifier {
     notifyListeners();
     final preferences = await SharedPreferences.getInstance();
     await preferences.setString(_languagePreferenceKey, value.code);
-
-    // الأسماء والأوصاف مخزّنة بلغتين وتُعرض حسب اللغة، فكل ما تبقى في الذاكرة
-    // بعد تبديلها صار منتهي الصلاحية.
-    CacheManager().clear();
   }
 
   Future<void> toggle() => setLanguage(
@@ -71,9 +65,8 @@ class AppLocale extends ChangeNotifier {
   /// Preview-only language switch used by the admin's visual editor.
   ///
   /// The iframe is the real customer app, so reusing [setLanguage] would write
-  /// the customer preference and clear its cached catalogue. The editor owns
-  /// the preview choice instead: it changes the language for this session and
-  /// re-sends the choice whenever the iframe reloads.
+  /// the customer preference. The editor owns the preview choice instead: it
+  /// changes the language for this session and re-sends it after each reload.
   void setPreviewLanguage(AppLanguage value) {
     if (_language == value) return;
     _language = value;

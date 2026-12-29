@@ -25,7 +25,15 @@ Future<void> main() async {
     errors.add(error.runtimeType.toString());
     return true;
   };
-  final destinations = adminDestinations;
+  const requestedRoute = String.fromEnvironment('PERF_ROUTE');
+  final destinations = requestedRoute.isEmpty
+      ? adminDestinations
+      : adminDestinations
+            .where((destination) => destination.id == requestedRoute)
+            .toList(growable: false);
+  if (requestedRoute.isNotEmpty && destinations.isEmpty) {
+    throw StateError('PERF_ROUTE was not discovered: $requestedRoute');
+  }
   final permissions = <String>{
     for (final d in destinations) ...[
       if (d.permission != null) d.permission!,

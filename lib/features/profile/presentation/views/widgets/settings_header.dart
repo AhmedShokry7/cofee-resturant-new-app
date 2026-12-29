@@ -48,13 +48,6 @@ class SettingsHeader extends StatelessWidget {
                         .copyWith(color: AppColor.textSecondary),
                   ),
                 ],
-                SizedBox(height: AppSpacing.xxs),
-                Text(
-                  S.settingsHintProfile,
-                  textAlign: TextAlign.center,
-                  style: AppFonts.regular12(context)
-                      .copyWith(color: AppColor.textSecondary),
-                ),
               ],
             );
           },

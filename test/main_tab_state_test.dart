@@ -71,26 +71,30 @@ void main() {
     },
   );
 
-  test('home tab activation and foreground resume refresh its data', () async {
-    var refreshes = 0;
-    final cubit = MainCubit(
-      refreshHome: () async {
-        refreshes++;
-      },
-    );
-    addTearDown(cubit.close);
+  test(
+    'home tab re-entry uses its snapshot; resume and invalidation refresh',
+    () async {
+      var refreshes = 0;
+      final cubit = MainCubit(
+        refreshHome: () async {
+          refreshes++;
+        },
+      );
+      addTearDown(cubit.close);
 
-    cubit.changeTab(MainTab.home.index);
-    expect(refreshes, 0);
+      cubit.changeTab(MainTab.home.index);
+      expect(refreshes, 0);
 
-    cubit.changeTab(MainTab.categories.index);
-    cubit.changeTab(MainTab.home.index);
-    cubit.refreshVisibleTab();
-    cubit.changeTab(MainTab.home.index);
+      cubit.changeTab(MainTab.categories.index);
+      cubit.changeTab(MainTab.home.index);
+      cubit.refreshVisibleTab();
+      cubit.changeTab(MainTab.home.index);
+      cubit.refreshTab(MainTab.home);
 
-    await Future<void>.delayed(Duration.zero);
-    expect(refreshes, 2);
-  });
+      await Future<void>.delayed(Duration.zero);
+      expect(refreshes, 2);
+    },
+  );
 
   test('invalid tab indices do not mutate shell state or request data', () {
     var refreshes = 0;

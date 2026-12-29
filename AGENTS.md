@@ -16,7 +16,7 @@ This project has Momentic agent skills installed in `.agents\skills/`. Before yo
   `supabase/`. Keep changes incremental and follow scoped `AGENTS.md` files.
 - Never print or commit secrets. Read environment variable names and redacted
   configuration only; provider and privileged credentials stay server-side.
-- The authorized Supabase project is `webzzasosevzymftgszn`. Treat its database
+- The authorized Supabase project is `rvmrcmxktkfjaknohopv`. Treat its database
   as production. Do not apply migrations or deploy functions until target,
   current ledger, operation scope, backup, and recovery safeguards are verified.
   When recovery is unverified, prepare and test the change in an isolated

@@ -66,6 +66,25 @@ bool _isTruncated(WidgetTester tester, String text) {
 }
 
 void main() {
+  testWidgets(
+    'cached card opens details and offers favorites without exposing a price',
+    (tester) async {
+      final live = (await MockProductRepository().getProducts()).first;
+      final cached = live.copyWith(price: double.nan, presentationOnly: true);
+      var opens = 0;
+      await _pumpCard(
+        tester,
+        ProductCard(product: cached, pricePending: true, onTap: () => opens++),
+      );
+
+      expect(find.text(S.pricePending), findsOneWidget);
+      expect(find.byTooltip(S.addToFavorites), findsOneWidget);
+      expect(find.text(Formatters.amount(live.price)), findsNothing);
+      await tester.tap(find.text(cached.name));
+      expect(opens, 1);
+    },
+  );
+
   testWidgets('a discounted card shows the live price in full', (tester) async {
     final products = await MockProductRepository().getProducts();
     final discounted = products.firstWhere((p) => p.hasDiscount);

@@ -1,11 +1,12 @@
 // Checks, before a build is trusted, that this app's Google Sign-In setup can
 // actually work on a phone.
 //
-// Every rule here was learned from a device that failed: Credential Manager
-// answered `[16] Account reauth failed`, which is what a phone says when it
-// cannot match this package and this signing certificate to an Android OAuth
-// client. No Dart code can fix that, and no test of Dart code would have caught
-// it - so this file reads what the build ships and says which part is wrong.
+// Native Android Google Sign-In needs a package/SHA-1 OAuth client. When a
+// duplicate is already registered in another Google Cloud project, the
+// supported Google/Supabase route is to reuse that existing Android client ID
+// and include it in Supabase's accepted Google client IDs (Web first). This
+// checker verifies the recorded local mapping and reports remote Supabase,
+// consent-screen and Play-signing gates separately.
 //
 //   dart run tool/check_google_sign_in_config.dart
 //
@@ -22,11 +23,10 @@
 // a GET and reads nothing but headers, so it is opt-in - but when it runs, its
 // findings count towards the exit code like any other rule.
 //
-// What no local file can prove is recorded in tool/google_sign_in_setup.json:
-// the package name, both certificate fingerprints and the project the Android
-// OAuth client has to live in. Until a human who owns that project marks it
-// confirmed, one rule stays red on purpose. The alternative - letting the check
-// go green while every device still refuses - would train everyone to ignore it.
+// The setup record keeps the Android package and signing fingerprints for
+// audit. The public endpoint probe verifies Zurich's Web client and Auth
+// callback, while an actual native sign-in is still required to verify Android
+// client registration end to end.
 
 import 'dart:convert';
 import 'dart:io';
@@ -60,7 +60,13 @@ class GoogleSignInSetup {
     required this.packageName,
     required this.pushProjectNumber,
     required this.certificates,
-    required this.androidClientConfirmed,
+    required this.legacyAndroidProjectNumber,
+    required this.androidClientReuseSupported,
+    required this.zurichAcceptedClientIdsVerified,
+    required this.zurichSkipNonceCheckVerified,
+    required this.zurichConsentStatus,
+    required this.zurichConsentBrandingComplete,
+    required this.playAppSigningSha1,
   });
 
   const GoogleSignInSetup.missing()
@@ -69,7 +75,13 @@ class GoogleSignInSetup {
       packageName = null,
       pushProjectNumber = null,
       certificates = const <Map<String, dynamic>>[],
-      androidClientConfirmed = false;
+      legacyAndroidProjectNumber = null,
+      androidClientReuseSupported = false,
+      zurichAcceptedClientIdsVerified = false,
+      zurichSkipNonceCheckVerified = false,
+      zurichConsentStatus = null,
+      zurichConsentBrandingComplete = false,
+      playAppSigningSha1 = null;
 
   final bool exists;
   final String? authProjectNumber;
@@ -78,7 +90,13 @@ class GoogleSignInSetup {
 
   /// `{kind, subject, sha1, sha256}` per signing certificate.
   final List<Map<String, dynamic>> certificates;
-  final bool androidClientConfirmed;
+  final String? legacyAndroidProjectNumber;
+  final bool androidClientReuseSupported;
+  final bool zurichAcceptedClientIdsVerified;
+  final bool zurichSkipNonceCheckVerified;
+  final String? zurichConsentStatus;
+  final bool zurichConsentBrandingComplete;
+  final String? playAppSigningSha1;
 
   static const String relativePath = 'tool/google_sign_in_setup.json';
 
@@ -90,16 +108,45 @@ class GoogleSignInSetup {
     try {
       final map = jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
       final push = map['firebaseProjectForPushOnly'];
+      final playSigning = map['playAppSigningCertificate'];
+      final androidRegistration = map['androidRegistrationConflict'];
+      final googleProvider = map['zurichSupabaseGoogleProvider'];
+      final consent = map['zurichGoogleOAuthConsentScreen'];
       return GoogleSignInSetup(
         exists: true,
         authProjectNumber: map['authProjectNumber'] as String?,
         packageName: map['packageName'] as String?,
-        pushProjectNumber:
-            push is Map<String, dynamic> ? push['projectNumber'] as String? : null,
+        pushProjectNumber: push is Map<String, dynamic>
+            ? push['projectNumber'] as String?
+            : null,
         certificates:
             (map['signingCertificates'] as List<dynamic>? ?? const <Object>[])
                 .cast<Map<String, dynamic>>(),
-        androidClientConfirmed: map['androidClientConfirmed'] == true,
+        legacyAndroidProjectNumber: androidRegistration is Map<String, dynamic>
+            ? androidRegistration['legacyProjectNumber'] as String?
+            : null,
+        androidClientReuseSupported:
+            androidRegistration is Map<String, dynamic> &&
+            androidRegistration['supportedReuseDoesNotRequireLegacyWriteAccess'] ==
+                true &&
+            androidRegistration['androidOAuthClientIdsForCurrentLocalKeysRecorded'] ==
+                true,
+        zurichAcceptedClientIdsVerified:
+            googleProvider is Map<String, dynamic> &&
+            googleProvider['acceptedClientIdsVerified'] == true,
+        zurichSkipNonceCheckVerified:
+            googleProvider is Map<String, dynamic> &&
+            googleProvider['skipNonceCheckEnabledVerified'] == true,
+        zurichConsentStatus: consent is Map<String, dynamic>
+            ? consent['publishingStatus'] as String?
+            : null,
+        zurichConsentBrandingComplete:
+            consent is Map<String, dynamic> &&
+            consent['homePageUrlConfigured'] == true &&
+            consent['privacyPolicyUrlConfigured'] == true,
+        playAppSigningSha1: playSigning is Map<String, dynamic>
+            ? playSigning['sha1'] as String?
+            : null,
       );
     } on Exception {
       return const GoogleSignInSetup.missing();
@@ -178,7 +225,9 @@ String _describe(GoogleSignInFinding finding) {
     false => ' FAIL ',
     null => '  n/a ',
   };
-  final buffer = StringBuffer('$label ${finding.name}\n        ${finding.detail}');
+  final buffer = StringBuffer(
+    '$label ${finding.name}\n        ${finding.detail}',
+  );
   if (finding.failed) {
     buffer.write('\n        fix: ${finding.fix}');
   }
@@ -197,15 +246,15 @@ String verdictFor(
   final all = <GoogleSignInFinding>[...report.findings, ...probes];
   final broken = all.where((finding) => finding.failed).length;
   if (broken == 0) {
-    final notApplicable = all
-        .where((finding) => finding.passed == null)
-        .length;
+    final notApplicable = all.where((finding) => finding.passed == null).length;
     return '${all.length - notApplicable} of ${all.length} checks passed and '
         'the rest do not apply. Nothing this repository holds, and nothing the '
         'public endpoints said, contradicts a working Google sign-in.';
   }
-  return '$broken of ${all.length} checks failed: a real device will refuse '
-      'this sign-in. Fix the files above before testing again.';
+  return '$broken of ${all.length} native Google configuration/verification '
+      'checks remain blocked or unverified. Successful account sign-in is not '
+      'verified until the remote setup is complete and a real account flow '
+      'succeeds.';
 }
 
 /// Reads the files this build would ship and applies every rule.
@@ -278,6 +327,7 @@ GoogleSignInReport checkGoogleSignInConfig(Directory root) {
   );
 
   final serverClientId = _serverClientId(root, envFile);
+  final androidServerClientId = _androidServerClientId(root, envFile);
   findings.add(
     GoogleSignInFinding(
       'A web OAuth client id reaches the build',
@@ -286,39 +336,35 @@ GoogleSignInReport checkGoogleSignInConfig(Directory root) {
           RegExp(r'^\d{1,20}-').hasMatch(serverClientId),
       'serverClientId=$serverClientId (read from '
           '${envFile.existsSync() ? '.env.flutter.json' : 'the AppConfig '
-              'default, because .env.flutter.json is not generated yet'})',
+                    'default, because .env.flutter.json is not generated yet'})',
       'GOOGLE_SERVER_CLIENT_ID has to be the OAuth *web* client of the project '
           'Supabase redirects to - the ID token is minted for it. Credential '
           'Manager refuses anything else.',
     ),
   );
 
-  // Two Google Cloud projects are in play and that is deliberate: the Firebase
-  // one owns push, the other owns the OAuth clients Supabase uses. The split is
-  // only safe while nothing reads the login client out of the resources that
-  // the google-services plugin generates. If a dependency ever starts doing
-  // that - `default_web_client_id` is how it is spelled - the two projects have
-  // to become one, because that resource comes from google-services.json.
-  final resourceClientLookups = _grepFor(
-    root,
-    ['android', 'lib'],
-    'default_web_client_id',
-  );
+  // Android's native server audience comes from the older Google project.
+  // The generated Firebase resource can point elsewhere, so the explicit
+  // native configuration must not be replaced with default_web_client_id.
+  final resourceClientLookups = _grepFor(root, [
+    'android',
+    'lib',
+  ], 'default_web_client_id');
   final sameProject =
-      serverClientId != null && serverClientId.split('-').first == projectNumber;
+      androidServerClientId != null &&
+      androidServerClientId.split('-').first == projectNumber;
   findings.add(
     GoogleSignInFinding(
       'The login does not read its client id from generated resources',
       sameProject || resourceClientLookups.isEmpty,
       sameProject
-          ? 'serverClientId and google-services.json are the same project, so '
+          ? 'Android serverClientId and google-services.json are the same project, so '
                 'the split below cannot matter'
           : 'files naming default_web_client_id: '
                 '${resourceClientLookups.isEmpty ? "none" : resourceClientLookups}',
-      'Something asks Android for default_web_client_id, and that resource is '
-          'generated from google-services.json - so that project has to own '
-          'both the web and the Android OAuth client, or the login will be '
-          'handed the push project\'s client.',
+      'If a future native GoogleSignIn path reads default_web_client_id, align '
+          'the generated resource and server client. The current native path '
+          'uses the explicitly configured server client id.',
     ),
   );
 
@@ -363,36 +409,120 @@ GoogleSignInReport checkGoogleSignInConfig(Directory root) {
           '(${setup.certificates.map((c) => c['kind']).toList()}), '
           'badly formed SHA-1: ${badCertificates.length}',
       'Run ./gradlew :app:printSigningFingerprints and record one entry per '
-          'certificate: a debug build and a release build are signed '
-          'differently, and each SHA-1 needs its own registration or one of '
-          'the two answers [16] Account reauth failed.',
+          'certificate. Android OAuth registration is bound to the package and '
+          'SHA-1; include debug, release, and Google Play App Signing.',
     ),
   );
 
-  // The rule that cannot be satisfied from here, and says so instead of
-  // pretending the local files prove it.
+  final playSigningSha1 = setup.playAppSigningSha1;
+  final validPlaySigningSha1 =
+      playSigningSha1 != null &&
+      _firstMatch(
+            playSigningSha1,
+            RegExp(r'^([0-9A-F]{2}:){19}[0-9A-F]{2}$'),
+          ) !=
+          null;
   findings.add(
-    setup.androidClientConfirmed
-        ? GoogleSignInFinding(
-            'An Android OAuth client is registered for this package and SHA-1',
-            true,
-            'confirmed in project ${setup.authProjectNumber} for '
-                '${setup.packageName} - prove it on a device, then keep it '
-                'confirmed only while the fingerprints still match',
-            '',
-          )
-        : GoogleSignInFinding(
-            'An Android OAuth client is registered for this package and SHA-1',
-            false,
-            'not verifiable from this repository: only the Google console '
-                'holds Android OAuth clients, and none is recorded as created',
-            'In Google Cloud project ${setup.authProjectNumber} (not the push '
-                'project ${setup.pushProjectNumber}), create an OAuth client '
-                'of type Android for package "${setup.packageName}" with every '
-                'SHA-1 in ${GoogleSignInSetup.relativePath}, then set '
-                'androidClientConfirmed to true. '
-                './gradlew :app:printSigningFingerprints reprints the values.',
-          ),
+    GoogleSignInFinding(
+      'The Google Play App Signing SHA-1 is verified',
+      validPlaySigningSha1,
+      validPlaySigningSha1
+          ? 'Play App Signing certificate SHA-1 is recorded'
+          : 'not available from the current Google Play Console account; the '
+                'console is at developer-account creation, so no app integrity '
+                'certificate can be read',
+      'Open the app in Google Play Console → App integrity → App signing key '
+          'certificate, record its SHA-1 in '
+          '${GoogleSignInSetup.relativePath}, and register or reuse the '
+          'matching Android client in the accepted Zurich provider list.',
+    ),
+  );
+
+  final localSigningKeys = setup.certificates
+      .where(
+        (certificate) =>
+            certificate['kind'] == 'debug' || certificate['kind'] == 'release',
+      )
+      .toList();
+  final currentAndroidClientsRecorded =
+      setup.androidClientReuseSupported &&
+      setup.packageName == applicationId &&
+      setup.legacyAndroidProjectNumber != null &&
+      androidServerClientId?.startsWith(
+            '${setup.legacyAndroidProjectNumber}-',
+          ) ==
+          true &&
+      localSigningKeys.length >= 2 &&
+      localSigningKeys.every((certificate) {
+        final clientId = certificate['androidOAuthClientId'] as String?;
+        return clientId != null &&
+            clientId.startsWith('${setup.legacyAndroidProjectNumber}-') &&
+            clientId.endsWith('.apps.googleusercontent.com');
+      });
+  findings.add(
+    GoogleSignInFinding(
+      'Existing Android OAuth clients cover the local debug and release keys',
+      currentAndroidClientsRecorded,
+      currentAndroidClientsRecorded
+          ? 'recorded package=${setup.packageName}; current debug/release '
+                'SHA-1 entries map to existing clients in Google Cloud project '
+                '${setup.legacyAndroidProjectNumber}; Android Web token audience '
+                'uses that same project; documented reuse needs no '
+                'write access to that legacy project'
+          : 'one or more local signing certificates are missing a matching '
+                'recorded Android client ID',
+      'Record the verified Android client IDs against the exact package and '
+          'SHA-1 values printed by :app:printSigningFingerprints. Do not change '
+          'the package name or signing keys.',
+    ),
+  );
+
+  findings.add(
+    GoogleSignInFinding(
+      'Zurich Supabase accepts the Web, iOS, and Android client IDs',
+      setup.zurichAcceptedClientIdsVerified,
+      setup.zurichAcceptedClientIdsVerified
+          ? 'the full planned cross-platform client list was read back'
+          : 'Zurich Web and Android legacy-project Web audiences were read '
+                'back; the planned iOS and direct Android client IDs were not '
+                'saved in the current provider list',
+      'Add and read back the remaining platform client IDs when those '
+          'platforms are ready and explicitly authorized. Android native '
+          'sign-in is already verified using the saved legacy-project Web '
+          'audience.',
+    ),
+  );
+
+  final consentReady =
+      setup.zurichConsentStatus?.toLowerCase() == 'in production' &&
+      setup.zurichConsentBrandingComplete;
+  findings.add(
+    GoogleSignInFinding(
+      'Zurich OAuth consent is available to users beyond the test list',
+      consentReady,
+      'publishing status=${setup.zurichConsentStatus ?? 'unverified'}; public '
+          'home page and privacy-policy links are '
+          '${setup.zurichConsentBrandingComplete ? 'configured' : 'missing'}',
+      'Set the real public home page and privacy-policy URLs on the Zurich '
+          'Google Auth Platform Branding page, save the configuration, then '
+          'publish the External OAuth app. Do not use guessed legal URLs.',
+    ),
+  );
+
+  findings.add(
+    GoogleSignInFinding(
+      'Skip nonce check is enabled in the Zurich Google provider',
+      setup.zurichSkipNonceCheckVerified,
+      setup.zurichSkipNonceCheckVerified
+          ? 'the authorized provider setting was read back as enabled'
+          : 'the user authorized this setting, but Zurich provider access is '
+                'unavailable to the current dashboard account',
+      'In the Zurich Supabase Google provider, enable Skip Nonce Check and '
+          'read the saved configuration back. The user explicitly authorized '
+          'this setting for the native Flutter flow. Current access needs '
+          'Project-scoped Administrator or a scoped token with '
+          'auth_config_read, auth_config_write, and project_admin_write.',
+    ),
   );
 
   return GoogleSignInReport(
@@ -545,7 +675,8 @@ Future<List<GoogleSignInFinding>> probeGoogleSignInEndpoints(
 /// following them would report the 200 of the Google page as if Supabase had
 /// answered it itself.
 Future<MapEntry<int, String?>> _head(HttpClient client, Uri uri) async {
-  final request = await client.getUrl(uri)..followRedirects = false;
+  final request = await client.getUrl(uri)
+    ..followRedirects = false;
   final response = await request.close().timeout(const Duration(seconds: 20));
   final location = response.headers.value(HttpHeaders.locationHeader);
   await response.drain<void>();
@@ -565,12 +696,12 @@ String? _authErrorOf(String? location) {
   try {
     final decoded = utf8.decode(base64Url.decode(base64Url.normalize(raw)));
     return _firstMatch(
-      decoded,
-      RegExp(
-        r'invalid_client|unregistered_client_id|redirect_uri_mismatch|'
-        r'invalid_request|access_not_configured|deleted_client|org_internal',
-      ),
-    ) ??
+          decoded,
+          RegExp(
+            r'invalid_client|unregistered_client_id|redirect_uri_mismatch|'
+            r'invalid_request|access_not_configured|deleted_client|org_internal',
+          ),
+        ) ??
         'present';
   } on FormatException {
     return 'present';
@@ -640,6 +771,35 @@ String? _serverClientId(Directory root, File envFile) {
   }
   final block = config.readAsStringSync();
   final start = block.indexOf('googleServerClientId');
+  if (start < 0) {
+    return null;
+  }
+  final value = _firstMatch(
+    block.substring(start),
+    RegExp(r"defaultValue:\s*'([^']*)'"),
+  );
+  return value == null || value.isEmpty ? null : value;
+}
+
+String? _androidServerClientId(Directory root, File envFile) {
+  if (envFile.existsSync()) {
+    try {
+      final map =
+          jsonDecode(envFile.readAsStringSync()) as Map<String, dynamic>;
+      final value = map['GOOGLE_ANDROID_SERVER_CLIENT_ID'] as String?;
+      if (value != null && value.isNotEmpty) {
+        return value;
+      }
+    } on FormatException {
+      // Fall through to the compiled default.
+    }
+  }
+  final config = File('${root.path}/lib/core/config/app_config.dart');
+  if (!config.existsSync()) {
+    return null;
+  }
+  final block = config.readAsStringSync();
+  final start = block.indexOf('googleAndroidServerClientId');
   if (start < 0) {
     return null;
   }

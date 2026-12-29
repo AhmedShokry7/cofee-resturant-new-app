@@ -71,22 +71,18 @@ class ProductDetailsCubit extends Cubit<ProductDetailsState> {
     if (pending != null && _loadInFlightScope == scope) return pending;
     final generation = ++_loadGeneration;
     late final Future<void> request;
-    request = _load(branch: branch, generation: generation)
-        .whenComplete(() {
-          if (identical(_loadInFlight, request)) {
-            _loadInFlight = null;
-            _loadInFlightScope = null;
-          }
-        });
+    request = _load(branch: branch, generation: generation).whenComplete(() {
+      if (identical(_loadInFlight, request)) {
+        _loadInFlight = null;
+        _loadInFlightScope = null;
+      }
+    });
     _loadInFlight = request;
     _loadInFlightScope = scope;
     return request;
   }
 
-  Future<void> _load({
-    required String? branch,
-    required int generation,
-  }) async {
+  Future<void> _load({required String? branch, required int generation}) async {
     // clearError: copyWith(error: null) alone would keep a previous failure
     // sticky and keep the Add button disabled after a successful reload.
     emit(
@@ -128,20 +124,12 @@ class ProductDetailsCubit extends Cubit<ProductDetailsState> {
       // group never begins in an arbitrary state.
       final selection = OptionSelection.defaultsFor(groups);
 
-      // The whole page is drawn once. The authoritative price and the companion
-      // carousel are independent reads, so they run together, and the result is
-      // folded into a single emit below rather than emitted as it lands — the
-      // screen used to paint the description, then the sizes, then the price,
-      // then the carousel, and each arrival moved the content the customer had
-      // already started reading.
-      final answers = await Future.wait<Object?>(<Future<Object?>>[
-        _serverPrice(selection, branch: branch),
-        _readPairs(loaded.product, branch),
-      ]);
+      // Companions are below the main details and do not affect the price or
+      // cart. Start them alongside the quote, then show the usable product as
+      // soon as its own data is ready.
+      final pairsFuture = _readPairs(loaded.product, branch);
+      final resolved = await _serverPrice(selection, branch: branch);
       if (isClosed || generation != _loadGeneration) return;
-
-      final resolved = answers[0] as ResolvedPrice?;
-      final pairs = answers[1] as List<ProductModel>;
 
       emit(
         _priced(
@@ -154,11 +142,18 @@ class ProductDetailsCubit extends Cubit<ProductDetailsState> {
               groups,
               selection,
             ),
-            pairs: pairs,
+            pairs: const [],
             isLoading: false,
           ),
           resolved,
         ),
+      );
+      unawaited(
+        pairsFuture.then((pairs) {
+          if (!isClosed && generation == _loadGeneration && pairs.isNotEmpty) {
+            emit(state.copyWith(pairs: pairs));
+          }
+        }),
       );
     } catch (error, stackTrace) {
       if (isClosed || generation != _loadGeneration) return;

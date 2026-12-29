@@ -4,11 +4,9 @@ import 'package:new_coffee/features/location/data/services/location_permission_s
 /// Location is used only when there is no active remembered branch.
 class BranchLocationService {
   static Future<({double latitude, double longitude})?> locate() async {
-    final permission = await LocationPermissionService.requestForUserIntent();
-    if (permission != LocationPermission.whileInUse &&
-        permission != LocationPermission.always) {
-      return null;
-    }
+    // The first-launch flow owns the OS permission sheet. An automatic branch
+    // lookup must never race it with a second location request.
+    if (!await LocationPermissionService.hasPermission()) return null;
     if (!await Geolocator.isLocationServiceEnabled()) return null;
     var position = await Geolocator.getLastKnownPosition();
     if (position == null ||

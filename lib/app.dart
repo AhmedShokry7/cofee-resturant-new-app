@@ -15,12 +15,14 @@ import 'package:new_coffee/core/locale/locale_rebuild.dart';
 import 'package:new_coffee/core/navigation/app_route_generator.dart';
 import 'package:new_coffee/core/navigation/app_route_observer.dart';
 import 'package:new_coffee/core/navigation/app_routes.dart';
+import 'package:new_coffee/core/navigation/customer_page_route.dart';
 import 'package:new_coffee/core/navigation/root_navigator.dart';
 import 'package:new_coffee/core/startup/app_bootstrap.dart';
 import 'package:new_coffee/core/theme/theme_class.dart';
 import 'package:new_coffee/core/theme/design_motion_scope.dart';
 import 'package:new_coffee/core/theme/theme_mode_cubit.dart';
 import 'package:new_coffee/core/theme/theme_rebuild.dart';
+import 'package:new_coffee/core/theme/motion_tokens.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
 import 'package:new_coffee/features/design/data/design_applier.dart';
 import 'package:new_coffee/features/design/data/model/published_design.dart';
@@ -205,16 +207,38 @@ class _MyAppState extends State<MyApp> with TickerProviderStateMixin {
                               // splash clamps its icon to a fixed circle. It hands over to the
                               // saved entry route once it is done.
                               initialRoute: SplashView.routeName,
-                              onGenerateRoute:
-                                  AppRouteGenerator.onGenerateRoute,
-                              routes: {
-                                SplashView.routeName: (context) => SplashView(
-                                  targetRoute: AppRoutes.initialRouteName(
-                                    widget.currentRoute,
-                                    onboardingDone: widget.onboardingDone,
-                                  ),
-                                ),
-                                ...AppRoutes.routes,
+                              onGenerateRoute: (settings) {
+                                final preset = design.theme.motionPreset;
+                                final reducedMotion =
+                                    preset == DesignMotionPreset.reduced ||
+                                    WidgetsBinding
+                                        .instance
+                                        .platformDispatcher
+                                        .accessibilityFeatures
+                                        .disableAnimations;
+                                final transitionDuration = reducedMotion
+                                    ? Duration.zero
+                                    : MotionTokens.forPreset(
+                                        MotionTokens.routeTransition,
+                                        preset,
+                                      );
+
+                                if (settings.name == SplashView.routeName) {
+                                  return CustomerPageRoute<void>(
+                                    settings: settings,
+                                    duration: transitionDuration,
+                                    builder: (_) => SplashView(
+                                      targetRoute: AppRoutes.initialRouteName(
+                                        widget.currentRoute,
+                                        onboardingDone: widget.onboardingDone,
+                                      ),
+                                    ),
+                                  );
+                                }
+                                return AppRouteGenerator.onGenerateRoute(
+                                  settings,
+                                  transitionDuration: transitionDuration,
+                                );
                               },
                             ),
                           ),

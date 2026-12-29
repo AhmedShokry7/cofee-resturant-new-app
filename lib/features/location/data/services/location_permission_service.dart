@@ -5,8 +5,9 @@ import 'package:geolocator/geolocator.dart';
 /// Permission checks for customer location features.
 ///
 /// Checking a cached location never opens an OS dialog. The request method is
-/// called only after an explicit customer action, such as tapping “use my
-/// current location” in an address form.
+/// called from the first-launch native permission flow or after an explicit
+/// customer action, such as tapping “use my current location” in an address
+/// form.
 class LocationPermissionService {
   LocationPermissionService._();
 

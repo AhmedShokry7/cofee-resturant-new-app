@@ -63,13 +63,10 @@ class ProductDetailsBody extends StatelessWidget {
         // customer is already reading.
         if (state.isLoading) {
           final initial = state.product;
-          // Expandable open: the card handed us the product (and its image) we
-          // already know. Keep that picture in the hero while the cubit
-          // revalidates price, options and pairs, so the shared-element flight
-          // has a real destination and never lands on a shimmer. Only the
-          // image is reused — every figure and option below stays skeleton
-          // until the authoritative read completes.
-          if (expandableSlotTag != null && initial != null) {
+          // The card handed us the image already. Keep it visible while the
+          // details and current price load; figures and options stay skeleton
+          // until their authoritative read completes.
+          if (initial != null) {
             final heroHeight = AppDimensions.productHeroHeight;
             return Stack(
               children: [
@@ -198,10 +195,14 @@ class _CollapsingHero extends StatelessWidget {
             return Transform.translate(offset: Offset(0, -shift), child: child);
           },
           // Taller than the box so the drift never reveals empty space.
-          child: SizedBox(
-            width: double.infinity,
-            height: height + maxParallax,
-            child: _image(context),
+          // Keep the large hero image in its own layer so parallax scrolling
+          // composites it instead of repainting the full bitmap each frame.
+          child: RepaintBoundary(
+            child: SizedBox(
+              width: double.infinity,
+              height: height + maxParallax,
+              child: _image(context),
+            ),
           ),
         ),
       ),

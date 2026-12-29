@@ -1,5 +1,6 @@
 import 'package:new_coffee/core/data/db_values.dart';
 import 'package:new_coffee/core/services/supabase_service.dart';
+import 'package:new_coffee/features/content/data/customer_content_defaults.dart';
 import 'package:new_coffee/features/content/data/model/faq_model.dart';
 import 'package:new_coffee/features/content/data/model/legal_document_model.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -25,7 +26,7 @@ class SupabaseContentRepository implements ContentRepository {
   @override
   Future<List<FaqModel>> faqs() async {
     final client = _client;
-    if (client == null) return const [];
+    if (client == null) return CustomerContentDefaults.faqs;
 
     final rows =
         await client
@@ -36,7 +37,7 @@ class SupabaseContentRepository implements ContentRepository {
                 .eq('is_active', true)
                 .order('sort_order')
             as List;
-    return [
+    final faqs = [
       for (final row in rows)
         if (row is Map<String, dynamic>)
           FaqModel(
@@ -46,12 +47,18 @@ class SupabaseContentRepository implements ContentRepository {
             answerEn: Db.textOrNull(row['answer_en']),
           ),
     ];
+    return faqs.isEmpty ? CustomerContentDefaults.faqs : faqs;
   }
 
   @override
   Future<LegalDocumentModel?> legalDocument(String slug) async {
     final client = _client;
-    if (client == null || slug.isEmpty) return null;
+    if (slug.isEmpty) return null;
+    if (client == null) {
+      return slug == CustomerContentDefaults.privacyPolicy.slug
+          ? CustomerContentDefaults.privacyPolicy
+          : null;
+    }
 
     final rows =
         await client
@@ -61,7 +68,11 @@ class SupabaseContentRepository implements ContentRepository {
                 .eq('is_published', true)
                 .limit(1)
             as List;
-    if (rows.isEmpty || rows.first is! Map<String, dynamic>) return null;
+    if (rows.isEmpty || rows.first is! Map<String, dynamic>) {
+      return slug == CustomerContentDefaults.privacyPolicy.slug
+          ? CustomerContentDefaults.privacyPolicy
+          : null;
+    }
     return LegalDocumentModel.fromDatabase(rows.first as Map<String, dynamic>);
   }
 }

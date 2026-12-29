@@ -122,9 +122,14 @@ class AdminOrderCubit extends Cubit<AdminOrderState> {
     final revision = ++_loadRevision;
     emit(state.copyWith(status: AdminOrderStatus.loading, clearError: true));
     try {
-      final orders = await _loadOrders();
+      // Branches do not depend on the order response. Start both reads before
+      // awaiting either so the first usable directory is gated by the slower
+      // request instead of their combined latency.
+      final ordersFuture = _loadOrders();
+      final branchesFuture = _loadBranches();
+      final orders = await ordersFuture;
       if (isClosed || revision != _loadRevision) return;
-      final branchRows = await _loadBranches();
+      final branchRows = await branchesFuture;
       if (isClosed || revision != _loadRevision) return;
       final branches = branchRows
           .map((row) => AdminBranch.fromRow(row))

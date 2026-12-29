@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:new_coffee/shared/utils/cache_manager.dart';
 
 part 'main_state.dart';
 
@@ -50,6 +51,7 @@ class MainCubit extends Cubit<MainState> {
 
   final Set<MainTab> _refreshing = <MainTab>{};
   final Set<MainTab> _refreshAgain = <MainTab>{};
+  DateTime _lastHomeRefresh = DateTime.now();
 
   static MainState _initialState(int? requestedTab) {
     final tab = requestedTab ?? initialTab;
@@ -68,7 +70,9 @@ class MainCubit extends Cubit<MainState> {
       return;
     }
 
-    if (index == MainTab.home.index && index != state.index) {
+    if (tab == MainTab.home &&
+        DateTime.now().difference(_lastHomeRefresh) >=
+            CacheManager.defaultTtl) {
       _requestRefresh(MainTab.home);
     }
     if (tab != MainTab.home) _requestRefresh(tab);
@@ -104,6 +108,7 @@ class MainCubit extends Cubit<MainState> {
   void _requestRefresh(MainTab tab) {
     final refresh = _refreshFor(tab);
     if (refresh == null || isClosed) return;
+    if (tab == MainTab.home) _lastHomeRefresh = DateTime.now();
     if (!_refreshing.add(tab)) {
       // The current request may have started just before a resume, a reconnect,
       // or a successful write. Keep one trailing read so that request cannot

@@ -1,3 +1,4 @@
+import 'package:new_coffee/core/navigation/customer_page_route.dart';
 import 'package:new_coffee/core/feedback/app_toastification.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -195,7 +196,7 @@ class _PaymentMethodBottomBarState extends State<PaymentMethodBottomBar> {
         }
       }
       final paid = await navigator.push<bool>(
-        MaterialPageRoute(
+        CustomerPageRoute(
           builder: (_) => CardPaymentPage(
             paymentMethod: selectedMethod.code ?? 'card',
             checkoutDraft: checkoutDraft,

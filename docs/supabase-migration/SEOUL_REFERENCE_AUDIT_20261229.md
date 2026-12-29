@@ -1,5 +1,11 @@
 # Seoul reference audit · 2026-12-29
 
+> Historical source inventory. Its statements about active Seoul fallbacks,
+> pending app cutover, and pre-cutover dependencies are superseded by the later
+> Zurich cutover record in `docs/autonomous/RESUME.md`. Preserve this document
+> for migration history and source/rollback references; use the current resume
+> for runtime state.
+
 ## Scope and method
 
 Searched the repository for the exact Seoul project reference

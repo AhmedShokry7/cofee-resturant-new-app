@@ -371,6 +371,32 @@ class _CardPreviewState extends State<CardPreview>
       ),
     );
 
+    final cardDecoration = BoxDecoration(
+      borderRadius: BorderRadius.circular(AppRadius.r18),
+      border: Border.all(
+        color: AppColor.paymentGoldEdge.withValues(alpha: 0.72),
+        width: AppDimensions.fieldBorderWidth,
+      ),
+      // Keep the expensive blur static. The card's float and tilt already
+      // move the shadowed layer; animating its blur forced a full shadow
+      // repaint on every controller tick.
+      boxShadow: [
+        ...AppShadows.custom(
+          color: AppColor.homeHeaderStart.withValues(alpha: 0.20),
+          blurRadius: motionEnabled ? 17 : 15,
+          offset: const Offset(0, 7),
+        ),
+        ...AppShadows.custom(
+          color: AppColor.brandGold.withValues(alpha: 0.09),
+          blurRadius: 24,
+          offset: const Offset(0, AppSizes.px4),
+        ),
+      ],
+    );
+    final staticCard = RepaintBoundary(
+      child: DecoratedBox(decoration: cardDecoration, child: child),
+    );
+
     return TickerMode(
       enabled: motionEnabled,
       child: TweenAnimationBuilder<double>(
@@ -379,7 +405,7 @@ class _CardPreviewState extends State<CardPreview>
             ? MotionTokens.paymentCardEntrance
             : Duration.zero,
         curve: MotionTokens.entranceCurve,
-        child: child,
+        child: staticCard,
         builder: (context, scale, card) => AnimatedBuilder(
           animation: _floatController,
           child: card,
@@ -399,35 +425,9 @@ class _CardPreviewState extends State<CardPreview>
                     ..setEntry(3, 2, 0.0014)
                     ..rotateX(-pitch)
                     ..rotateY(yaw)
-                    ..translateByDouble(0.0, -float, 0.0, 1.0),
-                  child: AnimatedContainer(
-                    duration: motionEnabled
-                        ? MotionTokens.paymentFocus
-                        : Duration.zero,
-                    transform: Matrix4.diagonal3Values(scale, scale, 1),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(AppRadius.r18),
-                      border: Border.all(
-                        color: AppColor.paymentGoldEdge.withValues(alpha: 0.72),
-                        width: AppDimensions.fieldBorderWidth,
-                      ),
-                      boxShadow: [
-                        ...AppShadows.custom(
-                          color: AppColor.homeHeaderStart.withValues(
-                            alpha: 0.20,
-                          ),
-                          blurRadius: motionEnabled ? 17 + float * 2 : 15,
-                          offset: Offset(0, 7 + float),
-                        ),
-                        ...AppShadows.custom(
-                          color: AppColor.brandGold.withValues(alpha: 0.09),
-                          blurRadius: 24,
-                          offset: const Offset(0, AppSizes.px4),
-                        ),
-                      ],
-                    ),
-                    child: card,
-                  ),
+                    ..translateByDouble(0.0, -float, 0.0, 1.0)
+                    ..scaleByDouble(scale, scale, 1.0, 1.0),
+                  child: card,
                 );
               },
             );

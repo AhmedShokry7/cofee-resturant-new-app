@@ -1,10 +1,11 @@
 {
   "_readme": [
-    "What this file is: the record of what Google Cloud holds for this app,",
-    "measured from this repository and from the console itself on 2026-12-10.",
+    "What this file is: the current Zurich Google OAuth configuration and native Android registration evidence.",
+    "The active Zurich web client and callback were rechecked with public",
+    "GET-only probes on 2026-12-28. No sign-in or token was created.",
     "tool/check_google_sign_in_config.dart reads it, and",
-    "test/auth_google_sign_in_configuration_test.dart fails while it says the",
-    "registration is missing.",
+    "test/auth_google_sign_in_configuration_test.dart verifies the local",
+    "native SDK route and leaves unverified Google console state as a gate.",
     "",
     "It contains no secret. A client id and a SHA-1 certificate fingerprint are",
     "public identifiers: the client id is compiled into the APK and the",
@@ -16,14 +17,26 @@
     "A new Android client was created for the current debug key; the older",
     "client remains available for builds signed with the previous key.",
     "",
-    "The two Google Cloud projects are deliberately different. 644544428760",
-    "(new-coffee-4d196) is the Firebase project that google-services.json and",
-    "lib/firebase_options.dart are generated from - it owns Cloud Messaging.",
-    "496541472556 (project ID new-coffee-512019) owns the OAuth web client that",
-    "Supabase redirects to and the two Android clients below, so it is the only",
-    "project where an Android OAuth client can be registered. Nothing in",
-    "android/ or lib/ reads default_web_client_id, which is why the login does",
-    "not need google-services.json at all; the checker verifies that every build.",
+    "The current Web and iOS clients belong to Zurich project 307455761880.",
+    "The exact Android package/SHA-1 pairs already have OAuth clients in the",
+    "older Google Cloud project 496541472556. Zurich rejected duplicate",
+    "registrations for those pairs. Firebase documents reusing and safelisting",
+    "an existing client ID when Google Sign-In is the needed feature; Supabase",
+    "accepts multiple provider client IDs with the Web client first. This",
+    "avoids changing or deleting the old project and does not depend on the old",
+    "Seoul Supabase project. A fresh provider readback showed only the Zurich",
+    "Web Client ID saved; the earlier four-client readback was stale.",
+    "The owner's account is now on the emulator. Native Google Sign-In using",
+    "the Zurich Web client failed with 28444. A diagnostic using the legacy",
+    "Web client reached Zurich Auth, which initially rejected its ID-token",
+    "audience. After adding it as Zurich's second accepted Client ID, native",
+    "Android sign-in, app restart/session restore and logout succeeded.",
+    "Zurich's OAuth consent screen is External + Testing; the signed-in owner",
+    "Google account was added to the Testing audience and read back as 1 user.",
+    "Google disables Publish app until the home page and public privacy-policy",
+    "URL are supplied. Those legal/product URLs must not be guessed.",
+    "The Play App Signing fingerprint is not available in the current Play",
+    "Console session, which shows developer-account creation and no app listing.",
     "",
     "What was wrong, in the order it was found (all measured, none guessed):",
     "  1. Both OAuth projects were in scheduled deletion, so every client id",
@@ -34,11 +47,10 @@
     "     applicationId 'com.example.new_coffee'. Credential Manager cannot match",
     "     a package it was never told, and says '[16] Account reauth failed'.",
     "     The package name is now corrected in the console.",
-    "  3. The consent screen is External + Testing, so only listed test users can",
-    "     sign in. The account on the test device is added as a test user.",
-    "  4. With 1-3 fixed, Google issued an ID token and Supabase still refused it:",
-    "     'nonces mismatch'. See the nonce note under evidence - the app stopped",
-    "     sending a client nonce because this path can never satisfy one.",
+    "  3. Previous provider configuration encountered a nonce mismatch. The user",
+    "     has authorized Skip nonce check for Zurich; its actual provider state",
+    "     is enabled in the current Zurich provider form. Only the Zurich Web",
+    "     Client ID was saved on the fresh readback.",
     "",
     "Re-check the fingerprints after any keystore change with",
     "  ./gradlew :app:printSigningFingerprints",
@@ -46,31 +58,154 @@
     "stale SHA-1 here is the same dead end as a missing one, for one build type",
     "only, which is the hardest kind to notice.",
     "",
-    "Do not change the web client Supabase is configured with, and do not create",
-    "a third project for this."
+    "Do not change the package name or production signing keys. Do not use",
+    "browser OAuth as a substitute for native Android authentication."
   ],
 
-  "authProjectNumber": "496541472556",
-  "authProjectId": "new-coffee-512019",
-  "authProjectDisplayNameAsGoogleShowsIt": "new coffee",
-  "webClientId": "496541472556-j23g42irr9r93rmeuo078513nj6skiu7.apps.googleusercontent.com",
-  "redirectUriRegisteredOnWebClient": "https://webzzasosevzymftgszn.supabase.co/auth/v1/callback",
+  "authProjectNumber": "307455761880",
+  "authProjectId": "new-coffee-zurich",
+  "authProjectDisplayNameAsGoogleShowsIt": null,
+  "webClientId": "307455761880-o56lvpspamphhjjij7juia7sid0utu3h.apps.googleusercontent.com",
+  "redirectUriRegisteredOnWebClient": "https://rvmrcmxktkfjaknohopv.supabase.co/auth/v1/callback",
+
+  "latestZurichWebProbe": {
+    "observedOn": "2026-12-28",
+    "googleClientAccepted": true,
+    "oneDigitChangedClientRejected": true,
+    "method": "GET only; no credentials or session",
+    "nativeAndroidRegistrationVerified": false,
+    "nativeIOSAcceptedClientListVerified": false
+  },
+
+  "historicalPreZurichConfiguration": {
+    "authProjectNumber": "496541472556",
+    "authProjectId": "new-coffee-512019",
+    "webClientId": "496541472556-j23g42irr9r93rmeuo078513nj6skiu7.apps.googleusercontent.com",
+    "redirectUriRegisteredOnWebClient": "https://webzzasosevzymftgszn.supabase.co/auth/v1/callback",
+    "firebaseProjectId": "new-coffee-4d196",
+    "firebaseProjectNumber": "644544428760",
+    "androidClientConfirmed": true,
+    "androidClientConfirmedOn": "2026-12-10"
+  },
 
   "firebaseProjectForPushOnly": {
-    "projectId": "new-coffee-4d196",
-    "projectNumber": "644544428760"
+    "projectId": "new-coffee-zurich",
+    "projectNumber": "307455761880"
   },
 
   "packageName": "com.example.new_coffee",
 
+  "androidRegistrationConflict": {
+    "observedOn": "2026-12-28",
+    "zurichDebugClientCreateRejectedAsAlreadyInUse": true,
+    "zurichReleaseClientCreateRejectedAsAlreadyInUse": true,
+    "legacyProjectId": "new-coffee-512019",
+    "legacyProjectAccessVerified": false,
+    "legacyProjectNumber": "496541472556",
+    "nativeCrossProjectReuseProven": false,
+    "supportedReuseDoesNotRequireLegacyWriteAccess": true,
+    "supportedReuseGuidance": "The existing Android OAuth clients are in Google project 496541472556. Native Google Sign-In reached Zurich Auth only when its Web server client was from that same project. Zurich must accept that Web client as an ID-token audience before the exchange can succeed.",
+    "androidOAuthClientIdsForCurrentLocalKeysRecorded": true,
+    "androidOAuthClientIdsForCurrentPlayKeyRecorded": false,
+    "googleSameProjectBestPractice": "https://developers.google.com/identity/siwg/best-practices",
+    "firebaseDuplicateClientGuidance": "https://support.google.com/firebase/answer/6401008?hl=en",
+    "supabaseMultipleClientIdsGuidance": "https://supabase.com/docs/guides/auth/social-sign-in/auth-google",
+    "legacyMigrationRoleIfReuseFails": "roles/oauthconfig.editor",
+    "requiredAction": "Android native Google Sign-In is verified against Zurich with the legacy-project Web client as its audience. Before iOS native verification, add the Zurich iOS client to the provider's accepted IDs. Add the Google Play App Signing client after its SHA-1 is obtained.",
+    "actualAndroidGoogleAccountSignInVerified": true,
+    "legacyGoogleProjectWebAudienceAcceptedByZurich": true
+  },
+
+  "zurichSupabaseGoogleProvider": {
+    "projectRef": "rvmrcmxktkfjaknohopv",
+    "acceptedClientIdsExpected": [
+      "307455761880-o56lvpspamphhjjij7juia7sid0utu3h.apps.googleusercontent.com",
+      "496541472556-j23g42irr9r93rmeuo078513nj6skiu7.apps.googleusercontent.com",
+      "307455761880-c82852ihe5ig35uq4mpss47uju08g7r3.apps.googleusercontent.com",
+      "496541472556-7t9bstqp7gqs44qcdf78ubk2g247kpns.apps.googleusercontent.com",
+      "496541472556-5injdqta1a2mdf7llctljtvs4neuc28f.apps.googleusercontent.com"
+    ],
+    "webClientMustRemainFirst": true,
+    "acceptedClientIdsVerified": false,
+    "acceptedClientIdsFreshReadback": [
+      "307455761880-o56lvpspamphhjjij7juia7sid0utu3h.apps.googleusercontent.com",
+      "496541472556-j23g42irr9r93rmeuo078513nj6skiu7.apps.googleusercontent.com"
+    ],
+    "androidWebAudienceSavedAndReadBack": true,
+    "skipNonceCheckAuthorized": true,
+    "skipNonceCheckEnabledVerified": true,
+    "dashboardAccessVerified": true,
+    "dashboardAccessResult": "Existing native browser session opened the Zurich project and Google provider form. The old settings/access-control URL returns 404; it is not evidence that provider access is denied.",
+    "leastDashboardRoleForProviderWrite": "Administrator scoped to project rvmrcmxktkfjaknohopv",
+    "scopedTokenPermissionsForReadbackAndWrite": [
+      "auth_config_read",
+      "auth_config_write",
+      "project_admin_write"
+    ]
+  },
+
+  "zurichGoogleOAuthConsentScreen": {
+    "projectId": "new-coffee-zurich",
+    "userType": "External",
+    "publishingStatus": "Testing",
+    "testUserCount": 1,
+    "appNameConfigured": true,
+    "supportEmailConfigured": true,
+    "authorizedDomain": "rvmrcmxktkfjaknohopv.supabase.co",
+    "homePageUrlConfigured": false,
+    "privacyPolicyUrlConfigured": false,
+    "termsOfServiceUrlConfigured": false,
+    "publishAppEnabled": false,
+    "observedOn": "2026-12-29"
+  },
+
+  "androidNativeRuntimeProbe": {
+    "observedOn": "2026-12-29",
+    "device": "emulator-5554",
+    "debugApkInstalled": true,
+    "googleNativeMinuteMaidActivityOpened": true,
+    "googleAccountCount": 0,
+    "accountAddScreenObserved": true,
+    "cancelReturnedToApp": true,
+    "supabaseSessionCreated": false,
+    "successfulIdTokenSignIn": false
+  },
+
+  "latestAndroidAccountAttempt": {
+    "observedOn": "2026-12-29",
+    "device": "emulator-5554",
+    "savedZurichFourClientListReadBackAfterRefresh": false,
+    "androidAccountCountAfterUserReportedAdditionAndDeviceReboot": 0,
+    "googleAccountAddActivityOpened": true,
+    "systemUiAnrObservedAtOriginalDisplaySize": true,
+    "originalDisplaySize": "1344x2992",
+    "originalDisplayDensity": 480,
+    "temporaryDisplaySize": "720x1600",
+    "temporaryDisplayDensity": 280,
+    "accountEntryCompleted": true,
+    "googleAccountCountAfterEntry": 1,
+    "zurichWebNativeGoogleSignInError": "28444 Developer console is not set up correctly",
+    "legacyWebNativeAccountSelectionCompleted": true,
+    "zurichAuthIdTokenExchangeStatus": 400,
+    "zurichAuthError": "Unacceptable audience in id token: legacy Web client",
+    "nativeIdTokenExchangeVerified": true,
+    "supabaseSessionRestorationVerified": true,
+    "logoutVerified": true,
+    "savedZurichTwoClientListReadBackAfterFreshNavigation": true,
+    "signedInHomeAndProfileObserved": true,
+    "emulatorDisplayRestoredToOriginal": true
+  },
+
   "iosOAuthClient": {
     "bundleId": "com.newcoffee.customer",
     "clientName": "new_coffee iOS Customer",
-    "clientId": "496541472556-734j0e36372lcaf1uu8449sms321doef.apps.googleusercontent.com",
-    "reversedClientId": "com.googleusercontent.apps.496541472556-734j0e36372lcaf1uu8449sms321doef",
-    "createdOn": "2026-12-10",
-    "supabaseProviderConfiguredOn": "2026-12-10",
-    "supabaseSkipNonceChecks": true,
+    "projectNumber": "307455761880",
+    "clientId": "307455761880-c82852ihe5ig35uq4mpss47uju08g7r3.apps.googleusercontent.com",
+    "reversedClientId": "com.googleusercontent.apps.307455761880-c82852ihe5ig35uq4mpss47uju08g7r3",
+    "createdOn": "2026-12-28",
+    "previousSupabaseProviderConfiguredOn": "2026-12-10",
+    "previousSupabaseSkipNonceChecks": true,
+    "zurichAcceptedClientListVerified": false,
     "provenOnDevice": null
   },
 
@@ -105,8 +240,16 @@
     }
   ],
 
-  "androidClientConfirmed": true,
-  "confirmedOn": "2026-12-10",
+  "androidClientConfirmed": false,
+  "lastConfirmedInPreviousAuthProject": "496541472556",
+  "lastConfirmedOn": "2026-12-10",
+
+  "playAppSigningCertificate": {
+    "verified": false,
+    "sha1": null,
+    "source": "Google Play Console > App integrity > App signing key certificate",
+    "reason": "The available Play Console session is at developer-account creation; no app listing or App Signing certificate is accessible."
+  },
 
   "consentScreen": {
     "publishingStatus": "Testing",

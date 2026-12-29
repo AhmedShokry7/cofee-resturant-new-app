@@ -35,6 +35,13 @@ class SupabaseService {
   }
 
   static Future<SupabaseClient?> init() {
+    if (AppConfig.supabaseUrl.isNotEmpty && !AppConfig.isZurichProject) {
+      final error = StateError(
+        'This build is restricted to the authorized Zurich Supabase project.',
+      );
+      _initialisationError = error;
+      return Future.error(error);
+    }
     if (!AppConfig.isSupabaseConfigured) {
       AppConfig.debugLogConfiguration();
       return Future.value(null);

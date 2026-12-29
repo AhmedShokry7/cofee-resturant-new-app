@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:admin_app/core/locale/app_locale.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
+import 'package:admin_app/core/feedback/admin_toastification.dart';
 import 'package:admin_app/features/orders/domain/entities/admin_order.dart';
 import 'package:admin_app/features/orders/presentation/widgets/order_add_product_button.dart';
 import 'package:admin_app/features/orders/presentation/widgets/order_items_list.dart';
@@ -99,7 +100,7 @@ void main() {
     expect(button.onPressed, isNull);
   });
 
-  testWidgets('removal asks for a confirmation before it runs', (tester) async {
+  testWidgets('confirmed removal waits for the undo window', (tester) async {
     var removed = false;
     await tester.pumpWidget(
       _wrap(
@@ -124,6 +125,40 @@ void main() {
     await tester.tap(find.text(S.delete));
     await tester.pumpAndSettle();
 
+    expect(find.text(S.deleted), findsOneWidget);
+    expect(removed, isFalse);
+
+    await tester.tap(find.text(S.undo));
+    await tester.pumpAndSettle();
+    expect(removed, isFalse);
+  });
+
+  testWidgets('confirmed removal commits after the undo window', (
+    tester,
+  ) async {
+    var removed = false;
+    await tester.pumpWidget(
+      _wrap(
+        OrderItemsList(
+          order: _order(items: [_item(id: 'i1')]),
+          onRemoveItem: (_) => removed = true,
+        ),
+      ),
+    );
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(OrderItemsList),
+        matching: find.byType(IconButton),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(S.delete));
+    await tester.pumpAndSettle();
+
+    expect(removed, isFalse);
+    await tester.pump(AdminToastDurations.undoDelete);
+    await tester.pump();
     expect(removed, isTrue);
   });
 

@@ -1,3 +1,4 @@
+import 'package:new_coffee/core/navigation/customer_page_route.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -103,7 +104,7 @@ class CategoriesPage extends StatelessWidget {
     final id = category.id;
     if (id == null || id.isEmpty) return;
     Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => CategoriesPage(initialCategoryId: id)),
+      CustomerPageRoute(builder: (_) => CategoriesPage(initialCategoryId: id)),
     );
   }
 }

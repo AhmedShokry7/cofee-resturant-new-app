@@ -52,8 +52,8 @@ class CacheManager {
     _cache.remove(key);
   }
 
-  /// Drops everything (used on sign-out and on a language change, because both
-  /// invalidate what the customer was shown).
+  /// Drops every cached value. Use this when cached data is no longer valid,
+  /// such as after sign-out; bilingual catalogue values survive language changes.
   void clear() {
     _cache.clear();
   }

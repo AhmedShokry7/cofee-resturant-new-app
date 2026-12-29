@@ -31,28 +31,31 @@ class HomeSingleBannerSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final banner = context.watch<HomeCubit>().state.promoBannerAt(bannerIndex);
     if (banner == null) return const SizedBox.shrink();
-    return SizedBox(
-      // سقف ارتفاع التطبيق نفسه كما في بانر الكاروسيل أعلاه.
-      height: (height ?? AppDimensions.homeBannerHeight)
-          .clamp(AppSpacing.none, AppDimensions.homeBannerHeight)
-          .toDouble(),
-      child: Semantics(
-        link: true,
-        label: banner.title,
-        child: Material(
-          color: AppColor.transparent,
-          borderRadius: BorderRadius.circular(radius),
-          child: InkWell(
-            // The same rule as the carousel above it: the banner's own target,
-            // and the banner page only when there is nothing to open.
-            onTap: () => openBanner(
-              context,
-              banner,
-              fallback: () => Navigator.of(context)
-                  .pushNamed(BannerDetailsPage.routeName, arguments: banner),
-            ),
+    return Padding(
+      padding: EdgeInsets.only(top: AppSpacing.md),
+      child: SizedBox(
+        // سقف ارتفاع التطبيق نفسه كما في بانر الكاروسيل أعلاه.
+        height: (height ?? AppDimensions.homeBannerHeight)
+            .clamp(AppSpacing.none, AppDimensions.homeBannerHeight)
+            .toDouble(),
+        child: Semantics(
+          link: true,
+          label: banner.title,
+          child: Material(
+            color: AppColor.transparent,
             borderRadius: BorderRadius.circular(radius),
-            child: BannerImage(banner: banner),
+            child: InkWell(
+              // The same rule as the carousel above it: the banner's own target,
+              // and the banner page only when there is nothing to open.
+              onTap: () => openBanner(
+                context,
+                banner,
+                fallback: () => Navigator.of(context)
+                    .pushNamed(BannerDetailsPage.routeName, arguments: banner),
+              ),
+              borderRadius: BorderRadius.circular(radius),
+              child: BannerImage(banner: banner),
+            ),
           ),
         ),
       ),

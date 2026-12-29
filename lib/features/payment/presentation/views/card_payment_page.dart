@@ -1,3 +1,4 @@
+import 'package:new_coffee/core/navigation/customer_page_route.dart';
 import 'package:new_coffee/core/feedback/app_toastification.dart';
 
 import 'dart:async';
@@ -82,7 +83,7 @@ class CardPaymentPage extends StatefulWidget {
           cards.where((card) => card.isDefault).firstOrNull ??
           (cards.isEmpty ? null : cards.first);
       Navigator.of(context).push(
-        MaterialPageRoute(
+        CustomerPageRoute(
           builder: (_) => BlocProvider(
             create: (_) => CardPaymentCubit(repository: repository),
             child: CardPaymentPage(
@@ -748,7 +749,7 @@ class _MoyasarCardEntryState extends State<_MoyasarCardEntry> {
           setState(() => _submitting = false);
           var callbackReceived = false;
           await Navigator.of(context).push<void>(
-            MaterialPageRoute(
+            CustomerPageRoute(
               fullscreenDialog: true,
               builder: (_) => _CardThreeDsPage(
                 transactionUrl: url,
@@ -1406,8 +1407,8 @@ class _StcPayCheckoutState extends State<_StcPayCheckout> {
               if (_error != null) setState(() => _error = null);
             },
             decoration: InputDecoration(
-              labelText: S.phoneNumberHint,
-              hintText: S.localPhoneExample,
+              labelText: S.phoneHint,
+              hintText: S.phoneHint,
               counterText: '',
               prefixIcon: const Icon(Icons.phone_iphone_rounded),
               filled: true,

@@ -25,7 +25,7 @@
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>GIDClientID</key>
-	<string>496541472556-734j0e36372lcaf1uu8449sms321doef.apps.googleusercontent.com</string>
+	<string>307455761880-c82852ihe5ig35uq4mpss47uju08g7r3.apps.googleusercontent.com</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
@@ -33,7 +33,7 @@
 			<string>Editor</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>com.googleusercontent.apps.496541472556-734j0e36372lcaf1uu8449sms321doef</string>
+				<string>com.googleusercontent.apps.307455761880-c82852ihe5ig35uq4mpss47uju08g7r3</string>
 			</array>
 		</dict>
 		<dict>

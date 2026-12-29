@@ -51,7 +51,9 @@ class WelcomePageBody extends StatelessWidget {
           left: 0,
           right: 0,
           height: imageHeight,
-          child: const WelcomeHeroImage(),
+          // The hero stays still while the clipped panel and its contents
+          // change, so cache its paint independently from the rest of the page.
+          child: const RepaintBoundary(child: WelcomeHeroImage()),
         ),
         Positioned(
           top: imageHeight - curveDepth,

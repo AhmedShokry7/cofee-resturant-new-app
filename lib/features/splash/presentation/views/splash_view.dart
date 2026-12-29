@@ -6,9 +6,11 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:new_coffee/core/preview/preview_bridge.dart';
 import 'package:new_coffee/core/startup/app_bootstrap.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
+import 'package:new_coffee/features/branch/presentation/manager/branch/branch_cubit.dart';
 import 'package:new_coffee/features/design/data/model/native_section.dart';
 import 'package:new_coffee/features/design/presentation/manager/design/design_cubit.dart';
 import 'package:new_coffee/features/design/presentation/manager/design/design_state.dart';
+import 'package:new_coffee/features/location/data/services/location_permission_service.dart';
 import 'package:new_coffee/features/splash/presentation/views/widgets/splash_brand_mark.dart';
 import 'package:new_coffee/shared/widgets/design_page_sections.dart';
 
@@ -77,8 +79,22 @@ class _SplashViewState extends State<SplashView> {
     // resumes elsewhere (or whose push step failed silently before) still
     // gets its location and notification prompts exactly once.
     final requestPermissions = widget.firstLaunchPermissionRequester;
+    final branchForRefresh = context.read<BranchCubit?>();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      unawaited(requestPermissions().catchError((Object _) {}));
+      unawaited(
+        requestPermissions()
+            .then((_) async {
+              // The branch's initial non-prompting lookup may have finished
+              // before the customer granted location. Re-evaluate it once.
+              if (branchForRefresh != null &&
+                  !branchForRefresh.isClosed &&
+                  branchForRefresh.state.selected == null &&
+                  await LocationPermissionService.hasPermission()) {
+                await branchForRefresh.load();
+              }
+            })
+            .catchError((Object _) {}),
+      );
     });
   }
 

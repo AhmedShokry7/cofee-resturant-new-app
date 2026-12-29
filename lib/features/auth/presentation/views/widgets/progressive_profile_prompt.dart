@@ -138,7 +138,7 @@ class _ProgressiveProfileSheetState extends State<_ProgressiveProfileSheet> {
               keyboardType: TextInputType.phone,
               decoration: InputDecoration(
                 labelText: S.phoneHint,
-                hintText: S.localPhoneExample,
+                hintText: S.phoneHint,
               ),
             ),
             SizedBox(height: AppSpacing.px6),

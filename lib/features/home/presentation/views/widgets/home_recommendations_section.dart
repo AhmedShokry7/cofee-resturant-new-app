@@ -53,10 +53,10 @@ class HomeRecommendationsSection extends StatelessWidget {
             ? S.hotDayPicks
             : S.coldDayPicks;
 
-        // The durable home cache intentionally stores names and images only.
-        // Wait for the branch catalogue response before drawing those cached
-        // rows as products, because their prices are not safe to show yet.
-        if (home.recommendationPool.isEmpty && !home.isProductsResolved) {
+        final pricePending = home.hasPendingCachedProducts;
+        if (home.recommendationPool.isEmpty &&
+            !pricePending &&
+            !home.isProductsResolved) {
           return AppSkeletonizer(
             child: HomeProductsCarousel(
               title: sectionTitle,
@@ -83,6 +83,7 @@ class HomeRecommendationsSection extends StatelessWidget {
           maxItems: maxItems,
           showPrice: showPrice,
           showViewMore: showViewMore,
+          pricePending: pricePending,
           titleStyle: titleStyle,
         );
       },

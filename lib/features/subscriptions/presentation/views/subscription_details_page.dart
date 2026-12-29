@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:new_coffee/core/navigation/customer_page_route.dart';
 import 'package:new_coffee/core/feedback/app_toastification.dart';
 import 'package:new_coffee/shared/widgets/custom_btn.dart';
 import 'package:new_coffee/shared/widgets/design_text.dart';
@@ -162,7 +163,7 @@ class _SubscriptionDetailsViewState extends State<_SubscriptionDetailsView>
     });
     try {
       final collected = await Navigator.of(context).push<bool>(
-        MaterialPageRoute<bool>(
+        CustomerPageRoute<bool>(
           builder: (_) => SubscriptionPickupPage(
             subscription: subscription,
             repository: _pickupRepository,

@@ -1,12 +1,96 @@
 package com.example.new_coffee
 
+import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
+    private var notificationPermissionResult: MethodChannel.Result? = null
+    private var requestingFirstLaunchPermissions = false
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, NOTIFICATION_PERMISSION_CHANNEL)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "request", "requestFirstLaunch" -> {
+                        if (notificationPermissionResult != null) {
+                            result.error("in_progress", "Permission request is already running", null)
+                        } else {
+                            notificationPermissionResult = result
+                            requestingFirstLaunchPermissions = call.method == "requestFirstLaunch"
+                            if (requestingFirstLaunchPermissions &&
+                                checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED &&
+                                checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED
+                            ) {
+                                requestPermissions(
+                                    arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
+                                    LOCATION_PERMISSION_REQUEST,
+                                )
+                            } else {
+                                requestNotificationPermissionOrFinish()
+                            }
+                        }
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+    }
+
+    private fun requestNotificationPermissionOrFinish() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        ) {
+            finishPermissionRequest(true)
+        } else {
+            requestPermissions(
+                arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                NOTIFICATION_PERMISSION_REQUEST,
+            )
+        }
+    }
+
+    private fun finishPermissionRequest(granted: Boolean?) {
+        notificationPermissionResult?.success(granted)
+        notificationPermissionResult = null
+        requestingFirstLaunchPermissions = false
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == LOCATION_PERMISSION_REQUEST && requestingFirstLaunchPermissions) {
+            // A declined location request must not suppress notification consent.
+            // Let Android finish closing the location sheet before opening the
+            // next request; otherwise it can reject overlapping permission UI.
+            Handler(Looper.getMainLooper()).postDelayed({
+                if (requestingFirstLaunchPermissions && notificationPermissionResult != null) {
+                    requestNotificationPermissionOrFinish()
+                }
+            }, 350)
+        } else if (requestCode == NOTIFICATION_PERMISSION_REQUEST) {
+            finishPermissionRequest(
+                grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED,
+            )
+        }
+    }
+
+    override fun onDestroy() {
+        finishPermissionRequest(null)
+        super.onDestroy()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         createNotificationChannel()
@@ -41,5 +125,8 @@ class MainActivity : FlutterActivity() {
 
     companion object {
         const val CHANNEL_ID = "default_notification_channel"
+        private const val NOTIFICATION_PERMISSION_CHANNEL = "new_coffee/notification_permission"
+        private const val NOTIFICATION_PERMISSION_REQUEST = 42041
+        private const val LOCATION_PERMISSION_REQUEST = 42042
     }
 }

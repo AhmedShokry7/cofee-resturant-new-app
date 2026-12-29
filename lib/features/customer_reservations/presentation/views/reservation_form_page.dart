@@ -1,3 +1,4 @@
+import 'package:new_coffee/core/navigation/customer_page_route.dart';
 import 'package:new_coffee/core/feedback/app_toastification.dart';
 import 'package:new_coffee/core/theme/typography.dart';
 import 'package:material_ui/material_ui.dart';
@@ -236,7 +237,7 @@ class _ReservationFormPageState extends State<ReservationFormPage> {
 
   Future<void> _openAllSpaces() async {
     final selectedId = await Navigator.of(context).push<String>(
-      MaterialPageRoute(
+      CustomerPageRoute(
         builder: (_) => ReservationSpaceSelectionPage(
           spaces: _spaces,
           selectedSpaceId: _spaceId,
@@ -432,7 +433,7 @@ class _ReservationFormPageState extends State<ReservationFormPage> {
                       keyboardType: TextInputType.phone,
                       decoration: InputDecoration(
                         labelText: S.phoneHint,
-                        hintText: S.localPhoneExample,
+                        hintText: S.phoneHint,
                       ),
                       validator: AuthFormRules.phone,
                     ),

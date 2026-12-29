@@ -101,6 +101,13 @@ class SupabaseService {
   /// lifetime, and every sign-in then failed with "the service is
   /// unavailable" even after the network came back.
   static Future<SupabaseClient?> init() {
+    if (AppConfig.supabaseUrl.isNotEmpty && !AppConfig.isZurichProject) {
+      final error = StateError(
+        'This build is restricted to the authorized Zurich Supabase project.',
+      );
+      _initialisationError = error;
+      return Future.error(error);
+    }
     // وضع المعاينة يتصل أيضًا: بيانات الكتالوج الحقيقية (منتجات،
     // تصنيفات، بانرات) تعرض في المحاكي كي يرى الموظف الشكل كما
     // يراه الزبون. كل مسارات الكتابة تظل مستبدلة بطبقات معاينة
@@ -126,6 +133,13 @@ class SupabaseService {
     Duration delay = const Duration(seconds: 2),
   }) async {
     if (_client != null) return _client;
+    if (AppConfig.supabaseUrl.isNotEmpty && !AppConfig.isZurichProject) {
+      final error = StateError(
+        'This build is restricted to the authorized Zurich Supabase project.',
+      );
+      _initialisationError = error;
+      throw error;
+    }
     if (!AppConfig.isSupabaseConfigured) return null;
     for (var attempt = 1; attempt <= attempts; attempt++) {
       try {
@@ -150,10 +164,12 @@ class SupabaseService {
           ? const FlutterAuthClientOptions(
               autoRefreshToken: true,
               persistSession: true,
+              authFlowType: AuthFlowType.pkce,
             )
           : FlutterAuthClientOptions(
               autoRefreshToken: true,
               persistSession: true,
+              authFlowType: AuthFlowType.pkce,
               localStorage: SupabaseAuthStorage.forProject(
                 AppConfig.supabaseUrl,
               ),

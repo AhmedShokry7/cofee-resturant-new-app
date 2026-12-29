@@ -31,6 +31,24 @@ class AppConfig {
     defaultValue: SupabasePublicConfig.url,
   );
 
+  /// True only for the canonical Zurich project's public API origin.
+  /// Build-time overrides are kept for deploy tooling, but a stale Seoul or
+  /// unrelated project URL must never become a runtime destination.
+  static bool isZurichProjectUrl(String value) {
+    final uri = Uri.tryParse(value);
+    return uri != null &&
+        value == value.trim() &&
+        uri.scheme.toLowerCase() == 'https' &&
+        uri.host.toLowerCase() == 'rvmrcmxktkfjaknohopv.supabase.co' &&
+        (!uri.hasPort || uri.port == 443) &&
+        uri.userInfo.isEmpty &&
+        (uri.path.isEmpty || uri.path == '/') &&
+        uri.query.isEmpty &&
+        uri.fragment.isEmpty;
+  }
+
+  static bool get isZurichProject => isZurichProjectUrl(supabaseUrl);
+
   /// Publishable (public) key. A build-time define can override the default.
   static const String supabasePublishableKey = String.fromEnvironment(
     'SUPABASE_PUBLISHABLE_KEY',
@@ -46,7 +64,8 @@ class AppConfig {
   );
 
   /// Whether a dedicated Read Replica URL has been provided.
-  static bool get hasReadReplica => supabaseReadUrl.isNotEmpty;
+  static bool get hasReadReplica =>
+      supabaseReadUrl.isNotEmpty && isZurichProjectUrl(supabaseReadUrl);
 
   /// Where Supabase should send the user after they follow a password-reset
   /// link. Must be registered under Auth -> URL Configuration in the dashboard,
@@ -87,13 +106,20 @@ class AppConfig {
     defaultValue: false,
   );
 
-  /// Web OAuth client ID used as the Google Sign-In server client ID on
-  /// Android. Supplied via `--dart-define=GOOGLE_SERVER_CLIENT_ID=<web-client-id>`.
-  /// Defaults to the project's confirmed Web OAuth client so the value is never
-  /// empty at runtime, even when no dart-define is passed.
+  /// Zurich Web OAuth client ID for the browser PKCE flow and iOS token
+  /// audience. Supplied via `--dart-define=GOOGLE_SERVER_CLIENT_ID=<id>`.
   static const String googleServerClientId = String.fromEnvironment(
     'GOOGLE_SERVER_CLIENT_ID',
     defaultValue: '307455761880-o56lvpspamphhjjij7juia7sid0utu3h.apps.googleusercontent.com',
+  );
+
+  /// Android's native Google SDK needs a Web server client from the same
+  /// Google Cloud project as the app's registered package/signing certificate.
+  /// The existing Android debug and local release clients are in the legacy
+  /// Google project, whose Web client is the token audience on Android.
+  static const String googleAndroidServerClientId = String.fromEnvironment(
+    'GOOGLE_ANDROID_SERVER_CLIENT_ID',
+    defaultValue: '496541472556-j23g42irr9r93rmeuo078513nj6skiu7.apps.googleusercontent.com',
   );
 
   /// Native iOS OAuth client registered for the Runner bundle identifier.
@@ -102,8 +128,7 @@ class AppConfig {
   /// only from the registered iOS client for the Customer bundle identifier.
   static const String googleIosClientId = String.fromEnvironment(
     'GOOGLE_IOS_CLIENT_ID',
-    defaultValue:
-        '496541472556-734j0e36372lcaf1uu8449sms321doef.apps.googleusercontent.com',
+    defaultValue: '307455761880-c82852ihe5ig35uq4mpss47uju08g7r3.apps.googleusercontent.com',
   );
 
   /// Shown if public configuration was intentionally cleared. Never includes

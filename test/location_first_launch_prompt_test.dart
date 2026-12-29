@@ -8,7 +8,7 @@ void main() {
     final splash = File(
       'lib/features/splash/presentation/views/splash_view.dart',
     ).readAsStringSync();
-    final permissionCall = splash.indexOf('requestPermissions().catchError');
+    final permissionCall = splash.indexOf('requestPermissions()');
     final navigation = splash.indexOf(
       'Navigator.of(context).pushReplacementNamed(widget.targetRoute)',
     );
@@ -24,17 +24,58 @@ void main() {
     // Not gated on the Welcome route: a first launch resuming elsewhere must
     // still get its once-only location + notification prompts.
     expect(splash, isNot(contains('widget.targetRoute == WelcomePage')));
+    expect(splash, contains('await branchForRefresh.load()'));
+
+    final branchLocation = File(
+      'lib/features/branch/data/services/branch_location_service.dart',
+    ).readAsStringSync();
+    expect(
+      branchLocation,
+      contains('LocationPermissionService.hasPermission()'),
+    );
+    expect(branchLocation, isNot(contains('requestForUserIntent()')));
 
     final bootstrap = File('lib/core/startup/app_bootstrap.dart')
         .readAsStringSync();
-    expect(bootstrap, contains("'first_launch_permissions_requested'"));
+    expect(
+      bootstrap,
+      contains("'first_launch_native_permissions_v2_requested'"),
+    );
     expect(
       bootstrap,
       contains('LocationPermissionService.requestForUserIntent()'),
     );
+    expect(bootstrap, contains("'new_coffee/notification_permission'"));
+    expect(bootstrap, contains("invokeMethod<bool>('requestFirstLaunch')"));
     expect(
       bootstrap,
       contains('FirebaseMessaging.instance.requestPermission()'),
+    );
+    expect(bootstrap, contains('locationResponded = granted != null'));
+    expect(bootstrap, isNot(contains('showFirstLaunchPermissionRationale')));
+    expect(bootstrap, isNot(contains('Duration(milliseconds: 600)')));
+
+    final manifest = File('android/app/src/main/AndroidManifest.xml')
+        .readAsStringSync();
+    expect(manifest, contains('android.permission.POST_NOTIFICATIONS'));
+    expect(manifest, contains('android.permission.ACCESS_FINE_LOCATION'));
+    expect(
+      manifest,
+      isNot(contains('android.permission.ACCESS_BACKGROUND_LOCATION')),
+    );
+    final activity = File(
+      'android/app/src/main/kotlin/com/example/new_coffee/MainActivity.kt',
+    ).readAsStringSync();
+    expect(activity, contains('Manifest.permission.POST_NOTIFICATIONS'));
+    expect(activity, contains('Manifest.permission.ACCESS_FINE_LOCATION'));
+    expect(activity, contains('requestFirstLaunch'));
+    expect(activity, contains('requestPermissions('));
+    expect(activity, contains('onRequestPermissionsResult('));
+    expect(
+      activity.indexOf('if (requestCode == LOCATION_PERMISSION_REQUEST'),
+      lessThan(
+        activity.indexOf('requestCode == NOTIFICATION_PERMISSION_REQUEST'),
+      ),
     );
   });
 

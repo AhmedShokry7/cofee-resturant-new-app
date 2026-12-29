@@ -2,6 +2,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 
 import 'package:new_coffee/core/locale/app_locale.dart';
 import 'package:new_coffee/core/config/app_config.dart';
@@ -103,62 +104,60 @@ Future<void> startBackgroundServices() async {
   );
 }
 
-/// Requests first-run permissions after Welcome is visible. The OS owns the
-/// final decision; record completion only after both system APIs return, so a
-/// startup interruption or missing Firebase setup does not permanently skip
-/// a permission request that never reached the operating system.
+/// Requests the native location and notification permissions after the first
+/// destination is visible. The OS owns both prompts and their final decisions.
 Future<void> requestFirstLaunchPermissions() async {
-  if (kIsWeb ||
-      await SharedPref.getValue(key: 'first_launch_permissions_requested') ==
-          'true') {
+  // A new marker lets existing installations retry the corrected Android
+  // sequence once, even if the older Dart location callback stalled.
+  const requestedKey = 'first_launch_native_permissions_v2_requested';
+  if (kIsWeb || await SharedPref.getValue(key: requestedKey) == 'true') {
     return;
   }
 
   var locationResponded = false;
   var pushResponded = false;
   try {
-    await LocationPermissionService.requestForUserIntent();
-    locationResponded = true;
-  } catch (error, stackTrace) {
-    logFailure('Location.first_launch_permission', error, stackTrace);
-  }
-
-  await _ensureFirebaseInitialized();
-  if (Firebase.apps.isNotEmpty) {
-    try {
-      // The location sheet's result can reach us a beat before the host
-      // activity has fully resumed, and the messaging plugin answers
-      // denied without ever showing its sheet in that window. Give the
-      // resume a moment, and retry once if the first answer was not a
-      // grant, so the notification sheet actually gets its chance.
-      await Future<void>.delayed(const Duration(milliseconds: 600));
-      var settings = await FirebaseMessaging.instance.requestPermission();
-      if (settings.authorizationStatus == AuthorizationStatus.denied) {
-        await Future<void>.delayed(const Duration(milliseconds: 800));
-        settings = await FirebaseMessaging.instance.requestPermission();
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      // The Activity sequences both OS dialogs itself. The second request
+      // starts from the location callback even if a plugin loses its result.
+      final granted = await const MethodChannel(
+        'new_coffee/notification_permission',
+      ).invokeMethod<bool>('requestFirstLaunch');
+      locationResponded = granted != null;
+      pushResponded = granted != null;
+      if (granted == true && SupabaseService.isSignedIn) {
+        await _ensureFirebaseInitialized();
+        if (Firebase.apps.isNotEmpty) {
+          await PushService.syncGrantedPermission(const PushRepositoryImpl());
+        }
       }
-      if (kDebugMode) {
-        debugPrint(
-          '[Push.first_launch_permission] ${settings.authorizationStatus}',
-        );
+    } else {
+      try {
+        await LocationPermissionService.requestForUserIntent();
+        locationResponded = true;
+      } catch (error, stackTrace) {
+        logFailure('Location.first_launch_permission', error, stackTrace);
       }
-      pushResponded = true;
-      // Sign-in may finish while the OS prompt is open. Reconcile after its
-      // answer as well, otherwise the earlier auth callback can have checked
-      // the device before permission was granted and never register the token.
-      if (SupabaseService.isSignedIn) {
-        await PushService.syncGrantedPermission(const PushRepositoryImpl());
+      await _ensureFirebaseInitialized();
+      if (Firebase.apps.isNotEmpty) {
+        final settings = await FirebaseMessaging.instance.requestPermission();
+        pushResponded = true;
+        if (SupabaseService.isSignedIn) {
+          await PushService.syncGrantedPermission(const PushRepositoryImpl());
+        }
+        if (kDebugMode) {
+          debugPrint(
+            '[Push.first_launch_permission] ${settings.authorizationStatus}',
+          );
+        }
       }
-    } catch (error, stackTrace) {
-      logFailure('Push.first_launch_permission', error, stackTrace);
     }
+  } catch (error, stackTrace) {
+    logFailure('Push.first_launch_permission', error, stackTrace);
   }
 
   if (locationResponded && pushResponded) {
-    await SharedPref.setValueConfirmed(
-      key: 'first_launch_permissions_requested',
-      value: 'true',
-    );
+    await SharedPref.setValueConfirmed(key: requestedKey, value: 'true');
   }
 }
 

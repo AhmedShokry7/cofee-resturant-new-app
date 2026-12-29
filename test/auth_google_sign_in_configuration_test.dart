@@ -1,31 +1,37 @@
 // The Google Sign-In configuration this repository ships, asserted rather than
 // remembered.
 //
-// Why this exists as a test and not only as a note: a device said
-// `code=canceled` while Credential Manager had actually said
-// `[16] Account reauth failed`, and the app went silent. The Dart side of that
-// is covered in test/auth_google_sign_in_test.dart. What no Dart test could
-// catch is the reason the phone refused - Credential Manager could not match
-// this package and this signing certificate to an Android OAuth client - so this
-// file reads the config the build will ship and fails while it stays wrong.
+// Why this exists as a test and not only as a note: an Android device once
+// returned `code=canceled` after Credential Manager failed to match the app
+// package/signing certificate. The Dart error path is covered in
+// test/auth_google_sign_in_test.dart. This file checks the OAuth client IDs,
+// signing fingerprints and provider requirements that the app build alone
+// cannot discover.
 //
-// Evidence measured on 2026-11-01 and 2026-11-02, recorded in
+// The evidence measured on 2026-11-01 and 2026-11-02 below is historical; the
+// old Google project/client values in those notes are not the current Zurich
+// runtime configuration. A GET-only probe on 2026-12-28 confirmed the current
+// Zurich Web client and callback and rejected a one-digit-changed control.
+// On 2026-12-29 the emulator's registered Google account signed in through
+// the native Android SDK and Zurich Auth. Home/profile, session restoration
+// after force-stop, and logout were observed. Android's server audience is
+// the legacy-project Web client, saved as Zurich's second accepted ID.
+//
+// Historical evidence and current client registrations are recorded in
 // tool/google_sign_in_setup.json because a test cannot reach the Google Cloud
 // console:
-//   * emulator-5554, Android 17, one Google account on the device.
+//   * The historical cancellation probe and current successful native session
+//     are separately recorded in tool/google_sign_in_setup.json.
 //   * GET https://webzzasosevzymftgszn.supabase.co/auth/v1/authorize?provider=google
 //     -> 302 accounts.google.com?client_id=496541472556-j23g42irr9r93rmeuo078513nj6skiu7…
 //     (re-run it with `dart run tool/check_google_sign_in_config.dart --probe`.)
-//     So the provider IS enabled and the app's own GOOGLE_SERVER_CLIENT_ID IS
-//     the client Supabase uses.
+//     That is historical Seoul evidence, not the current Zurich login route.
 //   * Google itself accepts that client with the Supabase callback registered
 //     on it, and answers `invalid_client` for the same id with one digit
 //     changed - the check discriminates, it does not merely load a page.
-//   * android/app/google-services.json belongs to the *push* project
-//     (new-coffee-4d196 / 644544428760) and nothing reads
-//     default_web_client_id, so the two projects being different is correct.
-//     A first version of this check demanded they match; that demand was wrong
-//     and would have traded a working FCM for a broken sign-in.
+//   * Android's registered package/signing certificates and its Web server
+//     audience share Google project 496541472556. The Zurich Firebase push
+//     project is separate and no login path reads default_web_client_id.
 //   * ./gradlew :app:printSigningFingerprints prints both certificates and
 //     compares them with the record.
 
@@ -44,9 +50,6 @@ void main() {
   final record = jsonDecode(
     File(GoogleSignInSetup.relativePath).readAsStringSync(),
   ) as Map<String, dynamic>;
-  // The gate this suite exists for: a human who owns the Google Cloud project
-  // has to set it, and nothing here may pretend the local files prove it.
-  final confirmedExternally = record['androidClientConfirmed'] == true;
 
   GoogleSignInFinding findingCalled(String name) => report.findings.firstWhere(
     (finding) => finding.name == name,
@@ -59,30 +62,31 @@ void main() {
   group('what the configuration files say', () {
     test('the check reads this repository', () {
       expect(report.applicationId, 'com.example.new_coffee');
-      expect(report.firebaseProjectNumber, '644544428760');
-      expect(report.findings, hasLength(7));
+      expect(report.firebaseProjectNumber, '307455761880');
+      expect(report.findings, hasLength(11));
     });
 
-    test('the app asks Credential Manager for the client Supabase uses', () {
-      // Measured, not assumed: the authorize redirect carries exactly the id
-      // the build passes as serverClientId, so the refusal is not a
-      // provider-not-enabled problem and not a wrong-client problem.
-      expect(report.serverClientProject, '496541472556');
+    test('the app requests the Zurich Web client as the ID token audience', () {
+      // The public authorize probe and the compiled config use the same Zurich
+      // Web client, which is the ID token audience Supabase verifies.
+      expect(report.serverClientProject, '307455761880');
     });
 
-    test('every local rule passes; only the console gate is open', () {
-      // If a second rule ever fails, the run says which - and it is never
-      // allowed to hide behind the known-missing registration.
+    test('the saved provider audience is still an explicit gate', () {
       final failures = report.failures.map((finding) => finding.name).toList();
-      expect(
-        failures,
-        confirmedExternally
-            ? isEmpty
-            : [
-                'An Android OAuth client is registered for this package and SHA-1',
-              ],
-        reason: report.findings.map((f) => '${f.name}: ${f.detail}').join('\n'),
-      );
+      expect(failures, <String>[
+        if (record['playAppSigningCertificate']?['sha1'] == null)
+          'The Google Play App Signing SHA-1 is verified',
+        if (record['zurichSupabaseGoogleProvider']?['acceptedClientIdsVerified'] !=
+            true)
+          'Zurich Supabase accepts the Web, iOS, and Android client IDs',
+        if (record['zurichGoogleOAuthConsentScreen']?['publishingStatus'] !=
+            'In production')
+          'Zurich OAuth consent is available to users beyond the test list',
+        if (record['zurichSupabaseGoogleProvider']?['skipNonceCheckEnabledVerified'] !=
+            true)
+          'Skip nonce check is enabled in the Zurich Google provider',
+      ], reason: report.findings.map((f) => '${f.name}: ${f.detail}').join('\n'));
     });
 
     test('the login is not handed the push project\'s client by accident', () {
@@ -96,21 +100,84 @@ void main() {
       expect(noResourceClient.passed, isTrue, reason: noResourceClient.detail);
     });
 
+    test('Android uses native Google Sign-In and reuses its existing clients', () {
+      final localClients = findingCalled(
+        'Existing Android OAuth clients cover the local debug and release keys',
+      );
+      expect(localClients.passed, isTrue, reason: localClients.detail);
+      expect(localClients.detail, contains('496541472556'));
+      final repository = File(
+        'lib/features/auth/data/repositories/supabase_auth_repository.dart',
+      ).readAsStringSync();
+      expect(repository, contains('GoogleSignIn.instance.authenticate()'));
+      expect(repository, contains('signInWithIdToken('));
+      expect(repository, isNot(contains('_signInWithGoogleOAuth')));
+    });
+
     test(
-      confirmedExternally
-          ? 'an Android OAuth client is registered for this package and SHA-1'
-          : 'no Android OAuth client is registered for this package',
+      'provider client IDs keep Zurich Web first and include native IDs',
       () {
-        final gate = findingCalled(
-          'An Android OAuth client is registered for this package and SHA-1',
-        );
+        final provider =
+            record['zurichSupabaseGoogleProvider'] as Map<String, dynamic>;
+        final clients = (provider['acceptedClientIdsExpected'] as List<dynamic>)
+            .cast<String>();
+        final ios = record['iosOAuthClient'] as Map<String, dynamic>;
+        final certificates = (record['signingCertificates'] as List<dynamic>)
+            .cast<Map<String, dynamic>>();
+
+        expect(clients.first, report.serverClientId);
         expect(
-          gate.passed,
-          confirmedExternally,
-          reason: '${gate.detail}\n${gate.fix}',
+          clients[1],
+          record['historicalPreZurichConfiguration']?['webClientId'],
         );
+        expect(clients, contains(ios['clientId']));
+        for (final certificate in certificates) {
+          expect(clients, contains(certificate['androidOAuthClientId']));
+        }
+        expect(provider['webClientMustRemainFirst'], isTrue);
+        expect(provider['acceptedClientIdsVerified'], isFalse);
+        expect(provider['acceptedClientIdsFreshReadback'], <String>[
+          report.serverClientId!,
+          record['historicalPreZurichConfiguration']?['webClientId'] as String,
+        ]);
+        expect(provider['androidWebAudienceSavedAndReadBack'], isTrue);
       },
     );
+
+    test('the authorized nonce setting was read back remotely', () {
+      final provider =
+          record['zurichSupabaseGoogleProvider'] as Map<String, dynamic>;
+      final gate = findingCalled(
+        'Skip nonce check is enabled in the Zurich Google provider',
+      );
+      expect(provider['skipNonceCheckAuthorized'], isTrue);
+      expect(provider['skipNonceCheckEnabledVerified'], isTrue);
+      expect(gate.passed, isTrue);
+    });
+
+    test('Testing has one owner while public consent URLs remain missing', () {
+      final consent =
+          record['zurichGoogleOAuthConsentScreen'] as Map<String, dynamic>;
+      final gate = findingCalled(
+        'Zurich OAuth consent is available to users beyond the test list',
+      );
+      expect(consent['publishingStatus'], 'Testing');
+      expect(consent['testUserCount'], 1);
+      expect(consent['homePageUrlConfigured'], isFalse);
+      expect(consent['privacyPolicyUrlConfigured'], isFalse);
+      expect(gate.passed, isFalse);
+    });
+
+    test('the Play App Signing fingerprint stays explicitly unverified', () {
+      final gate = findingCalled(
+        'The Google Play App Signing SHA-1 is verified',
+      );
+      final playSigning =
+          record['playAppSigningCertificate'] as Map<String, dynamic>;
+      expect(playSigning['verified'], isFalse);
+      expect(playSigning['sha1'], isNull);
+      expect(gate.passed, isFalse, reason: '${gate.detail}\n${gate.fix}');
+    });
 
     test('the record says what the console has to be told', () {
       // The record is the only place the required values are written down, so
@@ -174,7 +241,7 @@ void main() {
     );
   });
 
-  group('the fingerprints a registration needs', () {
+  group('the fingerprints retained for a native client migration', () {
     test('the gradle task prints them and compares them with the record', () {
       // Registering the wrong SHA-1 is the same dead end as registering none,
       // and a renewed keystore changes the answer silently. So the number has
@@ -206,7 +273,7 @@ void main() {
     final project = File('ios/Runner.xcodeproj/project.pbxproj')
         .readAsStringSync();
 
-    expect(clientId, startsWith('${record['authProjectNumber']}-'));
+    expect(clientId, startsWith('${iosClient['projectNumber']}-'));
     expect(AppConfig.googleIosClientId, clientId);
     expect(
       reversedClientId,

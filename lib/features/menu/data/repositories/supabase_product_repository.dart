@@ -32,12 +32,18 @@ class SupabaseProductRepository
     : _client = client ?? SupabaseReadService.read;
 
   final SupabaseClient _client;
+  final Map<String, Future<List<ProductModel>>> _productReadsInFlight = {};
 
   // Keep PostgREST `in` filters comfortably below common proxy URL limits.
   // A bounded worker count prevents a large related-product request from
   // turning into an unbounded burst of concurrent HTTP calls.
   static const _maxIdsPerRequest = 40;
   static const _maxConcurrentIdBatches = 3;
+  // Search makes three sequential Auth/PostgREST calls against Zurich. The
+  // default edge location was ap-south-1 for Saudi callers, adding a remote
+  // round trip to each step. Use the query parameter rather than x-region so
+  // browser preflights keep working with the function's existing CORS headers.
+  static const _catalogSearchRegion = 'eu-central-2';
   static int _activeIdRequests = 0;
   static final Queue<Completer<void>> _idRequestWaiters =
       Queue<Completer<void>>();
@@ -159,11 +165,7 @@ class SupabaseProductRepository
       'id, slug, parent_id, name_ar, name_en, description_ar, description_en, '
       'image_url, icon_key, sort_order, is_active, created_at';
 
-  /// Branch pricing is fetched separately and merged in Dart.
-  ///
-  /// PostgREST cannot infer the relationship on a view, so embedding would
-  /// silently return nothing. Two explicit queries are clearer and cheaper than
-  /// a join the cache cannot see.
+  /// Fallback for gateways that do not embed branch pricing in product rows.
   Future<Map<String, _BranchPrice>> _branchPrices(
     List<String> productIds,
     String? branchId,
@@ -182,23 +184,27 @@ class SupabaseProductRepository
           .inFilter('product_id', batch),
     );
 
-    return {
-      for (final r in rows)
-        r['product_id']?.toString() ?? '': _BranchPrice(
-          priceOverride: Db.asDoubleOrNull(r['price_override']),
-          isAvailable: r['is_available'] == true,
-          reason: Db.textOrNull(r['unavailable_reason']),
-          discountPercentage: Db.asDoubleOrNull(r['discount_percentage']),
-          discountStartsAt: r['discount_starts_at'] == null
-              ? null
-              : DateTime.tryParse('${r['discount_starts_at']}'),
-          discountEndsAt: r['discount_ends_at'] == null
-              ? null
-              : DateTime.tryParse('${r['discount_ends_at']}'),
-          useGeneralDiscount: r['use_general_discount'] != false,
-        ),
-    };
+    return _parseBranchPrices(rows);
   }
+
+  Map<String, _BranchPrice> _parseBranchPrices(
+    List<Map<String, dynamic>> rows,
+  ) => {
+    for (final r in rows)
+      r['product_id']?.toString() ?? '': _BranchPrice(
+        priceOverride: Db.asDoubleOrNull(r['price_override']),
+        isAvailable: r['is_available'] == true,
+        reason: Db.textOrNull(r['unavailable_reason']),
+        discountPercentage: Db.asDoubleOrNull(r['discount_percentage']),
+        discountStartsAt: r['discount_starts_at'] == null
+            ? null
+            : DateTime.tryParse('${r['discount_starts_at']}'),
+        discountEndsAt: r['discount_ends_at'] == null
+            ? null
+            : DateTime.tryParse('${r['discount_ends_at']}'),
+        useGeneralDiscount: r['use_general_discount'] != false,
+      ),
+  };
 
   /// Reads published review rows for a page in one request, then attaches the
   /// summary to each product. Keeping this batched avoids an N+1 request per card.
@@ -217,7 +223,11 @@ class SupabaseProductRepository
   Future<Map<String, (int count, int sum)>> _reviewTotals(
     List<String> productIds,
   ) async {
-    if (productIds.isEmpty) return const {};
+    // Zurich grants this view to authenticated users only. Guests previously
+    // waited for a guaranteed 401 on every catalogue page, then discarded it.
+    if (productIds.isEmpty || _client.auth.currentUser == null) {
+      return const {};
+    }
     try {
       final rows = await _readIdBatches(
         productIds,
@@ -386,43 +396,91 @@ class SupabaseProductRepository
     String? categoryId,
     int limit = CatalogLimits.products,
     int offset = 0,
+  }) {
+    final key = '${branchId ?? ''}|${categoryId ?? ''}|$limit|$offset';
+    final pending = _productReadsInFlight[key];
+    if (pending != null) return pending;
+    late final Future<List<ProductModel>> request;
+    request =
+        _readProducts(
+          branchId: branchId,
+          categoryId: categoryId,
+          limit: limit,
+          offset: offset,
+        ).whenComplete(() {
+          if (identical(_productReadsInFlight[key], request)) {
+            _productReadsInFlight.remove(key);
+          }
+        });
+    _productReadsInFlight[key] = request;
+    return request;
+  }
+
+  Future<List<ProductModel>> _readProducts({
+    String? branchId,
+    String? categoryId,
+    required int limit,
+    required int offset,
   }) async {
-    final rows = await (categoryId == null
-        ? _client
-              .from('products')
-              .select(_productColumns)
-              .eq('is_active', true)
-              .range(offset, offset + limit - 1)
-              .order('sort_order', ascending: true)
-        : _client
-              .from('products')
-              .select(_productColumns)
-              .eq('category_id', categoryId)
-              .eq('is_active', true)
-              .range(offset, offset + limit - 1)
-              .order('sort_order', ascending: true));
+    const gallery = 'product_images($_productImageColumns)';
+    const branchColumns =
+        'branch_product_pricing(product_id, branch_id, '
+        'price_override, is_available, unavailable_reason, '
+        'discount_percentage, discount_starts_at, discount_ends_at, '
+        'use_general_discount)';
+    final selectColumns = branchId == null
+        ? '$_productColumns,$gallery'
+        : '$_productColumns,$gallery,$branchColumns';
+    final active = _client
+        .from('products')
+        .select(selectColumns)
+        .eq('is_active', true);
+    final inCategory = categoryId == null
+        ? active
+        : active.eq('category_id', categoryId);
+    final atBranch = branchId == null
+        ? inCategory
+        : inCategory.eq('branch_product_pricing.branch_id', branchId);
+    final rows = await atBranch
+        .range(offset, offset + limit - 1)
+        .order('sort_order', ascending: true);
     if (rows.isEmpty) return [];
 
     final productIds = rows.map((r) => r['id'].toString()).toList();
 
-    // The images and the branch prices are independent of each other: both
-    // only need the product ids the query above just returned, and neither
-    // reads the other's result. They are therefore requested together, so a
-    // catalogue read costs two round trips instead of three.
-    //
-    // Batch-fetch all product images in a single query to avoid N+1.
-    final imageRowsFuture = _readIdBatches(
-      productIds,
-      (batch) async => await _client
-          .from('product_images')
-          .select(_productImageColumns)
-          .inFilter('product_id', batch)
-          .order('sort_order', ascending: true),
+    // PostgREST embeds the gallery through the product relationship, so the
+    // list's image metadata arrives in the first request. Older test/local
+    // gateways that omit the embedded field retain the batched fallback.
+    final hasEmbeddedImages = rows.every(
+      (row) => row['product_images'] is List,
     );
+    final Future<List<Map<String, dynamic>>> imageRowsFuture = hasEmbeddedImages
+        ? Future.value([
+            for (final row in rows)
+              for (final image in row['product_images'] as List)
+                Map<String, dynamic>.from(image as Map),
+          ])
+        : _readIdBatches(
+            productIds,
+            (batch) async => await _client
+                .from('product_images')
+                .select(_productImageColumns)
+                .inFilter('product_id', batch)
+                .order('sort_order', ascending: true),
+          );
 
-    // _branchPrices still issues no request when there is no branch, so a
-    // catalogue read without a selected branch stays at a single follow-up.
-    final pricesFuture = _branchPrices(productIds, branchId);
+    final hasEmbeddedPrices =
+        branchId != null &&
+        rows.every((row) => row['branch_product_pricing'] is List);
+    final pricesFuture = hasEmbeddedPrices
+        ? Future.value(
+            _parseBranchPrices([
+              for (final row in rows)
+                for (final price in row['branch_product_pricing'] as List)
+                  Map<String, dynamic>.from(price as Map),
+            ]),
+          )
+        : _branchPrices(productIds, branchId);
 
     // Review totals also need only the ids, so they join the same batch. The
     // read swallows its own errors, so it cannot fail the whole page.
@@ -447,6 +505,9 @@ class SupabaseProductRepository
       imageMap
           .putIfAbsent(pid, () => [])
           .add(ProductImage.fromJson(Map<String, dynamic>.from(row)));
+    }
+    for (final images in imageMap.values) {
+      images.sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
     }
 
     final products = rows
@@ -976,6 +1037,7 @@ class SupabaseProductRepository
   }) async {
     final response = await _client.functions.invoke(
       'catalog-search',
+      queryParameters: const {'forceFunctionRegion': _catalogSearchRegion},
       body: {
         'query': query.trim().isEmpty ? null : query.trim(),
         'branchId': branchId,

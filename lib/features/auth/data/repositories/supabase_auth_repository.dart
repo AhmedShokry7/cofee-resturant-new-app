@@ -1056,15 +1056,19 @@ class SupabaseAuthRepository
   ///
   /// Web requires the OAuth Web client as `clientId` and rejects
   /// `serverClientId`. Native Android uses the Web client as its server
-  /// audience, while iOS also needs its bundle-specific native client.
+  /// audience from the same Google project as its package/SHA-1 registration,
+  /// while iOS also needs its bundle-specific native client.
   @visibleForTesting
   static ({String? clientId, String? serverClientId})
   googleSignInClientConfiguration({bool? isWeb, TargetPlatform? platform}) {
     final web = isWeb ?? kIsWeb;
     final target = platform ?? defaultTargetPlatform;
-    final serverClientId = AppConfig.googleServerClientId.isEmpty
-        ? null
+    final configuredServerClientId = !web && target == TargetPlatform.android
+        ? AppConfig.googleAndroidServerClientId
         : AppConfig.googleServerClientId;
+    final serverClientId = configuredServerClientId.isEmpty
+        ? null
+        : configuredServerClientId;
     return (
       clientId: web
           ? serverClientId

@@ -1,3 +1,4 @@
+import 'package:new_coffee/core/navigation/customer_page_route.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -49,7 +50,7 @@ class _SubscriptionPreorderHistorySectionState
     final lines = await linesRepository.orderLines(record.orderId);
     if (!mounted || lines.isEmpty) return;
     await Navigator.of(context).push(
-      MaterialPageRoute<void>(
+      CustomerPageRoute<void>(
         builder: (_) => OrderDetailsPage(order: lines.first, lines: lines),
       ),
     );

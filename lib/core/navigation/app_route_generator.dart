@@ -1,5 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'package:new_coffee/core/navigation/customer_page_route.dart';
+import 'package:new_coffee/core/theme/motion_tokens.dart';
+import 'package:new_coffee/core/navigation/app_routes.dart';
 import 'package:new_coffee/features/auth/presentation/views/email_otp_page.dart';
 import 'package:new_coffee/features/auth/presentation/views/otp_page.dart';
 import 'package:new_coffee/features/bundles/data/model/bundle_model.dart';
@@ -27,7 +30,10 @@ import 'package:new_coffee/features/subscriptions/presentation/views/subscriptio
 class AppRouteGenerator {
   const AppRouteGenerator._();
 
-  static Route<dynamic>? onGenerateRoute(RouteSettings settings) {
+  static Route<dynamic>? onGenerateRoute(
+    RouteSettings settings, {
+    Duration transitionDuration = MotionTokens.routeTransition,
+  }) {
     final arguments = settings.arguments;
     final Widget? page = switch (settings.name) {
       // The assistant page opens a conversation from what Home already knew
@@ -81,7 +87,20 @@ class AppRouteGenerator {
         LeaveReviewPage(order: arguments),
       _ => null,
     };
-    if (page == null) return null;
-    return MaterialPageRoute(builder: (context) => page);
+    if (page != null) {
+      return CustomerPageRoute<dynamic>(
+        settings: settings,
+        duration: transitionDuration,
+        builder: (context) => page,
+      );
+    }
+
+    final staticBuilder = AppRoutes.routes[settings.name];
+    if (staticBuilder == null) return null;
+    return CustomerPageRoute<dynamic>(
+      settings: settings,
+      duration: transitionDuration,
+      builder: staticBuilder,
+    );
   }
 }
