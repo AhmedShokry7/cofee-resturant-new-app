@@ -43,7 +43,8 @@ class OrderItemRemoveButton extends StatelessWidget {
           : () => showConfirmDeleteDialog(
               context,
               message: S.removeItemConfirm,
-              onConfirm: () => onRemove(item.id!),
+              deletedMessage: S.deleted,
+              onConfirm: () async => onRemove(item.id!),
             ),
       style: IconButton.styleFrom(
         fixedSize: const Size(28, 28),

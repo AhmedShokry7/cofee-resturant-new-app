@@ -15,6 +15,7 @@ import 'package:admin_app/shared/widgets/admin_inline_error.dart';
 import 'package:admin_app/shared/widgets/admin_page_frame.dart';
 import 'package:admin_app/shared/widgets/admin_page_header.dart';
 import 'package:admin_app/shared/widgets/admin_read_only_hint.dart';
+import 'package:admin_app/shared/widgets/admin_feedback.dart';
 import 'package:admin_app/shared/widgets/admin_state_view.dart';
 
 class AdminContentPage extends StatefulWidget {
@@ -204,21 +205,25 @@ class _AdminContentPageState extends State<AdminContentPage> {
       ),
     );
     if (confirmed != true || !mounted || !_pending.add(id)) return;
-    try {
-      final ok = switch (row.record) {
-        LegalDocumentContent _ => await _cubit.deleteLegalDocument(id),
-        FaqContent _ => await _cubit.deleteFaqItem(id),
-        OnboardingSlideContent _ => await _cubit.deleteOnboardingSlide(id),
-      };
-      if (mounted) {
-        _showMessage(
-          ok ? S.contentDeleteSucceeded : S.contentActionFailed,
-          error: !ok,
-        );
-      }
-    } finally {
-      _pending.remove(id);
-    }
+    showUndoableDelete(
+      context,
+      deletedMessage: S.contentDeleteSucceeded,
+      onCommit: () async {
+        try {
+          final ok = switch (row.record) {
+            LegalDocumentContent _ => await _cubit.deleteLegalDocument(id),
+            FaqContent _ => await _cubit.deleteFaqItem(id),
+            OnboardingSlideContent _ => await _cubit.deleteOnboardingSlide(id),
+          };
+          if (mounted && !ok) {
+            _showMessage(S.contentActionFailed, error: true);
+          }
+        } finally {
+          _pending.remove(id);
+        }
+      },
+      onSettled: () => _pending.remove(id),
+    );
   }
 
   void _showMessage(String message, {bool error = false}) {

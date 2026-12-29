@@ -63,7 +63,6 @@ class ReviewPageBody extends StatelessWidget {
           return AdminDirectoryPageLayout(
             sections: sections,
             directory: directory,
-            scrollOnNarrowWidth: true,
           );
         },
       ),

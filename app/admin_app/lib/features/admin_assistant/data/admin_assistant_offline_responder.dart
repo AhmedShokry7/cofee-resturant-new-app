@@ -40,6 +40,45 @@ class AdminAssistantOfflineResponder {
 
   final SupabaseClient _client;
 
+  /// Returns only a locally authored or approved-article cafe answer.
+  ///
+  /// `null` means the turn still needs the Agent Runtime. Operational data,
+  /// product state, and actions are never resolved by this preflight.
+  Future<String?> replyFromGroundedKnowledge(
+    String query, {
+    List<Map<String, String>> history = const [],
+    String? assistantName,
+  }) async {
+    final contextualQuery = contextualizeQuery(query, history);
+    final analysis = understand(contextualQuery);
+    final effective = _resolveFollowUp(query, history, analysis) ?? analysis;
+    if (effective.intent != AdminAssistantOfflineIntent.cafeKnowledge) {
+      return null;
+    }
+
+    final local = _localAnswer(effective, assistantName: assistantName);
+    if (local != null) {
+      return _compose(
+        _adaptTone(local, effective.mood, arabic: effective.isArabic),
+      );
+    }
+
+    final article = await _searchApprovedArticle(
+      contextualQuery,
+      arabic: effective.isArabic,
+    );
+    return article == null ? null : _compose(article);
+  }
+
+  /// Only pure small-talk turns can bypass the permission-scoped server Agent
+  /// Runtime. Business, catalog, customer, and action requests stay online.
+  static bool canResolveWithoutModel(String query) {
+    if (asksToCreateOrder(query)) return false;
+    final intent = understand(query).intent;
+    return intent == AdminAssistantOfflineIntent.greeting ||
+        intent == AdminAssistantOfflineIntent.thanks;
+  }
+
   /// Pipeline: normalize noisy text, understand intent/entities, retrieve a
   /// grounded local or approved article, then compose a bounded answer.
   Future<String> reply(
@@ -47,6 +86,7 @@ class AdminAssistantOfflineResponder {
     List<Map<String, String>> history = const [],
     AdminAssistantBusinessData? businessData,
     String? assistantName,
+    bool skipApprovedArticleSearch = false,
   }) async {
     final contextualQuery = contextualizeQuery(query, history);
     final analysis = understand(contextualQuery);
@@ -79,7 +119,8 @@ class AdminAssistantOfflineResponder {
       );
     }
 
-    if (effective.intent == AdminAssistantOfflineIntent.cafeKnowledge) {
+    if (!skipApprovedArticleSearch &&
+        effective.intent == AdminAssistantOfflineIntent.cafeKnowledge) {
       final article = await _searchApprovedArticle(
         query,
         arabic: effective.isArabic,

@@ -16,6 +16,7 @@ import 'package:admin_app/features/catalog/presentation/widgets/product_page_act
 import 'package:admin_app/features/catalog/presentation/widgets/product_page_footer.dart';
 import 'package:admin_app/features/catalog/presentation/widgets/product_page_header.dart';
 import 'package:admin_app/features/catalog/presentation/widgets/product_records.dart';
+import 'package:admin_app/shared/widgets/admin_feedback.dart';
 import 'package:admin_app/shared/widgets/admin_page_frame.dart';
 
 /// The products grid, its header and the messages of the cubit.
@@ -271,7 +272,13 @@ class ProductPageView extends StatelessWidget {
         ],
       ),
     );
-    if (confirmed == true) await cubit.deleteSelectedProducts();
+    if (confirmed == true && context.mounted) {
+      showUndoableDelete(
+        context,
+        deletedMessage: S.productsDeleted(count),
+        onCommit: cubit.deleteSelectedProducts,
+      );
+    }
   }
 
   /// Shows the notice or the failure of the last action of the cubit.

@@ -32,6 +32,8 @@ PosReceipt _invoiceReadyReceipt() => PosReceipt(
     sellerVatNumber: '310123456789003',
   ),
   lines: [PosCartLine(product: _latte, quantity: 2)],
+  amountReceived: 50,
+  changeAmount: 4,
 );
 
 /// فاتورة بلا رقم ضريبي: لا تُطبع لأن الفاتورة الضريبية لا تُصدر ناقصة.
@@ -83,6 +85,15 @@ void main() {
     // لا بوابة «الطباعة متاحة في المتصفح» بعد الآن: الزر مُفعّل مهما كان الجهاز.
     expect(_printButton(), findsOneWidget);
     expect(tester.widget<FilledButton>(_printButton()).onPressed, isNotNull);
+    expect(find.byKey(const Key('pos-share-receipt')), findsOneWidget);
+    expect(
+      tester
+          .widget<OutlinedButton>(find.byKey(const Key('pos-share-receipt')))
+          .onPressed,
+      isNotNull,
+    );
+    expect(find.text(S.posAmountReceivedLabel), findsOneWidget);
+    expect(find.text(S.posCashChangeLabel), findsOneWidget);
 
     // تحميل الخطوط ورسم الـ PDF ثم قناة الطباعة يعمل كلها خارج حلقة الوهم،
     // فالتنفيذ الحقيقي يحتاج حدثًا حقيقيًا من نظام التشغيل.
@@ -112,5 +123,11 @@ void main() {
     await tester.pump();
 
     expect(tester.widget<FilledButton>(_printButton()).onPressed, isNull);
+    expect(
+      tester
+          .widget<OutlinedButton>(find.byKey(const Key('pos-share-receipt')))
+          .onPressed,
+      isNull,
+    );
   });
 }

@@ -8,6 +8,7 @@ import 'package:admin_app/core/utils/localized_digits.dart';
 import 'package:admin_app/features/option_groups/domain/entities/admin_option_group.dart';
 import 'package:admin_app/features/option_groups/presentation/widgets/option_group_page_header.dart';
 import 'package:admin_app/features/option_groups/presentation/widgets/option_group_records.dart';
+import 'package:admin_app/shared/widgets/admin_directory_page_layout.dart';
 import 'package:admin_app/shared/widgets/admin_page_frame.dart';
 import 'package:admin_app/shared/widgets/admin_stat_tile.dart';
 
@@ -43,9 +44,8 @@ class OptionGroupPageBody extends StatelessWidget {
         .where((value) => value.isActive)
         .length;
     return AdminPageFrame(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
+      child: AdminDirectoryPageLayout(
+        sections: [
           OptionGroupPageHeader(onAdd: onAdd),
           const SizedBox(height: AppSpacing.md),
           _OptionGroupSummary(
@@ -54,16 +54,14 @@ class OptionGroupPageBody extends StatelessWidget {
             activeChoices: activeChoices,
           ),
           const SizedBox(height: AppSpacing.lg),
-          Expanded(
-            child: OptionGroupRecords(
-              groups: groups,
-              search: search,
-              onEdit: onEdit,
-              onDelete: onDelete,
-              onToggleActive: onToggleActive,
-            ),
-          ),
         ],
+        directory: OptionGroupRecords(
+          groups: groups,
+          search: search,
+          onEdit: onEdit,
+          onDelete: onDelete,
+          onToggleActive: onToggleActive,
+        ),
       ),
     );
   }
@@ -83,7 +81,9 @@ class _OptionGroupSummary extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
-      final columns = constraints.maxWidth >= 840
+      // الكروت الثلاثة في سطر واحد من عرض التابلت؛ العمودان للهاتف الواسع
+      // فقط، وعمود واحد للهاتف الضيق.
+      final columns = constraints.maxWidth >= 640
           ? 3
           : constraints.maxWidth >= 540
           ? 2

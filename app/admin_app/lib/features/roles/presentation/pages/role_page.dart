@@ -1,4 +1,3 @@
-import 'package:admin_app/core/feedback/admin_toastification.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -115,27 +114,29 @@ class _RolePageState extends State<RolePage> {
     );
     if (confirmed != true || !context.mounted) return;
 
-    try {
-      await _cubit.deleteRole(role.id);
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context)
-        ..dismissAppToasts()
-        ..showAppToast(SnackBar(content: Text(S.roleDeleted)));
-      await _cubit.load();
-    } catch (error) {
-      if (!context.mounted) return;
-      showErrorSnackBar(
-        context,
-        adminErrorMessage(
-          error,
-          fallback: S.roleDeleteFailed,
-          reasons: {
-            'system role cannot be deleted': S.roleSystemDeleteBlocked,
-            'role is assigned to staff members': S.roleAssignedDeleteBlocked,
-          },
-        ),
-      );
-    }
+    showUndoableDelete(
+      context,
+      deletedMessage: S.roleDeleted,
+      onCommit: () async {
+        await _cubit.deleteRole(role.id);
+        if (!context.mounted) return;
+        await _cubit.load();
+      },
+      onCommitError: (error) {
+        if (!context.mounted) return;
+        showErrorSnackBar(
+          context,
+          adminErrorMessage(
+            error,
+            fallback: S.roleDeleteFailed,
+            reasons: {
+              'system role cannot be deleted': S.roleSystemDeleteBlocked,
+              'role is assigned to staff members': S.roleAssignedDeleteBlocked,
+            },
+          ),
+        );
+      },
+    );
   }
 
   @override

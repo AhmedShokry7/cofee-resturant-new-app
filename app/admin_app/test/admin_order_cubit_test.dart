@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:admin_app/core/locale/app_locale.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
+import 'package:admin_app/core/catalog/catalog_data.dart';
 import 'package:admin_app/features/orders/data/repositories/admin_order_repository.dart';
 import 'package:admin_app/features/orders/data/services/order_realtime_feed.dart';
 import 'package:admin_app/features/orders/domain/entities/admin_order.dart';
@@ -71,6 +72,21 @@ class _SequencedOrderRepository extends AdminOrderRepository {
 
   @override
   Future<List<AdminOrder>> loadOrders() => _next();
+}
+
+class _PendingBranches implements CatalogData {
+  final response = Completer<List<Map<String, dynamic>>>();
+  bool started = false;
+
+  @override
+  Future<List<Map<String, dynamic>>> loadBranches() {
+    started = true;
+    return response.future;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) =>
+      throw UnsupportedError('${invocation.memberName}');
 }
 
 class _FakeOrderFeed extends OrderRealtimeFeed {
@@ -261,6 +277,26 @@ void main() {
   });
 
   group('the first load', () {
+    test('starts branch and order reads together', () async {
+      final orders = Completer<List<AdminOrder>>();
+      final branches = _PendingBranches();
+      final cubit = AdminOrderCubit(
+        repository: _SequencedOrderRepository(() => orders.future),
+        productRepository: branches,
+      );
+      addTearDown(cubit.close);
+
+      final pending = cubit.load();
+      final branchesStartedBeforeOrdersCompleted = branches.started;
+      orders.complete(<AdminOrder>[_order()]);
+      branches.response.complete(const <Map<String, dynamic>>[]);
+      await pending;
+
+      expect(branchesStartedBeforeOrdersCompleted, isTrue);
+      expect(cubit.state.status, AdminOrderStatus.ready);
+      expect(cubit.state.orders, hasLength(1));
+    });
+
     test(
       'a failed live refresh ends the spinner while no orders are shown',
       () async {

@@ -52,6 +52,7 @@ class _PersistedRepository extends _ReplyingRepository {
   final capturedTaskOrdinals = <int>[];
   List<Map<String, dynamic>> authoritativeTasks = const [];
   List<Map<String, dynamic>> serverAgentTaskRuns = const [];
+  int serverAgentTaskRunLoads = 0;
   String? cancelledTaskId;
   String? cancelledAgentRunId;
   String? resumedAgentRunId;
@@ -89,7 +90,10 @@ class _PersistedRepository extends _ReplyingRepository {
   @override
   Future<List<Map<String, dynamic>>> loadAuthoritativeAgentTaskRuns(
     String conversationId,
-  ) async => serverAgentTaskRuns;
+  ) async {
+    serverAgentTaskRunLoads++;
+    return serverAgentTaskRuns;
+  }
 
   @override
   Future<Map<String, dynamic>?> cancelAuthoritativeAgentTaskRun(
@@ -822,6 +826,7 @@ void main() {
           {
             'task_id': taskId,
             'state': 'completed',
+            'result_text': 'Current product performance is within target.',
             'provenance': 'server_agent_task_execution',
             'steps': [
               {
@@ -849,7 +854,10 @@ void main() {
       expect(find.text('Server plan checkpoints'), findsOneWidget);
       await tester.tap(find.text('Server plan checkpoints'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('Server observed tool steps'), findsOneWidget);
+      expect(
+        find.textContaining('Server checkpointed steps and answer'),
+        findsOneWidget,
+      );
       await tester.tap(find.textContaining('Completed · 1 steps'));
       await tester.pumpAndSettle();
       expect(
@@ -857,8 +865,67 @@ void main() {
         findsOneWidget,
       );
       expect(
+        find.text('Current product performance is within target.'),
+        findsOneWidget,
+      );
+      expect(
         find.textContaining('Server execution checkpoint'),
         findsOneWidget,
+      );
+    },
+  );
+
+  test(
+    'refreshes a running server agent result while its conversation is open',
+    () async {
+      const taskId = '123e4567-e89b-42d3-a456-426614174074';
+      final repository = _PersistedRepository()
+        ..serverAgentTaskRuns = const [
+          {
+            'task_id': taskId,
+            'state': 'running',
+            'stale': false,
+            'provenance': 'server_agent_task_execution',
+            'steps': [
+              {
+                'tool': 'get_product_performance',
+                'state': 'running',
+                'risk': 'read_only',
+              },
+            ],
+          },
+        ];
+      final cubit = AdminAssistantCubit(repository: repository);
+      addTearDown(cubit.close);
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      await cubit.retryConversationRestore();
+      expect(cubit.state.authoritativeAgentTaskRuns.single['state'], 'running');
+
+      repository.serverAgentTaskRuns = const [
+        {
+          'task_id': taskId,
+          'state': 'completed',
+          'result_text': 'The verified result is ready.',
+          'provenance': 'server_agent_task_execution',
+          'steps': [
+            {
+              'tool': 'get_product_performance',
+              'state': 'completed',
+              'risk': 'read_only',
+            },
+          ],
+        },
+      ];
+      await Future<void>.delayed(const Duration(seconds: 5));
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      expect(repository.serverAgentTaskRunLoads, greaterThanOrEqualTo(2));
+      expect(
+        cubit.state.authoritativeAgentTaskRuns.single['state'],
+        'completed',
+      );
+      expect(
+        cubit.state.authoritativeAgentTaskRuns.single['result_text'],
+        'The verified result is ready.',
       );
     },
   );

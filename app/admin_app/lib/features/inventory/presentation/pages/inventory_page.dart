@@ -20,6 +20,7 @@ import 'package:admin_app/features/inventory/presentation/widgets/inventory_page
 import 'package:admin_app/core/search/admin_search_controller.dart';
 import 'package:admin_app/core/services/postgres_changes_feed.dart';
 import 'package:admin_app/core/services/supabase_service.dart';
+import 'package:admin_app/shared/widgets/admin_feedback.dart';
 import 'package:admin_app/shared/widgets/admin_state_view.dart';
 import 'package:admin_app/features/inventory/data/services/inventory_realtime_feed.dart';
 
@@ -245,13 +246,17 @@ class _InventoryPageState extends State<InventoryPage>
       ),
     );
     if (confirmed != true || !mounted) return;
-    final outcome = await _cubit.deleteMaterial(item.id);
-    if (!mounted) return;
-    if (outcome == InventoryMutationOutcome.success) {
-      _showMessage(S.materialDeleted);
-    } else {
-      _showMessage(materialMutationErrorMessage(outcome), error: true);
-    }
+    showUndoableDelete(
+      context,
+      deletedMessage: S.materialDeleted,
+      onCommit: () async {
+        final outcome = await _cubit.deleteMaterial(item.id);
+        if (!mounted) return;
+        if (outcome != InventoryMutationOutcome.success) {
+          _showMessage(materialMutationErrorMessage(outcome), error: true);
+        }
+      },
+    );
   }
 
   void _showMessage(String message, {bool error = false}) {

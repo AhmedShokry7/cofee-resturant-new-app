@@ -473,6 +473,21 @@ class AdminAssistantRepository {
       final orderActionReply = await _orderAction.handle(query);
       if (orderActionReply != null) return orderActionReply;
     }
+    if (!diagnosticMode &&
+        resumeTaskId == null &&
+        AdminAssistantOfflineResponder.canResolveWithoutModel(query)) {
+      return AdminAssistantOfflineResponder(_db)
+          .reply(query, history: history, assistantName: session?.fullName);
+    }
+    if (!diagnosticMode && resumeTaskId == null) {
+      final groundedKnowledge = await AdminAssistantOfflineResponder(_db)
+          .replyFromGroundedKnowledge(
+            query,
+            history: history,
+            assistantName: session?.fullName,
+          );
+      if (groundedKnowledge != null) return groundedKnowledge;
+    }
     final contextualQuery = AdminAssistantOfflineResponder.contextualizeQuery(
       query,
       history,
@@ -490,6 +505,7 @@ class AdminAssistantRepository {
         history: history,
         assistantName: session?.fullName,
         businessData: businessData,
+        skipApprovedArticleSearch: !diagnosticMode && resumeTaskId == null,
       );
     }
 

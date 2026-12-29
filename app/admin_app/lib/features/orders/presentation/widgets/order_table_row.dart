@@ -9,8 +9,10 @@ import 'package:admin_app/core/theme/app_icons.dart';
 import 'package:admin_app/core/theme/typography.dart';
 import 'package:admin_app/features/orders/domain/entities/admin_order.dart';
 import 'package:admin_app/features/orders/presentation/widgets/order_format.dart';
+import 'package:admin_app/features/orders/presentation/widgets/order_scheduled_pickup_label.dart';
 import 'package:admin_app/features/orders/presentation/widgets/order_status_pill.dart';
 import 'package:admin_app/features/orders/presentation/widgets/order_table.dart';
+import 'package:admin_app/features/orders/presentation/widgets/order_type_badge.dart';
 import 'package:admin_app/shared/widgets/admin_avatar_image.dart';
 import 'package:admin_app/shared/widgets/currency_icon.dart';
 
@@ -67,44 +69,23 @@ class OrderTableRow extends StatelessWidget {
             children: [
               Expanded(
                 flex: 2,
-                child: Row(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Flexible(
-                      child: Text(
-                        '#${order.orderNumber}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: AppColor.adminAccent,
-                          fontSize: AppFontSizes.size11,
-                          fontWeight: AppFontWeights.semiBold,
-                          height: AppTextHeights.line1_5,
-                        ),
+                    Text(
+                      '#${order.orderNumber}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: AppColor.adminAccent,
+                        fontSize: AppFontSizes.size11,
+                        fontWeight: AppFontWeights.semiBold,
+                        height: AppTextHeights.line1_5,
                       ),
                     ),
-                    if (order.isSubscriptionPickup) ...[
-                      const SizedBox(width: AppSpacing.xs),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.xs,
-                          vertical: AppSpacing.xxs,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColor.adminAccentSurface,
-                          borderRadius: BorderRadius.circular(AppRadius.sm),
-                        ),
-                        child: Text(
-                          S.orderSubscriptionRequest,
-                          maxLines: 1,
-                          style: const TextStyle(
-                            color: AppColor.adminAccent,
-                            fontSize: AppFontSizes.size9,
-                            fontWeight: AppFontWeights.bold,
-                            height: AppTextHeights.line1_4,
-                          ),
-                        ),
-                      ),
-                    ],
+                    const SizedBox(height: AppSpacing.xxs),
+                    OrderTypeBadge(order: order),
                   ],
                 ),
               ),
@@ -149,15 +130,23 @@ class OrderTableRow extends StatelessWidget {
               ),
               Expanded(
                 flex: 2,
-                child: Text(
-                  orderPlacedLabel(order.placedAt),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: date,
-                    fontSize: AppFontSizes.size10_5,
-                    height: AppTextHeights.line1_5,
-                  ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      orderPlacedLabel(order.placedAt),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: date,
+                        fontSize: AppFontSizes.size10_5,
+                        height: AppTextHeights.line1_5,
+                      ),
+                    ),
+                    if (order.scheduledPickupAt case final pickupAt?)
+                      OrderScheduledPickupLabel(pickupAt: pickupAt),
+                  ],
                 ),
               ),
               Expanded(

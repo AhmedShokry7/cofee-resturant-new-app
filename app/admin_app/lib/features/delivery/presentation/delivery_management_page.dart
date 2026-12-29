@@ -24,7 +24,6 @@ import 'package:admin_app/shared/widgets/admin_page_frame.dart';
 import 'package:admin_app/shared/widgets/admin_page_header.dart';
 import 'package:admin_app/shared/widgets/app_icon.dart';
 import 'package:admin_app/shared/widgets/admin_metric_card.dart';
-import 'package:admin_app/shared/widgets/admin_metric_grid.dart';
 import 'package:admin_app/shared/widgets/admin_filter_button.dart';
 import 'package:admin_app/shared/widgets/admin_refresh_action.dart';
 import 'package:admin_app/shared/widgets/admin_status_badge.dart';
@@ -2018,11 +2017,9 @@ class _Metrics extends StatelessWidget {
         compact: true,
       ),
     );
-    // عشر بطاقات تتوزع على سطرين من خمسة أعمدة في الشاشات الواسعة.
-    return AdminMetricGrid(
-      extraWideColumns: 5,
-      extraWideMinWidth: 1280,
-      children: [
+    // عشر بطاقات: عدد الأعمدة يتبع عرض المحتوى الفعلي بحيث لا تتكدس في
+    // عمودين طويلين على التابلت (٥ واسع، ٤ ثم ٣ كلما ضاقت المساحة).
+    final cards = <Widget>[
         metric(
           S.deliveryUnassigned,
           '$unassigned',
@@ -2092,7 +2089,29 @@ class _Metrics extends StatelessWidget {
           () => onStatus('cash:confirmed'),
           money: true,
         ),
-      ],
+    ];
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        final columns = width >= 1100
+            ? 5
+            : width >= 820
+            ? 4
+            : width >= 560
+            ? 3
+            : width >= 380
+            ? 2
+            : 1;
+        const gap = AppSpacing.md;
+        final cardWidth = (width - gap * (columns - 1)) / columns;
+        return Wrap(
+          spacing: gap,
+          runSpacing: gap,
+          children: [
+            for (final card in cards) SizedBox(width: cardWidth, child: card),
+          ],
+        );
+      },
     );
   }
 }

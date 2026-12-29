@@ -10,6 +10,8 @@ import 'package:admin_app/features/orders/domain/entities/admin_order.dart';
 import 'package:admin_app/features/orders/domain/entities/order_status_rules.dart';
 import 'package:admin_app/core/models/order_status.dart';
 import 'package:admin_app/features/orders/presentation/widgets/order_format.dart';
+import 'package:admin_app/features/orders/presentation/widgets/order_scheduled_pickup_label.dart';
+import 'package:admin_app/features/orders/presentation/widgets/order_type_badge.dart';
 import 'package:admin_app/features/orders/presentation/widgets/order_status_pill.dart';
 import 'package:admin_app/shared/widgets/admin_avatar_image.dart';
 import 'package:admin_app/shared/widgets/currency_icon.dart';
@@ -126,16 +128,23 @@ class OrderCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Text(
-                    '#${order.orderNumber}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: AppColor.adminAccent,
-                      fontSize: AppFontSizes.size12,
-                      fontWeight: AppFontWeights.bold,
-                      height: AppTextHeights.line1_5,
-                    ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '#${order.orderNumber}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: AppColor.adminAccent,
+                          fontSize: AppFontSizes.size12,
+                          fontWeight: AppFontWeights.bold,
+                          height: AppTextHeights.line1_5,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.xxs),
+                      OrderTypeBadge(order: order),
+                    ],
                   ),
                   const SizedBox(width: AppSizes.px8),
                   Expanded(
@@ -171,42 +180,6 @@ class OrderCard extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: AppSizes.px10),
-              if (order.subscriptionPreorder != null)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: AppSizes.px8),
-                  child: Text(
-                    S.orderSubscriptionPreorder,
-                    style: const TextStyle(
-                      color: AppColor.adminAccent,
-                      fontSize: AppFontSizes.size10_5,
-                      fontWeight: AppFontWeights.semiBold,
-                      height: AppTextHeights.line1_5,
-                    ),
-                  ),
-                ),
-              if (order.isSubscriptionPickup)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: AppSizes.px8),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.sm,
-                      vertical: AppSpacing.xs,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColor.adminAccentSurface,
-                      borderRadius: BorderRadius.circular(AppRadius.sm),
-                    ),
-                    child: Text(
-                      S.orderSubscriptionRequest,
-                      style: const TextStyle(
-                        color: AppColor.adminAccent,
-                        fontSize: AppFontSizes.size10_5,
-                        fontWeight: AppFontWeights.semiBold,
-                        height: AppTextHeights.line1_5,
-                      ),
-                    ),
-                  ),
-                ),
               Row(
                 children: [
                   AdminAvatarImage(url: order.customerAvatarUrl, size: 38),
@@ -248,20 +221,28 @@ class OrderCard extends StatelessWidget {
                   Expanded(
                     child: _Info(
                       label: S.orderPlacedAt,
-                      child: Text(
-                        orderPlacedLabel(order.placedAt),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: date,
-                          fontSize: AppFontSizes.size10_5,
-                          height: AppTextHeights.line1_5,
-                        ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            orderPlacedLabel(order.placedAt),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: date,
+                              fontSize: AppFontSizes.size10_5,
+                              height: AppTextHeights.line1_5,
+                            ),
+                          ),
+                          if (order.scheduledPickupAt case final pickupAt?)
+                            OrderScheduledPickupLabel(pickupAt: pickupAt),
+                        ],
                       ),
                     ),
                   ),
                   Expanded(
                     child: _Info(
+                      alignToEnd: true,
                       label: S.total,
                       child: order.isSubscriptionPickup
                           ? Text(
@@ -276,6 +257,7 @@ class OrderCard extends StatelessWidget {
                               ),
                             )
                           : Row(
+                              mainAxisAlignment: MainAxisAlignment.end,
                               children: [
                                 Flexible(
                                   child: Text(
@@ -320,6 +302,7 @@ class OrderCard extends StatelessWidget {
                   ),
                   Expanded(
                     child: _Info(
+                      alignToEnd: true,
                       label: S.paymentStatusLabelTitle,
                       child: Text(
                         payment.label,
@@ -366,16 +349,26 @@ class OrderCard extends StatelessWidget {
 }
 
 class _Info extends StatelessWidget {
-  const _Info({required this.label, required this.child});
+  const _Info({
+    required this.label,
+    required this.child,
+    this.alignToEnd = false,
+  });
 
   final String label;
   final Widget child;
+
+  /// العمود الأيسر (الإجمالي وحالة الدفع) يلتصق بالطرف البعيد من البطاقة
+  /// بدل أن يقف عند منتصفها، في الاتجاهين معًا.
+  final bool alignToEnd;
 
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: alignToEnd
+          ? CrossAxisAlignment.end
+          : CrossAxisAlignment.start,
       children: [
         Text(
           label,

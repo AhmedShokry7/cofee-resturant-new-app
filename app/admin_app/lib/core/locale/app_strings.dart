@@ -400,6 +400,11 @@ class S {
       : 'Time zone (for example: Asia/Riyadh)';
   static String get scheduledPickup =>
       _ar ? 'موعد الاستلام' : 'Scheduled pickup';
+  static String get orderScheduledPickup =>
+      _ar ? 'استلام مجدول' : 'Scheduled pickup';
+  static String get orderTypeScheduled => _ar ? 'مجدول' : 'Scheduled';
+  static String get orderTypeSubscription => _ar ? 'اشتراك' : 'Subscription';
+  static String get orderTypeRegular => _ar ? 'عادي' : 'Regular';
   static String get pickupDelete => _ar ? 'حذف' : 'Delete';
   static String get pickupClosed => _ar ? 'مغلق' : 'Closed';
   static String get pickupOpenOverride =>
@@ -699,6 +704,10 @@ class S {
   static String get language => _ar ? 'اللغة' : 'Language';
   static String get theme => _ar ? 'المظهر' : 'Theme';
   static String get menu => _ar ? 'القائمة' : 'Menu';
+  static String get expandNavigation =>
+      _ar ? 'توسيع التنقل' : 'Expand navigation';
+  static String get collapseNavigation =>
+      _ar ? 'طيّ التنقل' : 'Collapse navigation';
   static String get clearSearch => _ar ? 'مسح البحث' : 'Clear search';
 
   // ---------- Per-page search hints ----------
@@ -3334,8 +3343,8 @@ class S {
   static String get loyaltyRewardDeleteTitle =>
       _ar ? 'حذف المكافأة؟' : 'Delete this reward?';
   static String loyaltyRewardDeleteMessage(String name) => _ar
-      ? 'سيتم حذف "$name" من كتالوج المكافآت. لا يمكن التراجع عن هذا الإجراء.'
-      : '"$name" will be removed from the rewards catalogue. This cannot be undone.';
+      ? 'سيتم حذف "$name" من كتالوج المكافآت. يمكنك التراجع خلال ١٠ ثوانٍ من ظهور التنبيه.'
+      : '"$name" will be removed from the rewards catalogue. You can undo within 10 seconds from the notification.';
   static String get loyaltyRewardDeleteConfirm =>
       _ar ? 'نعم، احذف المكافأة' : 'Yes, delete reward';
   static String get loyaltyRewardDeleteKeep =>
@@ -3486,8 +3495,8 @@ class S {
   static String get couponsDeleteTitle =>
       _ar ? 'حذف الكوبون؟' : 'Delete coupon?';
   static String couponsDeleteMessage(String code) => _ar
-      ? 'سيتم حذف الكوبون «$code» نهائيًا، ولا يمكن التراجع عن هذا الإجراء.'
-      : 'The coupon “$code” will be permanently deleted. This cannot be undone.';
+      ? 'سيتم حذف الكوبون «$code» نهائيًا. يمكنك التراجع خلال ١٠ ثوانٍ من ظهور التنبيه.'
+      : 'The coupon “$code” will be permanently deleted. You can undo within 10 seconds from the notification.';
   static String get couponsDeleteConfirm =>
       _ar ? 'حذف نهائي' : 'Delete permanently';
   static String get couponsDeleteHasRedemptions => _ar
@@ -3800,8 +3809,8 @@ class S {
   static String get reviewsDelete => _ar ? 'حذف التقييم' : 'Delete review';
   static String get reviewsDeleteTitle => _ar ? 'حذف التقييم' : 'Delete review';
   static String reviewsDeleteMessage(String name) => _ar
-      ? 'سيتم حذف تقييم $name نهائيًا ولا يمكن التراجع. هل تريد المتابعة؟'
-      : 'The review by $name will be permanently deleted. Continue?';
+      ? 'سيتم حذف تقييم $name نهائيًا. يمكنك التراجع خلال ١٠ ثوانٍ من ظهور التنبيه. هل تريد المتابعة؟'
+      : 'The review by $name will be permanently deleted. You can undo within 10 seconds from the notification. Continue?';
   static String get reviewsDeleteConfirm => _ar ? 'حذف نهائي' : 'Delete';
   static String get reviewsDeleteFailed => _ar
       ? 'تعذر حذف التقييم. حاول مرة أخرى.'
@@ -4111,8 +4120,8 @@ class S {
   static String get notificationsDeleteTitle =>
       _ar ? 'حذف الإشعار' : 'Delete notification';
   static String notificationsDeleteMessage(String customer) => _ar
-      ? 'سيُحذف هذا الإشعار نهائيًا من حساب $customer. لا يمكن التراجع عن الحذف.'
-      : 'This notification will be permanently removed from $customer\'s account. This cannot be undone.';
+      ? 'سيُحذف هذا الإشعار نهائيًا من حساب $customer. يمكنك التراجع خلال ١٠ ثوانٍ من ظهور التنبيه.'
+      : 'This notification will be permanently removed from $customer\'s account. You can undo within 10 seconds from the notification.';
   static String get notificationsDeleteConfirm => _ar ? 'حذف نهائي' : 'Delete';
   static String get notificationsDeleteFailed => _ar
       ? 'تعذر حذف الإشعار. حاول مرة أخرى.'
@@ -4139,8 +4148,8 @@ class S {
   static String get notificationsBulkDeleteTitle =>
       _ar ? 'حذف الإشعارات المحددة' : 'Delete selected notifications';
   static String notificationsBulkDeleteMessage(int count) => _ar
-      ? 'سيُحذف $count إشعار نهائيًا من سجل الإشعارات ومن صندوق وارد العميل، وستُحذف سجلات تسليمها المرتبطة بها. لا يمكن التراجع عن الحذف، ولا يُستدعى أي إشعار وصل بالفعل إلى جهاز العميل أو بريده الإلكتروني. القوالب وسجلات الحملات نفسها لن تُحذف.'
-      : 'This will permanently delete $count notification(s) from the notification history and the customer inbox, along with their delivery logs. This cannot be undone, and it will not recall any push or email already delivered to a device. Templates and campaign records themselves are not deleted.';
+      ? 'سيُحذف $count إشعار نهائيًا من سجل الإشعارات ومن صندوق وارد العميل، وستُحذف سجلات تسليمها المرتبطة بها. يمكنك التراجع خلال ١٠ ثوانٍ من ظهور التنبيه، ولا يُستدعى أي إشعار وصل بالفعل إلى جهاز العميل أو بريده الإلكتروني. القوالب وسجلات الحملات نفسها لن تُحذف.'
+      : 'This will permanently delete $count notification(s) from the notification history and the customer inbox, along with their delivery logs. You can undo within 10 seconds from the notification, and it will not recall any push or email already delivered to a device. Templates and campaign records themselves are not deleted.';
   static String get notificationsBulkDeleteConfirm =>
       _ar ? 'حذف نهائي' : 'Delete permanently';
   static String notificationsBulkDeletedToast(int count) =>
@@ -4790,8 +4799,8 @@ class S {
   static String get contentDeleteTitle =>
       _ar ? 'تأكيد الحذف' : 'Confirm deletion';
   static String contentDeleteMessage(String title) => _ar
-      ? 'هل تريد حذف "$title"؟ لا يمكن التراجع عن هذا الإجراء.'
-      : 'Delete "$title"? This action cannot be undone.';
+      ? 'هل تريد حذف "$title"؟ يمكنك التراجع خلال ١٠ ثوانٍ من ظهور التنبيه.'
+      : 'Delete "$title"? You can undo within 10 seconds from the notification.';
   static String get contentLoadFailed =>
       _ar ? 'تعذر تحميل المحتوى.' : 'Could not load content.';
   static String get contentActionFailed =>
@@ -5368,8 +5377,8 @@ class S {
   static String get materialDeleteTitle =>
       _ar ? 'حذف المادة الخام' : 'Delete raw material';
   static String materialDeleteMessage(String name) => _ar
-      ? 'سيتم حذف «$name» نهائيًا. لا يمكن التراجع عن هذا الإجراء.'
-      : '“$name” will be deleted permanently. This cannot be undone.';
+      ? 'سيتم حذف «$name» نهائيًا. يمكنك التراجع خلال ١٠ ثوانٍ من ظهور التنبيه.'
+      : '“$name” will be deleted permanently. You can undo within 10 seconds from the notification.';
   static String get materialSku => _ar ? 'كود المادة (SKU)' : 'Material SKU';
   static String get materialSkuHint =>
       _ar ? 'اختياري، مثال: BEANS-ARABICA' : 'Optional, e.g. BEANS-ARABICA';
@@ -5930,8 +5939,8 @@ class S {
       ? 'إيقاف «$name» سيخفيها من نقطة البيع. هل تريد المتابعة؟'
       : 'Deactivating “$name” hides it from the point of sale. Continue?';
   static String tableDeleteQuestion(String name) => _ar
-      ? 'حذف «$name» نهائيًا؟ لا يمكن التراجع عن هذا الإجراء.'
-      : 'Delete “$name” permanently? This cannot be undone.';
+      ? 'حذف «$name» نهائيًا؟ يمكنك التراجع خلال ١٠ ثوانٍ من ظهور التنبيه.'
+      : 'Delete “$name” permanently? You can undo within 10 seconds from the notification.';
   static String get tableDeleteTitle => _ar ? 'حذف الطاولة' : 'Delete table';
   static String get tableDeactivateTitle =>
       _ar ? 'إيقاف الطاولة' : 'Deactivate table';
@@ -6184,6 +6193,8 @@ class S {
       : "This branch's real tables and their live status.";
   static String get posTableSearchHint =>
       _ar ? 'ابحث باسم الطاولة' : 'Search by table name';
+  static String get posRefreshTables =>
+      _ar ? 'تحديث الطاولات' : 'Refresh tables';
   static String get posNoTables =>
       _ar ? 'لا توجد طاولات في هذا الفرع' : 'No tables at this branch';
   static String get posNoTablesHint => _ar
@@ -6227,6 +6238,13 @@ class S {
       : 'Choose a table before confirming the order.';
 
   static String get posPayment => _ar ? 'طريقة الدفع' : 'Payment method';
+  static String get posCheckoutSubtitle => _ar
+      ? 'راجع الإجمالي وأدخل المبلغ المستلم.'
+      : 'Review the total and enter the amount received.';
+  static String get posOrderSummary => _ar ? 'ملخص الطلب' : 'Order summary';
+  static String get posExactAmount => _ar ? 'المبلغ بالضبط' : 'Exact amount';
+  static String get posClearAmount => _ar ? 'مسح المبلغ' : 'Clear amount';
+  static String get posBackspaceAmount => _ar ? 'حذف آخر رقم' : 'Backspace';
   static String get posPayCash => _ar ? 'كاش' : 'Cash';
   static String get posPayCard => _ar ? 'شبكة' : 'Card';
   static String get posPaySplit => _ar ? 'كاش + شبكة' : 'Cash + card';
@@ -6280,6 +6298,8 @@ class S {
       _ar ? 'لا توجد طلبات معلقة' : 'No held orders';
   static String get posCashReceivedLabel =>
       _ar ? 'المبلغ المدفوع' : 'Cash received';
+  static String get posAmountReceivedLabel =>
+      _ar ? 'المبلغ المستلم' : 'Amount received';
   static String get posCashChangeLabel => _ar ? 'الباقي للعميل' : 'Change due';
   static String get posCashRemainingLabel =>
       _ar ? 'المتبقي على العميل' : 'Remaining due';
@@ -6299,6 +6319,7 @@ class S {
       _ar ? 'طريقة الدفع' : 'Payment method';
   static String get posReceiptTime => _ar ? 'الوقت' : 'Time';
   static String get posPrintReceipt => _ar ? 'طباعة الإيصال' : 'Print receipt';
+  static String get posShareReceipt => _ar ? 'مشاركة الإيصال' : 'Share receipt';
   static String get posReceiptDocumentTitle => _ar ? 'إيصال' : 'Receipt';
   static String get posTaxInvoiceTitle =>
       _ar ? 'فاتورة ضريبية مبسطة' : 'Simplified tax invoice';
@@ -6309,6 +6330,8 @@ class S {
   static String get posPrice => _ar ? 'السعر' : 'Price';
   static String get posReceiptPrintFailed =>
       _ar ? 'تعذر فتح نافذة الطباعة.' : 'Could not open the print window.';
+  static String get posReceiptShareFailed =>
+      _ar ? 'تعذرت مشاركة الإيصال.' : 'Could not share the receipt.';
   static String get posNewOrder => _ar ? 'طلب جديد' : 'New order';
   static String get posSeller => _ar ? 'البائع' : 'Seller';
   static String get posSellerAddress => _ar ? 'عنوان البائع' : 'Seller address';

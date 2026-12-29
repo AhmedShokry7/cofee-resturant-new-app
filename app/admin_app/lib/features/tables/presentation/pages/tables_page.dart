@@ -17,6 +17,7 @@ import 'package:admin_app/features/tables/presentation/widgets/dining_messages.d
 import 'package:admin_app/features/tables/presentation/widgets/dining_reservation_dialog.dart';
 import 'package:admin_app/features/tables/presentation/widgets/dining_table_dialog.dart';
 import 'package:admin_app/features/tables/presentation/widgets/tables_page_body.dart';
+import 'package:admin_app/shared/widgets/admin_feedback.dart';
 import 'package:admin_app/shared/widgets/admin_state_view.dart';
 
 class TablesPage extends StatefulWidget {
@@ -155,17 +156,22 @@ class _TablesPageState extends State<TablesPage> {
     final confirmed = await confirmDiningTableDeletion(context, table);
     if (!confirmed || !mounted) return;
     _pendingTables.add(table.id);
-    try {
-      final outcome = await _cubit.deleteTable(table.id);
-      if (!mounted) return;
-      if (outcome == DiningTableMutationOutcome.success) {
-        _showMessage(S.tableDeleted);
-      } else {
-        _showMessage(diningTableMutationErrorMessage(outcome), error: true);
-      }
-    } finally {
-      _pendingTables.remove(table.id);
-    }
+    showUndoableDelete(
+      context,
+      deletedMessage: S.tableDeleted,
+      onCommit: () async {
+        try {
+          final outcome = await _cubit.deleteTable(table.id);
+          if (!mounted) return;
+          if (outcome != DiningTableMutationOutcome.success) {
+            _showMessage(diningTableMutationErrorMessage(outcome), error: true);
+          }
+        } finally {
+          _pendingTables.remove(table.id);
+        }
+      },
+      onSettled: () => _pendingTables.remove(table.id),
+    );
   }
 
   Future<DiningTableMutationOutcome> _saveFloorLayout(

@@ -105,6 +105,7 @@ abstract final class AppIcons {
   static const play = HugeIcons.strokeRoundedPlay;
   static const playCircle = HugeIcons.strokeRoundedPlayCircle;
   static const printer = HugeIcons.strokeRoundedPrinter;
+  static const share = HugeIcons.strokeRoundedShare01;
   static const promotion = HugeIcons.strokeRoundedPromotion;
   static const qrCode = HugeIcons.strokeRoundedQrCode;
   static const receiptDollar = HugeIcons.strokeRoundedReceiptDollar;

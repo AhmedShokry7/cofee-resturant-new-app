@@ -15,6 +15,7 @@ import 'package:admin_app/features/reviews/presentation/widgets/review_directory
 import 'package:admin_app/features/reviews/presentation/widgets/review_format.dart';
 import 'package:admin_app/features/reviews/presentation/widgets/review_page_body.dart';
 import 'package:admin_app/core/search/admin_search_controller.dart';
+import 'package:admin_app/shared/widgets/admin_feedback.dart';
 import 'package:admin_app/shared/widgets/admin_state_view.dart';
 
 class ReviewsPage extends StatefulWidget {
@@ -119,20 +120,27 @@ class _ReviewsPageState extends State<ReviewsPage> {
     final confirmed = await _confirmDelete(review);
     if (confirmed != true || !mounted) return;
     _pendingReviews.add(review.id);
-    try {
-      final outcome = await _cubit.deleteReview(review.id);
-      if (!mounted) return;
-      switch (outcome) {
-        case ReviewMutationOutcome.success:
-          _showMessage(S.reviewsDeletedToast(reviewCustomerName(review)));
-        case ReviewMutationOutcome.notFound:
-          _showMessage(S.reviewsNotFound, error: true);
-        case ReviewMutationOutcome.failed:
-          _showMessage(S.reviewsDeleteFailed, error: true);
-      }
-    } finally {
-      _pendingReviews.remove(review.id);
-    }
+    showUndoableDelete(
+      context,
+      deletedMessage: S.reviewsDeletedToast(reviewCustomerName(review)),
+      onCommit: () async {
+        try {
+          final outcome = await _cubit.deleteReview(review.id);
+          if (!mounted) return;
+          switch (outcome) {
+            case ReviewMutationOutcome.success:
+              break;
+            case ReviewMutationOutcome.notFound:
+              _showMessage(S.reviewsNotFound, error: true);
+            case ReviewMutationOutcome.failed:
+              _showMessage(S.reviewsDeleteFailed, error: true);
+          }
+        } finally {
+          _pendingReviews.remove(review.id);
+        }
+      },
+      onSettled: () => _pendingReviews.remove(review.id),
+    );
   }
 
   Future<bool?> _confirmDelete(AdminReview review) {

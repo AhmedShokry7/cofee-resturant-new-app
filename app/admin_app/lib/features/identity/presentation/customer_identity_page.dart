@@ -4,9 +4,13 @@ import 'dart:convert';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/locale/app_locale.dart';
+import 'package:admin_app/core/theme/app_color.dart';
+import 'package:admin_app/core/theme/typography.dart';
 import 'package:admin_app/shared/widgets/admin_page_frame.dart';
 import 'package:admin_app/shared/widgets/admin_page_header.dart';
+import 'package:admin_app/shared/widgets/admin_surface.dart';
 
 /// Read-only readiness surface for Authentication & Identity. Supabase
 /// provider configuration remains a project-level concern; the page reports
@@ -71,7 +75,7 @@ class _CustomerIdentityPageState extends State<CustomerIdentityPage> {
               'Application policy status. Supabase provider setup is project-level.',
             ),
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: AppSpacing.lg),
           FutureBuilder<Map<String, dynamic>>(
             future: _policyFuture,
             builder: (context, snapshot) {
@@ -115,7 +119,7 @@ class _CustomerIdentityPageState extends State<CustomerIdentityPage> {
             },
           ),
           if (widget.canManage) ...[
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.md),
             FutureBuilder<Map<String, dynamic>>(
               future: _policyFuture,
               builder: (context, snapshot) {
@@ -134,20 +138,19 @@ class _CustomerIdentityPageState extends State<CustomerIdentityPage> {
                     _selectedMode ??
                     policy['mode']?.toString() ??
                     'email_first';
-                return Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
+                return AdminSectionCard(
+                  title: _tr('وضع التحقق', 'Verification mode'),
+                  child: Material(
+                    type: MaterialType.transparency,
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Text(
-                          _tr('وضع التحقق', 'Verification mode'),
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
                         RadioGroup<String>(
                           groupValue: mode,
                           onChanged: (value) {
-                            if (!_saving) setState(() => _selectedMode = value);
+                            if (!_saving) {
+                              setState(() => _selectedMode = value);
+                            }
                           },
                           child: Column(
                             children: [
@@ -194,12 +197,19 @@ class _CustomerIdentityPageState extends State<CustomerIdentityPage> {
                             ),
                           ),
                         ),
+                        const SizedBox(height: AppSpacing.sm),
                         Text(
                           _tr(
                             'تسجيل الدخول برقم الهاتف غير متاح حتى تفعيل مزود SMS.',
                             'Phone sign-in remains unavailable until the SMS provider is activated.',
                           ),
+                          style: TextStyle(
+                            color: adminMutedColor(Theme.of(context)),
+                            fontSize: AppFontSizes.size10_5,
+                            height: AppTextHeights.line1_5,
+                          ),
                         ),
+                        const SizedBox(height: AppSpacing.md),
                         TextField(
                           controller: _reason,
                           maxLength: 500,
@@ -210,7 +220,11 @@ class _CustomerIdentityPageState extends State<CustomerIdentityPage> {
                             ),
                           ),
                         ),
-                        if (_saveMessage != null) Text(_saveMessage!),
+                        if (_saveMessage != null) ...[
+                          const SizedBox(height: AppSpacing.sm),
+                          _notice(context, _saveMessage!),
+                        ],
+                        const SizedBox(height: AppSpacing.md),
                         Align(
                           alignment: AlignmentDirectional.centerEnd,
                           child: FilledButton(
@@ -231,7 +245,7 @@ class _CustomerIdentityPageState extends State<CustomerIdentityPage> {
               },
             ),
           ],
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.md),
           FutureBuilder<Map<String, dynamic>>(
             future: _smsStatusFuture,
             builder: (context, snapshot) {
@@ -258,176 +272,173 @@ class _CustomerIdentityPageState extends State<CustomerIdentityPage> {
                 _smsDailyLimit.text = usageLimits['daily_request_limit']
                     .toString();
               }
-              return Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        _tr('إدارة الرسائل النصية', 'SMS management'),
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                      if (data != null)
-                        Text(
-                          _tr(
-                            'مرسل: ${deliveryCounts['submitted'] ?? 0} · تم التسليم: ${deliveryCounts['delivered'] ?? 0} · مرفوض: ${deliveryCounts['rejected'] ?? 0} · فشل: ${deliveryCounts['failed'] ?? 0} · غير مؤكد: ${deliveryCounts['uncertain'] ?? 0}',
-                            'Submitted: ${deliveryCounts['submitted'] ?? 0} · Delivered: ${deliveryCounts['delivered'] ?? 0} · Rejected: ${deliveryCounts['rejected'] ?? 0} · Failed: ${deliveryCounts['failed'] ?? 0} · Uncertain: ${deliveryCounts['uncertain'] ?? 0}',
-                          ),
-                        ),
-                      const SizedBox(height: 8),
-                      Text(_smsStatusLabel(snapshot, data)),
+              return AdminSectionCard(
+                title: _tr('إدارة الرسائل النصية', 'SMS management'),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (data != null)
                       Text(
                         _tr(
-                          'Taqnyat مُجهّز للمستقبل وغير مفعّل؛ يلزم اعتماد المرسل وبيانات الاعتماد.',
-                          'Taqnyat is prepared for future use and remains disabled pending sender approval and credentials.',
+                          'مرسل: ${deliveryCounts['submitted'] ?? 0} · تم التسليم: ${deliveryCounts['delivered'] ?? 0} · مرفوض: ${deliveryCounts['rejected'] ?? 0} · فشل: ${deliveryCounts['failed'] ?? 0} · غير مؤكد: ${deliveryCounts['uncertain'] ?? 0}',
+                          'Submitted: ${deliveryCounts['submitted'] ?? 0} · Delivered: ${deliveryCounts['delivered'] ?? 0} · Rejected: ${deliveryCounts['rejected'] ?? 0} · Failed: ${deliveryCounts['failed'] ?? 0} · Uncertain: ${deliveryCounts['uncertain'] ?? 0}',
                         ),
                       ),
-                      for (final provider in providers)
-                        if (provider is Map)
+                    const SizedBox(height: AppSpacing.sm),
+                    Text(_smsStatusLabel(snapshot, data)),
+                    Text(
+                      _tr(
+                        'Taqnyat مُجهّز للمستقبل وغير مفعّل؛ يلزم اعتماد المرسل وبيانات الاعتماد.',
+                        'Taqnyat is prepared for future use and remains disabled pending sender approval and credentials.',
+                      ),
+                    ),
+                    for (final provider in providers)
+                      if (provider is Map)
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(provider['name']?.toString() ?? 'SMS'),
+                          subtitle: Text(_providerReadinessLabel(provider)),
+                          trailing: Text(_providerBalanceLabel(provider)),
+                        ),
+                    if (data != null && usageLimits.isNotEmpty)
+                      Text(
+                        _tr(
+                          'محاولات اليوم: ${usageLimits['daily_attempts'] ?? 0} / ${usageLimits['daily_request_limit'] ?? '—'} · مهلة إعادة الإرسال: ${usageLimits['phone_resend_cooldown_seconds'] ?? 30} ثانية',
+                          'Daily attempts: ${usageLimits['daily_attempts'] ?? 0} / ${usageLimits['daily_request_limit'] ?? '—'} · resend cooldown: ${usageLimits['phone_resend_cooldown_seconds'] ?? 30}s',
+                        ),
+                      ),
+                    if (data != null)
+                      Text(
+                        _tr(
+                          'إرسالات مصرح بها قيد التنفيذ: ${data['active_submissions'] ?? 0}',
+                          'Authorized submissions in progress: ${data['active_submissions'] ?? 0}',
+                        ),
+                      ),
+                    if (data?['provider_observed_at'] != null)
+                      Text(
+                        _tr(
+                          'آخر رصد لإعداد المزود: $providerObservedAt',
+                          'Provider configuration last observed: $providerObservedAt',
+                        ),
+                      ),
+                    if (recentAudit.isNotEmpty) ...[
+                      const SizedBox(height: AppSpacing.sm),
+                      Text(
+                        _tr(
+                          'سجل إجراءات SMS الأخير',
+                          'Recent SMS control audit',
+                        ),
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
+                      for (final entry in recentAudit)
+                        if (entry is Map)
                           ListTile(
+                            dense: true,
                             contentPadding: EdgeInsets.zero,
-                            title: Text(provider['name']?.toString() ?? 'SMS'),
-                            subtitle: Text(_providerReadinessLabel(provider)),
-                            trailing: Text(_providerBalanceLabel(provider)),
-                          ),
-                      if (data != null && usageLimits.isNotEmpty)
-                        Text(
-                          _tr(
-                            'محاولات اليوم: ${usageLimits['daily_attempts'] ?? 0} / ${usageLimits['daily_request_limit'] ?? '—'} · مهلة إعادة الإرسال: ${usageLimits['phone_resend_cooldown_seconds'] ?? 30} ثانية',
-                            'Daily attempts: ${usageLimits['daily_attempts'] ?? 0} / ${usageLimits['daily_request_limit'] ?? '—'} · resend cooldown: ${usageLimits['phone_resend_cooldown_seconds'] ?? 30}s',
-                          ),
-                        ),
-                      if (data != null)
-                        Text(
-                          _tr(
-                            'إرسالات مصرح بها قيد التنفيذ: ${data['active_submissions'] ?? 0}',
-                            'Authorized submissions in progress: ${data['active_submissions'] ?? 0}',
-                          ),
-                        ),
-                      if (data?['provider_observed_at'] != null)
-                        Text(
-                          _tr(
-                            'آخر رصد لإعداد المزود: $providerObservedAt',
-                            'Provider configuration last observed: $providerObservedAt',
-                          ),
-                        ),
-                      if (recentAudit.isNotEmpty) ...[
-                        const SizedBox(height: 8),
-                        Text(
-                          _tr(
-                            'سجل إجراءات SMS الأخير',
-                            'Recent SMS control audit',
-                          ),
-                          style: Theme.of(context).textTheme.titleSmall,
-                        ),
-                        for (final entry in recentAudit)
-                          if (entry is Map)
-                            ListTile(
-                              dense: true,
-                              contentPadding: EdgeInsets.zero,
-                              title: Text(_auditActionLabel(entry['action'])),
-                              subtitle: Text(
-                                '${entry['reason'] ?? ''} · ${entry['created_at'] ?? ''}',
-                              ),
+                            title: Text(_auditActionLabel(entry['action'])),
+                            subtitle: Text(
+                              '${entry['reason'] ?? ''} · ${entry['created_at'] ?? ''}',
                             ),
-                      ],
-                      if (!widget.canManage)
-                        Text(
-                          _tr(
-                            'يتطلب الاطلاع صلاحية الإعدادات.',
-                            'Viewing requires settings permission.',
                           ),
-                        ),
-                      if (widget.canManage && data != null && !controlsReady)
-                        Text(
-                          _tr(
-                            'لم يتم التحقق من عقد ضوابط SMS؛ أدوات التحكم معطلة.',
-                            'SMS control contract is not verified; controls are disabled.',
-                          ),
-                        ),
-                      if (widget.canManage && data != null && controlsReady)
-                        Column(
-                          children: [
-                            Align(
-                              alignment: AlignmentDirectional.centerEnd,
-                              child: TextButton(
-                                onPressed: _refreshingProviderStatus
-                                    ? null
-                                    : _refreshSmsProviderStatus,
-                                child: Text(
-                                  _refreshingProviderStatus
-                                      ? _tr(
-                                          'جارٍ تحديث الحالة…',
-                                          'Refreshing provider status…',
-                                        )
-                                      : _tr(
-                                          'تحديث حالة المزود',
-                                          'Refresh provider status',
-                                        ),
-                                ),
-                              ),
-                            ),
-                            if (_smsMessage != null) Text(_smsMessage!),
-                            TextField(
-                              controller: _smsReason,
-                              onChanged: (_) => setState(() {}),
-                              maxLength: 500,
-                              decoration: InputDecoration(
-                                labelText: _tr(
-                                  'سبب الإجراء (مطلوب للتدقيق)',
-                                  'Action reason (required for audit)',
-                                ),
-                              ),
-                            ),
-                            Align(
-                              alignment: AlignmentDirectional.centerEnd,
-                              child: OutlinedButton(
-                                onPressed:
-                                    _saving || _smsReason.text.trim().length < 3
-                                    ? null
-                                    : () => _toggleSmsSuspension(data),
-                                child: Text(
-                                  data['suspended'] == true
-                                      ? _tr('استئناف الإرسال', 'Resume sending')
-                                      : _tr(
-                                          'إيقاف الإرسال فوراً',
-                                          'Suspend sending',
-                                        ),
-                                ),
-                              ),
-                            ),
-                            TextField(
-                              controller: _smsDailyLimit,
-                              keyboardType: TextInputType.number,
-                              decoration: InputDecoration(
-                                labelText: _tr(
-                                  'الحد اليومي لطلبات مزود الرسائل (1–10000)',
-                                  'Daily provider-request cap (1–10000)',
-                                ),
-                              ),
-                            ),
-                            Align(
-                              alignment: AlignmentDirectional.centerEnd,
-                              child: OutlinedButton(
-                                onPressed: _saving
-                                    ? null
-                                    : () => _saveSmsDailyLimit(),
-                                child: Text(
-                                  _tr('حفظ حد الاستخدام', 'Save usage limit'),
-                                ),
-                              ),
-                            ),
-                            if (_saveMessage != null) Text(_saveMessage!),
-                          ],
-                        ),
                     ],
-                  ),
+                    if (!widget.canManage)
+                      Text(
+                        _tr(
+                          'يتطلب الاطلاع صلاحية الإعدادات.',
+                          'Viewing requires settings permission.',
+                        ),
+                      ),
+                    if (widget.canManage && data != null && !controlsReady)
+                      Text(
+                        _tr(
+                          'لم يتم التحقق من عقد ضوابط SMS؛ أدوات التحكم معطلة.',
+                          'SMS control contract is not verified; controls are disabled.',
+                        ),
+                      ),
+                    if (widget.canManage && data != null && controlsReady)
+                      Column(
+                        children: [
+                          Align(
+                            alignment: AlignmentDirectional.centerEnd,
+                            child: TextButton(
+                              onPressed: _refreshingProviderStatus
+                                  ? null
+                                  : _refreshSmsProviderStatus,
+                              child: Text(
+                                _refreshingProviderStatus
+                                    ? _tr(
+                                        'جارٍ تحديث الحالة…',
+                                        'Refreshing provider status…',
+                                      )
+                                    : _tr(
+                                        'تحديث حالة المزود',
+                                        'Refresh provider status',
+                                      ),
+                              ),
+                            ),
+                          ),
+                          if (_smsMessage != null) Text(_smsMessage!),
+                          TextField(
+                            controller: _smsReason,
+                            onChanged: (_) => setState(() {}),
+                            maxLength: 500,
+                            decoration: InputDecoration(
+                              labelText: _tr(
+                                'سبب الإجراء (مطلوب للتدقيق)',
+                                'Action reason (required for audit)',
+                              ),
+                            ),
+                          ),
+                          Align(
+                            alignment: AlignmentDirectional.centerEnd,
+                            child: OutlinedButton(
+                              onPressed:
+                                  _saving || _smsReason.text.trim().length < 3
+                                  ? null
+                                  : () => _toggleSmsSuspension(data),
+                              child: Text(
+                                data['suspended'] == true
+                                    ? _tr('استئناف الإرسال', 'Resume sending')
+                                    : _tr(
+                                        'إيقاف الإرسال فوراً',
+                                        'Suspend sending',
+                                      ),
+                              ),
+                            ),
+                          ),
+                          TextField(
+                            controller: _smsDailyLimit,
+                            keyboardType: TextInputType.number,
+                            decoration: InputDecoration(
+                              labelText: _tr(
+                                'الحد اليومي لطلبات مزود الرسائل (1–10000)',
+                                'Daily provider-request cap (1–10000)',
+                              ),
+                            ),
+                          ),
+                          Align(
+                            alignment: AlignmentDirectional.centerEnd,
+                            child: OutlinedButton(
+                              onPressed: _saving
+                                  ? null
+                                  : () => _saveSmsDailyLimit(),
+                              child: Text(
+                                _tr('حفظ حد الاستخدام', 'Save usage limit'),
+                              ),
+                            ),
+                          ),
+                          if (_saveMessage != null) ...[
+                            const SizedBox(height: AppSpacing.sm),
+                            _notice(context, _saveMessage!),
+                          ],
+                        ],
+                      ),
+                  ],
                 ),
               );
             },
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.md),
           _statusCard(
             context,
             _tr('طرق الدخول', 'Sign-in methods'),
@@ -436,7 +447,7 @@ class _CustomerIdentityPageState extends State<CustomerIdentityPage> {
               'Email/password and email OTP are implemented. Google and Apple require project configuration. SMS is unavailable until its provider is operational.',
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpacing.md),
           _statusCard(
             context,
             _tr('الهوية المرتبطة', 'Linked identities'),
@@ -787,17 +798,46 @@ class _CustomerIdentityPageState extends State<CustomerIdentityPage> {
     }
   }
 
-  Widget _statusCard(BuildContext context, String title, String detail) => Card(
-    child: Padding(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(title, style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 8),
-          Text(detail, style: Theme.of(context).textTheme.bodyMedium),
-        ],
+  Widget _statusCard(BuildContext context, String title, String detail) {
+    final theme = Theme.of(context);
+    return AdminSectionCard(
+      title: title,
+      child: Text(
+        detail,
+        style: TextStyle(
+          color: adminBodyColor(theme),
+          fontSize: AppFontSizes.size11_5,
+          height: AppTextHeights.line1_6,
+        ),
       ),
-    ),
-  );
+    );
+  }
+
+  /// رسالة حفظ/حالة داخل البطاقة: خلفية هادئة مميزة بدل نص عارٍ يلتصق بالحقول.
+  Widget _notice(BuildContext context, String message) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.sm,
+      ),
+      decoration: BoxDecoration(
+        color: adminFlagBackground(
+          theme,
+          AppColor.adminAccent,
+          AppColor.adminAccentSurface,
+        ),
+        borderRadius: BorderRadius.circular(AppRadius.md),
+      ),
+      child: Text(
+        message,
+        style: TextStyle(
+          color: adminFlagForeground(theme, AppColor.adminAccent),
+          fontSize: AppFontSizes.size10_5,
+          fontWeight: AppFontWeights.semiBold,
+          height: AppTextHeights.line1_5,
+        ),
+      ),
+    );
+  }
 }

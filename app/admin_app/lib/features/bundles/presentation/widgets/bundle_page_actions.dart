@@ -20,6 +20,7 @@ Future<void> confirmDeleteSelectedBundles(
     onDelete: cubit.deleteSelected,
     deletedMessage: S.bundlesDeleted,
     partialMessage: S.bundlesDeletePartial,
+    totalCount: count,
   );
 }
 
@@ -46,6 +47,7 @@ void confirmDeleteBundle(
   showConfirmDeleteDialog(
     context,
     message: deleteConfirmationText(bundle.nameAr, bundle.nameEn),
+    deletedMessage: S.deleted,
     onConfirm: () async {
       try {
         await cubit.deleteBundle(bundle.id);

@@ -8,6 +8,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:admin_app/core/locale/app_locale.dart';
 import 'package:admin_app/features/identity/presentation/customer_identity_page.dart';
 
+Widget _wrapIdentity(Widget child) => MaterialApp(home: Scaffold(body: child));
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   testWidgets('shows unavailable server status and hides suspension control', (
@@ -15,7 +17,7 @@ void main() {
   ) async {
     AppLocale.instance.debugSet(AppLanguage.english);
     await tester.pumpWidget(
-      const MaterialApp(home: CustomerIdentityPage(canManage: true)),
+      _wrapIdentity(const CustomerIdentityPage(canManage: true)),
     );
     await tester.pumpAndSettle();
     expect(find.text('Published policy unavailable'), findsOneWidget);
@@ -30,7 +32,7 @@ void main() {
   ) async {
     AppLocale.instance.debugSet(AppLanguage.english);
     await tester.pumpWidget(
-      const MaterialApp(home: CustomerIdentityPage(canManage: false)),
+      _wrapIdentity(const CustomerIdentityPage(canManage: false)),
     );
     await tester.pumpAndSettle();
     expect(find.text('Read only'), findsOneWidget);
@@ -61,9 +63,7 @@ void main() {
         }),
       );
       await tester.pumpWidget(
-        MaterialApp(
-          home: CustomerIdentityPage(canManage: true, client: client),
-        ),
+        _wrapIdentity(CustomerIdentityPage(canManage: true, client: client)),
       );
       await tester.pumpAndSettle();
       expect(
@@ -184,8 +184,8 @@ void main() {
       }),
     );
     await tester.pumpWidget(
-      MaterialApp(
-        home: CustomerIdentityPage(
+      _wrapIdentity(
+        CustomerIdentityPage(
           canManage: true,
           client: client,
           refreshSmsProviderStatus: () async {
@@ -300,7 +300,7 @@ void main() {
       }),
     );
     await tester.pumpWidget(
-      MaterialApp(home: CustomerIdentityPage(canManage: true, client: client)),
+      _wrapIdentity(CustomerIdentityPage(canManage: true, client: client)),
     );
     await tester.pumpAndSettle();
     expect(
@@ -381,7 +381,7 @@ void main() {
     );
 
     await tester.pumpWidget(
-      MaterialApp(home: CustomerIdentityPage(canManage: true, client: client)),
+      _wrapIdentity(CustomerIdentityPage(canManage: true, client: client)),
     );
     await tester.pumpAndSettle();
     final toggle = find.byKey(

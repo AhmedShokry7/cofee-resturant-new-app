@@ -241,6 +241,10 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
       // bound, so its own filter state matches the cleared app bar.
       _searchController.clear();
       _searchTextController.clear();
+      if (id == 'pos') {
+        _assistantOpen = false;
+        _assistantExpanded = false;
+      }
     });
     _assistantCubit.setPageContext(id);
     _navCubit.refresh();
@@ -633,6 +637,7 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
 
   AdminShellLayoutData _buildLayoutData(AdminNavCounts counts) {
     final destination = _selected;
+    final isPos = destination?.id == 'pos';
     return AdminShellLayoutData(
       session: widget.session,
       destinations: _destinations,
@@ -643,11 +648,15 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
       searchTextController: _searchTextController,
       // HR pages render their own descriptive page header; repeating the same
       // title in the toolbar made the screens feel crowded and ambiguous.
-      title: destination?.id.startsWith('hr') == true
+      title: isPos
+          ? S.pos
+          : destination?.id.startsWith('hr') == true
           ? ''
           : destination?.label ?? S.noAccessTitle,
       // بلا قسم لا شيء يُبحث، فيتراجع شريط الأدوات عن حقل البحث.
-      searchHint: destination?.section == null ? '' : destination!.searchHint,
+      searchHint: isPos || destination?.section == null
+          ? ''
+          : destination!.searchHint,
       badges: <String, int>{
         if (counts.unreadOrders > 0) 'orders': counts.unreadOrders,
         if (counts.unreadKitchen > 0) 'kitchen': counts.unreadKitchen,
@@ -704,8 +713,11 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
         data: data,
         content: content,
         collapseSidebar:
-            _selected?.immersive == true && width < _immersiveMinWidth,
+            _selected?.id != 'pos' &&
+            _selected?.immersive == true &&
+            width < _immersiveMinWidth,
         fullWidthContent: _selected?.immersive == true,
+        compactNavigation: _selected?.id == 'pos',
       );
     } else {
       layout = AdminMobileLayout(data: data, content: content);
@@ -725,7 +737,7 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
       fit: StackFit.expand,
       children: [
         layout,
-        if (_assistantOpen)
+        if (_assistantOpen && _selectedId != 'pos')
           PositionedDirectional(
             start: _assistantExpanded ? 16 : null,
             end: 16,
@@ -749,7 +761,7 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
               ),
             ),
           ),
-        if (_destinations.isNotEmpty)
+        if (_destinations.isNotEmpty && _selectedId != 'pos')
           PositionedDirectional(
             end: 20,
             bottom: 20,

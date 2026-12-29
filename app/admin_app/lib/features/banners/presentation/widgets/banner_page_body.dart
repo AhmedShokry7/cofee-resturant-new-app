@@ -4,6 +4,7 @@ import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/features/banners/domain/entities/admin_banner.dart';
 import 'package:admin_app/features/banners/presentation/widgets/banner_records.dart';
+import 'package:admin_app/shared/widgets/admin_directory_page_layout.dart';
 import 'package:admin_app/shared/widgets/admin_page_title.dart';
 import 'package:admin_app/shared/widgets/admin_create_button.dart';
 
@@ -41,9 +42,8 @@ class BannerPageBody extends StatelessWidget {
             horizontal: inset,
             vertical: AppDimensions.pageVerticalPadding,
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
+          child: AdminDirectoryPageLayout(
+            sections: [
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -53,17 +53,15 @@ class BannerPageBody extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: AppSpacing.lg),
-              Expanded(
-                child: BannerRecords(
-                  banners: banners,
-                  search: search,
-                  onEdit: onEdit,
-                  onDelete: onDelete,
-                  onTogglePublished: onTogglePublished,
-                  onChangeImage: onChangeImage,
-                ),
-              ),
             ],
+            directory: BannerRecords(
+              banners: banners,
+              search: search,
+              onEdit: onEdit,
+              onDelete: onDelete,
+              onTogglePublished: onTogglePublished,
+              onChangeImage: onChangeImage,
+            ),
           ),
         );
       },

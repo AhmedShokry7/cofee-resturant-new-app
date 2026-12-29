@@ -15,6 +15,7 @@ import 'package:admin_app/features/coupons/presentation/widgets/coupon_directory
 import 'package:admin_app/features/coupons/presentation/widgets/coupon_editor_dialog.dart';
 import 'package:admin_app/features/coupons/presentation/widgets/coupon_page_body.dart';
 import 'package:admin_app/core/search/admin_search_controller.dart';
+import 'package:admin_app/shared/widgets/admin_feedback.dart';
 import 'package:admin_app/shared/widgets/admin_state_view.dart';
 
 class CouponsPage extends StatefulWidget {
@@ -127,22 +128,29 @@ class _CouponsPageState extends State<CouponsPage> {
     final confirmed = await _confirmDelete(coupon);
     if (confirmed != true || !mounted) return;
     _pendingCoupons.add(coupon.id);
-    try {
-      final outcome = await _cubit.deleteCoupon(coupon.id);
-      if (!mounted) return;
-      switch (outcome) {
-        case CouponMutationOutcome.success:
-          _showMessage(S.couponsDeletedToast(coupon.code));
-        case CouponMutationOutcome.hasRedemptions:
-          await _showDeleteBlocked(coupon);
-        case CouponMutationOutcome.notFound:
-          _showMessage(S.couponsNotFound, error: true);
-        case CouponMutationOutcome.failed:
-          _showMessage(S.couponsDeleteFailed, error: true);
-      }
-    } finally {
-      _pendingCoupons.remove(coupon.id);
-    }
+    showUndoableDelete(
+      context,
+      deletedMessage: S.couponsDeletedToast(coupon.code),
+      onCommit: () async {
+        try {
+          final outcome = await _cubit.deleteCoupon(coupon.id);
+          if (!mounted) return;
+          switch (outcome) {
+            case CouponMutationOutcome.success:
+              break;
+            case CouponMutationOutcome.hasRedemptions:
+              await _showDeleteBlocked(coupon);
+            case CouponMutationOutcome.notFound:
+              _showMessage(S.couponsNotFound, error: true);
+            case CouponMutationOutcome.failed:
+              _showMessage(S.couponsDeleteFailed, error: true);
+          }
+        } finally {
+          _pendingCoupons.remove(coupon.id);
+        }
+      },
+      onSettled: () => _pendingCoupons.remove(coupon.id),
+    );
   }
 
   Future<bool?> _confirmDelete(AdminCoupon coupon) {

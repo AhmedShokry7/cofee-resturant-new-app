@@ -21,6 +21,7 @@ import 'package:admin_app/features/notifications/presentation/widgets/notificati
 import 'package:admin_app/features/notifications/presentation/widgets/notification_page_body.dart';
 import 'package:admin_app/features/notifications/presentation/widgets/notification_push_setup_dialog.dart';
 import 'package:admin_app/core/search/admin_search_controller.dart';
+import 'package:admin_app/shared/widgets/admin_feedback.dart';
 import 'package:admin_app/shared/widgets/admin_state_view.dart';
 
 class NotificationsPage extends StatefulWidget {
@@ -206,20 +207,27 @@ class _NotificationsPageState extends State<NotificationsPage> {
     final confirmed = await _confirmDelete(notification);
     if (confirmed != true || !mounted) return;
     _pending.add(notification.id);
-    try {
-      final outcome = await _cubit.delete(notification.id);
-      if (!mounted) return;
-      switch (outcome) {
-        case NotificationMutationOutcome.success:
-          _showMessage(S.notificationsDeletedToast);
-        case NotificationMutationOutcome.notFound:
-          _showMessage(S.notificationsNotFound, error: true);
-        case NotificationMutationOutcome.failed:
-          _showMessage(S.notificationsDeleteFailed, error: true);
-      }
-    } finally {
-      _pending.remove(notification.id);
-    }
+    showUndoableDelete(
+      context,
+      deletedMessage: S.notificationsDeletedToast,
+      onCommit: () async {
+        try {
+          final outcome = await _cubit.delete(notification.id);
+          if (!mounted) return;
+          switch (outcome) {
+            case NotificationMutationOutcome.success:
+              break;
+            case NotificationMutationOutcome.notFound:
+              _showMessage(S.notificationsNotFound, error: true);
+            case NotificationMutationOutcome.failed:
+              _showMessage(S.notificationsDeleteFailed, error: true);
+          }
+        } finally {
+          _pending.remove(notification.id);
+        }
+      },
+      onSettled: () => _pending.remove(notification.id),
+    );
   }
 
   Future<void> _selectAllMatching() async {
@@ -249,21 +257,28 @@ class _NotificationsPageState extends State<NotificationsPage> {
       count: count,
     );
     if (confirmed != true || !mounted) return;
-    final result = await _cubit.deleteSelected();
-    if (!mounted || result == null) return;
-    final failed = result.unprocessedIds.length + result.protectedIds.length;
-    if (result.deletedCount > 0 && failed == 0) {
-      _showMessage(S.notificationsBulkDeletedToast(result.deletedCount));
-    } else if (result.deletedCount > 0) {
-      _showMessage(
-        S.notificationsBulkPartial(result.deletedCount, failed),
-        error: true,
-      );
-    } else if (result.protectedIds.isNotEmpty) {
-      _showMessage(S.notificationsBulkProtected, error: true);
-    } else {
-      _showMessage(S.notificationsBulkFailed, error: true);
-    }
+    showUndoableDelete(
+      context,
+      deletedMessage: S.notificationsBulkDeletedToast(count),
+      onCommit: () async {
+        final result = await _cubit.deleteSelected();
+        if (!mounted || result == null) return;
+        final failed =
+            result.unprocessedIds.length + result.protectedIds.length;
+        if (result.deletedCount > 0 && failed == 0) {
+          return;
+        } else if (result.deletedCount > 0) {
+          _showMessage(
+            S.notificationsBulkPartial(result.deletedCount, failed),
+            error: true,
+          );
+        } else if (result.protectedIds.isNotEmpty) {
+          _showMessage(S.notificationsBulkProtected, error: true);
+        } else {
+          _showMessage(S.notificationsBulkFailed, error: true);
+        }
+      },
+    );
   }
 
   Future<bool?> _confirmDelete(AdminNotification notification) {

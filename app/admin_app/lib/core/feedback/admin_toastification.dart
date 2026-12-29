@@ -14,6 +14,10 @@ abstract final class AdminToastDurations {
   static const warning = Duration(seconds: 5);
   static const error = Duration(seconds: 6);
   static const action = Duration(seconds: 6);
+
+  /// نافذة التراجع عن الحذف: يظهر زر «تراجع» طوال المدة ولا يُنفَّذ الحذف
+  /// على الخادم إلا بانتهائها.
+  static const undoDelete = Duration(seconds: 10);
 }
 
 /// Shared Admin toast API. It can be called by widgets or Cubits without a

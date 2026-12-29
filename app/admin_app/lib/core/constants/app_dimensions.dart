@@ -121,8 +121,10 @@ abstract final class AppSizes {
   static const double px42 = 42.0;
   static const double px44 = 44.0;
   static const double px48 = 48.0;
+  static const double px52 = 52.0;
   static const double px56 = 56.0;
   static const double px64 = 64.0;
+  static const double px72 = 72.0;
   static const double px96 = 96.0;
 }
 
@@ -149,6 +151,9 @@ abstract final class AppMotion {
 
   /// منحنى بسيط للانتقالات القصيرة.
   static const Curve standard = Curves.easeOut;
+
+  /// Starting scale for the order-confirmed banner.
+  static const double checkoutSuccessInitialScale = 0.94;
 }
 
 /// مقاسات دلالية لمكون بعينه؛ لا رقم هنا يكرر رقمًا في العائلات الثلاث.
@@ -163,6 +168,7 @@ abstract final class AppDimensions {
 
   // أعرض الاستخدام المشترك
   static const double formMaxWidth = 420.0;
+
   /// Compact toast width that remains inside narrow admin viewports.
   static const double toastWidth = 320.0;
   static const double sidebarWidth = 248.0;
@@ -187,6 +193,34 @@ abstract final class AppDimensions {
 
   /// ورقة عمل داخل حوار (محرّر محتوى أو جدول مضمن).
   static const double dialogSheetWidth = 760.0;
+
+  /// Checkout workspace with an order summary beside the payment keypad.
+  static const double posCheckoutDialogWidth = 1040.0;
+
+  /// The order panel stays compact so the catalogue keeps more width.
+  static const double posCartPanelMinWidth = 288.0;
+  static const double posCartPanelMaxWidth = 360.0;
+  static const double posCartPanelWidthFactor = 0.25;
+  static const double posCartSheetMaxWidth = 680.0;
+  static const double posNavigationRailWidth = AppSizes.px72;
+  static const double posProductCardPreferredWidth = 208.0;
+  static const double posProductCardAspectRatio = 1.0;
+  static const double posProductCardMinHeight = 192.0;
+  static const double posProductCardMaxHeight = 260.0;
+  static const double posToolbarInlineSearch = 1040.0;
+  static const double posToolbarControlHeight = AppSizes.px48;
+  static const double posToolbarBranchMaxWidth = 196.0;
+  static const double posToolbarShiftMaxWidth = 180.0;
+  static const double posCategoryRailHeight = AppSizes.px48;
+  static const double posDesktopSplitWidth = 960.0;
+  static const double posCheckoutTwoColumnMinWidth = 960.0;
+  static const double posCheckoutModalMinWidth = 640.0;
+  static const double posCheckoutKeyHeight = AppSizes.px52;
+  static const double posCheckoutQuickAmountHeight = AppSizes.px56;
+  static const double posCheckoutQuickAmountMinWidth = 64.0;
+  static const double posCheckoutExactAmountMinWidth = 104.0;
+  static const double posCheckoutMethodHeight = AppSizes.px52;
+  static const double posCartBarHeight = AppSizes.px72;
 
   /// مساحة نافذة إعداد جدول الاستلام، التي تعرض جدول الأيام والاستثناءات جنبًا إلى جنب.
   static const double pickupScheduleDialogWidth = 920.0;

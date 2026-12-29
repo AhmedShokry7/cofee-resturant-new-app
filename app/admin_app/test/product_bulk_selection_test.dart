@@ -105,6 +105,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text(S.delete).last);
     await tester.pumpAndSettle();
+    // الحذف قابل للتراجع: لا يُنفَّذ إلا بعد انتهاء نافذة التراجع.
+    await tester.pump(const Duration(seconds: 11));
+    await tester.pumpAndSettle();
 
     expect(repository.deleted, containsAll(<String>['p1', 'p2']));
     expect(cubit.state.products, isEmpty);

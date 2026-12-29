@@ -12,11 +12,19 @@ import 'package:admin_app/features/orders/presentation/widgets/order_directory.d
 import 'package:admin_app/features/orders/presentation/widgets/order_filter_values.dart';
 import 'package:admin_app/features/orders/presentation/widgets/order_table_row.dart';
 
-AdminOrder _order({String status = 'preparing'}) => AdminOrder(
-  id: 'o1',
-  orderNumber: '2001',
+AdminOrder _order({
+  String id = 'o1',
+  String orderNumber = '2001',
+  String status = 'preparing',
+  DateTime? scheduledPickupAt,
+  AdminSubscriptionPreorder? subscriptionPreorder,
+}) => AdminOrder(
+  id: id,
+  orderNumber: orderNumber,
   customerName: 'Customer',
   fulfillmentType: 'delivery',
+  scheduledPickupAt: scheduledPickupAt,
+  subscriptionPreorder: subscriptionPreorder,
   status: status,
   paymentStatus: 'paid',
   subtotal: 20,
@@ -172,6 +180,46 @@ void main() {
 
     expect(chosen, [('o1', 'ready')]);
   });
+
+  testWidgets(
+    'the table clearly labels regular, scheduled, and subscription orders',
+    (tester) async {
+      await _pump(
+        tester,
+        width: 1400,
+        orders: [
+          _order(scheduledPickupAt: DateTime(2026, 12, 30, 14, 30)),
+          _order(id: 'o2', orderNumber: '2002'),
+          _order(
+            id: 'o3',
+            orderNumber: '2003',
+            subscriptionPreorder: const AdminSubscriptionPreorder(
+              subscriptionId: 'sub-1',
+              planNameAr: 'باقة',
+              planNameEn: 'Plan',
+              reservedQuantity: 1,
+              consumptionStatus: 'reserved',
+            ),
+          ),
+        ],
+        canManage: false,
+      );
+
+      expect(find.text(S.orderTypeScheduled), findsOneWidget);
+      expect(find.text(S.orderTypeRegular), findsOneWidget);
+      expect(find.text(S.orderTypeSubscription), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await _pump(
+        tester,
+        width: 700,
+        orders: [_order(scheduledPickupAt: DateTime(2026, 12, 30, 14, 30))],
+        canManage: false,
+      );
+      expect(find.text(S.orderTypeScheduled), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('the table offers what the cards offer before the read', (
     tester,

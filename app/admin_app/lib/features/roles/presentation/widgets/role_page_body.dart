@@ -6,6 +6,7 @@ import 'package:admin_app/features/roles/data/models/admin_role.dart';
 import 'package:admin_app/features/roles/presentation/widgets/role_directory.dart';
 import 'package:admin_app/features/roles/presentation/widgets/role_metrics_cards.dart';
 import 'package:admin_app/shared/widgets/admin_create_button.dart';
+import 'package:admin_app/shared/widgets/admin_directory_page_layout.dart';
 import 'package:admin_app/shared/widgets/admin_inline_error.dart';
 import 'package:admin_app/shared/widgets/admin_page_frame.dart';
 import 'package:admin_app/shared/widgets/admin_page_header.dart';
@@ -38,9 +39,8 @@ class RolePageBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AdminPageFrame(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
+      child: AdminDirectoryPageLayout(
+        sections: [
           AdminPageHeader(
             title: S.rolesAndPermissions,
             subtitle: S.rolesDescription,
@@ -54,17 +54,15 @@ class RolePageBody extends StatelessWidget {
           const SizedBox(height: AppSizes.px8),
           RoleMetricsCards(roles: roles),
           const SizedBox(height: AppSizes.px16),
-          Expanded(
-            child: RoleDirectory(
-              roles: roles,
-              search: search,
-              onSearchChanged: onSearchChanged,
-              onManage: onManage,
-              onDelete: onDelete,
-              canManage: canManage,
-            ),
-          ),
         ],
+        directory: RoleDirectory(
+          roles: roles,
+          search: search,
+          onSearchChanged: onSearchChanged,
+          onManage: onManage,
+          onDelete: onDelete,
+          canManage: canManage,
+        ),
       ),
     );
   }

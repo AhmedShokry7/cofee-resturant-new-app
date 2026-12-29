@@ -376,7 +376,8 @@ class _ProductCardState extends State<ProductCard> {
     await showConfirmDeleteDialog(
       context,
       message: S.deleteProductConfirm(_draft.nameFor(_language)),
-      onConfirm: onDelete,
+      deletedMessage: S.deleted,
+      onConfirm: () async => onDelete(),
     );
   }
 
