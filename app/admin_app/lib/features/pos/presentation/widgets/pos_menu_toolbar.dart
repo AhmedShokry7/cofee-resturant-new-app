@@ -1,6 +1,7 @@
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:admin_app/shared/widgets/app_icon.dart';
 import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/locale/app_locale.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
@@ -9,13 +10,15 @@ import 'package:admin_app/core/theme/app_icons.dart';
 import 'package:admin_app/core/theme/typography.dart';
 import 'package:admin_app/core/utils/localized_digits.dart';
 import 'package:admin_app/features/pos/domain/entities/pos_catalog.dart';
-import 'package:admin_app/shared/widgets/admin_network_thumb.dart';
 import 'package:admin_app/shared/widgets/admin_surface.dart';
-import 'package:admin_app/shared/widgets/admin_toolbar.dart';
 
 class PosMenuToolbar extends StatelessWidget {
   const PosMenuToolbar({
     super.key,
+    required this.branchPicker,
+    required this.shiftStatus,
+    required this.onRefresh,
+    required this.isRefreshing,
     required this.searchController,
     required this.onSearchChanged,
     required this.categories,
@@ -24,6 +27,10 @@ class PosMenuToolbar extends StatelessWidget {
     required this.totalProducts,
   });
 
+  final Widget branchPicker;
+  final Widget shiftStatus;
+  final VoidCallback onRefresh;
+  final bool isRefreshing;
   final TextEditingController searchController;
   final ValueChanged<String> onSearchChanged;
   final List<PosCategory> categories;
@@ -33,52 +40,168 @@ class PosMenuToolbar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final search = AdminSearchField(
-      controller: searchController,
-      onChanged: onSearchChanged,
-      hintText: S.posSearchHint,
-    );
-
-    final rail = _CategoryRail(
-      categories: categories,
-      categoryId: categoryId,
-      totalProducts: totalProducts,
-      onCategoryChanged: onCategoryChanged,
-    );
-
     return LayoutBuilder(
       builder: (context, constraints) {
-        final wide = constraints.maxWidth >= 760;
+        final inlineSearch =
+            constraints.maxWidth >= AppDimensions.posToolbarInlineSearch;
+        final search = _PosSearchField(
+          controller: searchController,
+          onChanged: onSearchChanged,
+        );
+        final actions = <Widget>[
+          branchPicker,
+          shiftStatus,
+          _RefreshAction(busy: isRefreshing, onPressed: onRefresh),
+        ];
+
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                if (wide)
-                  SizedBox(width: 360, child: search)
-                else
+            if (inlineSearch)
+              Row(
+                children: [
+                  actions.first,
+                  const SizedBox(width: AppSpacing.sm),
+                  actions[1],
+                  const SizedBox(width: AppSpacing.sm),
                   Expanded(child: search),
-                if (wide) ...[
-                  const SizedBox(width: AppSizes.px12),
-                  Text(
-                    S.categoriesCount(categories.length),
-                    style: TextStyle(
-                      color: adminMutedColor(Theme.of(context)),
-                      fontSize: AppFontSizes.size10,
-                      fontWeight: AppFontWeights.semiBold,
-                    ),
-                  ),
-                  const Spacer(),
+                  const SizedBox(width: AppSpacing.sm),
+                  actions.last,
                 ],
-              ],
-            ),
+              )
+            else ...[
+              Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.xs,
+                children: [...actions],
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              search,
+            ],
             if (categories.isNotEmpty) ...[
-              const SizedBox(height: AppSizes.px10),
-              rail,
+              const SizedBox(height: AppSpacing.sm),
+              _CategoryRail(
+                categories: categories,
+                categoryId: categoryId,
+                totalProducts: totalProducts,
+                onCategoryChanged: onCategoryChanged,
+              ),
             ],
           ],
         );
       },
+    );
+  }
+}
+
+class _PosSearchField extends StatelessWidget {
+  const _PosSearchField({required this.controller, required this.onChanged});
+
+  final TextEditingController controller;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final foreground = adminBodyColor(theme);
+    final muted = adminMutedColor(theme);
+    final border = adminControlBorderColor(theme);
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: controller,
+      builder: (context, value, _) => SizedBox(
+        height: AppDimensions.posToolbarControlHeight,
+        child: TextField(
+          key: const Key('pos-product-search'),
+          controller: controller,
+          onChanged: onChanged,
+          textInputAction: TextInputAction.search,
+          style: TextStyle(
+            color: foreground,
+            fontSize: AppFontSizes.size12,
+            height: AppTextHeights.line1_4,
+          ),
+          decoration: InputDecoration(
+            hintText: S.posSearchHint,
+            hintStyle: TextStyle(color: muted, fontSize: AppFontSizes.size11),
+            prefixIcon: AppIcon(AppIcons.search01, size: 18, color: muted),
+            prefixIconConstraints: const BoxConstraints(
+              minWidth: AppSizes.px48,
+              minHeight: AppSizes.px48,
+            ),
+            suffixIcon: value.text.isEmpty
+                ? null
+                : IconButton(
+                    tooltip: S.clearSearch,
+                    onPressed: () {
+                      controller.clear();
+                      onChanged('');
+                    },
+                    icon: AppIcon(AppIcons.cancel01, size: 16, color: muted),
+                  ),
+            suffixIconConstraints: const BoxConstraints(
+              minWidth: AppSizes.px48,
+              minHeight: AppSizes.px48,
+            ),
+            isDense: true,
+            filled: true,
+            fillColor: theme.colorScheme.surface,
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+            ),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              borderSide: BorderSide(color: border),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              borderSide: BorderSide(color: border),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              borderSide: const BorderSide(color: AppColor.adminAccent),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RefreshAction extends StatelessWidget {
+  const _RefreshAction({required this.busy, required this.onPressed});
+
+  final bool busy;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = adminMutedColor(theme);
+    return Tooltip(
+      message: S.refresh,
+      child: SizedBox.square(
+        dimension: AppDimensions.posToolbarControlHeight,
+        child: OutlinedButton(
+          onPressed: busy ? null : onPressed,
+          style: OutlinedButton.styleFrom(
+            padding: EdgeInsets.zero,
+            side: BorderSide(color: adminControlBorderColor(theme)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadius.md),
+            ),
+          ),
+          child: busy
+              ? SizedBox.square(
+                  dimension: AppSizes.px18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: adminFlagForeground(theme, AppColor.adminAccent),
+                  ),
+                )
+              : AppIcon(AppIcons.refresh, size: 18, color: muted),
+        ),
+      ),
     );
   }
 }
@@ -109,28 +232,25 @@ class _CategoryRailState extends State<_CategoryRail> {
     super.dispose();
   }
 
-  /// Mouse wheels only report a vertical delta; translate it to the rail's
-  /// horizontal axis so the categories can be scrolled on web and desktop.
-  /// Horizontal trackpad deltas are left to the list itself.
   void _handlePointerSignal(PointerSignalEvent event) {
     if (event is! PointerScrollEvent) return;
     final dy = event.scrollDelta.dy;
-    if (dy == 0 || event.scrollDelta.dx != 0) return;
-    if (!_controller.hasClients) return;
+    if (dy == 0 || event.scrollDelta.dx != 0 || !_controller.hasClients) {
+      return;
+    }
     final position = _controller.position;
     final target = (position.pixels + dy).clamp(
       position.minScrollExtent,
       position.maxScrollExtent,
     );
-    if (target == position.pixels) return;
-    _controller.jumpTo(target);
+    if (target != position.pixels) _controller.jumpTo(target);
   }
 
   @override
   Widget build(BuildContext context) {
     final language = AppLocale.instance.language;
     return SizedBox(
-      height: 68,
+      height: AppDimensions.posCategoryRailHeight,
       child: ScrollConfiguration(
         behavior: ScrollConfiguration.of(context).copyWith(
           scrollbars: false,
@@ -142,39 +262,31 @@ class _CategoryRailState extends State<_CategoryRail> {
             PointerDeviceKind.invertedStylus,
           },
         ),
-        child: Scrollbar(
-          controller: _controller,
-          thickness: 4,
-          radius: const Radius.circular(999),
-          child: Listener(
-            onPointerSignal: _handlePointerSignal,
-            child: ListView.separated(
-              controller: _controller,
-              scrollDirection: Axis.horizontal,
-              primary: false,
-              padding: const EdgeInsets.only(bottom: AppSpacing.xs),
-              itemCount: widget.categories.length + 1,
-              separatorBuilder: (_, _) => const SizedBox(width: AppSizes.px8),
-              itemBuilder: (context, index) {
-                if (index == 0) {
-                  return _CategoryCard(
-                    label: S.posAllCategories,
-                    count: widget.totalProducts,
-                    selected: widget.categoryId == null,
-                    icon: AppIcons.dashboardSquare01,
-                    onTap: () => widget.onCategoryChanged(null),
-                  );
-                }
-                final category = widget.categories[index - 1];
-                return _CategoryCard(
-                  label: category.nameFor(language),
-                  count: category.productCount,
-                  selected: category.id == widget.categoryId,
-                  imageUrl: category.imageUrl,
-                  onTap: () => widget.onCategoryChanged(category.id),
+        child: Listener(
+          onPointerSignal: _handlePointerSignal,
+          child: ListView.separated(
+            controller: _controller,
+            scrollDirection: Axis.horizontal,
+            primary: false,
+            itemCount: widget.categories.length + 1,
+            separatorBuilder: (_, _) => const SizedBox(width: AppSpacing.xs),
+            itemBuilder: (context, index) {
+              if (index == 0) {
+                return _CategoryButton(
+                  label: S.posAllCategories,
+                  count: widget.totalProducts,
+                  selected: widget.categoryId == null,
+                  onTap: () => widget.onCategoryChanged(null),
                 );
-              },
-            ),
+              }
+              final category = widget.categories[index - 1];
+              return _CategoryButton(
+                label: category.nameFor(language),
+                count: category.productCount,
+                selected: category.id == widget.categoryId,
+                onTap: () => widget.onCategoryChanged(category.id),
+              );
+            },
           ),
         ),
       ),
@@ -182,30 +294,25 @@ class _CategoryRailState extends State<_CategoryRail> {
   }
 }
 
-class _CategoryCard extends StatelessWidget {
-  const _CategoryCard({
+class _CategoryButton extends StatelessWidget {
+  const _CategoryButton({
     required this.label,
     required this.count,
     required this.selected,
     required this.onTap,
-    this.imageUrl,
-    this.icon,
   });
 
   final String label;
   final int count;
   final bool selected;
   final VoidCallback onTap;
-  final String? imageUrl;
-  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final foreground = selected
         ? adminFlagForeground(theme, AppColor.adminAccent)
-        : adminHeadingColor(theme);
-
+        : adminBodyColor(theme);
     return Semantics(
       button: true,
       selected: selected,
@@ -218,15 +325,17 @@ class _CategoryCard extends StatelessWidget {
                 AppColor.adminAccentSurface,
               )
             : theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
+        borderRadius: BorderRadius.circular(AppRadius.md),
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(AppRadius.lg),
+          borderRadius: BorderRadius.circular(AppRadius.md),
           child: Container(
-            width: 152,
-            padding: const EdgeInsets.all(AppSpacing.sm),
+            constraints: const BoxConstraints(
+              minHeight: AppDimensions.posCategoryRailHeight,
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(AppRadius.lg),
+              borderRadius: BorderRadius.circular(AppRadius.md),
               border: Border.all(
                 color: selected
                     ? AppColor.adminAccent.withValues(alpha: .45)
@@ -234,70 +343,25 @@ class _CategoryCard extends StatelessWidget {
               ),
             ),
             child: Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                ExcludeSemantics(
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      AdminNetworkThumb(
-                        imageUrl: imageUrl,
-                        size: 46,
-                        icon: icon ?? AppIcons.coffee01,
-                      ),
-                      PositionedDirectional(
-                        end: -2,
-                        bottom: -2,
-                        child: Container(
-                          constraints: const BoxConstraints(
-                            minHeight: AppSizes.px18,
-                          ),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppSizes.px4,
-                            vertical: AppSizes.px2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: theme.colorScheme.surface,
-                            borderRadius: BorderRadius.circular(AppRadius.pill),
-                            border: Border.all(
-                              color: adminCardBorderColor(theme),
-                            ),
-                          ),
-                          child: Text(
-                            localizeDigits('$count'),
-                            style: TextStyle(
-                              color: selected
-                                  ? AppColor.adminAccent
-                                  : adminMutedColor(theme),
-                              fontSize: AppFontSizes.size8_5,
-                              fontWeight: AppFontWeights.semiBold,
-                              height: AppTextHeights.line1_2,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: foreground,
+                    fontSize: AppFontSizes.size11,
+                    fontWeight: AppFontWeights.semiBold,
                   ),
                 ),
                 const SizedBox(width: AppSizes.px8),
-                Expanded(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        label,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: foreground,
-                          fontSize: AppFontSizes.size10_5,
-                          fontWeight: selected
-                              ? AppFontWeights.bold
-                              : AppFontWeights.semiBold,
-                          height: AppTextHeights.line1_35,
-                        ),
-                      ),
-                    ],
+                Text(
+                  localizeDigits('$count'),
+                  style: TextStyle(
+                    color: selected ? foreground : adminMutedColor(theme),
+                    fontSize: AppFontSizes.size9_5,
+                    fontWeight: AppFontWeights.semiBold,
                   ),
                 ),
               ],

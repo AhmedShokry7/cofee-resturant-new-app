@@ -1,5 +1,6 @@
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
+import 'package:printing/printing.dart';
 
 import 'package:admin_app/core/locale/app_locale.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
@@ -18,6 +19,20 @@ Future<bool> printPosReceipt(PosReceipt receipt) async => AppPdf.print(
   await buildPosReceiptDocument(receipt),
   name: '${_documentTitle(receipt.result)} ${_invoiceNumber(receipt.result)}',
 );
+
+/// Shares the same server-confirmed receipt PDF that the print action uses.
+Future<bool> sharePosReceipt(PosReceipt receipt) async {
+  try {
+    final bytes = await (await buildPosReceiptDocument(receipt)).save();
+    return await Printing.sharePdf(
+      bytes: bytes,
+      filename:
+          '${_documentTitle(receipt.result)} ${_invoiceNumber(receipt.result)}.pdf',
+    );
+  } catch (_) {
+    return false;
+  }
+}
 
 String _documentTitle(PosOrderResult result) =>
     result.isTaxInvoice ? S.posTaxInvoiceTitle : S.posReceiptDocumentTitle;
@@ -134,6 +149,10 @@ List<(String, String, bool)> posReceiptTotals(PosReceipt receipt) {
       if (result.taxRate > 0) (S.posVatRate, posPercent(result.taxRate), false),
       (S.posVatAmount, _money(result.invoiceVat, money), false),
     ],
+    if (receipt.amountReceived > 0)
+      (S.posAmountReceivedLabel, _money(receipt.amountReceived, money), false),
+    if (receipt.changeAmount > 0)
+      (S.posCashChangeLabel, _money(receipt.changeAmount, money), false),
     (S.posTotal, _money(result.grandTotal, money), true),
   ];
 }

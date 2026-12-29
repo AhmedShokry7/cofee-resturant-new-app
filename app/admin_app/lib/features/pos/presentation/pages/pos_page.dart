@@ -15,8 +15,8 @@ import 'package:admin_app/features/pos/domain/repositories/pos_repository.dart';
 import 'package:admin_app/features/pos/presentation/manager/pos_cubit.dart';
 import 'package:admin_app/features/pos/presentation/manager/pos_state.dart';
 import 'package:admin_app/features/pos/presentation/widgets/pos_cart_panel.dart';
+import 'package:admin_app/features/pos/presentation/widgets/pos_checkout_dialog.dart';
 import 'package:admin_app/features/pos/presentation/widgets/pos_customer_dialog.dart';
-import 'package:admin_app/features/pos/presentation/widgets/pos_format.dart';
 import 'package:admin_app/features/pos/presentation/widgets/pos_options_dialog.dart';
 import 'package:admin_app/features/pos/presentation/widgets/pos_page_body.dart';
 import 'package:admin_app/features/pos/presentation/widgets/pos_receipt_dialog.dart';
@@ -42,7 +42,6 @@ class _PosPageState extends State<PosPage> {
   late final PosCubit _cubit;
   late final bool _ownsCubit;
   late final TextEditingController _searchText;
-  String? _checkoutError;
 
   @override
   void initState() {
@@ -92,13 +91,7 @@ class _PosPageState extends State<PosPage> {
     _searchText.clear();
   }
 
-  void _clearCheckoutError() {
-    if (_checkoutError == null) return;
-    setState(() => _checkoutError = null);
-  }
-
   Future<void> _addProduct(PosProduct product) async {
-    _clearCheckoutError();
     if (!product.hasOptions) {
       final added = _cubit.addToCart(product);
       if (!added) _showMessage(S.posStockUnavailable, error: true);
@@ -122,27 +115,22 @@ class _PosPageState extends State<PosPage> {
   }
 
   void _increment(String key) {
-    _clearCheckoutError();
     _cubit.incrementLine(key);
   }
 
   void _decrement(String key) {
-    _clearCheckoutError();
     _cubit.decrementLine(key);
   }
 
   void _removeLine(String key) {
-    _clearCheckoutError();
     _cubit.removeLine(key);
   }
 
   void _clearCart() {
-    _clearCheckoutError();
     _cubit.clearCart();
   }
 
   Future<void> _chooseCustomer() async {
-    _clearCheckoutError();
     final selected = await showPosCustomerDialog(context, cubit: _cubit);
     if (!mounted) return;
     _cubit.resetCustomerSearch();
@@ -152,76 +140,47 @@ class _PosPageState extends State<PosPage> {
   }
 
   void _clearCustomer() {
-    _clearCheckoutError();
     _cubit.selectCustomer(null);
     _cubit.resetCustomerSearch();
   }
 
   Future<void> _chooseTable() async {
-    _clearCheckoutError();
     final choice = await showPosTableDialog(context, cubit: _cubit);
     if (!mounted || choice == null) return;
     if (choice.seated) _showMessage(S.posSeatGuestToast);
   }
 
   void _clearTable() {
-    _clearCheckoutError();
     _cubit.selectTable(null);
   }
 
   void _setOrderNote(String value) {
-    _clearCheckoutError();
     _cubit.setOrderNote(value);
   }
 
-  void _selectPaymentMode(PosPaymentMode mode) {
-    _clearCheckoutError();
-    _cubit.selectPaymentMode(mode);
-  }
-
-  void _setSplitCash(double value) {
-    _clearCheckoutError();
-    _cubit.setSplitCash(value);
-  }
-
-  void _setSplitCard(double value) {
-    _clearCheckoutError();
-    _cubit.setSplitCard(value);
-  }
-
-  void _setCashReceived(double value) {
-    _clearCheckoutError();
-    _cubit.setCashReceived(value);
-  }
-
   void _holdOrder() {
-    _clearCheckoutError();
     if (_cubit.holdCurrentOrder()) {
       _showMessage(S.posOrderHeldToast);
     }
   }
 
   void _resumeHeldOrder(String id) {
-    _clearCheckoutError();
     if (_cubit.resumeHeldOrder(id)) {
       _showMessage(S.posOrderResumedToast);
     }
   }
 
   void _discardHeldOrder(String id) {
-    _clearCheckoutError();
     _cubit.discardHeldOrder(id);
   }
 
   Future<PosCheckoutOutcome> _placeOrder() async {
-    if (_checkoutError != null) setState(() => _checkoutError = null);
     final outcome = await _cubit.placeOrder();
     if (!mounted) return outcome;
     if (outcome == PosCheckoutOutcome.success ||
         outcome == PosCheckoutOutcome.busy) {
       return outcome;
     }
-    setState(() => _checkoutError = posCheckoutMessage(outcome));
     if (outcome == PosCheckoutOutcome.customerUnavailable) {
       _cubit.selectCustomer(null);
     }
@@ -238,12 +197,6 @@ class _PosPageState extends State<PosPage> {
     PosCheckoutOutcome.paymentUnavailable => true,
     _ => false,
   };
-
-  Future<void> _checkout() async {
-    final outcome = await _placeOrder();
-    if (!mounted || outcome != PosCheckoutOutcome.success) return;
-    await _showReceipt();
-  }
 
   Future<void> _openCart() async {
     if ((_cubit.state.isCartEmpty && !_cubit.state.hasHeldOrders) ||
@@ -263,42 +216,41 @@ class _PosPageState extends State<PosPage> {
           padding: EdgeInsets.only(
             bottom: MediaQuery.viewInsetsOf(sheetContext).bottom,
           ),
-          child: FractionallySizedBox(
-            heightFactor: .92,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.sm,
-                AppSpacing.sm,
-                AppSpacing.sm,
-                AppSpacing.sm,
+          child: Align(
+            alignment: Alignment.bottomCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                maxWidth: AppDimensions.posCartSheetMaxWidth,
               ),
-              child: BlocProvider<PosCubit>.value(
-                value: _cubit,
-                child: BlocBuilder<PosCubit, PosState>(
-                  builder: (context, state) {
-                    return PosCartPanel(
-                      state: state,
-                      onIncrement: _increment,
-                      onDecrement: _decrement,
-                      onRemove: _removeLine,
-                      onClear: _clearCart,
-                      onChooseCustomer: _chooseCustomer,
-                      onClearCustomer: _clearCustomer,
-                      onChooseTable: _chooseTable,
-                      onClearTable: _clearTable,
-                      onRefreshTables: _cubit.refreshTables,
-                      onNoteChanged: _setOrderNote,
-                      onPaymentModeChanged: _selectPaymentMode,
-                      onSplitCashChanged: _setSplitCash,
-                      onSplitCardChanged: _setSplitCard,
-                      onCashReceivedChanged: _setCashReceived,
-                      onHoldOrder: _holdOrder,
-                      onResumeHeldOrder: _resumeHeldOrder,
-                      onDiscardHeldOrder: _discardHeldOrder,
-                      onCheckout: () => _checkoutFromSheet(sheetContext),
-                      checkoutError: _checkoutError,
-                    );
-                  },
+              child: FractionallySizedBox(
+                heightFactor: .92,
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpacing.sm),
+                  child: BlocProvider<PosCubit>.value(
+                    value: _cubit,
+                    child: BlocBuilder<PosCubit, PosState>(
+                      builder: (context, state) {
+                        return PosCartPanel(
+                          state: state,
+                          onIncrement: _increment,
+                          onDecrement: _decrement,
+                          onRemove: _removeLine,
+                          onClear: _clearCart,
+                          onChooseCustomer: _chooseCustomer,
+                          onClearCustomer: _clearCustomer,
+                          onChooseTable: _chooseTable,
+                          onClearTable: _clearTable,
+                          onRefreshTables: _cubit.refreshTables,
+                          onNoteChanged: _setOrderNote,
+                          onHoldOrder: _holdOrder,
+                          onResumeHeldOrder: _resumeHeldOrder,
+                          onDiscardHeldOrder: _discardHeldOrder,
+                          onCheckout: () =>
+                              _openCheckout(sheetContext: sheetContext),
+                        );
+                      },
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -308,15 +260,39 @@ class _PosPageState extends State<PosPage> {
     );
 
     if (!mounted || outcome != PosCheckoutOutcome.success) return;
-    await _showReceipt();
   }
 
-  Future<void> _checkoutFromSheet(BuildContext sheetContext) async {
-    final outcome = await _placeOrder();
+  Future<void> _openCheckout({BuildContext? sheetContext}) async {
+    if (_cubit.state.isCartEmpty || _cubit.state.isPlacingOrder) return;
+    final outcome = await showDialog<PosCheckoutOutcome>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => BlocProvider<PosCubit>.value(
+        value: _cubit,
+        child: BlocBuilder<PosCubit, PosState>(
+          builder: (context, state) => PosCheckoutDialog(
+            state: state,
+            onClose: state.isPlacingOrder
+                ? null
+                : () => Navigator.of(dialogContext).pop(),
+            onPaymentModeChanged: _cubit.selectPaymentMode,
+            onCashReceivedChanged: _cubit.setCashReceived,
+            onSplitCashChanged: _cubit.setSplitCash,
+            onCheckout: () async {
+              final result = await _placeOrder();
+              if (result == PosCheckoutOutcome.success &&
+                  dialogContext.mounted) {
+                Navigator.of(dialogContext).pop(result);
+              }
+              return result;
+            },
+          ),
+        ),
+      ),
+    );
     if (!mounted || outcome != PosCheckoutOutcome.success) return;
-    if (sheetContext.mounted) {
+    if (sheetContext != null && sheetContext.mounted) {
       Navigator.of(sheetContext).pop(outcome);
-      return;
     }
     await _showReceipt();
   }
@@ -330,7 +306,6 @@ class _PosPageState extends State<PosPage> {
   }
 
   Future<void> _openShiftPanel() async {
-    _clearCheckoutError();
     await showPosShiftDialog(context, cubit: _cubit);
   }
 
@@ -402,20 +377,15 @@ class _PosPageState extends State<PosPage> {
             onClearTable: _clearTable,
             onRefreshTables: _cubit.refreshTables,
             onNoteChanged: _setOrderNote,
-            onPaymentModeChanged: _selectPaymentMode,
-            onSplitCashChanged: _setSplitCash,
-            onSplitCardChanged: _setSplitCard,
-            onCashReceivedChanged: _setCashReceived,
             onHoldOrder: _holdOrder,
             onResumeHeldOrder: _resumeHeldOrder,
             onDiscardHeldOrder: _discardHeldOrder,
-            onCheckout: _checkout,
+            onCheckout: _openCheckout,
             onOpenCart: _openCart,
             onShiftPressed: _openShiftPanel,
             inlineError: state.errorMessage == null
                 ? null
                 : _catalogFailureMessage(state.failure),
-            checkoutError: _checkoutError,
           );
         },
       ),

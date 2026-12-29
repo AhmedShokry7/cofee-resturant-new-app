@@ -747,6 +747,10 @@ class PosCubit extends Cubit<PosState> {
         result: result,
         lines: List<PosCartLine>.unmodifiable(state.cart),
         note: state.orderNote,
+        amountReceived: state.paymentMode == PosPaymentMode.cash
+            ? state.cashReceivedAmount
+            : state.cartTotal,
+        changeAmount: state.cashChangeDue,
       );
       emit(
         state.copyWith(

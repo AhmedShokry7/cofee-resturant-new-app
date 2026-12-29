@@ -1,0 +1,60 @@
+name: Publish Admin preview
+
+on:
+  push:
+    branches: [codex/admin-preview-pages]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: admin-preview-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          path: source
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: gh-pages
+          path: current-site
+          persist-credentials: false
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+          cache: true
+      - name: Install Admin dependencies
+        working-directory: source/app/admin_app
+        run: flutter pub get --enforce-lockfile
+      - name: Build Admin preview
+        working-directory: source/app/admin_app
+        run: flutter build web --release --base-href=/cofee-resturant-new-app/admin-preview/ --output=build/admin-preview --no-pub
+      - name: Verify and prepare Pages site
+        shell: bash
+        run: |
+          test -s source/app/admin_app/build/admin-preview/main.dart.js
+          grep -F '<base href="/cofee-resturant-new-app/admin-preview/">' source/app/admin_app/build/admin-preview/index.html
+          mkdir -p site
+          cp -a current-site/. site/
+          mkdir -p site/admin-preview
+          cp -a source/app/admin_app/build/admin-preview/. site/admin-preview/
+          touch site/.nojekyll
+      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: github-pages
+    permissions:
+      pages: write
+      id-token: write
+    steps:
+      - uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5

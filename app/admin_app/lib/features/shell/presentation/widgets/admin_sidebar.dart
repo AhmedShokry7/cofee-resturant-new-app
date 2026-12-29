@@ -21,6 +21,8 @@ class AdminSidebar extends StatelessWidget {
     required this.onSelected,
     required this.onSignOut,
     this.badges = const <String, int>{},
+    this.compact = false,
+    this.onToggleCompact,
   });
 
   final AdminSession session;
@@ -31,6 +33,8 @@ class AdminSidebar extends StatelessWidget {
 
   /// Unread work waiting per destination, keyed by the destination id.
   final Map<String, int> badges;
+  final bool compact;
+  final VoidCallback? onToggleCompact;
 
   @override
   Widget build(BuildContext context) {
@@ -65,39 +69,92 @@ class AdminSidebar extends StatelessWidget {
     final visible = destinations
         .where((destination) => primaryIds.contains(destination.id))
         .toList();
-    return Container(
-      width: AppDimensions.sidebarWidth,
-      color: dark ? AppColor.darkSurface : AppColor.primaryColor,
-      child: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            AdminSidebarBrand(),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.only(
-                  top: AppSpacing.sm,
-                  bottom: AppSpacing.lg,
-                ),
-                children: [
-                  for (final destination in visible) ...[
-                    if (destination.section != null &&
-                        _isFirstOfSection(visible, destination))
-                      AdminSidebarSectionTitle(title: destination.section!),
-                    AdminSidebarItem(
-                      destination: destination,
-                      isSelected: destination.id == selectedId,
-                      badgeCount: badges[destination.id],
-                      onTap: () => onSelected(destination.id),
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final toggleIcon = compact
+        ? (rtl ? AppIcons.arrowLeft01 : AppIcons.arrowRight01)
+        : (rtl ? AppIcons.arrowRight01 : AppIcons.arrowLeft01);
+    final toggleLabel = compact ? S.expandNavigation : S.collapseNavigation;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // The desktop shell animates the rail width. Keep the compact contents
+        // until the available width can fit the expanded rows and brand.
+        final useCompactLayout =
+            compact || constraints.maxWidth < AppDimensions.sidebarWidth;
+        return Container(
+          width: useCompactLayout
+              ? AppDimensions.posNavigationRailWidth
+              : AppDimensions.sidebarWidth,
+          color: dark ? AppColor.darkSurface : AppColor.primaryColor,
+          child: SafeArea(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (useCompactLayout)
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const AdminSidebarBrand(compact: true),
+                      if (onToggleCompact != null)
+                        IconButton(
+                          tooltip: toggleLabel,
+                          onPressed: onToggleCompact,
+                          icon: Icon(toggleIcon),
+                          color: dark ? AppColor.darkText : AppColor.whiteColor,
+                        ),
+                    ],
+                  )
+                else
+                  Row(
+                    children: [
+                      const Expanded(child: AdminSidebarBrand()),
+                      if (onToggleCompact != null)
+                        Padding(
+                          padding: const EdgeInsetsDirectional.only(
+                            end: AppSpacing.sm,
+                          ),
+                          child: IconButton(
+                            tooltip: toggleLabel,
+                            onPressed: onToggleCompact,
+                            icon: Icon(toggleIcon),
+                            color: dark
+                                ? AppColor.darkText
+                                : AppColor.whiteColor,
+                          ),
+                        ),
+                    ],
+                  ),
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.only(
+                      top: AppSpacing.sm,
+                      bottom: AppSpacing.lg,
                     ),
-                  ],
-                ],
-              ),
+                    children: [
+                      for (final destination in visible) ...[
+                        if (!useCompactLayout &&
+                            destination.section != null &&
+                            _isFirstOfSection(visible, destination))
+                          AdminSidebarSectionTitle(title: destination.section!),
+                        AdminSidebarItem(
+                          destination: destination,
+                          isSelected: destination.id == selectedId,
+                          badgeCount: badges[destination.id],
+                          onTap: () => onSelected(destination.id),
+                          compact: useCompactLayout,
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                if (useCompactLayout)
+                  _CompactSidebarFooter(session: session, onSignOut: onSignOut)
+                else
+                  _SidebarFooter(session: session, onSignOut: onSignOut),
+              ],
             ),
-            _SidebarFooter(session: session, onSignOut: onSignOut),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 
@@ -108,6 +165,59 @@ class AdminSidebar extends StatelessWidget {
     final index = visible.indexOf(destination);
     if (index <= 0) return true;
     return visible[index - 1].section != destination.section;
+  }
+}
+
+class _CompactSidebarFooter extends StatelessWidget {
+  const _CompactSidebarFooter({required this.session, required this.onSignOut});
+
+  final AdminSession session;
+  final VoidCallback onSignOut;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final foreground = theme.brightness == Brightness.dark
+        ? AppColor.darkText
+        : AppColor.whiteColor;
+    final words = session.fullName.trim().split(RegExp(r'\s+'));
+    final initials = words
+        .where((word) => word.isNotEmpty)
+        .take(2)
+        .map((word) => word[0].toUpperCase())
+        .join();
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Tooltip(
+            message: session.fullName,
+            child: Semantics(
+              label: session.fullName,
+              child: CircleAvatar(
+                radius: AppSizes.px18,
+                backgroundColor: AppColor.secondaryColor,
+                child: Text(
+                  initials.isEmpty ? '?' : initials,
+                  style: TextStyle(
+                    color: AppColor.primaryColor,
+                    fontWeight: AppFontWeights.bold,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          IconButton(
+            tooltip: S.signOut,
+            onPressed: onSignOut,
+            icon: const Icon(AppIcons.logout01),
+            color: foreground,
+          ),
+        ],
+      ),
+    );
   }
 }
 

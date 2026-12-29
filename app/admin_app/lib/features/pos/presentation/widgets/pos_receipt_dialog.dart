@@ -35,6 +35,7 @@ class _PosReceiptDialog extends StatefulWidget {
 
 class _PosReceiptDialogState extends State<_PosReceiptDialog> {
   bool _printing = false;
+  bool _sharing = false;
 
   /// A simplified tax invoice needs the seller identity, and the QR payload is
   /// rebuilt on every frame if it is read inside `build`.
@@ -57,7 +58,7 @@ class _PosReceiptDialogState extends State<_PosReceiptDialog> {
   }
 
   Future<void> _print({bool silent = false}) async {
-    if (_printing) return;
+    if (_printing || _sharing) return;
     setState(() => _printing = true);
     var printed = false;
     try {
@@ -73,6 +74,24 @@ class _PosReceiptDialogState extends State<_PosReceiptDialog> {
         ..showAppToast(
           SnackBar(
             content: Text(S.posReceiptPrintFailed),
+            backgroundColor: AppColor.errorColor,
+          ),
+        );
+    }
+  }
+
+  Future<void> _share() async {
+    if (_printing || _sharing || !_canPrintReceipt) return;
+    setState(() => _sharing = true);
+    final shared = await sharePosReceipt(widget.receipt);
+    if (!mounted) return;
+    setState(() => _sharing = false);
+    if (!shared) {
+      ScaffoldMessenger.of(context)
+        ..dismissAppToasts()
+        ..showAppToast(
+          SnackBar(
+            content: Text(S.posReceiptShareFailed),
             backgroundColor: AppColor.errorColor,
           ),
         );
@@ -110,7 +129,23 @@ class _PosReceiptDialogState extends State<_PosReceiptDialog> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _SuccessBanner(receipt: receipt),
+                    TweenAnimationBuilder<double>(
+                      tween: Tween<double>(
+                        begin: MediaQuery.disableAnimationsOf(context)
+                            ? 1
+                            : AppMotion.checkoutSuccessInitialScale,
+                        end: 1,
+                      ),
+                      duration: MediaQuery.disableAnimationsOf(context)
+                          ? Duration.zero
+                          : AppMotion.normal,
+                      curve: AppMotion.emphasized,
+                      child: _SuccessBanner(receipt: receipt),
+                      builder: (context, value, child) => Opacity(
+                        opacity: value,
+                        child: Transform.scale(scale: value, child: child),
+                      ),
+                    ),
                     const SizedBox(height: AppSizes.px14),
                     _DetailGrid(receipt: receipt),
                     if (receipt.lines.isNotEmpty) ...[
@@ -148,7 +183,7 @@ class _PosReceiptDialogState extends State<_PosReceiptDialog> {
                     child: SizedBox(
                       height: AppSizes.px42,
                       child: OutlinedButton(
-                        onPressed: _printing
+                        onPressed: _printing || _sharing
                             ? null
                             : () => Navigator.of(context).pop(),
                         style: OutlinedButton.styleFrom(
@@ -173,8 +208,47 @@ class _PosReceiptDialogState extends State<_PosReceiptDialog> {
                   Expanded(
                     child: SizedBox(
                       height: AppSizes.px42,
+                      child: OutlinedButton.icon(
+                        key: const Key('pos-share-receipt'),
+                        onPressed: _printing || _sharing || !_canPrintReceipt
+                            ? null
+                            : _share,
+                        style: OutlinedButton.styleFrom(
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(AppRadius.md),
+                          ),
+                          side: BorderSide(
+                            color: adminControlBorderColor(theme),
+                          ),
+                        ),
+                        icon: _sharing
+                            ? const SizedBox(
+                                width: AppSizes.px16,
+                                height: AppSizes.px16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const AppIcon(AppIcons.share, size: 15),
+                        label: Text(
+                          S.posShareReceipt,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: AppFontSizes.size10,
+                            fontWeight: AppFontWeights.semiBold,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: AppSizes.px10),
+                  Expanded(
+                    child: SizedBox(
+                      height: AppSizes.px42,
                       child: FilledButton.icon(
-                        onPressed: _printing || !_canPrintReceipt
+                        key: const Key('pos-print-receipt'),
+                        onPressed: _printing || _sharing || !_canPrintReceipt
                             ? null
                             : _print,
                         style: FilledButton.styleFrom(
@@ -648,6 +722,23 @@ class _TotalsCard extends StatelessWidget {
             value: posAmount(result.invoiceVat),
             money: true,
           ),
+          if (receipt.amountReceived > 0) ...[
+            const SizedBox(height: AppSizes.px4),
+            _AmountRow(
+              label: S.posAmountReceivedLabel,
+              value: posAmount(receipt.amountReceived),
+              money: true,
+            ),
+          ],
+          if (receipt.changeAmount > 0) ...[
+            const SizedBox(height: AppSizes.px4),
+            _AmountRow(
+              label: S.posCashChangeLabel,
+              value: posAmount(receipt.changeAmount),
+              money: true,
+              valueColor: AppColor.trendPositive,
+            ),
+          ],
           const SizedBox(height: AppSizes.px8),
           Divider(height: 1, color: adminRowBorderColor(theme)),
           const SizedBox(height: AppSizes.px8),

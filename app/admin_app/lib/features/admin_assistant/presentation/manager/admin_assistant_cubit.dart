@@ -248,6 +248,9 @@ class AdminAssistantCubit extends Cubit<AdminAssistantState> {
   bool _isCapturingReceipt = false;
   bool _isCancellingExecutionTask = false;
   bool _isAutomaticallyResumingAgentTask = false;
+  Timer? _agentTaskRefreshTimer;
+  String? _agentTaskRefreshConversationId;
+  int _agentTaskRefreshAttempts = 0;
   final Set<String> _attemptedTaskRecoveryIds = {};
   final Set<String> _attemptedAgentReadRecoveryIds = {};
   String? _pageContext;
@@ -418,11 +421,28 @@ class AdminAssistantCubit extends Cubit<AdminAssistantState> {
       conversationId,
     );
     if (isClosed || state.activeConversationId != conversationId) return;
+    if (rows.isEmpty &&
+        state.authoritativeAgentTaskRuns.any(
+          (task) => task['state'] == 'running',
+        )) {
+      // The repository uses an empty list for a temporary read failure too.
+      // Keep the last owner-scoped running task and retry the bounded refresh.
+      _scheduleAgentTaskRefresh(conversationId);
+      return;
+    }
     emit(
       state.copyWith(
         authoritativeAgentTaskRuns: rows.take(50).toList(growable: false),
       ),
     );
+    if (rows.any((task) => task['state'] == 'running')) {
+      _scheduleAgentTaskRefresh(conversationId);
+    } else {
+      _agentTaskRefreshTimer?.cancel();
+      _agentTaskRefreshTimer = null;
+      _agentTaskRefreshConversationId = null;
+      _agentTaskRefreshAttempts = 0;
+    }
     if (_isAutomaticallyResumingAgentTask ||
         state.isSending ||
         state.hasPendingConfirmation ||
@@ -441,6 +461,30 @@ class AdminAssistantCubit extends Cubit<AdminAssistantState> {
     _attemptedAgentReadRecoveryIds.add(taskId);
     _isAutomaticallyResumingAgentTask = true;
     unawaited(_automaticallyResumeReadOnlyAgentTask(conversationId, candidate));
+  }
+
+  void _scheduleAgentTaskRefresh(String conversationId) {
+    if (_agentTaskRefreshConversationId != conversationId) {
+      _agentTaskRefreshTimer?.cancel();
+      _agentTaskRefreshTimer = null;
+      _agentTaskRefreshConversationId = conversationId;
+      _agentTaskRefreshAttempts = 0;
+    }
+    if (_agentTaskRefreshTimer != null || _agentTaskRefreshAttempts >= 18) {
+      return;
+    }
+    _agentTaskRefreshTimer = Timer(const Duration(seconds: 5), () {
+      _agentTaskRefreshTimer = null;
+      if (isClosed || state.activeConversationId != conversationId) return;
+      _agentTaskRefreshAttempts++;
+      unawaited(_loadAuthoritativeAgentTaskRuns(conversationId));
+    });
+  }
+
+  @override
+  Future<void> close() {
+    _agentTaskRefreshTimer?.cancel();
+    return super.close();
   }
 
   /// Client state only selects an old read-only run for a resume request. The

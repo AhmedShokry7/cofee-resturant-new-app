@@ -14,6 +14,7 @@ class AdminSidebarItem extends StatelessWidget {
     required this.isSelected,
     required this.onTap,
     this.badgeCount,
+    this.compact = false,
   });
 
   final AdminDestination destination;
@@ -22,6 +23,7 @@ class AdminSidebarItem extends StatelessWidget {
 
   /// Unread work waiting in this destination, shown as a number.
   final int? badgeCount;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -35,6 +37,44 @@ class AdminSidebarItem extends StatelessWidget {
     final selectedBackground = dark
         ? AppColor.primaryColor.withValues(alpha: .24)
         : AppColor.sidebarActiveBackground;
+
+    if (compact) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxs),
+        child: Tooltip(
+          message: destination.label,
+          child: Semantics(
+            button: true,
+            selected: isSelected,
+            label: destination.label,
+            child: Material(
+              color: isSelected ? selectedBackground : AppColor.transparent,
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              child: InkWell(
+                onTap: onTap,
+                borderRadius: BorderRadius.circular(AppRadius.md),
+                child: SizedBox(
+                  width: AppSizes.px48,
+                  height: AppSizes.px48,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      Icon(destination.icon, size: 19, color: foreground),
+                      if ((badgeCount ?? 0) > 0)
+                        PositionedDirectional(
+                          top: AppSizes.px2,
+                          end: AppSizes.px2,
+                          child: _SidebarBadge(label: _countLabel(badgeCount!)),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxs),

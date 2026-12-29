@@ -176,6 +176,7 @@ class _PosTableDialogState extends State<_PosTableDialog> {
                       ? null
                       : () => Navigator.of(context).pop(),
                 ),
+                const SizedBox(height: AppSpacing.md),
                 Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: AppSpacing.lg,
@@ -184,6 +185,7 @@ class _PosTableDialogState extends State<_PosTableDialog> {
                     children: [
                       Expanded(
                         child: AdminSearchField(
+                          key: const Key('pos-table-search'),
                           controller: _search,
                           onChanged: _onQueryChanged,
                           hintText: S.posTableSearchHint,
@@ -191,7 +193,7 @@ class _PosTableDialogState extends State<_PosTableDialog> {
                       ),
                       const SizedBox(width: AppSizes.px8),
                       AdminToolbarButton(
-                        label: S.refresh,
+                        label: S.posRefreshTables,
                         icon: AppIcons.refresh,
                         busy: state.isLoadingTables,
                         onPressed: state.isSeating

@@ -9,11 +9,31 @@ import 'package:admin_app/core/theme/typography.dart';
 /// The brand block at the top of the navigation panel: the logo and the app
 /// name.
 class AdminSidebarBrand extends StatelessWidget {
-  const AdminSidebarBrand({super.key});
+  const AdminSidebarBrand({super.key, this.compact = false});
+
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+
+    if (compact) {
+      return Padding(
+        padding: const EdgeInsets.only(
+          top: AppSpacing.md,
+          bottom: AppSpacing.xs,
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(AppRadius.xl),
+          child: Image.asset(
+            AppImages.logo,
+            width: AppDimensions.sidebarLogoSize,
+            height: AppDimensions.sidebarLogoSize,
+            fit: BoxFit.contain,
+          ),
+        ),
+      );
+    }
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(

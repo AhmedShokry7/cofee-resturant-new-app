@@ -16,6 +16,13 @@ String orderDate(DateTime? value) => localizedDate(value);
 
 String orderDateTime(DateTime? value) => localizedDateTime(value);
 
+/// A compact directory label that keeps the month and clock visible in a
+/// narrow date column while the full date remains available in order details.
+String orderPickupDateTime(DateTime value) {
+  final local = value.toLocal();
+  return '${localizeDigits('${local.day} ${localizedMonthName(local.month)}')} • ${localizedTime(local)}';
+}
+
 String orderPlacedLabel(DateTime? value) => localizedRelativeDay(
   value,
   todayLabel: S.ordersToday,

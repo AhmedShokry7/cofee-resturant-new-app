@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import 'package:material_ui/material_ui.dart';
 import 'package:admin_app/shared/widgets/app_icon.dart';
 import 'package:admin_app/shared/widgets/admin_dialog_chrome.dart';
@@ -20,7 +18,6 @@ import 'package:admin_app/shared/widgets/admin_avatar_image.dart';
 import 'package:admin_app/shared/widgets/admin_empty_state.dart';
 import 'package:admin_app/shared/widgets/admin_network_thumb.dart';
 import 'package:admin_app/shared/widgets/currency_icon.dart';
-import 'package:admin_app/shared/widgets/currency_input_row.dart';
 import 'package:admin_app/shared/widgets/admin_status_badge.dart';
 import 'package:admin_app/shared/widgets/admin_surface.dart';
 
@@ -38,15 +35,10 @@ class PosCartPanel extends StatefulWidget {
     required this.onClearTable,
     required this.onRefreshTables,
     required this.onNoteChanged,
-    required this.onPaymentModeChanged,
-    required this.onSplitCashChanged,
-    required this.onSplitCardChanged,
     required this.onCheckout,
-    this.onCashReceivedChanged,
     this.onHoldOrder,
     this.onResumeHeldOrder,
     this.onDiscardHeldOrder,
-    this.checkoutError,
   });
 
   final PosState state;
@@ -60,17 +52,10 @@ class PosCartPanel extends StatefulWidget {
   final VoidCallback onClearTable;
   final VoidCallback onRefreshTables;
   final ValueChanged<String> onNoteChanged;
-  final ValueChanged<PosPaymentMode> onPaymentModeChanged;
-  final ValueChanged<double> onSplitCashChanged;
-  final ValueChanged<double> onSplitCardChanged;
   final VoidCallback onCheckout;
-  final ValueChanged<double>? onCashReceivedChanged;
   final VoidCallback? onHoldOrder;
   final ValueChanged<String>? onResumeHeldOrder;
   final ValueChanged<String>? onDiscardHeldOrder;
-
-  /// The reason the last checkout attempt was rejected, shown above the button.
-  final String? checkoutError;
 
   @override
   State<PosCartPanel> createState() => _PosCartPanelState();
@@ -78,12 +63,6 @@ class PosCartPanel extends StatefulWidget {
 
 class _PosCartPanelState extends State<PosCartPanel> {
   late final TextEditingController _note;
-  late final TextEditingController _splitCash;
-  late final TextEditingController _splitCard;
-  late final TextEditingController _cashReceived;
-  late final FocusNode _splitCashFocus;
-  late final FocusNode _splitCardFocus;
-  late final FocusNode _cashReceivedFocus;
 
   PosState get _state => widget.state;
 
@@ -91,36 +70,17 @@ class _PosCartPanelState extends State<PosCartPanel> {
   void initState() {
     super.initState();
     _note = TextEditingController(text: _state.orderNote);
-    _splitCash = TextEditingController(
-      text: posMoneyInput(_state.splitCashAmount),
-    );
-    _splitCard = TextEditingController(
-      text: posMoneyInput(_state.splitCardAmount),
-    );
-    _cashReceived = TextEditingController(
-      text: posMoneyInput(_state.cashReceivedAmount),
-    );
-    _splitCashFocus = FocusNode()..addListener(_onSplitFocusChanged);
-    _splitCardFocus = FocusNode()..addListener(_onSplitFocusChanged);
-    _cashReceivedFocus = FocusNode()..addListener(_onSplitFocusChanged);
   }
 
   @override
   void didUpdateWidget(covariant PosCartPanel oldWidget) {
     super.didUpdateWidget(oldWidget);
     _syncText(_note, _state.orderNote);
-    _syncSplitFields();
   }
 
   @override
   void dispose() {
     _note.dispose();
-    _splitCash.dispose();
-    _splitCard.dispose();
-    _cashReceived.dispose();
-    _splitCashFocus.dispose();
-    _splitCardFocus.dispose();
-    _cashReceivedFocus.dispose();
     super.dispose();
   }
 
@@ -130,51 +90,6 @@ class _PosCartPanelState extends State<PosCartPanel> {
       text: value,
       selection: TextSelection.collapsed(offset: value.length),
     );
-  }
-
-  /// A field the cashier is editing keeps its half-typed text; when focus
-  /// leaves it the field adopts the canonical amount again.
-  void _syncSplitFields() {
-    _syncSplitAmount(_splitCash, _splitCashFocus, _state.splitCashAmount);
-    _syncSplitAmount(_splitCard, _splitCardFocus, _state.splitCardAmount);
-    _syncSplitAmount(
-      _cashReceived,
-      _cashReceivedFocus,
-      _state.cashReceivedAmount,
-    );
-  }
-
-  void _syncSplitAmount(
-    TextEditingController controller,
-    FocusNode focus,
-    double value,
-  ) {
-    if (focus.hasFocus) return;
-    final parsed = posParseAmount(controller.text) ?? 0;
-    if (parsed == value) return;
-    final text = posMoneyInput(value);
-    if (controller.text == text) return;
-    controller.value = TextEditingValue(
-      text: text,
-      selection: TextSelection.collapsed(offset: text.length),
-    );
-  }
-
-  void _onSplitFocusChanged() {
-    if (!mounted) return;
-    setState(_syncSplitFields);
-  }
-
-  void _onSplitCashChanged(String raw) {
-    widget.onSplitCashChanged(posParseAmount(raw) ?? 0);
-  }
-
-  void _onSplitCardChanged(String raw) {
-    widget.onSplitCardChanged(posParseAmount(raw) ?? 0);
-  }
-
-  void _onCashReceivedChanged(String raw) {
-    widget.onCashReceivedChanged?.call(posParseAmount(raw) ?? 0);
   }
 
   Future<void> _editOrderNote() async {
@@ -188,16 +103,6 @@ class _PosCartPanelState extends State<PosCartPanel> {
       widget.onNoteChanged(saved);
       setState(() {});
     }
-  }
-
-  void _onQuickCashSelected(double amount) {
-    _cashReceivedFocus.unfocus();
-    final text = posMoneyInput(amount);
-    _cashReceived.value = TextEditingValue(
-      text: text,
-      selection: TextSelection.collapsed(offset: text.length),
-    );
-    widget.onCashReceivedChanged?.call(amount);
   }
 
   Future<void> _openHeldOrdersDialog() async {
@@ -266,11 +171,6 @@ class _PosCartPanelState extends State<PosCartPanel> {
       clipBehavior: Clip.antiAlias,
       child: LayoutBuilder(
         builder: (context, constraints) {
-          // Leave the header and the line list room even when the keyboard
-          // shrinks the sheet; the footer itself scrolls from here.
-          final maxFooter = constraints.maxHeight.isFinite
-              ? min(500.0, constraints.maxHeight * .72)
-              : 500.0;
           final summary = _state.cartSummary;
           return Column(
             children: [
@@ -373,73 +273,34 @@ class _PosCartPanelState extends State<PosCartPanel> {
                     top: BorderSide(color: adminRowBorderColor(theme)),
                   ),
                 ),
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(maxHeight: maxFooter),
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsetsDirectional.fromSTEB(
-                      14,
-                      12,
-                      14,
-                      14,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const SizedBox(height: AppSizes.px10),
-                        _CartLabel(text: S.posPayment),
-                        const SizedBox(height: AppSizes.px6),
-                        _PaymentSelector(
-                          state: _state,
-                          cashController: _splitCash,
-                          cardController: _splitCard,
-                          cashReceivedController: _cashReceived,
-                          cashFocus: _splitCashFocus,
-                          cardFocus: _splitCardFocus,
-                          cashReceivedFocus: _cashReceivedFocus,
-                          enabled: !_state.isPlacingOrder,
-                          onModeChanged: widget.onPaymentModeChanged,
-                          onSplitCashChanged: _onSplitCashChanged,
-                          onSplitCardChanged: _onSplitCardChanged,
-                          onCashReceivedChanged: _onCashReceivedChanged,
-                          onQuickCashSelected: _onQuickCashSelected,
-                        ),
-                        const SizedBox(height: AppSizes.px12),
-                        _Totals(state: _state, summary: summary),
-                        if (widget.checkoutError != null) ...[
-                          const SizedBox(height: AppSizes.px10),
-                          _CheckoutError(message: widget.checkoutError!),
-                        ] else if (_state.checkoutBlocker != null &&
-                            !_state.isCartEmpty) ...[
-                          const SizedBox(height: AppSizes.px10),
-                          _CheckoutHint(
-                            message: posCheckoutBlockerMessage(
-                              _state.checkoutBlocker!,
+                child: SingleChildScrollView(
+                  padding: const EdgeInsetsDirectional.fromSTEB(14, 12, 14, 14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _Totals(state: _state, summary: summary),
+                      const SizedBox(height: AppSizes.px10),
+                      Row(
+                        children: [
+                          Expanded(
+                            flex: 2,
+                            child: _HoldOrderButton(
+                              canHold: _state.canHoldOrder,
+                              onHold: widget.onHoldOrder,
+                            ),
+                          ),
+                          const SizedBox(width: AppSizes.px8),
+                          Expanded(
+                            flex: 3,
+                            child: _CheckoutButton(
+                              state: _state,
+                              summary: summary,
+                              onCheckout: widget.onCheckout,
                             ),
                           ),
                         ],
-                        const SizedBox(height: AppSizes.px10),
-                        Row(
-                          children: [
-                            Expanded(
-                              flex: 2,
-                              child: _HoldOrderButton(
-                                canHold: _state.canHoldOrder,
-                                onHold: widget.onHoldOrder,
-                              ),
-                            ),
-                            const SizedBox(width: AppSizes.px8),
-                            Expanded(
-                              flex: 3,
-                              child: _CheckoutButton(
-                                state: _state,
-                                summary: summary,
-                                onCheckout: widget.onCheckout,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -659,8 +520,11 @@ class _CartHeader extends StatelessWidget {
         ),
       ],
     );
-    final actions = Row(
-      mainAxisSize: MainAxisSize.min,
+    final actions = Wrap(
+      alignment: WrapAlignment.end,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: AppSizes.px4,
+      runSpacing: AppSizes.px4,
       children: [
         _CartHeaderAction(
           keyName: 'pos-cart-header-customer',
@@ -695,8 +559,7 @@ class _CartHeader extends StatelessWidget {
           enabled: enabled,
           onPressed: onEditNote,
         ),
-        if (heldCount > 0) ...[
-          const SizedBox(width: AppSizes.px4),
+        if (heldCount > 0)
           Material(
             key: const Key('pos-held-orders-button'),
             color: adminFlagBackground(
@@ -705,41 +568,46 @@ class _CartHeader extends StatelessWidget {
               AppColor.adminWarningSurface,
             ),
             borderRadius: BorderRadius.circular(AppRadius.md),
-            child: InkWell(
-              onTap: onOpenHeldOrders,
-              borderRadius: BorderRadius.circular(AppRadius.md),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.sm,
-                  vertical: AppSpacing.xs,
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    AppIcon(
-                      AppIcons.clock01,
-                      size: 13,
-                      color: adminFlagForeground(theme, AppColor.adminWarning),
-                    ),
-                    const SizedBox(width: AppSizes.px4),
-                    Text(
-                      localizeDigits(S.posHeldOrdersCount(heldCount)),
-                      style: TextStyle(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: AppSizes.px48),
+              child: InkWell(
+                onTap: onOpenHeldOrders,
+                borderRadius: BorderRadius.circular(AppRadius.md),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.sm,
+                    vertical: AppSpacing.xs,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      AppIcon(
+                        AppIcons.clock01,
+                        size: 13,
                         color: adminFlagForeground(
                           theme,
                           AppColor.adminWarning,
                         ),
-                        fontSize: AppFontSizes.size9,
-                        fontWeight: AppFontWeights.bold,
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: AppSizes.px4),
+                      Text(
+                        localizeDigits(S.posHeldOrdersCount(heldCount)),
+                        style: TextStyle(
+                          color: adminFlagForeground(
+                            theme,
+                            AppColor.adminWarning,
+                          ),
+                          fontSize: AppFontSizes.size10_5,
+                          fontWeight: AppFontWeights.bold,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
           ),
-        ],
-        const SizedBox(width: AppSizes.px6),
+
         Tooltip(
           message: S.posClearCart,
           child: Material(
@@ -756,8 +624,8 @@ class _CartHeader extends StatelessWidget {
               onTap: canClear ? onClear : null,
               borderRadius: BorderRadius.circular(AppRadius.md),
               child: SizedBox(
-                width: 40,
-                height: 40,
+                width: AppSizes.px48,
+                height: AppSizes.px48,
                 child: Center(
                   child: AppIcon(
                     AppIcons.delete02,
@@ -776,7 +644,10 @@ class _CartHeader extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final inline = constraints.maxWidth >= 340;
+        // At the compact 288–360 px cart width, placing the order title and
+        // every action on one line leaves too little room for the held-order
+        // chip. Stack the title above the actions until the panel is wider.
+        final inline = constraints.maxWidth >= 400;
         return Padding(
           padding: const EdgeInsetsDirectional.fromSTEB(14, 10, 8, 10),
           child: inline
@@ -834,14 +705,14 @@ class _CartHeaderAction extends StatelessWidget {
         ? adminFlagForeground(theme, AppColor.adminAccent)
         : adminMutedColor(theme);
     final actionWidth = label == null
-        ? 40.0
-        : (48 + label!.length * 7).clamp(72, 128).toDouble();
+        ? AppSizes.px48
+        : (AppSizes.px48 + label!.length * 8).clamp(72, 128).toDouble();
     return Padding(
       padding: const EdgeInsetsDirectional.only(start: AppSizes.px2),
       child: SizedBox(
         key: Key(keyName),
         width: actionWidth,
-        height: 40,
+        height: AppSizes.px48,
         child: Stack(
           clipBehavior: Clip.none,
           children: [
@@ -863,7 +734,7 @@ class _CartHeaderAction extends StatelessWidget {
                     onTap: enabled ? onPressed : null,
                     borderRadius: BorderRadius.circular(AppRadius.md),
                     child: SizedBox(
-                      height: 40,
+                      height: AppSizes.px48,
                       child: Padding(
                         padding: EdgeInsets.symmetric(
                           horizontal: label == null ? 0 : AppSpacing.xs,
@@ -890,7 +761,7 @@ class _CartHeaderAction extends StatelessWidget {
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
                                     color: foreground,
-                                    fontSize: AppFontSizes.size9,
+                                    fontSize: AppFontSizes.size10_5,
                                     fontWeight: AppFontWeights.semiBold,
                                   ),
                                 ),
@@ -978,7 +849,7 @@ class _CartLineTile extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
               color: adminHeadingColor(theme),
-              fontSize: compact ? AppFontSizes.size10_5 : AppFontSizes.size11_5,
+              fontSize: compact ? AppFontSizes.size11_5 : AppFontSizes.size12_5,
               fontWeight: AppFontWeights.bold,
               height: AppTextHeights.line1_35,
             ),
@@ -995,45 +866,70 @@ class _CartLineTile extends StatelessWidget {
         ),
       ],
     );
-    final quantityControls = Row(
-      children: [
-        _MiniStepper(
-          quantity: line.quantity,
-          canDecrease: line.quantity > 1 && !busy,
-          canIncrease: canIncrease && !busy,
-          onDecrease: onDecrease,
-          onIncrease: onIncrease,
-        ),
-        const SizedBox(width: AppSizes.px4),
-        Flexible(
-          child: _MoneyValue(
-            amount: line.unitPrice,
-            style: TextStyle(
-              color: adminMutedColor(theme),
-              fontSize: AppFontSizes.size9_5,
-            ),
-          ),
-        ),
-        const Spacer(),
-        Tooltip(
-          message: S.posRemove,
-          child: InkWell(
-            onTap: busy ? null : onRemove,
-            borderRadius: BorderRadius.circular(AppRadius.sm),
-            child: Padding(
-              padding: EdgeInsets.all(compact ? AppSpacing.xxs : AppSpacing.xs),
-              child: AppIcon(
-                AppIcons.delete01,
-                size: compact ? 13 : 14,
-                color: busy
-                    ? adminMutedColor(theme).withValues(alpha: .4)
-                    : adminMutedColor(theme),
-              ),
-            ),
-          ),
-        ),
-      ],
+    final stepper = _MiniStepper(
+      quantity: line.quantity,
+      canDecrease: line.quantity > 1 && !busy,
+      canIncrease: canIncrease && !busy,
+      onDecrease: onDecrease,
+      onIncrease: onIncrease,
     );
+    final unitPrice = _MoneyValue(
+      amount: line.unitPrice,
+      style: TextStyle(
+        color: adminMutedColor(theme),
+        fontSize: AppFontSizes.size11_5,
+      ),
+    );
+    final removeAction = Tooltip(
+      message: S.posRemove,
+      child: IconButton(
+        onPressed: busy ? null : onRemove,
+        constraints: const BoxConstraints.tightFor(
+          width: AppSizes.px48,
+          height: AppSizes.px48,
+        ),
+        padding: EdgeInsets.zero,
+        icon: AppIcon(
+          AppIcons.delete01,
+          size: AppSizes.px16,
+          color: busy
+              ? adminMutedColor(theme).withValues(alpha: .4)
+              : adminMutedColor(theme),
+        ),
+      ),
+    );
+    final quantityControls = compact
+        ? Row(
+            children: [
+              stepper,
+              const SizedBox(width: AppSizes.px4),
+              Flexible(child: unitPrice),
+              const Spacer(),
+              removeAction,
+            ],
+          )
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(children: [stepper, const Spacer(), removeAction]),
+              const SizedBox(height: AppSizes.px4),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    S.financeUnitPrice,
+                    style: TextStyle(
+                      color: adminMutedColor(theme),
+                      fontSize: AppFontSizes.size10_5,
+                      fontWeight: AppFontWeights.semiBold,
+                    ),
+                  ),
+                  const SizedBox(width: AppSizes.px6),
+                  unitPrice,
+                ],
+              ),
+            ],
+          );
 
     if (!compact) {
       return Row(
@@ -1162,7 +1058,7 @@ class _MiniStepper extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Container(
-      height: 27,
+      height: AppSizes.px40 + AppSizes.px2,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(AppRadius.md),
         border: Border.all(color: adminControlBorderColor(theme)),
@@ -1176,7 +1072,7 @@ class _MiniStepper extends StatelessWidget {
             onTap: canDecrease ? onDecrease : null,
           ),
           SizedBox(
-            width: AppSizes.px26,
+            width: AppSizes.px32,
             child: Text(
               localizeDigits('$quantity'),
               textAlign: TextAlign.center,
@@ -1218,8 +1114,8 @@ class _StepIcon extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(AppRadius.md),
         child: SizedBox(
-          width: AppSizes.px28,
-          height: AppSizes.px26,
+          width: AppSizes.px40,
+          height: AppSizes.px40,
           child: AppIcon(
             icon,
             size: 12,
@@ -2035,246 +1931,6 @@ class _TableNotice extends StatelessWidget {
   }
 }
 
-class _PaymentSelector extends StatelessWidget {
-  const _PaymentSelector({
-    required this.state,
-    required this.cashController,
-    required this.cardController,
-    required this.cashReceivedController,
-    required this.cashFocus,
-    required this.cardFocus,
-    required this.cashReceivedFocus,
-    required this.enabled,
-    required this.onModeChanged,
-    required this.onSplitCashChanged,
-    required this.onSplitCardChanged,
-    required this.onCashReceivedChanged,
-    required this.onQuickCashSelected,
-  });
-
-  final PosState state;
-  final TextEditingController cashController;
-  final TextEditingController cardController;
-  final TextEditingController cashReceivedController;
-  final FocusNode cashFocus;
-  final FocusNode cardFocus;
-  final FocusNode cashReceivedFocus;
-  final bool enabled;
-  final ValueChanged<PosPaymentMode> onModeChanged;
-  final ValueChanged<String> onSplitCashChanged;
-  final ValueChanged<String> onSplitCardChanged;
-  final ValueChanged<String> onCashReceivedChanged;
-  final ValueChanged<double> onQuickCashSelected;
-
-  static const _quickDenominations = <double>[50, 100, 200, 500];
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    if (state.paymentMethods.isEmpty) {
-      return Text(
-        S.posPaymentRequired,
-        style: const TextStyle(
-          color: AppColor.errorColor,
-          fontSize: AppFontSizes.size9_5,
-        ),
-      );
-    }
-
-    final error = _splitError();
-    final usesCash =
-        state.paymentMode == PosPaymentMode.cash ||
-        state.paymentMode == PosPaymentMode.split;
-    final cashChangeLabel = state.cashRemainingDue > 0
-        ? S.posCashRemainingLabel
-        : S.posCashChangeLabel;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          children: [
-            if (state.cashMethod != null)
-              _PaymentChip(
-                label: S.posPayCash,
-                icon: AppIcons.coins01,
-                selected: state.paymentMode == PosPaymentMode.cash,
-                onTap: enabled
-                    ? () => onModeChanged(PosPaymentMode.cash)
-                    : null,
-              ),
-            if (state.cardMethod != null)
-              _PaymentChip(
-                label: S.posPayCard,
-                icon: AppIcons.creditCard,
-                selected: state.paymentMode == PosPaymentMode.card,
-                onTap: enabled
-                    ? () => onModeChanged(PosPaymentMode.card)
-                    : null,
-              ),
-            if (state.canSplitPayment)
-              _PaymentChip(
-                label: S.posPaySplit,
-                icon: AppIcons.invoice01,
-                selected: state.paymentMode == PosPaymentMode.split,
-                onTap: enabled
-                    ? () => onModeChanged(PosPaymentMode.split)
-                    : null,
-              ),
-          ],
-        ),
-        if (state.paymentMode == PosPaymentMode.split) ...[
-          const SizedBox(height: AppSizes.px10),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: CurrencyInputRow(
-                  iconSize: 12,
-                  child: TextField(
-                    key: const Key('pos-split-cash'),
-                    controller: cashController,
-                    focusNode: cashFocus,
-                    enabled: enabled,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    onChanged: onSplitCashChanged,
-                    style: TextStyle(
-                      color: adminBodyColor(theme),
-                      fontSize: AppFontSizes.size11,
-                    ),
-                    decoration: _posFieldDecoration(
-                      context,
-                      label: S.posSplitCashLabel,
-                      hint: '0',
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: AppSizes.px8),
-              Expanded(
-                child: CurrencyInputRow(
-                  iconSize: 12,
-                  child: TextField(
-                    key: const Key('pos-split-card'),
-                    controller: cardController,
-                    focusNode: cardFocus,
-                    enabled: enabled,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    onChanged: onSplitCardChanged,
-                    style: TextStyle(
-                      color: adminBodyColor(theme),
-                      fontSize: AppFontSizes.size11,
-                    ),
-                    decoration: _posFieldDecoration(
-                      context,
-                      label: S.posSplitCardLabel,
-                      hint: '0',
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSizes.px6),
-          Text(
-            error ?? S.posSplitHint,
-            style: TextStyle(
-              color: error == null
-                  ? adminSubtleColor(theme)
-                  : AppColor.errorColor,
-              fontSize: AppFontSizes.size8_5,
-              height: AppTextHeights.line1_45,
-            ),
-          ),
-        ],
-        if (usesCash) ...[
-          const SizedBox(height: AppSizes.px10),
-          Row(
-            children: [
-              Expanded(
-                child: _PaymentFieldLabel(label: S.posCashReceivedLabel),
-              ),
-              const SizedBox(width: AppSizes.px8),
-              Expanded(child: _PaymentFieldLabel(label: cashChangeLabel)),
-            ],
-          ),
-          const SizedBox(height: AppSizes.px4),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: SizedBox(
-                  height: 48,
-                  child: TextField(
-                    key: const Key('pos-cash-received'),
-                    controller: cashReceivedController,
-                    focusNode: cashReceivedFocus,
-                    enabled: enabled,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    onChanged: onCashReceivedChanged,
-                    style: TextStyle(
-                      color: adminBodyColor(theme),
-                      fontSize: AppFontSizes.size11,
-                    ),
-                    decoration: _posFieldDecoration(
-                      context,
-                      label: S.posCashReceivedLabel,
-                      hint: '0',
-                      showLabel: false,
-                      fixedHeight: true,
-                      suffixIcon: Padding(
-                        padding: const EdgeInsetsDirectional.only(
-                          start: AppSpacing.sm,
-                          end: AppSpacing.md,
-                        ),
-                        child: CurrencyIcon(
-                          size: 14,
-                          color: adminMutedColor(theme),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: AppSizes.px8),
-              Expanded(child: _CashChangeBox(state: state)),
-            ],
-          ),
-          const SizedBox(height: AppSizes.px6),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              for (final amount in _quickDenominations)
-                _QuickCashChip(
-                  amount: amount,
-                  selected: state.cashReceivedAmount == amount,
-                  enabled: enabled,
-                  onTap: () => onQuickCashSelected(amount),
-                ),
-            ],
-          ),
-        ],
-      ],
-    );
-  }
-
-  String? _splitError() {
-    if (!state.canSplitPayment) return S.posSplitUnavailable;
-    if (state.cartTotal <= 0) return null;
-    if (state.splitCashAmount <= 0) return S.posSplitAmountRequired;
-    if (state.splitCardAmount <= 0) return S.posSplitCardRequired;
-    return null;
-  }
-}
-
 String _initialsFor(String name) {
   final parts = name
       .trim()
@@ -2286,129 +1942,6 @@ String _initialsFor(String name) {
     buffer.write(part.substring(0, 1));
   }
   return buffer.toString().toUpperCase();
-}
-
-class _PaymentFieldLabel extends StatelessWidget {
-  const _PaymentFieldLabel({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) => Text(
-    label,
-    maxLines: 1,
-    overflow: TextOverflow.ellipsis,
-    style: TextStyle(
-      color: adminMutedColor(Theme.of(context)),
-      fontSize: AppFontSizes.size9_5,
-      fontWeight: AppFontWeights.semiBold,
-    ),
-  );
-}
-
-class _PaymentChip extends StatelessWidget {
-  const _PaymentChip({
-    required this.label,
-    required this.icon,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final IconData icon;
-  final bool selected;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final foreground = selected
-        ? adminFlagForeground(theme, AppColor.adminAccent)
-        : adminBodyColor(theme);
-    return Material(
-      color: selected
-          ? adminFlagBackground(
-              theme,
-              AppColor.adminAccent,
-              AppColor.adminAccentSurface,
-            )
-          : theme.colorScheme.surface,
-      borderRadius: BorderRadius.circular(AppRadius.md),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        child: Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.sm,
-            vertical: AppSpacing.xs,
-          ),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AppRadius.md),
-            border: Border.all(
-              color: selected
-                  ? AppColor.adminAccent.withValues(alpha: .45)
-                  : adminControlBorderColor(theme),
-            ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              AppIcon(icon, size: 13, color: foreground),
-              const SizedBox(width: AppSizes.px6),
-              Text(
-                label,
-                style: TextStyle(
-                  color: foreground,
-                  fontSize: AppFontSizes.size9_5,
-                  fontWeight: selected
-                      ? AppFontWeights.bold
-                      : AppFontWeights.medium,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _CheckoutError extends StatelessWidget {
-  const _CheckoutError({required this.message});
-
-  final String message;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.sm,
-        vertical: AppSpacing.sm,
-      ),
-      decoration: BoxDecoration(
-        color: AppColor.errorColor.withValues(alpha: .08),
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(color: AppColor.errorColor.withValues(alpha: .22)),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const AppIcon(AppIcons.alert, size: 14, color: AppColor.errorColor),
-          const SizedBox(width: AppSizes.px6),
-          Expanded(
-            child: Text(
-              message,
-              style: const TextStyle(
-                color: AppColor.errorColor,
-                fontSize: AppFontSizes.size9_5,
-                height: AppTextHeights.line1_5,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 class _Totals extends StatelessWidget {
@@ -2464,7 +1997,7 @@ class _Totals extends StatelessWidget {
               S.posTotal,
               style: TextStyle(
                 color: adminHeadingColor(theme),
-                fontSize: AppFontSizes.size12,
+                fontSize: AppFontSizes.size14,
                 fontWeight: AppFontWeights.bold,
               ),
             ),
@@ -2473,7 +2006,7 @@ class _Totals extends StatelessWidget {
               amount: summary.total,
               style: TextStyle(
                 color: adminFlagForeground(theme, AppColor.adminAccent),
-                fontSize: AppFontSizes.size17,
+                fontSize: AppFontSizes.size18,
                 fontWeight: AppFontWeights.bold,
               ),
             ),
@@ -2511,7 +2044,7 @@ class _TotalRow extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
               color: adminMutedColor(theme),
-              fontSize: AppFontSizes.size10,
+              fontSize: AppFontSizes.size11_5,
             ),
           ),
         ),
@@ -2521,7 +2054,7 @@ class _TotalRow extends StatelessWidget {
           negative: negative,
           style: TextStyle(
             color: valueColor ?? adminBodyColor(theme),
-            fontSize: AppFontSizes.size10,
+            fontSize: AppFontSizes.size11_5,
             fontWeight: AppFontWeights.semiBold,
           ),
         ),
@@ -2569,38 +2102,6 @@ class _MoneyValue extends StatelessWidget {
   }
 }
 
-class _CheckoutHint extends StatelessWidget {
-  const _CheckoutHint({required this.message});
-
-  final String message;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        AppIcon(
-          AppIcons.informationCircle,
-          size: 13,
-          color: adminFlagForeground(theme, AppColor.adminWarning),
-        ),
-        const SizedBox(width: AppSizes.px6),
-        Expanded(
-          child: Text(
-            message,
-            style: TextStyle(
-              color: adminFlagForeground(theme, AppColor.adminWarning),
-              fontSize: AppFontSizes.size9,
-              height: AppTextHeights.line1_45,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
 class _CheckoutButton extends StatelessWidget {
   const _CheckoutButton({
     required this.state,
@@ -2619,7 +2120,9 @@ class _CheckoutButton extends StatelessWidget {
       height: AppSizes.px44,
       child: FilledButton(
         key: const Key('pos-checkout'),
-        onPressed: state.isPlacingOrder ? null : onCheckout,
+        onPressed: state.isCartEmpty || state.isPlacingOrder
+            ? null
+            : onCheckout,
         style: FilledButton.styleFrom(
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppRadius.md),
@@ -2677,148 +2180,6 @@ class _CheckoutButton extends StatelessWidget {
                   ),
                 ],
               ),
-      ),
-    );
-  }
-}
-
-class _CashChangeBox extends StatelessWidget {
-  const _CashChangeBox({required this.state});
-
-  final PosState state;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final hasChange = state.cashChangeDue > 0;
-    final hasRemaining = state.cashRemainingDue > 0;
-    final amount = hasRemaining ? state.cashRemainingDue : state.cashChangeDue;
-
-    final Color accent;
-    final Color surface;
-    if (hasChange) {
-      accent = AppColor.trendPositive;
-      surface = AppColor.trendPositiveSurface;
-    } else if (hasRemaining) {
-      accent = AppColor.adminWarning;
-      surface = AppColor.adminWarningSurface;
-    } else {
-      accent = AppColor.adminAccent;
-      surface = AppColor.adminAccentSurface;
-    }
-
-    return Container(
-      key: const Key('pos-cash-change-box'),
-      height: 40,
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
-      decoration: BoxDecoration(
-        color: hasChange || hasRemaining
-            ? adminFlagBackground(theme, accent, surface)
-            : adminTintedSurfaceColor(theme),
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(
-          color: hasChange || hasRemaining
-              ? accent.withValues(alpha: .35)
-              : adminControlBorderColor(theme),
-        ),
-      ),
-      child: Row(
-        children: [
-          const Spacer(),
-          Flexible(
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Flexible(
-                  child: Text(
-                    posAmount(amount),
-                    key: const Key('pos-cash-change-value'),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.end,
-                    style: TextStyle(
-                      color: hasChange || hasRemaining
-                          ? adminFlagForeground(theme, accent)
-                          : adminHeadingColor(theme),
-                      fontSize: AppFontSizes.size12_5,
-                      fontWeight: AppFontWeights.bold,
-                      height: AppTextHeights.line1_35,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: AppSizes.px6),
-                CurrencyIcon(
-                  size: 14,
-                  color: hasChange || hasRemaining
-                      ? adminFlagForeground(theme, accent)
-                      : adminHeadingColor(theme),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _QuickCashChip extends StatelessWidget {
-  const _QuickCashChip({
-    required this.amount,
-    required this.selected,
-    required this.enabled,
-    required this.onTap,
-  });
-
-  final double amount;
-  final bool selected;
-  final bool enabled;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final label = posMoneyInput(amount);
-    final foreground = selected
-        ? adminFlagForeground(theme, AppColor.adminAccent)
-        : adminBodyColor(theme);
-    return Material(
-      key: Key('pos-quick-cash-${amount.toInt()}'),
-      color: selected
-          ? adminFlagBackground(
-              theme,
-              AppColor.adminAccent,
-              AppColor.adminAccentSurface,
-            )
-          : theme.colorScheme.surface,
-      borderRadius: BorderRadius.circular(AppRadius.sm),
-      child: InkWell(
-        onTap: enabled ? onTap : null,
-        borderRadius: BorderRadius.circular(AppRadius.sm),
-        child: Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.sm,
-            vertical: AppSpacing.xxs,
-          ),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AppRadius.sm),
-            border: Border.all(
-              color: selected
-                  ? AppColor.adminAccent.withValues(alpha: .45)
-                  : adminControlBorderColor(theme),
-            ),
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              color: foreground,
-              fontSize: AppFontSizes.size8_5,
-              fontWeight: selected
-                  ? AppFontWeights.bold
-                  : AppFontWeights.semiBold,
-            ),
-          ),
-        ),
       ),
     );
   }

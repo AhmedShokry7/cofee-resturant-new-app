@@ -11,63 +11,77 @@ import 'package:admin_app/features/shell/presentation/widgets/admin_sidebar.dart
 ///
 /// A workspace page that needs the whole width asks for a collapsed sidebar;
 /// the panel moves into a drawer then, so navigation stays one tap away.
-class AdminDesktopLayout extends StatelessWidget {
+class AdminDesktopLayout extends StatefulWidget {
   const AdminDesktopLayout({
     super.key,
     required this.data,
     required this.content,
     this.collapseSidebar = false,
     this.fullWidthContent = false,
+    this.compactNavigation = false,
   });
 
   final AdminShellLayoutData data;
   final Widget content;
   final bool collapseSidebar;
   final bool fullWidthContent;
+  final bool compactNavigation;
+
+  @override
+  State<AdminDesktopLayout> createState() => _AdminDesktopLayoutState();
+}
+
+class _AdminDesktopLayoutState extends State<AdminDesktopLayout> {
+  bool _navigationExpanded = false;
 
   @override
   Widget build(BuildContext context) {
+    final compact = widget.compactNavigation && !_navigationExpanded;
     final sidebar = AdminSidebar(
-      session: data.session,
-      destinations: data.destinations,
-      selectedId: data.selectedId,
-      badges: data.badges,
-      onSelected: collapseSidebar
+      session: widget.data.session,
+      destinations: widget.data.destinations,
+      selectedId: widget.data.selectedId,
+      badges: widget.data.badges,
+      compact: compact,
+      onToggleCompact: widget.compactNavigation
+          ? () => setState(() => _navigationExpanded = !_navigationExpanded)
+          : null,
+      onSelected: widget.collapseSidebar
           ? (id) {
               Navigator.of(context).pop();
-              data.onSelected(id);
+              widget.data.onSelected(id);
             }
-          : data.onSelected,
-      onSignOut: collapseSidebar
+          : widget.data.onSelected,
+      onSignOut: widget.collapseSidebar
           ? () {
               Navigator.of(context).pop();
-              data.onSignOut();
+              widget.data.onSignOut();
             }
-          : data.onSignOut,
+          : widget.data.onSignOut,
     );
 
-    final body = fullWidthContent
-        ? SizedBox(width: double.infinity, child: content)
+    final body = widget.fullWidthContent
+        ? SizedBox(width: double.infinity, child: widget.content)
         : Align(
             alignment: Alignment.topCenter,
             child: ConstrainedBox(
               constraints: const BoxConstraints(
                 maxWidth: AppDimensions.contentMaxWidth,
               ),
-              child: content,
+              child: widget.content,
             ),
           );
 
-    if (collapseSidebar) {
+    if (widget.collapseSidebar) {
       // The drawer belongs to the same Scaffold as the menu button, otherwise
       // the button has nothing to open.
       return Scaffold(
         drawer: Drawer(child: sidebar),
         appBar: AdminAppBar(
-          title: data.title,
-          searchHint: data.searchHint,
-          searchController: data.searchController,
-          searchTextController: data.searchTextController,
+          title: widget.data.title,
+          searchHint: widget.data.searchHint,
+          searchController: widget.data.searchController,
+          searchTextController: widget.data.searchTextController,
           isCompact: false,
           leading: const _SidebarMenuButton(),
         ),
@@ -78,15 +92,24 @@ class AdminDesktopLayout extends StatelessWidget {
     return Scaffold(
       body: Row(
         children: [
-          sidebar,
+          AnimatedContainer(
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : AppMotion.fast,
+            curve: AppMotion.standard,
+            width: compact
+                ? AppDimensions.posNavigationRailWidth
+                : AppDimensions.sidebarWidth,
+            child: sidebar,
+          ),
           const VerticalDivider(width: 1),
           Expanded(
             child: Scaffold(
               appBar: AdminAppBar(
-                title: data.title,
-                searchHint: data.searchHint,
-                searchController: data.searchController,
-                searchTextController: data.searchTextController,
+                title: widget.data.title,
+                searchHint: widget.data.searchHint,
+                searchController: widget.data.searchController,
+                searchTextController: widget.data.searchTextController,
                 isCompact: false,
               ),
               body: body,

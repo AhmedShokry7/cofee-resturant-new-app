@@ -1056,8 +1056,8 @@ class _AdminAssistantPanelState extends State<AdminAssistantPanel> {
     ),
     subtitle: Text(
       arabic
-          ? 'خطوات نفذها الخادم؛ لا تحتوي على معاملات أو بيانات النتائج'
-          : 'Server observed tool steps; arguments and result data are omitted',
+          ? 'الخطوات والنتيجة التي حفظها الخادم'
+          : 'Server checkpointed steps and answer',
     ),
     children: [
       for (final task in tasks)
@@ -1108,6 +1108,16 @@ class _AdminAssistantPanelState extends State<AdminAssistantPanel> {
       ),
       subtitle: SelectableText('Task ID: $taskId'),
       children: [
+        if (task['result_text'] is String &&
+            (task['result_text'] as String).trim().isNotEmpty)
+          Padding(
+            padding: const EdgeInsetsDirectional.only(
+              start: AppSpacing.md,
+              end: AppSpacing.md,
+              top: AppSpacing.sm,
+            ),
+            child: SelectableText(task['result_text'] as String),
+          ),
         for (final step in steps)
           ListTile(
             dense: true,

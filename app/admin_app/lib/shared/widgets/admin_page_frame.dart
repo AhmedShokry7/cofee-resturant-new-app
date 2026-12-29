@@ -5,9 +5,17 @@ import 'package:admin_app/core/constants/app_dimensions.dart';
 /// The margins every admin page shares: a responsive gutter, a centred
 /// column and the same breathing room as the customers and orders pages.
 class AdminPageFrame extends StatelessWidget {
-  const AdminPageFrame({super.key, required this.child});
+  const AdminPageFrame({
+    super.key,
+    required this.child,
+    this.fillAvailableWidth = false,
+  });
 
   final Widget child;
+
+  /// Lets dedicated workspaces grow beyond the normal page max width while
+  /// keeping the same responsive side gutters as the rest of Admin.
+  final bool fillAvailableWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -27,6 +35,19 @@ class AdminPageFrame extends StatelessWidget {
                   .clamp(0.0, double.infinity)
                   .toDouble()
             : 0.0;
+        final framedChild = Padding(
+          padding: EdgeInsets.only(top: topInset, bottom: bottomInset),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: minContentHeight),
+            child: child,
+          ),
+        );
+        if (fillAvailableWidth) {
+          return Padding(
+            padding: EdgeInsets.symmetric(horizontal: inset),
+            child: SizedBox(width: double.infinity, child: framedChild),
+          );
+        }
         return Padding(
           padding: EdgeInsets.symmetric(horizontal: inset),
           child: Align(
@@ -35,13 +56,7 @@ class AdminPageFrame extends StatelessWidget {
               constraints: const BoxConstraints(
                 maxWidth: AppDimensions.pageFrameMaxContentWidth,
               ),
-              child: Padding(
-                padding: EdgeInsets.only(top: topInset, bottom: bottomInset),
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(minHeight: minContentHeight),
-                  child: child,
-                ),
-              ),
+              child: framedChild,
             ),
           ),
         );

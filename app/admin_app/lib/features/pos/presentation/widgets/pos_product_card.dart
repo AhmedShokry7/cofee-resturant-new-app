@@ -12,7 +12,6 @@ import 'package:admin_app/features/pos/presentation/widgets/pos_format.dart';
 import 'package:admin_app/shared/widgets/admin_network_thumb.dart';
 import 'package:admin_app/shared/widgets/admin_surface.dart';
 import 'package:admin_app/shared/widgets/currency_icon.dart';
-import 'package:admin_app/shared/widgets/admin_create_button.dart';
 
 class PosProductCard extends StatelessWidget {
   const PosProductCard({
@@ -40,12 +39,20 @@ class PosProductCard extends StatelessWidget {
     final disabled = !product.isSellable;
     final category = product.categoryNameFor(language);
     final prep = product.prepMinutes;
-    final discount = product.discountPercentage.round();
+    final discount = product.discountPercentage > 0
+        ? product.discountPercentage.round()
+        : product.regularPrice > product.unitPrice && product.regularPrice > 0
+        ? ((product.regularPrice - product.unitPrice) /
+                  product.regularPrice *
+                  100)
+              .round()
+        : 0;
 
     return Semantics(
       button: true,
       enabled: _enabled,
       label: product.nameFor(language),
+      value: inCart > 0 ? S.posInCart(inCart) : null,
       child: Opacity(
         opacity: disabled ? .58 : 1,
         child: Stack(
@@ -121,112 +128,91 @@ class PosProductCard extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.end,
                             children: [
                               Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                child: Row(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.baseline,
+                                  textBaseline: TextBaseline.alphabetic,
                                   children: [
-                                    Row(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.baseline,
-                                      textBaseline: TextBaseline.alphabetic,
-                                      children: [
-                                        Text(
-                                          posAmount(product.unitPrice),
+                                    Text(
+                                      posAmount(product.unitPrice),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        color: adminFlagForeground(
+                                          theme,
+                                          AppColor.adminAccent,
+                                        ),
+                                        fontSize: AppFontSizes.size14_5,
+                                        fontWeight: AppFontWeights.bold,
+                                        height: AppTextHeights.line1_2,
+                                      ),
+                                    ),
+                                    const SizedBox(width: AppSizes.px4),
+                                    CurrencyIcon(
+                                      size: 13,
+                                      color: adminFlagForeground(
+                                        theme,
+                                        AppColor.adminAccent,
+                                      ),
+                                    ),
+                                    if (product.hasDiscount) ...[
+                                      const SizedBox(width: AppSizes.px6),
+                                      Flexible(
+                                        child: Text(
+                                          posAmount(product.regularPrice),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
                                           style: TextStyle(
-                                            color: adminFlagForeground(
-                                              theme,
-                                              AppColor.adminAccent,
-                                            ),
-                                            fontSize: AppFontSizes.size14_5,
-                                            fontWeight: AppFontWeights.bold,
+                                            color: adminMutedColor(theme),
+                                            fontSize: AppFontSizes.size9_5,
+                                            decoration:
+                                                TextDecoration.lineThrough,
                                             height: AppTextHeights.line1_2,
                                           ),
                                         ),
-                                        const SizedBox(width: AppSizes.px4),
-                                        CurrencyIcon(
-                                          size: 13,
-                                          color: adminFlagForeground(
-                                            theme,
-                                            AppColor.adminAccent,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    if (product.hasDiscount) ...[
-                                      const SizedBox(height: AppSizes.px4),
-                                      Row(
-                                        children: [
-                                          if (discount > 0) ...[
-                                            Container(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                    horizontal: AppSpacing.xs,
-                                                    vertical: AppSpacing.xxs,
-                                                  ),
-                                              decoration: BoxDecoration(
-                                                color: adminFlagBackground(
-                                                  theme,
-                                                  AppColor.trendNegative,
-                                                  AppColor.trendNegativeSurface,
-                                                ),
-                                                borderRadius:
-                                                    BorderRadius.circular(
-                                                      AppRadius.sm,
-                                                    ),
-                                              ),
-                                              child: Text(
-                                                '-${localizeDigits('$discount')}%',
-                                                textDirection:
-                                                    TextDirection.ltr,
-                                                style: TextStyle(
-                                                  color: adminFlagForeground(
-                                                    theme,
-                                                    AppColor.trendNegative,
-                                                  ),
-                                                  fontSize:
-                                                      AppFontSizes.size8_5,
-                                                  fontWeight:
-                                                      AppFontWeights.bold,
-                                                  height:
-                                                      AppTextHeights.line1_3,
-                                                ),
-                                              ),
-                                            ),
-                                            const SizedBox(width: AppSizes.px4),
-                                          ],
-                                          Flexible(
-                                            child: Text(
-                                              posAmount(product.regularPrice),
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: TextStyle(
-                                                color: adminMutedColor(theme),
-                                                fontSize: AppFontSizes.size9_5,
-                                                decoration:
-                                                    TextDecoration.lineThrough,
-                                                height: AppTextHeights.line1_2,
-                                              ),
-                                            ),
-                                          ),
-                                          const SizedBox(width: AppSizes.px4),
-                                          CurrencyIcon(
-                                            size: 11,
-                                            color: adminMutedColor(theme),
-                                          ),
-                                        ],
+                                      ),
+                                      const SizedBox(width: AppSizes.px4),
+                                      CurrencyIcon(
+                                        size: 10,
+                                        color: adminMutedColor(theme),
                                       ),
                                     ],
                                   ],
                                 ),
                               ),
-                              const SizedBox(width: AppSizes.px8),
-                              if (_enabled)
-                                _AddButton(
-                                  tooltip: product.hasOptions
-                                      ? S.posOptionsTitle
-                                      : S.posAddToCart,
-                                  onTap: onTap,
-                                )
-                              else
+                              if (discount > 0) ...[
+                                const SizedBox(width: AppSizes.px6),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: AppSpacing.xs,
+                                    vertical: AppSpacing.xxs,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: adminFlagBackground(
+                                      theme,
+                                      AppColor.trendNegative,
+                                      AppColor.trendNegativeSurface,
+                                    ),
+                                    borderRadius: BorderRadius.circular(
+                                      AppRadius.sm,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    '-${localizeDigits('$discount')}%',
+                                    textDirection: TextDirection.ltr,
+                                    style: TextStyle(
+                                      color: adminFlagForeground(
+                                        theme,
+                                        AppColor.trendNegative,
+                                      ),
+                                      fontSize: AppFontSizes.size9_5,
+                                      fontWeight: AppFontWeights.bold,
+                                      height: AppTextHeights.line1_3,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                              if (!_enabled)
                                 _DisabledBadge(
                                   label: product.soldOut
                                       ? S.posSoldOut
@@ -243,33 +229,38 @@ class PosProductCard extends StatelessWidget {
             ),
             if (inCart > 0)
               PositionedDirectional(
-                top: 8,
-                end: 8,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.sm,
-                    vertical: AppSpacing.xxs,
-                  ),
-                  decoration: BoxDecoration(
-                    color: adminFlagForeground(theme, AppColor.adminAccent),
-                    borderRadius: BorderRadius.circular(AppRadius.pill),
-                    boxShadow: adminIsDark(theme)
-                        ? const []
-                        : const [
-                            BoxShadow(
-                              color: AppColor.inkWashStrong,
-                              blurRadius: 8,
-                              offset: Offset(0, 2),
-                            ),
-                          ],
-                  ),
-                  child: Text(
-                    localizeDigits('$inCart'),
-                    style: const TextStyle(
-                      color: AppColor.whiteColor,
-                      fontSize: AppFontSizes.size9_5,
-                      fontWeight: AppFontWeights.bold,
-                      height: AppTextHeights.line1_4,
+                top: AppSpacing.sm,
+                end: AppSpacing.sm,
+                child: AnimatedSwitcher(
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : AppMotion.fast,
+                  switchInCurve: AppMotion.emphasized,
+                  switchOutCurve: AppMotion.standard,
+                  transitionBuilder: (child, animation) =>
+                      ScaleTransition(scale: animation, child: child),
+                  child: Container(
+                    key: ValueKey<int>(inCart),
+                    constraints: const BoxConstraints(
+                      minHeight: AppSizes.px32,
+                      minWidth: AppSizes.px32,
+                    ),
+                    alignment: Alignment.center,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.sm,
+                    ),
+                    decoration: BoxDecoration(
+                      color: adminFlagForeground(theme, AppColor.adminAccent),
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                    ),
+                    child: Text(
+                      localizeDigits('$inCart'),
+                      style: const TextStyle(
+                        color: AppColor.whiteColor,
+                        fontSize: AppFontSizes.size11,
+                        fontWeight: AppFontWeights.bold,
+                        height: AppTextHeights.line1_4,
+                      ),
                     ),
                   ),
                 ),
@@ -296,7 +287,7 @@ class _ProductImage extends StatelessWidget {
             imageUrl: product.imageUrl,
             width: constraints.maxWidth,
             height: constraints.maxHeight,
-            fit: BoxFit.fill,
+            fit: BoxFit.cover,
             borderRadius: BorderRadius.zero,
             icon: AppIcons.coffee01,
           ),
@@ -366,22 +357,6 @@ class _MetaChip extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _AddButton extends StatelessWidget {
-  const _AddButton({required this.tooltip, required this.onTap});
-
-  final String tooltip;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return AdminCreateButton(
-      onPressed: onTap,
-      iconOnly: true,
-      tooltip: tooltip,
     );
   }
 }

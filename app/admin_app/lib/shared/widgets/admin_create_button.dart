@@ -18,17 +18,20 @@ class AdminCreateButton extends StatelessWidget {
     this.icon = AppIcons.add01,
     this.busy = false,
     this.iconOnly = false,
+    this.circular = false,
     this.tooltip,
     this.radiusStart = true,
     this.radiusEnd = true,
   }) : assert(iconOnly || label != null),
-       assert(!iconOnly || tooltip != null);
+       assert(!iconOnly || tooltip != null),
+       assert(!circular || iconOnly);
 
   final String? label;
   final VoidCallback? onPressed;
   final IconData? icon;
   final bool busy;
   final bool iconOnly;
+  final bool circular;
   final String? tooltip;
 
   /// False squares the start-side corners, for a button that sits against
@@ -42,13 +45,19 @@ class AdminCreateButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final enabled = onPressed != null && !busy;
-    final borderRadius = BorderRadiusDirectional.horizontal(
-      start: radiusStart ? const Radius.circular(AppRadius.md) : Radius.zero,
-      end: radiusEnd ? const Radius.circular(AppRadius.md) : Radius.zero,
-    ).resolve(Directionality.of(context));
+    final borderRadius = circular
+        ? BorderRadius.circular(AppRadius.pill)
+        : BorderRadiusDirectional.horizontal(
+            start: radiusStart
+                ? const Radius.circular(AppRadius.md)
+                : Radius.zero,
+            end: radiusEnd ? const Radius.circular(AppRadius.md) : Radius.zero,
+          ).resolve(Directionality.of(context));
     final content = iconOnly
         ? SizedBox.square(
-            dimension: AppSizes.px38,
+            dimension: circular
+                ? AppDimensions.toolbarActionHeight
+                : AppSizes.px38,
             child: Center(
               child: AppIcon(
                 icon ?? AppIcons.add01,

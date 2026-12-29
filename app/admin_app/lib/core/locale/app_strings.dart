@@ -400,6 +400,11 @@ class S {
       : 'Time zone (for example: Asia/Riyadh)';
   static String get scheduledPickup =>
       _ar ? 'موعد الاستلام' : 'Scheduled pickup';
+  static String get orderScheduledPickup =>
+      _ar ? 'استلام مجدول' : 'Scheduled pickup';
+  static String get orderTypeScheduled => _ar ? 'مجدول' : 'Scheduled';
+  static String get orderTypeSubscription => _ar ? 'اشتراك' : 'Subscription';
+  static String get orderTypeRegular => _ar ? 'عادي' : 'Regular';
   static String get pickupDelete => _ar ? 'حذف' : 'Delete';
   static String get pickupClosed => _ar ? 'مغلق' : 'Closed';
   static String get pickupOpenOverride =>
@@ -699,6 +704,10 @@ class S {
   static String get language => _ar ? 'اللغة' : 'Language';
   static String get theme => _ar ? 'المظهر' : 'Theme';
   static String get menu => _ar ? 'القائمة' : 'Menu';
+  static String get expandNavigation =>
+      _ar ? 'توسيع التنقل' : 'Expand navigation';
+  static String get collapseNavigation =>
+      _ar ? 'طيّ التنقل' : 'Collapse navigation';
   static String get clearSearch => _ar ? 'مسح البحث' : 'Clear search';
 
   // ---------- Per-page search hints ----------
@@ -6184,6 +6193,8 @@ class S {
       : "This branch's real tables and their live status.";
   static String get posTableSearchHint =>
       _ar ? 'ابحث باسم الطاولة' : 'Search by table name';
+  static String get posRefreshTables =>
+      _ar ? 'تحديث الطاولات' : 'Refresh tables';
   static String get posNoTables =>
       _ar ? 'لا توجد طاولات في هذا الفرع' : 'No tables at this branch';
   static String get posNoTablesHint => _ar
@@ -6227,6 +6238,13 @@ class S {
       : 'Choose a table before confirming the order.';
 
   static String get posPayment => _ar ? 'طريقة الدفع' : 'Payment method';
+  static String get posCheckoutSubtitle => _ar
+      ? 'راجع الإجمالي وأدخل المبلغ المستلم.'
+      : 'Review the total and enter the amount received.';
+  static String get posOrderSummary => _ar ? 'ملخص الطلب' : 'Order summary';
+  static String get posExactAmount => _ar ? 'المبلغ بالضبط' : 'Exact amount';
+  static String get posClearAmount => _ar ? 'مسح المبلغ' : 'Clear amount';
+  static String get posBackspaceAmount => _ar ? 'حذف آخر رقم' : 'Backspace';
   static String get posPayCash => _ar ? 'كاش' : 'Cash';
   static String get posPayCard => _ar ? 'شبكة' : 'Card';
   static String get posPaySplit => _ar ? 'كاش + شبكة' : 'Cash + card';
@@ -6280,6 +6298,8 @@ class S {
       _ar ? 'لا توجد طلبات معلقة' : 'No held orders';
   static String get posCashReceivedLabel =>
       _ar ? 'المبلغ المدفوع' : 'Cash received';
+  static String get posAmountReceivedLabel =>
+      _ar ? 'المبلغ المستلم' : 'Amount received';
   static String get posCashChangeLabel => _ar ? 'الباقي للعميل' : 'Change due';
   static String get posCashRemainingLabel =>
       _ar ? 'المتبقي على العميل' : 'Remaining due';
@@ -6299,6 +6319,7 @@ class S {
       _ar ? 'طريقة الدفع' : 'Payment method';
   static String get posReceiptTime => _ar ? 'الوقت' : 'Time';
   static String get posPrintReceipt => _ar ? 'طباعة الإيصال' : 'Print receipt';
+  static String get posShareReceipt => _ar ? 'مشاركة الإيصال' : 'Share receipt';
   static String get posReceiptDocumentTitle => _ar ? 'إيصال' : 'Receipt';
   static String get posTaxInvoiceTitle =>
       _ar ? 'فاتورة ضريبية مبسطة' : 'Simplified tax invoice';
@@ -6309,6 +6330,8 @@ class S {
   static String get posPrice => _ar ? 'السعر' : 'Price';
   static String get posReceiptPrintFailed =>
       _ar ? 'تعذر فتح نافذة الطباعة.' : 'Could not open the print window.';
+  static String get posReceiptShareFailed =>
+      _ar ? 'تعذرت مشاركة الإيصال.' : 'Could not share the receipt.';
   static String get posNewOrder => _ar ? 'طلب جديد' : 'New order';
   static String get posSeller => _ar ? 'البائع' : 'Seller';
   static String get posSellerAddress => _ar ? 'عنوان البائع' : 'Seller address';

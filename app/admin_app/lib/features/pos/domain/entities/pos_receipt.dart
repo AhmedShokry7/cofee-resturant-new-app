@@ -7,11 +7,18 @@ class PosReceipt {
     required this.result,
     this.lines = const <PosCartLine>[],
     this.note = '',
+    this.amountReceived = 0,
+    this.changeAmount = 0,
   });
 
   final PosOrderResult result;
   final List<PosCartLine> lines;
   final String note;
+
+  /// Cash handed over for a cash sale, or the full tender total for card and
+  /// mixed sales. These are presentation details captured before cart reset.
+  final double amountReceived;
+  final double changeAmount;
 
   String get orderNumber => result.orderNumber;
 
