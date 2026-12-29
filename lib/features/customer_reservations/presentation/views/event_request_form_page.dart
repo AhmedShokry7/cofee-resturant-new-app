@@ -1,4 +1,5 @@
 import 'package:new_coffee/core/feedback/app_toastification.dart';
+import 'package:new_coffee/shared/widgets/no_composing_underline_controller.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -29,10 +30,10 @@ class EventRequestFormPage extends StatefulWidget {
 }
 
 class _EventRequestFormPageState extends State<EventRequestFormPage> {
-  final _note = TextEditingController();
-  final _services = TextEditingController();
-  final _occasionName = TextEditingController();
-  final _contactPhone = TextEditingController();
+  final _note = NoComposingUnderlineController();
+  final _services = NoComposingUnderlineController();
+  final _occasionName = NoComposingUnderlineController();
+  final _contactPhone = NoComposingUnderlineController();
   DateTime _date = DateTime.now().add(const Duration(days: 7));
   TimeOfDay _start = const TimeOfDay(hour: 18, minute: 0);
   TimeOfDay _end = const TimeOfDay(hour: 21, minute: 0);

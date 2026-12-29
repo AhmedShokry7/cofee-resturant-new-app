@@ -1,4 +1,5 @@
 import 'package:new_coffee/core/navigation/customer_page_route.dart';
+import 'package:new_coffee/shared/widgets/no_composing_underline_controller.dart';
 import 'package:new_coffee/core/feedback/app_toastification.dart';
 
 import 'dart:async';
@@ -24,8 +25,10 @@ import 'package:new_coffee/features/payment/data/repositories/payment_repository
 import 'package:new_coffee/features/payment/presentation/manager/card_payment/card_payment_cubit.dart';
 import 'package:new_coffee/features/payment/presentation/manager/card_payment/card_payment_state.dart';
 import 'package:new_coffee/features/payment/presentation/manager/saved_cards/saved_cards_cubit.dart';
+import 'package:new_coffee/features/checkout/data/model/payment_method_model.dart';
+import 'package:new_coffee/features/checkout/data/repositories/payment_method_repository.dart';
+import 'package:new_coffee/features/payment/presentation/views/subscription_payment_method_page.dart';
 import 'package:new_coffee/features/subscriptions/presentation/views/subscription_details_page.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
 import 'package:new_coffee/core/theme/theme_class.dart';
 import 'package:new_coffee/core/theme/typography.dart';
@@ -74,28 +77,50 @@ class CardPaymentPage extends StatefulWidget {
   }) {
     final repository = context.read<PaymentRepository>();
     final savedCards = context.read<SavedCardsCubit>();
-    return savedCards.load().then((_) {
-      if (!context.mounted) return;
-      final cards = savedCards.state.cards
-          .where((card) => card.provider == 'moyasar')
-          .toList();
-      final savedCard =
-          cards.where((card) => card.isDefault).firstOrNull ??
-          (cards.isEmpty ? null : cards.first);
-      Navigator.of(context).push(
-        CustomerPageRoute(
-          builder: (_) => BlocProvider(
-            create: (_) => CardPaymentCubit(repository: repository),
-            child: CardPaymentPage(
-              subscriptionId: subscriptionId,
-              amount: amount,
-              currency: currency,
-              savedCardId: savedCard?.id,
+    final methodRepository = context.read<PaymentMethodRepository>();
+    final messenger = ScaffoldMessenger.of(context);
+    late final List<PaymentMethodModel> methods;
+    return Future.wait<void>([
+          methodRepository.activeMethods().then<void>((value) {
+            methods = value;
+          }),
+          savedCards.load(),
+        ])
+        .then((_) async {
+          if (!context.mounted) return;
+          final selection = await Navigator.of(context)
+              .push<SubscriptionPaymentSelection>(
+                CustomerPageRoute(
+                  builder: (_) => SubscriptionPaymentMethodPage(
+                    amount: amount,
+                    currency: currency,
+                    paymentMethods: methods,
+                    savedCardsCubit: savedCards,
+                  ),
+                ),
+              );
+          if (!context.mounted || selection == null) return;
+          await Navigator.of(context).push<void>(
+            CustomerPageRoute(
+              builder: (_) => BlocProvider(
+                create: (_) => CardPaymentCubit(repository: repository),
+                child: CardPaymentPage(
+                  subscriptionId: subscriptionId,
+                  amount: amount,
+                  currency: currency,
+                  paymentMethod: selection.methodCode,
+                  savedCardId: selection.savedCardId,
+                ),
+              ),
             ),
-          ),
-        ),
-      );
-    });
+          );
+        })
+        .catchError((_) {
+          if (!context.mounted) return;
+          messenger.showAppToast(
+            SnackBar(content: Text(S.paymentPreparationUnavailable)),
+          );
+        });
   }
 
   /// When set, the page charges this saved card instead of showing the hosted
@@ -118,9 +143,8 @@ class CardPaymentPage extends StatefulWidget {
 
 class _CardPaymentPageState extends State<CardPaymentPage>
     with WidgetsBindingObserver {
-  /// True once the 3DS page was opened. The charge is only verified when the
-  /// app comes back from it, so this is what tells the resume handler that
-  /// there is something to verify.
+  /// True while the in-app 3DS page is open, so its callback can verify this
+  /// charge before the payment page closes.
   bool _redirectLaunched = false;
   bool _redirectLaunchInProgress = false;
   bool _redirectLaunchFailed = false;
@@ -208,10 +232,10 @@ class _CardPaymentPageState extends State<CardPaymentPage>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    // The customer comes back from the bank's page here. That is the only
-    // moment the charge can be verified: the redirect happens outside the
-    // app, so nothing inside it ever learns the outcome.
-    if (state == AppLifecycleState.resumed) {
+    // The in-app challenge owns verification while it is visible. Resume
+    // verification remains available for a pending charge if the page was
+    // opened externally by an older app version.
+    if (state == AppLifecycleState.resumed && !_redirectLaunched) {
       unawaited(_verifyAfterRedirect());
     }
   }
@@ -229,22 +253,38 @@ class _CardPaymentPageState extends State<CardPaymentPage>
       _redirectLaunchInProgress = true;
       _redirectLaunchFailed = false;
     });
-    var launched = false;
+    var callbackReceived = false;
     try {
-      launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      setState(() {
+        _redirectLaunchInProgress = false;
+        _redirectLaunched = true;
+      });
+      await Navigator.of(context).push<void>(
+        CustomerPageRoute(
+          fullscreenDialog: true,
+          builder: (_) => _CardThreeDsPage(
+            transactionUrl: uri.toString(),
+            onComplete: (status, message) async {
+              callbackReceived = true;
+              await _verifyAfterRedirect();
+            },
+          ),
+        ),
+      );
     } catch (_) {
-      // Keep the existing charge recoverable when the platform cannot launch.
+      // Keep the existing charge recoverable when the in-app challenge fails.
     }
+    if (!mounted) return;
+    if (!callbackReceived) await _verifyAfterRedirect();
     if (!mounted) return;
     setState(() {
       _redirectLaunchInProgress = false;
-      _redirectLaunched = launched;
-      _redirectLaunchFailed = !launched;
+      _redirectLaunched = false;
+      _redirectLaunchFailed = false;
     });
-    if (!launched) _showMessage(S.paymentRetryLater);
   }
 
-  /// Verifies the charge after the customer came back from the bank.
+  /// Verifies the charge after the bank redirects the in-app challenge.
   ///
   /// A verified charge ends the payment: the order is paid, the cart is
   /// emptied and the customer is shown the confirmation. An unverified one
@@ -674,10 +714,10 @@ class _MoyasarCardEntry extends StatefulWidget {
 
 class _MoyasarCardEntryState extends State<_MoyasarCardEntry> {
   final _formKey = GlobalKey<FormState>();
-  final _nameController = TextEditingController();
-  final _numberController = TextEditingController();
-  final _expiryController = TextEditingController();
-  final _cvvController = TextEditingController();
+  final _nameController = NoComposingUnderlineController();
+  final _numberController = NoComposingUnderlineController();
+  final _expiryController = NoComposingUnderlineController();
+  final _cvvController = NoComposingUnderlineController();
   final _cvvFocusNode = FocusNode();
   bool _submitting = false;
   String? _error;
@@ -1028,10 +1068,26 @@ class _CardThreeDsPageState extends State<_CardThreeDsPage> {
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setNavigationDelegate(
         NavigationDelegate(
-          onNavigationRequest: (request) =>
-              PaymentRedirectPolicy.parseHttps(request.url) == null
-              ? NavigationDecision.prevent
-              : NavigationDecision.navigate,
+          onNavigationRequest: (request) {
+            if (_completed) return NavigationDecision.prevent;
+            final appReturn = PaymentRedirectPolicy.parseMoyasarAppReturn(
+              request.url,
+            );
+            if (appReturn != null) {
+              _completed = true;
+              Navigator.of(context).pop();
+              unawaited(
+                widget.onComplete(
+                  appReturn.queryParameters['status'] ?? '',
+                  appReturn.queryParameters['message'] ?? '',
+                ),
+              );
+              return NavigationDecision.prevent;
+            }
+            return PaymentRedirectPolicy.parseHttps(request.url) == null
+                ? NavigationDecision.prevent
+                : NavigationDecision.navigate;
+          },
           onPageFinished: (pageUrl) {
             if (_completed) return;
             final page = PaymentRedirectPolicy.parseHttps(pageUrl);
@@ -1089,8 +1145,8 @@ class _StcPayCheckout extends StatefulWidget {
 }
 
 class _StcPayCheckoutState extends State<_StcPayCheckout> {
-  final _phoneController = TextEditingController();
-  final _otpController = TextEditingController();
+  final _phoneController = NoComposingUnderlineController();
+  final _otpController = NoComposingUnderlineController();
   String? _transactionUrl;
   String? _error;
   bool _submitting = false;

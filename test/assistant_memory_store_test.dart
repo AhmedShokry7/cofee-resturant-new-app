@@ -80,6 +80,7 @@ class _FakeStore implements AssistantMemoryStore {
   AssistantTranscript transcript = const AssistantTranscript();
   int eraseCount = 0;
   int setConsentCount = 0;
+  int recallCount = 0;
 
   @override
   Future<AssistantMemoryConsent> consent() async {
@@ -106,7 +107,10 @@ class _FakeStore implements AssistantMemoryStore {
   Future<List<AssistantMemoryItem>> recall({
     String query = '',
     int limit = 12,
-  }) async => items;
+  }) async {
+    recallCount++;
+    return items;
+  }
 
   @override
   Future<String?> remember({
@@ -182,6 +186,8 @@ class _RecordingClient implements LlmClient {
     required String system,
     required List<Map<String, String>> history,
     required String query,
+    String? conversationId,
+    String? resumeTaskId,
     bool learn = true,
     bool personal = false,
     bool webSearch = false,
@@ -468,6 +474,41 @@ void main() {
 
       expect(client.combinedPrompt, contains('[preference] prefers:لاتيه'));
     });
+
+    test(
+      'personal turns refresh memory so expired or deleted rows go stale',
+      () async {
+        final client = _RecordingClient();
+        final store = _FakeStore(
+          memoryEnabled: true,
+          items: [
+            _memory(
+              id: 'm-1',
+              kind: AssistantMemoryKind.preference,
+              key: 'prefers:لاتيه',
+              value: 'انا بحب اللاتيه',
+            ),
+          ],
+        );
+        final cubit = await openChat(
+          store,
+          retrieval: _FakeRetrieval(const [_hoursSource]),
+          llmClient: client,
+        );
+        await settle();
+        final startupRecallCount = store.recallCount;
+        expect(cubit.state.memories, hasLength(1));
+
+        // Model a deletion/expiry in another device while this screen remains open.
+        store.items = [];
+        await cubit.sendMessage('رشحلي مشروب يناسب ذوقي');
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+
+        expect(store.recallCount, greaterThan(startupRecallCount));
+        expect(cubit.state.memories, isEmpty);
+        expect(client.combinedPrompt, isNot(contains('[preference]')));
+      },
+    );
 
     test(
       'consent alone does not attach customer memories to a general question',

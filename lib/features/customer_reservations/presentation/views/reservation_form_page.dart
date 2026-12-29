@@ -1,4 +1,5 @@
 import 'package:new_coffee/core/navigation/customer_page_route.dart';
+import 'package:new_coffee/shared/widgets/no_composing_underline_controller.dart';
 import 'package:new_coffee/core/feedback/app_toastification.dart';
 import 'package:new_coffee/core/theme/typography.dart';
 import 'package:material_ui/material_ui.dart';
@@ -29,8 +30,8 @@ class ReservationFormPage extends StatefulWidget {
 }
 
 class _ReservationFormPageState extends State<ReservationFormPage> {
-  final _note = TextEditingController();
-  final _contactPhone = TextEditingController();
+  final _note = NoComposingUnderlineController();
+  final _contactPhone = NoComposingUnderlineController();
   final _formKey = GlobalKey<FormState>();
   DateTime _date = DateTime.now().add(const Duration(days: 1));
   TimeOfDay _start = const TimeOfDay(hour: 18, minute: 0);

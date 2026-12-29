@@ -46,7 +46,7 @@ class ExitConfirmationDialog extends StatelessWidget {
     height: AppSizes.px48,
     child: DecoratedBox(
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AppRadius.r18),
+        borderRadius: BorderRadius.circular(AppDimensions.buttonRadius),
         border: Border.all(color: AppColor.primaryColor, width: AppSizes.px1_5),
       ),
       child: Padding(

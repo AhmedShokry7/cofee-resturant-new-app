@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/locale/app_copy.dart';
+import 'package:new_coffee/features/orders/data/orders_realtime_feed.dart';
 import 'package:new_coffee/features/orders/data/model/order_group.dart';
 import 'package:new_coffee/features/orders/data/model/order_item_model.dart';
 import 'package:new_coffee/features/orders/data/model/order_status.dart';
@@ -21,6 +22,13 @@ class OrdersCubit extends Cubit<OrdersState> {
   }
 
   final OrdersRepository _repository;
+  CustomerOrdersRealtimeFeed? _liveUpdates;
+
+  void startLiveUpdates(CustomerOrdersRealtimeFeed liveUpdates) {
+    if (isClosed || _liveUpdates != null) return;
+    _liveUpdates = liveUpdates;
+    liveUpdates.start(onChanged: () => refresh());
+  }
 
   /// Counts the reads this cubit has started, so a response that arrives after a
   /// newer one was asked for is dropped instead of replacing it.
@@ -83,5 +91,13 @@ class OrdersCubit extends Cubit<OrdersState> {
       );
       addError(error, stackTrace);
     }
+  }
+
+  @override
+  Future<void> close() async {
+    final liveUpdates = _liveUpdates;
+    _liveUpdates = null;
+    await liveUpdates?.dispose();
+    return super.close();
   }
 }

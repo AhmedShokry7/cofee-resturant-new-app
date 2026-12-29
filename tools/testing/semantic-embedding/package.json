@@ -1,0 +1,14 @@
+{
+  "name": "new-coffee-semantic-embedding-eval",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "benchmark": "node benchmark.mjs",
+    "benchmark:holdout": "node benchmark.mjs --holdout",
+    "benchmark:minilm": "node benchmark.mjs --model=minilm",
+    "benchmark:holdout:minilm": "node benchmark.mjs --model=minilm --holdout"
+  },
+  "devDependencies": {
+    "@huggingface/transformers": "4.4.0"
+  }
+}

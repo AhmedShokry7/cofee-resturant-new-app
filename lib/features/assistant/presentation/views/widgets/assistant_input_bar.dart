@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/shared/widgets/no_composing_underline_controller.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
@@ -21,7 +22,7 @@ class AssistantInputBar extends StatefulWidget {
 }
 
 class _AssistantInputBarState extends State<AssistantInputBar> {
-  final _controller = TextEditingController();
+  final _controller = NoComposingUnderlineController();
 
   @override
   void dispose() {

@@ -16,15 +16,17 @@ typedef SupabaseFunctionInvoker = Future<({int status, Object? data})> Function(
 /// (`ai-assistant`) instead of a provider directly. The provider API key
 /// stays server-side; the Flutter app only sends the conversation and
 /// receives the assistant reply.
-class SupabaseLlmClient implements LlmClient {
+class SupabaseLlmClient implements LlmClient, CustomerAgentTaskClient {
   const SupabaseLlmClient({
     this.functionName = 'ai-assistant',
     this.timeout = const Duration(seconds: 15),
     this.functionInvoker,
+    this.branchIdProvider,
   });
 
   final String functionName;
   final Duration timeout;
+  final String? Function()? branchIdProvider;
 
   /// Optional function transport used by deterministic payload tests.
   final SupabaseFunctionInvoker? functionInvoker;
@@ -82,6 +84,8 @@ class SupabaseLlmClient implements LlmClient {
     required String system,
     required List<Map<String, String>> history,
     required String query,
+    String? conversationId,
+    String? resumeTaskId,
     bool learn = true,
     bool personal = false,
     bool webSearch = false,
@@ -90,12 +94,26 @@ class SupabaseLlmClient implements LlmClient {
     final invokeForTest = functionInvoker;
     if (invokeForTest == null && !SupabaseService.isConfigured) return null;
     if (providerMissing || rateLimited) return null;
+    final agentBranchId =
+        !webSearch &&
+            SupabaseService.isReady &&
+            SupabaseService.client.auth.currentUser != null
+        ? branchIdProvider?.call()
+        : null;
     final body = <String, dynamic>{
+      if (agentBranchId != null && agentBranchId.isNotEmpty) ...{
+        'assistantMode': 'customer_agent',
+        'branchId': agentBranchId,
+      },
       'messages': <Map<String, String>>[
         <String, String>{'role': 'system', 'content': system},
         ...history,
         <String, String>{'role': 'user', 'content': query},
       ],
+      if (conversationId != null && conversationId.isNotEmpty)
+        'conversationId': conversationId,
+      if (resumeTaskId != null && resumeTaskId.isNotEmpty)
+        'resumeTaskId': resumeTaskId,
       // The edge function derives any shared key from the final user message.
       'learn': learn,
       // An answer built on this customer's own memories must not join
@@ -142,6 +160,12 @@ class SupabaseLlmClient implements LlmClient {
               ? provider.trim()
               : null,
           sources: _parseSources(data['sources']),
+          taskId: data['task'] is Map && data['task']['id'] is String
+              ? data['task']['id'] as String
+              : null,
+          taskState: data['task'] is Map && data['task']['state'] is String
+              ? data['task']['state'] as String
+              : null,
         );
       } on FunctionException catch (error) {
         if (error.status == 503 && _isProviderMissing(error.details)) {
@@ -169,6 +193,110 @@ class SupabaseLlmClient implements LlmClient {
       }
     }
     return null;
+  }
+
+  @override
+  Future<bool> cancelCustomerAgentTask(String taskId) async {
+    if (!RegExp(
+      r'^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
+      caseSensitive: false,
+    ).hasMatch(taskId)) {
+      return false;
+    }
+    final branchId = branchIdProvider?.call();
+    if (branchId == null || branchId.isEmpty) return false;
+    if (functionInvoker == null && !SupabaseService.isConfigured) return false;
+    try {
+      final response = functionInvoker != null
+          ? await functionInvoker!(functionName, {
+              'assistantMode': 'customer_agent',
+              'branchId': branchId,
+              'customerTaskAction': 'cancel',
+              'taskId': taskId,
+            }).timeout(timeout)
+          : await SupabaseService.client.functions
+                .invoke(
+                  functionName,
+                  body: {
+                    'assistantMode': 'customer_agent',
+                    'branchId': branchId,
+                    'customerTaskAction': 'cancel',
+                    'taskId': taskId,
+                  },
+                )
+                .timeout(timeout)
+                .then((result) => (status: result.status, data: result.data));
+      if (response.status != 200 || response.data is! Map) return false;
+      final data = response.data as Map;
+      return data['task_id'] == taskId &&
+          data['provenance'] == 'server_customer_agent_task_execution' &&
+          data['cancelled'] == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
+  Future<CustomerAgentTaskSnapshot?> getCustomerAgentTaskState(
+    String taskId,
+  ) async {
+    if (!RegExp(
+      r'^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
+      caseSensitive: false,
+    ).hasMatch(taskId)) {
+      return null;
+    }
+    final branchId = branchIdProvider?.call();
+    if (branchId == null || branchId.isEmpty) return null;
+    if (functionInvoker == null && !SupabaseService.isConfigured) return null;
+    try {
+      final response = functionInvoker != null
+          ? await functionInvoker!(functionName, {
+              'assistantMode': 'customer_agent',
+              'branchId': branchId,
+              'customerTaskAction': 'get',
+              'taskId': taskId,
+            }).timeout(timeout)
+          : await SupabaseService.client.functions
+                .invoke(
+                  functionName,
+                  body: {
+                    'assistantMode': 'customer_agent',
+                    'branchId': branchId,
+                    'customerTaskAction': 'get',
+                    'taskId': taskId,
+                  },
+                )
+                .timeout(timeout)
+                .then((result) => (status: result.status, data: result.data));
+      if (response.status != 200 || response.data is! Map) return null;
+      final data = response.data as Map;
+      const validStates = {
+        'running',
+        'completed',
+        'partially_completed',
+        'blocked',
+        'cancelled',
+      };
+      if (data['task_id'] != taskId ||
+          data['provenance'] != 'server_customer_agent_task_execution' ||
+          !validStates.contains(data['state'])) {
+        return null;
+      }
+      final state = data['state'] == 'running' && data['stale'] == true
+          ? 'stale'
+          : data['state'] as String;
+      final rawResult = data['result_text'];
+      return CustomerAgentTaskSnapshot(
+        state: state,
+        resultText: rawResult is String && rawResult.trim().isNotEmpty
+            ? rawResult.trim()
+            : null,
+        sources: _parseSources(data['result_sources']),
+      );
+    } catch (_) {
+      return null;
+    }
   }
 }
 

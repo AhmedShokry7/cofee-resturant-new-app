@@ -37,6 +37,9 @@
                 <category android:name="android.intent.category.DEFAULT"/>
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <data android:scheme="com.newcoffee.customer" android:host="auth-callback"/>
+                <!-- The Moyasar 3DS callback page lands here to bring the app
+                     back to the foreground so it can verify the charge. -->
+                <data android:scheme="com.newcoffee.customer" android:host="moyasar-return"/>
             </intent-filter>
         </activity>
         <!-- The channel the push notifications are shown in. It is created by

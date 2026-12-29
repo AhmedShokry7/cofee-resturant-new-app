@@ -1,4 +1,5 @@
 import 'package:new_coffee/core/feedback/app_toastification.dart';
+import 'package:new_coffee/shared/widgets/no_composing_underline_controller.dart';
 import 'package:new_coffee/shared/widgets/custom_btn.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -29,13 +30,22 @@ import 'package:new_coffee/shared/widgets/price_label.dart';
 
 /// One order in the history list: number, date, status, item count and the
 /// header's real grand total, all frozen snapshots from the invoice.
-class OrderCard extends StatelessWidget {
+class OrderCard extends StatefulWidget {
   const OrderCard({super.key, required this.order});
 
   final OrderGroup order;
 
+  @override
+  State<OrderCard> createState() => _OrderCardState();
+}
+
+class _OrderCardState extends State<OrderCard> {
+  static final Set<String> _submittedReviewProductIds = <String>{};
+
+  OrderGroup get order => widget.order;
+
   Future<void> _saveAsList(BuildContext context) async {
-    final name = TextEditingController(
+    final name = NoComposingUnderlineController(
       text: S.orderNumber(order.displayNumber),
     );
     final confirmed = await showDialog<bool>(
@@ -295,7 +305,7 @@ class OrderCard extends StatelessWidget {
 
   /// Opens one of the order's pages and reloads the list once that page reports
   /// the order changed underneath — a cancellation is the only way it can.
-  Future<void> _open(
+  Future<bool> _open(
     BuildContext context,
     String routeName,
     Object argument,
@@ -304,6 +314,7 @@ class OrderCard extends StatelessWidget {
     final changed = await Navigator.of(context)
         .pushNamed(routeName, arguments: argument);
     if (changed == true) await cubit.refresh();
+    return changed == true;
   }
 
   @override
@@ -403,41 +414,64 @@ class OrderCard extends StatelessWidget {
                       ),
                       const Spacer(),
                       if (order.status == OrderStatus.active)
-                        _PillButton(
-                          label: S.trackOrder,
-                          onTap: () => _open(
-                            context,
-                            TrackOrderPage.routeName,
-                            order.header,
-                          ),
-                        )
-                      else if (order.status == OrderStatus.completed)
-                        _PillButton(
-                          label: S.leaveReview,
-                          onTap: () => _open(
-                            context,
-                            LeaveReviewPage.routeName,
-                            order.header,
+                        SizedBox(
+                          width: AppSizes.px100,
+                          child: _OrderActionButton(
+                            label: S.trackOrder,
+                            icon: AppIcons.deliveryTruck,
+                            height: AppSizes.px40,
+                            onPressed: () => _open(
+                              context,
+                              TrackOrderPage.routeName,
+                              order.header,
+                            ),
                           ),
                         ),
                     ],
                   ),
                   if (order.status == OrderStatus.completed) ...[
                     SizedBox(height: AppSpacing.sm),
-                    Wrap(
-                      alignment: WrapAlignment.end,
-                      spacing: AppSpacing.xs,
-                      runSpacing: AppSpacing.xs,
+                    Row(
                       children: [
-                        CustomOutlinedButton.icon(
-                          onPressed: () => _saveAsList(context),
-                          icon: const AppIcon(AppIcons.bundle),
-                          label: Text(S.saveOrderAsList),
+                        if (!_submittedReviewProductIds.contains(
+                          order.header.product.id,
+                        )) ...[
+                          Expanded(
+                            child: _OrderActionButton(
+                              label: S.leaveReview,
+                              icon: AppIcons.star,
+                              onPressed: () async {
+                                final submitted = await _open(
+                                  context,
+                                  LeaveReviewPage.routeName,
+                                  order.header,
+                                );
+                                if (submitted && mounted) {
+                                  setState(() {
+                                    _submittedReviewProductIds.add(
+                                      order.header.product.id,
+                                    );
+                                  });
+                                }
+                              },
+                            ),
+                          ),
+                          SizedBox(width: AppSpacing.xs),
+                        ],
+                        Expanded(
+                          child: _OrderActionButton(
+                            label: S.saveOrderAsList,
+                            icon: AppIcons.bundle,
+                            onPressed: () => _saveAsList(context),
+                          ),
                         ),
-                        CustomOutlinedButton.icon(
-                          onPressed: () => _reorder(context),
-                          icon: const AppIcon(AppIcons.repeat),
-                          label: Text(S.reorderOrder),
+                        SizedBox(width: AppSpacing.xs),
+                        Expanded(
+                          child: _OrderActionButton(
+                            label: S.reorderOrder,
+                            icon: AppIcons.repeat,
+                            onPressed: () => _reorder(context),
+                          ),
                         ),
                       ],
                     ),
@@ -452,58 +486,28 @@ class OrderCard extends StatelessWidget {
   }
 }
 
-/// The one action this order offers, drawn beside its total.
-class _PillButton extends StatelessWidget {
-  const _PillButton({required this.label, required this.onTap});
+class _OrderActionButton extends StatelessWidget {
+  const _OrderActionButton({
+    required this.label,
+    required this.icon,
+    required this.onPressed,
+    this.height = AppDimensions.tapTargetMin,
+  });
 
   final String label;
-  final VoidCallback onTap;
+  final IconData icon;
+  final VoidCallback onPressed;
+  final double height;
 
   @override
-  Widget build(BuildContext context) {
-    return Flexible(
-      child: Padding(
-        padding: EdgeInsetsDirectional.only(start: AppSpacing.sm),
-        child: Semantics(
-          button: true,
-          label: label,
-          child: Material(
-            color: AppColor.primaryColor,
-            borderRadius: BorderRadius.circular(AppRadius.pill),
-            child: InkWell(
-              onTap: onTap,
-              borderRadius: BorderRadius.circular(AppRadius.pill),
-              // A control keeps the smallest target the app holds any tappable
-              // thing to, even though its own text is 12pt.
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(
-                  minHeight: AppDimensions.tapTargetMin,
-                ),
-                child: Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: AppSpacing.md,
-                    vertical: AppSpacing.sm,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Flexible(
-                        child: Text(
-                          label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppFonts.regular12(context)
-                              .copyWith(color: AppColor.whiteColor),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => CustomBtn(
+    text: label,
+    onPressed: onPressed,
+    variant: BtnVariant.outlined,
+    height: height,
+    borderRadius: AppRadius.r8,
+    padding: EdgeInsets.symmetric(horizontal: AppSpacing.xxs),
+    leadingIcon: AppIcon(icon, size: AppIconSize.sm),
+    textStyle: AppFonts.medium10(context),
+  );
 }

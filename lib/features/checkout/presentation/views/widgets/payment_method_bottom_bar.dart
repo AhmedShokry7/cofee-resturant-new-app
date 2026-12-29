@@ -7,6 +7,7 @@ import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/features/cart/presentation/manager/cart/cart_cubit.dart';
 import 'package:new_coffee/features/checkout/presentation/manager/checkout/checkout_cubit.dart';
 import 'package:new_coffee/features/checkout/presentation/views/payment_success_page.dart';
+import 'package:new_coffee/features/checkout/presentation/views/e_receipt_page.dart';
 import 'package:new_coffee/features/checkout/data/model/order_model.dart';
 import 'package:new_coffee/features/loyalty/presentation/manager/loyalty/loyalty_cubit.dart';
 import 'package:new_coffee/features/payment/presentation/manager/card_payment/card_payment_cubit.dart';
@@ -276,7 +277,7 @@ class _PaymentMethodBottomBarState extends State<PaymentMethodBottomBar> {
       ).timeout(const Duration(seconds: 8)).catchError((_) {}),
     );
     navigator.pushNamedAndRemoveUntil(
-      PaymentSuccessPage.routeName,
+      EReceiptPage.routeName,
       (route) => route.isFirst,
       arguments: isOnline,
     );

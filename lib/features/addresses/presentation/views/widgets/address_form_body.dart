@@ -1,4 +1,5 @@
 import 'package:new_coffee/core/feedback/app_toastification.dart';
+import 'package:new_coffee/shared/widgets/no_composing_underline_controller.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -47,12 +48,12 @@ class AddressFormBody extends StatefulWidget {
 }
 
 class _AddressFormBodyState extends State<AddressFormBody> {
-  final _nameController = TextEditingController();
+  final _nameController = NoComposingUnderlineController();
 
   /// Owned here rather than inside the picker so confirming can read it: a
   /// customer who types a place name and confirms without tapping a suggestion
   /// must still get real coordinates.
-  final _searchController = TextEditingController();
+  final _searchController = NoComposingUnderlineController();
 
   /// Null until the customer picks a spot.
   PickedLocation? _picked;

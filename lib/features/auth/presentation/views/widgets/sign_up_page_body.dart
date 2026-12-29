@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/shared/widgets/no_composing_underline_controller.dart';
 
 import 'dart:async';
 
@@ -38,11 +39,11 @@ class SignUpPageBody extends StatefulWidget {
 
 class _SignUpPageBodyState extends State<SignUpPageBody> {
   final _formKey = GlobalKey<FormState>();
-  final _nameController = TextEditingController();
-  final _emailController = TextEditingController();
-  final _phoneController = TextEditingController();
-  final _passwordController = TextEditingController();
-  final _confirmPasswordController = TextEditingController();
+  final _nameController = NoComposingUnderlineController();
+  final _emailController = NoComposingUnderlineController();
+  final _phoneController = NoComposingUnderlineController();
+  final _passwordController = NoComposingUnderlineController();
+  final _confirmPasswordController = NoComposingUnderlineController();
 
   @override
   void dispose() {

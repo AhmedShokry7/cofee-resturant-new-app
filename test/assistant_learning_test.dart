@@ -3,6 +3,7 @@
 // Two things matter here: the question is sent in the form the memory is keyed
 // by, and a question whose answer goes stale is never learned.
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -11,7 +12,11 @@ import 'package:new_coffee/core/locale/app_locale.dart';
 import 'package:new_coffee/features/assistant/data/assistant_conversation_log.dart';
 import 'package:new_coffee/features/assistant/data/assistant_conversations.dart';
 import 'package:new_coffee/features/assistant/data/assistant_engine.dart';
+import 'package:new_coffee/features/assistant/data/assistant_intents.dart';
+import 'package:new_coffee/features/assistant/data/assistant_learned_intents.dart';
+import 'package:new_coffee/features/assistant/data/assistant_memory.dart';
 import 'package:new_coffee/features/assistant/data/assistant_storage_scope.dart';
+import 'package:new_coffee/features/assistant/data/assistant_retrieval.dart';
 import 'package:new_coffee/features/assistant/data/assistant_server_memory.dart';
 import 'package:new_coffee/features/assistant/data/llm/llm_client.dart';
 import 'package:new_coffee/features/assistant/data/llm/supabase_llm_client.dart';
@@ -27,30 +32,50 @@ import 'package:new_coffee/features/orders/data/model/order_tracking.dart';
 import 'package:new_coffee/features/orders/data/repositories/order_repository.dart';
 
 /// Records what the cubit asked the model.
-class _RecordingLlmClient implements LlmClient {
+class _RecordingLlmClient implements LlmClient, CustomerAgentTaskClient {
   final List<({bool learn, bool personal, String query})> calls = [];
+  final List<String?> conversationIds = [];
+  String? serverTaskState;
+  String? serverTaskResult;
   Completer<LlmReply?>? gate;
   String lastPromptContext = '';
+  LlmReply? reply;
 
   @override
   Future<LlmReply?> complete({
     required String system,
     required List<Map<String, String>> history,
     required String query,
+    String? conversationId,
+    String? resumeTaskId,
     bool learn = true,
     bool personal = false,
     bool webSearch = false,
     bool captureKnowledgeGap = false,
   }) async {
     calls.add((learn: learn, personal: personal, query: query));
+    conversationIds.add(conversationId);
     lastPromptContext = [
       system,
       for (final message in history) message['content'] ?? '',
     ].join('\n');
     final pending = gate;
     if (pending != null) return pending.future;
-    return const LlmReply(text: 'رد الموديل', provider: 'groq');
+    return reply ?? const LlmReply(text: 'رد الموديل', provider: 'groq');
   }
+
+  @override
+  Future<bool> cancelCustomerAgentTask(String taskId) async => false;
+
+  @override
+  Future<CustomerAgentTaskSnapshot?> getCustomerAgentTaskState(
+    String taskId,
+  ) async => serverTaskState == null
+      ? null
+      : CustomerAgentTaskSnapshot(
+          state: serverTaskState!,
+          resultText: serverTaskResult,
+        );
 }
 
 class _ThrowingLlmClient implements LlmClient {
@@ -59,6 +84,8 @@ class _ThrowingLlmClient implements LlmClient {
     required String system,
     required List<Map<String, String>> history,
     required String query,
+    String? conversationId,
+    String? resumeTaskId,
     bool learn = true,
     bool personal = false,
     bool webSearch = false,
@@ -98,6 +125,20 @@ class _RecordingMemoryStore extends NoAssistantMemoryStore {
   int rememberedCount = 0;
 
   @override
+  Future<void> setConsent({
+    required bool memory,
+    bool webSearch = false,
+  }) async {
+    memoryEnabled = memory;
+  }
+
+  @override
+  Future<void> erase() async {
+    logged.clear();
+    rememberedCount = 0;
+  }
+
+  @override
   Future<AssistantMemoryConsent> consent() async => AssistantMemoryConsent(
     memoryEnabled: memoryEnabled,
     version: memoryEnabled ? 'v1' : '',
@@ -113,7 +154,7 @@ class _RecordingMemoryStore extends NoAssistantMemoryStore {
   }) async {
     logged.add((role: role, text: text));
     return (
-      conversationId: conversationId ?? 'conversation-a',
+      conversationId: conversationId ?? '123e4567-e89b-42d3-a456-426614174001',
       messageId: 'message-${logged.length}',
     );
   }
@@ -138,6 +179,327 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     AppLocale.instance.debugSet(AppLanguage.arabic);
+  });
+
+  test(
+    'stores the server transcript id on the customer conversation',
+    () async {
+      final llm = _RecordingLlmClient();
+      final memoryStore = _RecordingMemoryStore();
+      final cubit = AssistantCubit(
+        catalog: const MockProductRepository(),
+        orders: _NoOrders(),
+        memoryStore: memoryStore,
+        llmClient: llm,
+      );
+      addTearDown(cubit.close);
+      await cubit.start();
+      await cubit.sendMessage('A private conversation marker 731');
+      await Future<void>.delayed(const Duration(milliseconds: 80));
+      final firstChat = cubit.state.activeChatId!;
+      expect(llm.conversationIds, [null]);
+      expect(memoryStore.logged, isNotEmpty);
+      expect(
+        (await AssistantConversations.load())
+            .byId(firstChat)
+            ?.serverConversationId,
+        '123e4567-e89b-42d3-a456-426614174001',
+      );
+    },
+  );
+
+  test(
+    'refreshes a saved task state from its owner-scoped server row',
+    () async {
+      const taskId = '123e4567-e89b-42d3-a456-426614174001';
+      final chats = AssistantConversations();
+      await chats.save(
+        AssistantConversation(
+          id: 'saved-task-chat',
+          title: 'Saved task',
+          updatedAt: DateTime(2026, 12, 29),
+          messages: [
+            ChatMessage(
+              id: 'saved-user',
+              role: MessageRole.user,
+              text: 'Find a current drink',
+            ),
+            ChatMessage(
+              id: 'saved-answer',
+              role: MessageRole.assistant,
+              text: 'I am checking the menu.',
+            ),
+          ],
+          serverConversationId: '123e4567-e89b-42d3-a456-426614174002',
+          agentTaskId: taskId,
+          agentTaskState: 'running',
+        ),
+      );
+      final llm = _RecordingLlmClient()
+        ..serverTaskState = 'completed'
+        ..serverTaskResult = 'The current menu is verified.';
+      final cubit = AssistantCubit(
+        catalog: const MockProductRepository(),
+        orders: _NoOrders(),
+        llmClient: llm,
+      );
+      addTearDown(cubit.close);
+      await cubit.start();
+      await cubit.openChat('saved-task-chat');
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(cubit.state.agentTaskState, 'completed');
+      expect(cubit.state.messages.last.text, 'The current menu is verified.');
+      expect(
+        (await AssistantConversations.load())
+            .byId('saved-task-chat')
+            ?.agentTaskState,
+        'completed',
+      );
+      expect(
+        (await AssistantConversations.load())
+            .byId('saved-task-chat')
+            ?.messages
+            .last
+            .text,
+        'The current menu is verified.',
+      );
+      await cubit.refreshAgentTask();
+      expect(
+        cubit.state.messages
+            .where((message) => message.text == 'The current menu is verified.')
+            .length,
+        1,
+      );
+    },
+  );
+
+  test(
+    'memory opt-out fences an in-flight task reply and clears server links',
+    () async {
+      final gate = Completer<LlmReply?>();
+      final llm = _RecordingLlmClient()..gate = gate;
+      final memoryStore = _RecordingMemoryStore();
+      final cubit = AssistantCubit(
+        catalog: const MockProductRepository(),
+        orders: _NoOrders(),
+        memoryStore: memoryStore,
+        llmClient: llm,
+      );
+      addTearDown(cubit.close);
+      await cubit.start();
+      final send = cubit.sendMessage('ايه رأيك في طقس اليوم؟');
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+      expect(llm.calls, isNotEmpty);
+      await cubit.setMemoryConsent(enabled: false);
+      gate.complete(
+        const LlmReply(
+          text: 'Task resumed',
+          topic: 'customer_agent',
+          provider: 'fixture',
+          taskId: '123e4567-e89b-42d3-a456-426614174001',
+          taskState: 'running',
+        ),
+      );
+      await send;
+      expect(cubit.state.consent.memoryEnabled, isFalse);
+      expect(cubit.state.agentTaskId, isNull);
+      expect(cubit.state.typing, isFalse);
+      final chat = (await AssistantConversations.load()).all.single;
+      expect(chat.serverConversationId, isNull);
+      expect(chat.agentTaskId, isNull);
+      expect(memoryStore.logged, isEmpty);
+    },
+  );
+
+  test('negative feedback retracts the local learned interpretation', () async {
+    const question = 'recommend a cold drink';
+    final lessons = AssistantLearnedIntents.scoped(
+      const AssistantStorageScope.guest(),
+    );
+    await lessons.record(question, AssistantIntent.suggestDrink);
+    final cubit = AssistantCubit(
+      catalog: const MockProductRepository(),
+      orders: _NoOrders(),
+      llmClient: _RecordingLlmClient(),
+    );
+    addTearDown(cubit.close);
+    await cubit.start();
+    await cubit.sendMessage(question);
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    final reply = cubit.state.messages.last;
+    expect(reply.role, MessageRole.assistant);
+
+    await cubit.giveFeedback(reply.id, false);
+
+    expect((await AssistantLearnedIntents.load()).lookup(question), isNull);
+  });
+
+  test(
+    'repeated successful lessons refresh recency before bounded eviction',
+    () async {
+      const scope = AssistantStorageScope.guest();
+      final lessons = AssistantLearnedIntents.scoped(scope);
+      for (var index = 0; index < 300; index++) {
+        await lessons.record(
+          'learned sample phrase $index coffee context',
+          AssistantIntent.suggestDrink,
+        );
+      }
+      await lessons.record(
+        'learned sample phrase 0 coffee context',
+        AssistantIntent.suggestDrink,
+      );
+
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(scope.keyFor('assistant_learned_intents_v1'));
+      expect(raw, isNotNull);
+      final beforeEviction = (jsonDecode(raw!) as Map<String, dynamic>).keys;
+      expect(beforeEviction.last, 'learned sample phrase 0 coffee context');
+
+      await lessons.record(
+        'learned sample phrase 300 coffee context',
+        AssistantIntent.suggestDrink,
+      );
+      final afterRaw = prefs.getString(
+        scope.keyFor('assistant_learned_intents_v1'),
+      );
+      final afterEviction =
+          (jsonDecode(afterRaw!) as Map<String, dynamic>).keys;
+
+      expect(afterEviction, hasLength(300));
+      expect(afterEviction, contains('learned sample phrase 0 coffee context'));
+      expect(
+        afterEviction,
+        isNot(contains('learned sample phrase 1 coffee context')),
+      );
+    },
+  );
+
+  test('near-duplicate learned interpretations prefer and retract the selected correction', () async {
+    final lessons = AssistantLearnedIntents.scoped(
+      const AssistantStorageScope.guest(),
+    );
+    await lessons.record(
+      'please route to suggestion',
+      AssistantIntent.suggestDrink,
+    );
+    await lessons.record(
+      'please route to suggestiom',
+      AssistantIntent.orderStatus,
+    );
+
+    expect(
+      lessons.lookup('please route to suggestioa'),
+      AssistantIntent.orderStatus,
+    );
+    await lessons.forget('please route to suggestioa');
+    expect(
+      lessons.lookup('please route to suggestioa'),
+      AssistantIntent.suggestDrink,
+    );
+  });
+
+  test(
+    'learned intents expire after six months without confirmation',
+    () async {
+      const scope = AssistantStorageScope.guest();
+      var now = DateTime.utc(2026, 1, 1);
+      final lessons = AssistantLearnedIntents.withClock(
+        scope,
+        clock: () => now,
+      );
+      await lessons.record(
+        'i always order an iced latte',
+        AssistantIntent.suggestDrink,
+      );
+
+      now = now.add(const Duration(days: 180));
+      expect(
+        lessons.lookup('i always order an iced latte'),
+        AssistantIntent.suggestDrink,
+      );
+      now = now.add(const Duration(days: 1));
+      expect(lessons.lookup('i always order an iced latte'), isNull);
+
+      final restored = await AssistantLearnedIntents.load(
+        scope: scope,
+        clock: () => now,
+      );
+      expect(restored.isEmpty, isTrue);
+    },
+  );
+
+  test(
+    'legacy learned intents migrate with a confirmation timestamp',
+    () async {
+      const scope = AssistantStorageScope.guest();
+      final now = DateTime.utc(2026, 2, 1);
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        scope.keyFor('assistant_learned_intents_v1'),
+        jsonEncode({'i prefer iced latte': AssistantIntent.suggestDrink.name}),
+      );
+
+      final restored = await AssistantLearnedIntents.load(
+        scope: scope,
+        clock: () => now,
+      );
+
+      expect(
+        restored.lookup('i prefer iced latte'),
+        AssistantIntent.suggestDrink,
+      );
+      final migrated = jsonDecode(
+        prefs.getString(scope.keyFor('assistant_learned_intents_v1'))!,
+      ) as Map<String, dynamic>;
+      expect(migrated['i prefer iced latte'], {
+        'intent': AssistantIntent.suggestDrink.name,
+        'lastConfirmedAt': now.toIso8601String(),
+      });
+    },
+  );
+
+  test('customer agent source IDs select current catalogue cards', () async {
+    final llm = _RecordingLlmClient()
+      ..reply = const LlmReply(
+        text: 'Iced Latte is an option.',
+        topic: 'customer_agent',
+        provider: 'fixture',
+        sources: [
+          RetrievedSource(
+            sourceType: 'product',
+            sourceId: '6',
+            title: 'Iced Latte',
+            body: 'Available',
+            score: 0.8,
+          ),
+        ],
+      );
+    final cubit = AssistantCubit(
+      catalog: const MockProductRepository(),
+      orders: _NoOrders(),
+      llmClient: llm,
+    );
+    addTearDown(cubit.close);
+    await cubit.start();
+    await cubit.sendMessage('recommend a cold drink');
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    expect(cubit.state.products.first.id, '6');
+    final memory = await AssistantMemory.load();
+    expect(memory.lastSuggestedIds, ['6']);
+
+    expect(detectIntent('اول واحد'), AssistantIntent.selectOrdinal);
+    await cubit.sendMessage('اول واحد');
+    expect(
+      cubit.state.messages.last.sourceId,
+      'suggest-select',
+      reason: cubit.state.messages.last.text,
+    );
+    expect(cubit.state.products.single.id, '6');
+
+    await cubit.sendMessage('ضيفه للسلة');
+    expect(cubit.state.messages.last.sourceId, 'order-confirm');
+    expect(cubit.state.messages.last.text, contains('Iced Latte'));
   });
 
   Future<({AssistantCubit cubit, _RecordingLlmClient llm})> open() async {

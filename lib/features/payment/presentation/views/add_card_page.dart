@@ -1,4 +1,5 @@
 import 'package:new_coffee/core/feedback/app_toastification.dart';
+import 'package:new_coffee/shared/widgets/no_composing_underline_controller.dart';
 import 'package:new_coffee/shared/widgets/design_text.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -37,10 +38,10 @@ class AddCardPage extends StatefulWidget {
 
 class _AddCardPageState extends State<AddCardPage> {
   final _formKey = GlobalKey<FormState>();
-  final _nameController = TextEditingController();
-  final _numberController = TextEditingController();
-  final _expiryController = TextEditingController();
-  final _cvvController = TextEditingController();
+  final _nameController = NoComposingUnderlineController();
+  final _numberController = NoComposingUnderlineController();
+  final _expiryController = NoComposingUnderlineController();
+  final _cvvController = NoComposingUnderlineController();
   final _cvvFocusNode = FocusNode();
 
   /// CVV digit count required by the detected card brand (3, or 4 for Amex).
@@ -209,6 +210,7 @@ class _AddCardPageState extends State<AddCardPage> {
         expiry: _expiryController.text,
         showBackView: _cvvFocusNode.hasFocus,
         enableFloatingCard: !isSaving,
+        compact: true,
       ),
       const SizedBox(height: AppSpacing.paymentCompactSectionGap),
       CustomTextFormField(

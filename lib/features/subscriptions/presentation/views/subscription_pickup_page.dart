@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:new_coffee/shared/widgets/no_composing_underline_controller.dart';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -42,7 +44,7 @@ class _SubscriptionPickupPageState extends State<SubscriptionPickupPage>
   late final _repository = widget.repository ?? SubscriptionPickupRepository();
   late int _available = widget.subscription.availableCups;
   late int _reserved = widget.subscription.cupsReserved;
-  final _note = TextEditingController();
+  final _note = NoComposingUnderlineController();
   final Map<String, int> _quantities = {};
   final Map<String, int> _planAllowedByProduct = {};
   final Map<String, int> _usedByProduct = {};

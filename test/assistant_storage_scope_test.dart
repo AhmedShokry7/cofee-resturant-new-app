@@ -13,6 +13,38 @@ import 'package:new_coffee/features/assistant/data/model/chat_message.dart';
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues(<String, Object>{}));
 
+  test('rejected near-match lesson is removed only for its owner', () async {
+    final accountA = AssistantStorageScope.user('user-a');
+    final accountB = AssistantStorageScope.user('user-b');
+    final lessonsA = AssistantLearnedIntents.scoped(accountA);
+    final lessonsB = AssistantLearnedIntents.scoped(accountB);
+    await lessonsA.record(
+      'recommend a cold drink',
+      AssistantIntent.suggestDrink,
+    );
+    await lessonsB.record(
+      'recommend a cold drink',
+      AssistantIntent.suggestDrink,
+    );
+
+    expect(
+      lessonsA.lookup('recommend a cold drnk'),
+      AssistantIntent.suggestDrink,
+    );
+    await lessonsA.forget('recommend a cold drnk');
+
+    expect(
+      (await AssistantLearnedIntents.load(scope: accountA))
+          .lookup('recommend a cold drink'),
+      isNull,
+    );
+    expect(
+      (await AssistantLearnedIntents.load(scope: accountB))
+          .lookup('recommend a cold drink'),
+      AssistantIntent.suggestDrink,
+    );
+  });
+
   test(
     'UID namespaces keep profiles, logs, lessons, and chat history apart',
     () async {

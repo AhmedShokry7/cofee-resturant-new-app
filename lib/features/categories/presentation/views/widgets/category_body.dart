@@ -22,34 +22,80 @@ import 'package:new_coffee/shared/widgets/shimmer/page_skeletons.dart';
 /// the banner is about and nothing else. With no tabs in that mode there is
 /// nothing to select, so the shared selection is left wherever the customer put
 /// it - the catalogue tab is not changed by a banner nobody tapped on it.
-class CategoryBody extends StatelessWidget {
+class CategoryBody extends StatefulWidget {
   const CategoryBody({super.key, this.categoryId});
 
   final String? categoryId;
 
   @override
+  State<CategoryBody> createState() => _CategoryBodyState();
+}
+
+class _CategoryBodyState extends State<CategoryBody> {
+  late final PageController _pageController;
+
+  @override
+  void initState() {
+    super.initState();
+    _pageController = PageController(
+      initialPage: context.read<CategoriesCubit>().state.index,
+    );
+  }
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final cubit = context.read<CategoriesCubit>();
-    return BlocBuilder<CategoriesCubit, CategoriesState>(
+    return BlocConsumer<CategoriesCubit, CategoriesState>(
+      listenWhen: (previous, current) =>
+          widget.categoryId == null && previous.index != current.index,
+      listener: (context, state) {
+        if (!_pageController.hasClients || state.categories.isEmpty) return;
+        final target = state.index.clamp(0, state.categories.length - 1);
+        if (((_pageController.page ?? target.toDouble()) - target).abs() <
+            0.01) {
+          return;
+        }
+        _pageController.animateToPage(
+          target,
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+        );
+      },
       builder: (context, state) {
         // The catalogue tab follows the selected index; a page opened for one
         // category follows the id it was given. Which row that id is cannot be
         // looked up here - the cubit owns that rule.
-        final index = categoryId == null
+        final index = widget.categoryId == null
             ? (state.categories.isEmpty
                   ? null
                   : state.index.clamp(0, state.categories.length - 1))
-            : cubit.indexOf(categoryId);
+            : cubit.indexOf(widget.categoryId);
         return Column(
           children: [
-            if (categoryId != null)
+            if (widget.categoryId != null)
               CategoryScopedHeader(
                 title: index == null
                     ? S.categories
                     : state.categories[index].label,
                 onBack: () => Navigator.of(context).maybePop(),
               ),
-            Expanded(child: _contents(cubit, state, index)),
+            Expanded(
+              child: widget.categoryId != null || state.categories.length < 2
+                  ? _contents(cubit, state, index)
+                  : PageView.builder(
+                      controller: _pageController,
+                      itemCount: state.categories.length,
+                      onPageChanged: cubit.select,
+                      itemBuilder: (context, pageIndex) =>
+                          _contents(cubit, state, pageIndex),
+                    ),
+            ),
           ],
         );
       },

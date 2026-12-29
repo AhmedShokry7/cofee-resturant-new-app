@@ -13,6 +13,7 @@ import 'package:new_coffee/features/branch/data/model/branch_model.dart';
 import 'package:new_coffee/features/branch/data/repositories/branch_repository.dart';
 import 'package:new_coffee/features/branch/presentation/manager/branch/branch_cubit.dart';
 import 'package:new_coffee/features/payment/data/repositories/payment_repository.dart';
+import 'package:new_coffee/features/checkout/data/repositories/payment_method_repository.dart';
 import 'package:new_coffee/features/payment/presentation/manager/saved_cards/saved_cards_cubit.dart';
 import 'package:new_coffee/features/payment/presentation/views/card_payment_page.dart';
 import 'package:new_coffee/features/subscriptions/data/model/customer_subscription.dart';
@@ -26,6 +27,7 @@ import 'package:new_coffee/features/subscriptions/presentation/views/subscriptio
 import 'package:new_coffee/features/subscriptions/presentation/views/widgets/subscription_plan_card.dart';
 
 import 'support/empty_saved_cards_repository.dart';
+import 'support/payment_method_repository_fake.dart';
 import 'support/toastification_test_setup.dart';
 
 /// The plans page is the customer's first look at a paid product, so its two
@@ -184,6 +186,9 @@ Future<BranchCubit> _pumpPage(
         providers: [
           RepositoryProvider<SubscriptionRepository>.value(value: repo),
           RepositoryProvider<PaymentRepository>.value(value: _FakePayment()),
+          RepositoryProvider<PaymentMethodRepository>.value(
+            value: const TestPaymentMethodRepository(),
+          ),
         ],
         child: BlocProvider(
           create: (_) =>
@@ -403,6 +408,10 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, S.subscribeNow));
     // The card form animates while it waits for the hosted session, so the
     // route is stepped by hand instead of settled.
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Credit or debit card'));
+    await tester.pump();
+    await tester.tap(find.text(S.continueToPayment));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
 

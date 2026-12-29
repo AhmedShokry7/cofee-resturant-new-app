@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/shared/widgets/no_composing_underline_controller.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/theme/typography.dart';
@@ -24,7 +25,7 @@ class _FaqsListState extends State<FaqsList> {
   @override
   void initState() {
     super.initState();
-    _searchController = TextEditingController();
+    _searchController = NoComposingUnderlineController();
   }
 
   @override

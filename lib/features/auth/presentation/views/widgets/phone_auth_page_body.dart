@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/shared/widgets/no_composing_underline_controller.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -44,7 +45,7 @@ class PhoneAuthPageBody extends StatefulWidget {
 
 class _PhoneAuthPageBodyState extends State<PhoneAuthPageBody> {
   final _formKey = GlobalKey<FormState>();
-  final _phoneController = TextEditingController();
+  final _phoneController = NoComposingUnderlineController();
 
   @override
   void dispose() {

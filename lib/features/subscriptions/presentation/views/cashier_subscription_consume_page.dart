@@ -1,4 +1,5 @@
 import 'package:new_coffee/shared/widgets/custom_btn.dart';
+import 'package:new_coffee/shared/widgets/no_composing_underline_controller.dart';
 import 'package:new_coffee/shared/widgets/design_text.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -35,7 +36,7 @@ class CashierSubscriptionConsumePage extends StatefulWidget {
 
 class _CashierSubscriptionConsumePageState
     extends State<CashierSubscriptionConsumePage> {
-  final _tokenController = TextEditingController();
+  final _tokenController = NoComposingUnderlineController();
   String? _productId;
   int _quantity = 1;
 

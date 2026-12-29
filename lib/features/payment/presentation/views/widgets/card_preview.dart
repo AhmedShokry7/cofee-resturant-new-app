@@ -79,6 +79,7 @@ class CardPreview extends StatefulWidget {
     this.showBackView = false,
     this.enableFloatingCard = true,
     this.tiltEvents,
+    this.compact = false,
   });
 
   final CardPreviewData cardData;
@@ -89,6 +90,10 @@ class CardPreview extends StatefulWidget {
   /// Disables all continuous and gesture-driven motion during payment work.
   final bool enableFloatingCard;
   final Stream<Offset>? tiltEvents;
+
+  /// Slightly shorter preview for the add-card form, where the input fields
+  /// need to stay close to the card without making it feel cramped.
+  final bool compact;
 
   @override
   State<CardPreview> createState() => _CardPreviewState();
@@ -326,12 +331,15 @@ class _CardPreviewState extends State<CardPreview>
         child: ConstrainedBox(
           // A narrow form must still fit the chip, number and holder details.
           constraints: BoxConstraints(
-            minHeight: AppSizes.px224 * math.max(1.0, textScale),
+            minHeight:
+                (widget.compact ? 212.0 : AppSizes.px224) *
+                math.max(1.0, textScale),
           ),
           child: AspectRatio(
             // Larger form text needs more vertical space in the preview too.
             aspectRatio:
-                AppDimensions.paymentCardAspect / math.max(1.0, textScale),
+                (widget.compact ? 1.68 : AppDimensions.paymentCardAspect) /
+                math.max(1.0, textScale),
             child: Directionality(
               textDirection: TextDirection.ltr,
               child: AnimatedSwitcher(
@@ -339,20 +347,15 @@ class _CardPreviewState extends State<CardPreview>
                 switchInCurve: Curves.easeOutCubic,
                 switchOutCurve: Curves.easeInCubic,
                 transitionBuilder: (card, animation) {
-                  final isBack = card.key == const ValueKey('card-back');
-                  return AnimatedBuilder(
-                    animation: animation,
-                    child: card,
-                    builder: (context, child) {
-                      final angle = (1 - animation.value) * math.pi / 2;
-                      return Transform(
-                        alignment: Alignment.center,
-                        transform: Matrix4.identity()
-                          ..setEntry(3, 2, 0.0012)
-                          ..rotateY(isBack ? -angle : angle),
-                        child: child,
-                      );
-                    },
+                  return FadeTransition(
+                    opacity: animation,
+                    child: SlideTransition(
+                      position: Tween<Offset>(
+                        begin: const Offset(0, 0.025),
+                        end: Offset.zero,
+                      ).animate(animation),
+                      child: card,
+                    ),
                   );
                 },
                 child: _PremiumCardSurface(

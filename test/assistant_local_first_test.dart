@@ -16,6 +16,9 @@ import 'package:new_coffee/features/assistant/data/assistant_engine.dart';
 import 'package:new_coffee/features/assistant/data/assistant_intents.dart';
 import 'package:new_coffee/features/assistant/data/assistant_memory.dart';
 import 'package:new_coffee/features/assistant/data/assistant_snapshot.dart';
+import 'package:new_coffee/features/assistant/data/assistant_understanding.dart';
+import 'package:new_coffee/features/assistant/data/knowledge/app_help_knowledge.dart';
+import 'package:new_coffee/features/assistant/data/knowledge/coffee_knowledge.dart';
 import 'package:new_coffee/features/assistant/data/model/chat_message.dart';
 import 'package:new_coffee/features/assistant/data/llm/llm_client.dart';
 import 'package:new_coffee/features/assistant/presentation/manager/assistant/assistant_cubit.dart';
@@ -38,11 +41,33 @@ class _UnavailableLlmClient implements LlmClient {
     required String system,
     required List<Map<String, String>> history,
     required String query,
+    String? conversationId,
+    String? resumeTaskId,
     bool learn = true,
     bool personal = false,
     bool webSearch = false,
     bool captureKnowledgeGap = false,
   }) async => null;
+}
+
+class _RecordingLlmClient implements LlmClient {
+  int calls = 0;
+
+  @override
+  Future<LlmReply?> complete({
+    required String system,
+    required List<Map<String, String>> history,
+    required String query,
+    String? conversationId,
+    String? resumeTaskId,
+    bool learn = true,
+    bool personal = false,
+    bool webSearch = false,
+    bool captureKnowledgeGap = false,
+  }) async {
+    calls++;
+    return null;
+  }
 }
 
 /// A catalogue that takes its time, like a real one on a phone.
@@ -350,6 +375,148 @@ void main() {
         handedToTheModel,
         isEmpty,
         reason: 'these questions must be answered on the device',
+      );
+    });
+
+    test(
+      'verified local coffee knowledge avoids an external model call',
+      () async {
+        final llm = _RecordingLlmClient();
+        final cubit = AssistantCubit(
+          catalog: const MockProductRepository(),
+          orders: _NoOrders(),
+          llmClient: llm,
+        );
+        addTearDown(cubit.close);
+        await cubit.start();
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+
+        const query = 'What is espresso crema?';
+        expect(
+          AssistantEngine.factMatch(query, AssistantMemory(), arabic: false),
+          isNotNull,
+        );
+        await cubit.sendMessage(query);
+        for (var attempt = 0; attempt < 100 && cubit.state.typing; attempt++) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+
+        expect(llm.calls, 0);
+        expect(cubit.state.messages.last.role, MessageRole.assistant);
+        expect(cubit.state.messages.last.text, contains('crema'));
+      },
+    );
+
+    test(
+      'bilingual paraphrase probes retrieve the intended stable article',
+      () {
+        final memory = AssistantMemory();
+        final probes = <({String query, bool arabic, String articleId})>[
+          (
+            query: 'ليه فوق الاسبريسو طبقة دهبية؟',
+            arabic: true,
+            articleId: 'espresso-basics',
+          ),
+          (
+            query: 'ايه الفرق في الرغوة بين الكابتشينو واللاتيه؟',
+            arabic: true,
+            articleId: 'cappuccino-guide',
+          ),
+          (
+            query: 'What is a coffee with cocoa called?',
+            arabic: false,
+            articleId: 'mocha-guide',
+          ),
+          (
+            query: 'How do they make coffee without heat?',
+            arabic: false,
+            articleId: 'cold-coffee-guide',
+          ),
+        ];
+
+        for (final probe in probes) {
+          expect(
+            AssistantEngine.factMatch(
+              probe.query,
+              memory,
+              arabic: probe.arabic,
+            )?.article.id,
+            probe.articleId,
+            reason: probe.query,
+          );
+        }
+      },
+    );
+
+    test('representative routine routing cuts model requests by at least 70 percent', () async {
+      final snapshot = await AssistantSnapshot.load(
+        catalog: const MockProductRepository(),
+        activeOrders: () async => const <OrderItemModel>[],
+      );
+      final titles = [
+        ...coffeeKnowledge.map((article) => article.title),
+        ...appHelpKnowledge.map((article) => article.title),
+      ];
+      final routine = [
+        for (final title in titles) ...[
+          'Explain $title to me',
+          'What does $title mean?',
+          'Tell me about $title',
+        ],
+      ];
+      final serverOwned = [
+        'Recommend a drink for me',
+        'What drinks are on the live menu?',
+        'Which latte is currently available?',
+        'Suggest something from today’s menu',
+        'Find a drink for my cart',
+        'Compare two current drinks',
+        'What is the current price of a latte?',
+      ];
+      final queries = [...routine, ...serverOwned];
+      var baselineModelRequests = 0;
+      var routedModelRequests = 0;
+      var locallyGrounded = 0;
+
+      for (final query in queries) {
+        final memory = AssistantMemory();
+        final reading = AssistantUnderstanding.analyse(
+          query,
+          snapshot: snapshot,
+          memory: memory,
+          arabic: false,
+        );
+        final answer = AssistantEngine.answer(
+          query,
+          snapshot: snapshot,
+          memory: memory,
+          now: DateTime(2026, 12, 29),
+        );
+        final oldRoute =
+            reading.wantsLanguageModel ||
+            reading.subject == SentenceSubject.shopFact ||
+            (reading.subject == SentenceSubject.menuItem &&
+                !AssistantEngine.asksPrice(query)) ||
+            reading.subject == SentenceSubject.recommendation;
+        if (oldRoute) baselineModelRequests++;
+        if (reading.shouldUseExternalModel(
+          answer: answer,
+          query: query,
+          modelAvailable: true,
+          sensitiveAction: false,
+        )) {
+          routedModelRequests++;
+        }
+        if (answer.isGroundedKnowledge) locallyGrounded++;
+      }
+
+      expect(routine.length, greaterThanOrEqualTo(60));
+      expect(locallyGrounded, routine.length);
+      expect(baselineModelRequests, greaterThan(0));
+      expect(routedModelRequests, lessThan(baselineModelRequests));
+      expect(
+        (baselineModelRequests - routedModelRequests) / baselineModelRequests,
+        greaterThanOrEqualTo(0.70),
       );
     });
 

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/shared/widgets/no_composing_underline_controller.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
@@ -25,7 +26,7 @@ class EmailAuthPageBody extends StatefulWidget {
 
 class _EmailAuthPageBodyState extends State<EmailAuthPageBody> {
   final _formKey = GlobalKey<FormState>();
-  final _emailController = TextEditingController();
+  final _emailController = NoComposingUnderlineController();
 
   @override
   void dispose() {
@@ -100,7 +101,7 @@ class _EmailAuthPageBodyState extends State<EmailAuthPageBody> {
                     ),
                   SizedBox(height: AuthSpacings.headerGap),
                   CustomTextFormField(
-                        showFocusTint: false,
+                    showFocusTint: false,
                     controller: _emailController,
                     hint: S.emailHint,
                     icon: AppIcons.mail,

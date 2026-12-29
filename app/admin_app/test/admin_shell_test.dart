@@ -441,36 +441,68 @@ void main() {
     expect(find.byType(AdminDesktopLayout), findsNothing);
   });
 
-  testWidgets('the counter trades the sidebar for a drawer on smaller desks', (
+  testWidgets('the counter uses an expandable compact navigation rail', (
     tester,
   ) async {
     _setViewport(tester, 1280);
+    final searchController = AdminSearchController();
+    final searchTextController = TextEditingController();
+    addTearDown(searchController.dispose);
+    addTearDown(searchTextController.dispose);
 
     await tester.pumpWidget(
-      MaterialApp(home: AdminShell(session: _sessionWithPos())),
+      MaterialApp(
+        home: AdminDesktopLayout(
+          data: AdminShellLayoutData(
+            session: _sessionWithPos(),
+            destinations: adminDestinations,
+            selectedId: 'pos',
+            onSelected: (_) {},
+            onSignOut: () {},
+            searchController: searchController,
+            searchTextController: searchTextController,
+            title: '',
+            searchHint: '',
+          ),
+          content: const Text('POS workspace'),
+          compactNavigation: true,
+          fullWidthContent: true,
+        ),
+      ),
     );
-    await tester.pump();
+    await tester.pumpAndSettle();
 
-    // The dashboard still keeps the permanent sidebar at this width.
     expect(find.byType(AdminSidebar), findsOneWidget);
     expect(find.byTooltip(S.menu), findsNothing);
-
-    await tester.tap(
+    expect(find.byTooltip(S.expandNavigation), findsOneWidget);
+    expect(
       find.descendant(
         of: find.byType(AdminSidebar),
         matching: find.text(S.pos),
       ),
+      findsNothing,
     );
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
-
-    // The counter needs the whole width for the current order panel.
-    expect(find.byType(AdminSidebar), findsNothing);
-    expect(find.byTooltip(S.menu), findsOneWidget);
-
-    await tester.tap(find.byTooltip(S.menu));
+    await tester.tap(find.byTooltip(S.expandNavigation));
     await tester.pumpAndSettle();
-    expect(find.byType(AdminSidebar), findsOneWidget);
+    expect(find.byTooltip(S.collapseNavigation), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(AdminSidebar),
+        matching: find.text(S.pos),
+      ),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byTooltip(S.collapseNavigation));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip(S.expandNavigation), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(AdminSidebar),
+        matching: find.text(S.pos),
+      ),
+      findsNothing,
+    );
   });
 
   testWidgets(

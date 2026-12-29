@@ -320,16 +320,27 @@ class _SubscriptionPreorderPageState extends State<SubscriptionPreorderPage> {
           runSpacing: AppSpacing.sm,
           children: [
             for (final slot in _slots)
-              ChoiceChip(
-                label: Text(
-                  MaterialLocalizations.of(context)
-                      .formatTimeOfDay(TimeOfDay.fromDateTime(slot.startsAt)),
-                ),
-                selected:
-                    _slot?.startsAt.isAtSameMomentAs(slot.startsAt) ?? false,
-                onSelected: _submitting
-                    ? null
-                    : (_) => setState(() => _slot = slot),
+              Builder(
+                builder: (context) {
+                  final selected =
+                      _slot?.startsAt.isAtSameMomentAs(slot.startsAt) ?? false;
+                  return ChoiceChip(
+                    label: Text(
+                      MaterialLocalizations.of(
+                        context,
+                      ).formatTimeOfDay(TimeOfDay.fromDateTime(slot.startsAt)),
+                    ),
+                    labelStyle: AppFonts.medium12(context).copyWith(
+                      color: selected
+                          ? AppColor.whiteColor
+                          : Theme.of(context).colorScheme.onSurface,
+                    ),
+                    selected: selected,
+                    onSelected: _submitting
+                        ? null
+                        : (_) => setState(() => _slot = slot),
+                  );
+                },
               ),
           ],
         ),

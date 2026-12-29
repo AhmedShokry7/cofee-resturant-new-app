@@ -52,6 +52,9 @@ app.*.map.json
 .widget_preview/
 
 # ── SECRETS — NEVER COMMIT ─────────────────────────────────────────
+# Node dependencies are reproducible from package-lock files.
+**/node_modules/
+
 # Environment files and local credentials
 .env
 .env.*

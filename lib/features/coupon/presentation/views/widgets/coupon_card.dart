@@ -8,6 +8,7 @@ import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/features/coupon/data/model/coupon_model.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
+import 'package:new_coffee/shared/widgets/custom_btn.dart';
 
 class CouponCard extends StatelessWidget {
   const CouponCard({super.key, required this.coupon, this.isApplied = false});
@@ -132,31 +133,34 @@ class CouponCard extends StatelessWidget {
                       // into "this code is for espresso". Without it a scoped
                       // coupon is indistinguishable from an unscoped one until
                       // it is refused.
-                      if (coupon.isScoped) ...[
-                        SizedBox(height: AppSpacing.xs),
-                        Text(
-                          '${S.couponAppliesTo} ${coupon.scopeLabel}',
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppFonts.regular12(context)
-                              .copyWith(color: AppColor.greyColor),
-                        ),
-                        // The server discounts only these lines, so the figure
-                        // above is a share of *these* items and not of the whole
-                        // basket. Saying it prevents "why is the discount so
-                        // small" tickets.
-                        SizedBox(height: AppSpacing.xxs),
-                        Text(
-                          S.couponScopeDiscountNote,
-                          style: AppFonts.regular12(context).copyWith(
-                            color: AppColor.greyColor,
-                            fontStyle: FontStyle.italic,
-                          ),
-                        ),
-                      ],
                     ],
                   ),
                 ),
+                if (coupon.isScoped)
+                  CustomIconButton(
+                    tooltip: S.couponAppliesTo,
+                    onPressed: () => showDialog<void>(
+                      context: context,
+                      builder: (dialogContext) => AlertDialog(
+                        title: Text(S.couponAppliesTo),
+                        content: Text(
+                          '${S.couponAppliesTo} ${coupon.scopeLabel}',
+                        ),
+                        actions: [
+                          CustomTextButton(
+                            onPressed: () => Navigator.of(dialogContext).pop(),
+                            child: Text(S.back),
+                          ),
+                        ],
+                      ),
+                    ),
+                    icon: const Icon(Icons.info_outline),
+                    color: AppColor.greyColor,
+                    constraints: const BoxConstraints(
+                      minWidth: 44,
+                      minHeight: 44,
+                    ),
+                  ),
               ],
             ),
           ),

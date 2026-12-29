@@ -708,9 +708,10 @@ export function isLearningCursor(value: unknown): boolean {
   const scenario = buildCapabilityLearningScenarios().find((item) =>
     item.source_tool === tool
   );
-  return !!scenario && variantsForScenario(scenario).some((item) =>
-    cursorKey(tool, item.dialect, item.index) === value
-  );
+  return !!scenario &&
+    variantsForScenario(scenario).some((item) =>
+      cursorKey(tool, item.dialect, item.index) === value
+    );
 }
 
 /**

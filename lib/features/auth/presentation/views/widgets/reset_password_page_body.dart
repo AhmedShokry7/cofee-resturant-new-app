@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/shared/widgets/no_composing_underline_controller.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
@@ -24,8 +25,8 @@ class ResetPasswordPageBody extends StatefulWidget {
 
 class _ResetPasswordPageBodyState extends State<ResetPasswordPageBody> {
   final _formKey = GlobalKey<FormState>();
-  final _passwordController = TextEditingController();
-  final _confirmPasswordController = TextEditingController();
+  final _passwordController = NoComposingUnderlineController();
+  final _confirmPasswordController = NoComposingUnderlineController();
 
   @override
   void dispose() {
@@ -89,7 +90,7 @@ class _ResetPasswordPageBodyState extends State<ResetPasswordPageBody> {
                     ),
                   SizedBox(height: AuthSpacings.headerGap),
                   CustomTextFormField(
-                        showFocusTint: false,
+                    showFocusTint: false,
                     controller: _passwordController,
                     hint: S.newPasswordHint,
                     icon: AppIcons.password,
@@ -98,7 +99,7 @@ class _ResetPasswordPageBodyState extends State<ResetPasswordPageBody> {
                     validator: AuthFormRules.newPassword,
                   ),
                   CustomTextFormField(
-                        showFocusTint: false,
+                    showFocusTint: false,
                     controller: _confirmPasswordController,
                     hint: S.confirmPasswordHint,
                     icon: AppIcons.password,

@@ -268,7 +268,7 @@ Widget _homeLoadingWidget(Widget widget, HomeState state) => switch (widget) {
       when state.recommendationPool.isEmpty &&
           state.cachedPresentationProducts.isEmpty &&
           !state.isProductsResolved =>
-    const ProductsCarouselSkeleton(showSubtitle: true),
+    const ProductsCarouselSkeleton(),
   HomeBundlesSection bundleSection
       when state.bundles.isEmpty &&
           state.cachedPresentationBundles.isEmpty &&
@@ -300,10 +300,14 @@ double _gapBetween(Widget previous, Widget current) {
       (previousKind == _GreenKind.header && currentKind == _GreenKind.search) ||
       (previousKind == _GreenKind.search && currentKind == _GreenKind.header);
   if (fused) return AppSpacing.none;
-  // فوق بانر منتصف الصفحة (بعد «الأكثر طلبًا») فراغ ضيّق مقصود: الكروت
-  // فوقه مباشرة بصريًا، فلا يحتاج إلا نفس إزاحة العنوان الاسمية تقريبًا.
+  // بانر منتصف الصفحة (بعد «الأكثر طلبًا»): فاصل ما قبله أكبر من فاصل ما
+  // بعده الاسمي (8dp) لأن كروت «الأكثر طلبًا» تنتهي حادة عند حدها، بينما
+  // تحت البانر يضيف ارتفاع سطر عنوان «ترشيحات لك» مسافة بصرية فوق
+  // الفاصل الاسمي — فالـ12dp قبله تجعل المسافتين المرئيتين متساويتين.
+  // إبقاء هذا القرار هنا يجعل الأقسام المنشورة والمتداخلة تتبع هندسة
+  // الصفحة نفسها.
   if (currentKind == _GreenKind.banner && previousKind == _GreenKind.popular) {
-    return AppSpacing.xs;
+    return AppSpacing.md;
   }
   // المسافة قبل البانر وبعده 8dp، أقل قليلًا من المسافة المعتادة بين
   // أقسام الصفحة.

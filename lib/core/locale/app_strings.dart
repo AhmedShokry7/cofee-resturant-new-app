@@ -951,6 +951,31 @@ class S {
       ? 'بيانات البطاقة تُرسل بأمان لمعالج الدفع'
       : 'Card details are securely sent to the payment processor';
   static String get paymentMethod => _ar ? 'طريقة الدفع' : 'Payment Method';
+  static String get paymentStatus => _ar ? 'حالة الدفع' : 'Payment status';
+  static String get paymentPaid => _ar ? 'مدفوع' : 'Paid';
+  static String get paymentAwaiting =>
+      _ar ? 'بانتظار الدفع' : 'Awaiting payment';
+  static String get shareReceipt => _ar ? 'مشاركة الإيصال' : 'Share receipt';
+  static String get receiptPdfSaved =>
+      _ar ? 'تم حفظ نسخة الإيصال PDF' : 'Receipt PDF copy saved';
+  static String get invoicePdfSaved =>
+      _ar ? 'تم حفظ نسخة الفاتورة PDF' : 'Invoice PDF copy saved';
+  static String get receiptPdfSaveFailed =>
+      _ar ? 'تعذر حفظ نسخة PDF' : 'Could not save the PDF copy';
+  static String get receiptPdfShareFailed =>
+      _ar ? 'تعذرت مشاركة نسخة الإيصال' : 'Could not share the receipt copy';
+  static String get receiptQrCode =>
+      _ar ? 'رمز QR لرقم الطلب' : 'QR code for the order number';
+  static String get receiptCopyNotice => _ar
+      ? 'نسخة إيصال للطلب وليست فاتورة ضريبية رسمية.'
+      : 'Order receipt copy; this is not an official tax invoice.';
+  static String get invoiceQrCode =>
+      _ar ? 'رمز التحقق الإلكتروني للفاتورة' : 'Electronic invoice QR';
+  static String get receiptCopied =>
+      _ar ? 'تم نسخ نص الإيصال' : 'Receipt text copied';
+  static String get couldNotCopyReceipt => _ar
+      ? 'تعذر نسخ الإيصال على هذا الجهاز.'
+      : 'The receipt could not be copied on this device.';
   static String get onlinePaymentUnavailable => _ar
       ? 'الدفع الإلكتروني غير متاح الآن. ارجع واختر طريقة دفع أخرى.'
       : 'Online payment is unavailable right now. Go back and choose another payment method.';
@@ -1659,6 +1684,16 @@ class S {
   /// The drawer of chats the customer already had. Each row is the question
   /// they opened it with, in their own words.
   static String get assistantNewChat => _ar ? 'محادثة جديدة' : 'New chat';
+  static String get assistantContinueTask =>
+      _ar ? 'استكمال المهمة' : 'Resume task';
+  static String get assistantCancelTask => _ar ? 'إلغاء المهمة' : 'Cancel task';
+  static String get assistantContinueTaskPrompt => _ar
+      ? 'استكمل المهمة السابقة من آخر نقطة محفوظة.'
+      : 'Continue the previous task from its last saved checkpoint.';
+  static String get assistantTaskRunning =>
+      _ar ? 'المهمة تعمل' : 'Task is running';
+  static String get assistantTaskWaiting =>
+      _ar ? 'المهمة متوقفة مؤقتًا' : 'Task is waiting';
   static String get assistantChatsHeading =>
       _ar ? 'محادثاتك السابقة' : 'Your previous chats';
   static String get assistantChatsTooltip =>

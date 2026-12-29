@@ -229,6 +229,21 @@ class OrderInvoice {
 
   bool? get taxIncluded => _snapshotFlag(const ['tax_included']);
 
+  /// The QR payload the server froze into the invoice snapshot, when it
+  /// provided one. The current snapshot carries no QR field — the official
+  /// ZATCA QR is generated into the PDF document server-side — so this is
+  /// normally null and no QR may be fabricated from other invoice fields.
+  String? get qrPayload {
+    if (!isIssued) return null;
+    for (final source in [snapshot, _nestedTotals]) {
+      for (final key in const ['qr_code', 'qr_payload', 'zatca_qr', 'qr']) {
+        final value = source[key];
+        if (value is String && value.trim().isNotEmpty) return value.trim();
+      }
+    }
+    return null;
+  }
+
   double? _snapshotNumber(List<String> keys) {
     for (final source in [snapshot, _nestedTotals]) {
       for (final key in keys) {

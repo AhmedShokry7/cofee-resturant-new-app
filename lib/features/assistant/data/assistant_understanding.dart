@@ -424,6 +424,26 @@ class AssistantUnderstanding {
 
   bool get wantsLanguageModel => owner == AnswerOwner.languageModel;
 
+  /// Whether a remote model adds value after the local engine has answered.
+  /// A reviewed article is enough evidence for stable knowledge; changing
+  /// business facts and ungrounded questions still use the server path.
+  bool shouldUseExternalModel({
+    required AssistantAnswer answer,
+    required String query,
+    required bool modelAvailable,
+    required bool sensitiveAction,
+  }) {
+    if (!modelAvailable || sensitiveAction) return false;
+    return (wantsLanguageModel && !answer.isGroundedKnowledge) ||
+        (subject == SentenceSubject.shopFact &&
+            knowledgeScore < AssistantEngine.factFloor &&
+            !answer.isGroundedKnowledge) ||
+        (subject == SentenceSubject.menuItem &&
+            !AssistantEngine.asksPrice(query) && !answer.isGroundedKnowledge) ||
+        (subject == SentenceSubject.recommendation &&
+            !answer.isGroundedKnowledge);
+  }
+
   static AssistantUnderstanding analyse(
     String query, {
     required AssistantSnapshot snapshot,

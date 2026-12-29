@@ -7,6 +7,7 @@ import 'package:new_coffee/core/theme/motion_tokens.dart';
 import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
+import 'package:new_coffee/shared/widgets/no_composing_underline_controller.dart';
 
 class CustomTextFormField extends StatefulWidget {
   final String hint;
@@ -103,6 +104,8 @@ class _CustomTextFormFieldState extends State<CustomTextFormField> {
 
   late bool _isObscure;
   bool _isFocused = false;
+  final TextEditingController _fallbackController =
+      NoComposingUnderlineController();
 
   @override
   void initState() {
@@ -117,6 +120,12 @@ class _CustomTextFormFieldState extends State<CustomTextFormField> {
     if (oldWidget.obscureText != widget.obscureText) {
       _isObscure = widget.obscureText;
     }
+  }
+
+  @override
+  void dispose() {
+    _fallbackController.dispose();
+    super.dispose();
   }
 
   @override
@@ -195,7 +204,7 @@ class _CustomTextFormFieldState extends State<CustomTextFormField> {
               child: TextFormField(
                 spellCheckConfiguration:
                     const SpellCheckConfiguration.disabled(),
-                controller: widget.controller,
+                controller: widget.controller ?? _fallbackController,
                 focusNode: widget.focusNode,
                 obscureText: _isObscure,
                 readOnly: widget.readOnly,

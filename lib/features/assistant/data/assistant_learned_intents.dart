@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:new_coffee/core/services/shared_pref.dart';
 import 'package:new_coffee/features/assistant/data/assistant_intents.dart';
 import 'package:new_coffee/features/assistant/data/assistant_language.dart';
@@ -17,7 +18,8 @@ import 'package:new_coffee/features/assistant/data/assistant_storage_scope.dart'
 /// - exact normalized matches replay instantly;
 /// - near matches need ≥0.93 whole-sentence similarity, so "امسح ذاكرتي"
 ///   never leaks into "اسال ذاكرتي"-shaped questions;
-/// - the store holds a bounded number of entries, oldest dropped first;
+/// - the store holds a bounded number of entries and expires lessons after
+///   six months without confirmation;
 /// - nothing is written from failed answers, so a wrong reading never gets
 ///   rehearsed into a habit.
 class AssistantLearnedIntents {
@@ -29,31 +31,63 @@ class AssistantLearnedIntents {
     Map<String, String>? entries,
   ]) : this._(entries, scope);
 
-  AssistantLearnedIntents._(Map<String, String>? entries, this.scope)
-    : _entries = entries ?? <String, String>{};
+  @visibleForTesting
+  AssistantLearnedIntents.withClock(
+    AssistantStorageScope scope, {
+    Map<String, String>? entries,
+    required DateTime Function() clock,
+  }) : this._(entries, scope, clock: clock);
+
+  AssistantLearnedIntents._(
+    Map<String, String>? entries,
+    this.scope, {
+    DateTime Function()? clock,
+    Map<String, DateTime>? lastConfirmedAt,
+  }) : _entries = entries ?? <String, String>{},
+       _lastConfirmedAt = lastConfirmedAt ?? <String, DateTime>{},
+       _clock = clock ?? DateTime.now {
+    final now = _clock().toUtc();
+    for (final key in _entries.keys) {
+      _lastConfirmedAt.putIfAbsent(key, () => now);
+    }
+  }
 
   static const _storageKey = 'assistant_learned_intents_v1';
   final AssistantStorageScope scope;
   static const _maxEntries = 300;
   static const _minSimilarity = 0.93;
+  static const _maxAge = Duration(days: 180);
 
   final Map<String, String> _entries;
+  final Map<String, DateTime> _lastConfirmedAt;
+  final DateTime Function() _clock;
+  Future<void> _writeTail = Future<void>.value();
 
-  bool get isEmpty => _entries.isEmpty;
-  int get length => _entries.length;
+  bool get isEmpty => length == 0;
+  int get length => _entries.keys.where(_isFresh).length;
 
   static Future<AssistantLearnedIntents> load({
     AssistantStorageScope scope = const AssistantStorageScope.guest(),
+    DateTime Function()? clock,
   }) async {
     final raw = await SharedPref.getValue(key: scope.keyFor(_storageKey));
     if (raw == null || raw.isEmpty) {
-      return AssistantLearnedIntents.scoped(scope);
+      return AssistantLearnedIntents._(null, scope, clock: clock);
     }
     try {
-      final decoded = _decodeMap(raw);
-      return AssistantLearnedIntents.scoped(scope, decoded);
+      final decoded = _decodeMap(raw, now: (clock ?? DateTime.now)());
+      final lessons = AssistantLearnedIntents._(
+        decoded.entries,
+        scope,
+        clock: clock,
+        lastConfirmedAt: decoded.lastConfirmedAt,
+      );
+      if (decoded.needsMigration || lessons._pruneExpired()) {
+        await lessons._persist();
+      }
+      return lessons;
     } catch (_) {
-      return AssistantLearnedIntents.scoped(scope);
+      return AssistantLearnedIntents._(null, scope, clock: clock);
     }
   }
 
@@ -61,51 +95,174 @@ class AssistantLearnedIntents {
   /// before, or null when nothing learned applies.
   AssistantIntent? lookup(String query) {
     final normalized = normalizeText(query);
-    if (normalized.length < 4 || _entries.isEmpty) return null;
-    final exact = _entries[normalized];
+    if (normalized.length < 4 || length == 0) return null;
+    final exact = _isFresh(normalized) ? _entries[normalized] : null;
     if (exact != null) return _intentFromName(exact);
+    final key = _bestNearMatch(normalized);
+    return key == null ? null : _intentFromName(_entries[key]!);
+  }
+
+  /// The best near-duplicate lesson. The map is insertion ordered, so equal
+  /// scores intentionally select the newest recorded correction.
+  String? _bestNearMatch(String normalized) {
     // Near-identical phrasing: one small typo away from a question that was
     // answered correctly before. Whole-sentence similarity, not token overlap,
     // so a longer unrelated question cannot borrow a short lesson.
+    String? bestKey;
+    var bestSimilarity = _minSimilarity;
     for (final entry in _entries.entries) {
+      if (!_isFresh(entry.key)) continue;
       if ((entry.key.length - normalized.length).abs() > 3) continue;
-      if (similarity(normalized, entry.key) >= _minSimilarity) {
-        return _intentFromName(entry.value);
+      final candidateSimilarity = similarity(normalized, entry.key);
+      if (candidateSimilarity >= bestSimilarity) {
+        // Highest whole-sentence similarity wins; insertion order breaks a
+        // tie in favor of the newest correction/confirmed interpretation.
+        bestSimilarity = candidateSimilarity;
+        bestKey = entry.key;
       }
     }
-    return null;
+    return bestKey;
   }
 
   /// Files a successful answer under the phrasing that produced it.
   Future<void> record(String query, AssistantIntent intent) async {
     final normalized = normalizeText(query);
     if (normalized.length < 4) return;
+    _pruneExpired();
     final name = intent.name;
-    if (_entries[normalized] == name) return;
+    _lastConfirmedAt.remove(normalized);
+    _lastConfirmedAt[normalized] = _clock().toUtc();
+    if (_entries[normalized] == name) {
+      // A repeated successful lesson is recent evidence. Refresh its position
+      // in the bounded store so frequently used intents are not evicted as
+      // though they were old merely because their meaning stayed unchanged.
+      _entries.remove(normalized);
+      _entries[normalized] = name;
+      await _persist();
+      return;
+    }
     _entries.remove(normalized);
     _entries[normalized] = name;
+    // Reinsert the timestamp after refreshing the lesson order above.
+    _lastConfirmedAt.remove(normalized);
+    _lastConfirmedAt[normalized] = _clock().toUtc();
     while (_entries.length > _maxEntries) {
-      _entries.remove(_entries.keys.first);
+      final oldest = _entries.keys.first;
+      _entries.remove(oldest);
+      _lastConfirmedAt.remove(oldest);
     }
     await _persist();
   }
 
-  Future<void> _persist() async {
-    try {
-      await SharedPref.setValue(
-        key: scope.keyFor(_storageKey),
-        value: jsonEncode(_entries),
-      );
-    } catch (_) {
-      // Best-effort only.
+  /// A rejected answer must not keep teaching the same interpretation.
+  /// Remove the exact lesson, or the near-identical lesson that lookup used.
+  Future<void> forget(String query) async {
+    final normalized = normalizeText(query);
+    if (normalized.length < 4 || length == 0) return;
+    final key = _entries.containsKey(normalized)
+        ? normalized
+        : _bestNearMatch(normalized);
+    if (key == null) return;
+    _entries.remove(key);
+    _lastConfirmedAt.remove(key);
+    await _persist();
+  }
+
+  bool _isFresh(String key) {
+    final confirmedAt = _lastConfirmedAt[key];
+    if (confirmedAt == null) return false;
+    return _clock().toUtc().difference(confirmedAt) <= _maxAge;
+  }
+
+  bool _pruneExpired() {
+    final expired = _entries.keys.where((key) => !_isFresh(key)).toList();
+    for (final key in expired) {
+      _entries.remove(key);
+      _lastConfirmedAt.remove(key);
     }
+    return expired.isNotEmpty;
+  }
+
+  Future<void> _persist() async {
+    final snapshot = jsonEncode({
+      for (final entry in _entries.entries)
+        entry.key: {
+          'intent': entry.value,
+          'lastConfirmedAt': _lastConfirmedAt[entry.key]!.toIso8601String(),
+        },
+    });
+    final previous = _writeTail;
+    final write = () async {
+      try {
+        await previous;
+        await SharedPref.setValue(
+          key: scope.keyFor(_storageKey),
+          value: snapshot,
+        );
+      } catch (_) {
+        // Learning persistence is best-effort; it must not interrupt a reply.
+      }
+    }();
+    _writeTail = write;
+    await write;
   }
 }
 
-Map<String, String> _decodeMap(String raw) {
+class _DecodedLessons {
+  const _DecodedLessons({
+    required this.entries,
+    required this.lastConfirmedAt,
+    required this.needsMigration,
+  });
+
+  final Map<String, String> entries;
+  final Map<String, DateTime> lastConfirmedAt;
+  final bool needsMigration;
+}
+
+_DecodedLessons _decodeMap(String raw, {required DateTime now}) {
   final decoded = jsonDecode(raw);
-  if (decoded is! Map) return const {};
-  return decoded.map((key, value) => MapEntry('$key', '$value'));
+  if (decoded is! Map) {
+    return _DecodedLessons(
+      entries: const {},
+      lastConfirmedAt: const {},
+      needsMigration: true,
+    );
+  }
+  final entries = <String, String>{};
+  final lastConfirmedAt = <String, DateTime>{};
+  var needsMigration = false;
+  for (final item in decoded.entries) {
+    final key = '${item.key}';
+    final value = item.value;
+    String? intentName;
+    DateTime? confirmedAt;
+    if (value is String) {
+      intentName = value;
+      confirmedAt = now.toUtc();
+      needsMigration = true;
+    } else if (value is Map) {
+      intentName = value['intent']?.toString();
+      confirmedAt = DateTime.tryParse(
+        value['lastConfirmedAt']?.toString() ?? '',
+      );
+      if (confirmedAt == null) {
+        confirmedAt = now.toUtc();
+        needsMigration = true;
+      }
+    }
+    if (intentName == null || _intentFromName(intentName) == null) {
+      needsMigration = true;
+      continue;
+    }
+    entries[key] = intentName;
+    lastConfirmedAt[key] = confirmedAt!.toUtc();
+  }
+  return _DecodedLessons(
+    entries: entries,
+    lastConfirmedAt: lastConfirmedAt,
+    needsMigration: needsMigration,
+  );
 }
 
 AssistantIntent? _intentFromName(String name) {

@@ -1,4 +1,5 @@
 import 'package:new_coffee/shared/widgets/custom_btn.dart';
+import 'package:new_coffee/shared/widgets/no_composing_underline_controller.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
@@ -40,9 +41,9 @@ class _ChangePasswordDialog extends StatefulWidget {
 
 class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
   final _formKey = GlobalKey<FormState>();
-  final _oldPasswordController = TextEditingController();
-  final _newPasswordController = TextEditingController();
-  final _confirmPasswordController = TextEditingController();
+  final _oldPasswordController = NoComposingUnderlineController();
+  final _newPasswordController = NoComposingUnderlineController();
+  final _confirmPasswordController = NoComposingUnderlineController();
 
   @override
   void dispose() {

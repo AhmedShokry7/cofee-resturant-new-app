@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:admin_app/core/locale/app_locale.dart';
 import 'package:admin_app/core/auth/admin_session.dart';
 import 'package:admin_app/core/auth/admin_role_scope.dart';
@@ -15,6 +17,8 @@ import 'package:admin_app/features/inventory/domain/entities/admin_inventory_met
 import 'package:admin_app/features/coupons/domain/entities/admin_coupon_metrics.dart';
 import 'package:admin_app/features/coupons/domain/entities/admin_coupon.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 void main() {
@@ -433,6 +437,32 @@ void main() {
     });
 
     test(
+      'only pure greetings and thanks qualify for local no-model routing',
+      () {
+        expect(
+          AdminAssistantOfflineResponder.canResolveWithoutModel('السلام عليكم'),
+          isTrue,
+        );
+        expect(
+          AdminAssistantOfflineResponder.canResolveWithoutModel('شكراً'),
+          isTrue,
+        );
+        expect(
+          AdminAssistantOfflineResponder.canResolveWithoutModel(
+            'كم مبيعات اليوم؟',
+          ),
+          isFalse,
+        );
+        expect(
+          AdminAssistantOfflineResponder.canResolveWithoutModel(
+            'اعمل طلب للعميل أحمد',
+          ),
+          isFalse,
+        );
+      },
+    );
+
+    test(
       'classifies thousands of generated metric and period combinations',
       () {
         const openings = [
@@ -554,6 +584,198 @@ void main() {
         AdminAssistantOfflineResponder.detectMood('ممتاز شكرًا جدًا'),
         AdminAssistantMood.positive,
       );
+    });
+  });
+
+  group('grounded knowledge preflight', () {
+    test('answers stable local facts without querying Supabase', () async {
+      final requests = <http.Request>[];
+      final client = SupabaseClient(
+        'https://offline.test',
+        'public-test-key',
+        httpClient: MockClient((request) async {
+          requests.add(request);
+          return http.Response('unexpected request', 500, request: request);
+        }),
+      );
+      addTearDown(client.dispose);
+
+      final answer = await AdminAssistantOfflineResponder(client)
+          .replyFromGroundedKnowledge('What is espresso?');
+
+      expect(answer, contains('concentrated coffee'));
+      expect(requests, isEmpty);
+    });
+
+    test(
+      'uses only approved article rows when local facts do not match',
+      () async {
+        final requests = <http.Request>[];
+        final client = SupabaseClient(
+          'https://offline.test',
+          'public-test-key',
+          httpClient: MockClient((request) async {
+            requests.add(request);
+            return http.Response(
+              jsonEncode([
+                {
+                  'source_type': 'article',
+                  'score': 0.8,
+                  'title': 'Extraction yield',
+                  'body': 'It describes the dissolved coffee solids in a brew.',
+                },
+                {
+                  'source_type': 'product',
+                  'score': 0.99,
+                  'title': 'Unapproved product row',
+                  'body':
+                      'This product row must not be used as cafe knowledge.',
+                },
+              ]),
+              200,
+              headers: const {'content-type': 'application/json'},
+              request: request,
+            );
+          }),
+        );
+        addTearDown(client.dispose);
+
+        final answer = await AdminAssistantOfflineResponder(client)
+            .replyFromGroundedKnowledge('What is extraction yield?');
+
+        expect(answer, contains('Extraction yield'));
+        expect(answer, contains('dissolved coffee solids'));
+        expect(answer, isNot(contains('Unapproved product row')));
+        expect(requests, hasLength(1));
+        expect(
+          requests.single.url.path,
+          endsWith('/rpc/assistant_search_knowledge'),
+        );
+      },
+    );
+
+    test(
+      'leaves operational facts for the permission-scoped Agent Runtime',
+      () async {
+        final requests = <http.Request>[];
+        final client = SupabaseClient(
+          'https://offline.test',
+          'public-test-key',
+          httpClient: MockClient((request) async {
+            requests.add(request);
+            return http.Response('unexpected request', 500, request: request);
+          }),
+        );
+        addTearDown(client.dispose);
+
+        final answer = await AdminAssistantOfflineResponder(client)
+            .replyFromGroundedKnowledge('What were sales today?');
+
+        expect(answer, isNull);
+        expect(requests, isEmpty);
+      },
+    );
+
+    test(
+      'repository skips the model after approved knowledge retrieval',
+      () async {
+        final requests = <http.Request>[];
+        final client = SupabaseClient(
+          'https://offline.test',
+          'public-test-key',
+          httpClient: MockClient((request) async {
+            requests.add(request);
+            if (request.url.path.endsWith('/auth/v1/token')) {
+              return http.Response(
+                jsonEncode({
+                  'access_token': 'test-access-token',
+                  'token_type': 'bearer',
+                  'expires_in': 3600,
+                  'refresh_token': 'test-refresh-token',
+                  'user': {
+                    'id': 'admin-test-user',
+                    'aud': 'authenticated',
+                    'role': 'authenticated',
+                    'email': 'admin@example.test',
+                    'app_metadata': {
+                      'provider': 'email',
+                      'providers': ['email'],
+                    },
+                    'user_metadata': <String, dynamic>{},
+                    'created_at': '2026-12-01T00:00:00Z',
+                  },
+                }),
+                200,
+                headers: const {'content-type': 'application/json'},
+                request: request,
+              );
+            }
+            if (request.url.path.endsWith(
+              '/rest/v1/rpc/assistant_search_knowledge',
+            )) {
+              return http.Response(
+                jsonEncode([
+                  {
+                    'source_type': 'article',
+                    'score': 0.8,
+                    'title': 'Extraction yield',
+                    'body':
+                        'It describes the dissolved coffee solids in a brew.',
+                  },
+                ]),
+                200,
+                headers: const {'content-type': 'application/json'},
+                request: request,
+              );
+            }
+            return http.Response('unexpected request', 500, request: request);
+          }),
+        );
+        addTearDown(client.dispose);
+        await client.auth.signInWithPassword(
+          email: 'admin@example.test',
+          password: 'test-password',
+        );
+
+        final answer = await AdminAssistantRepository(client: client)
+            .reply(history: const [], query: 'What is extraction yield?');
+
+        expect(answer, contains('dissolved coffee solids'));
+        expect(
+          requests.any(
+            (request) =>
+                request.url.path.endsWith('/functions/v1/admin-ai-agent'),
+          ),
+          isFalse,
+        );
+        expect(
+          requests.where(
+            (request) => request.url.path.endsWith(
+              '/rest/v1/rpc/assistant_search_knowledge',
+            ),
+          ),
+          hasLength(1),
+        );
+      },
+    );
+
+    test('fallback does not repeat an approved-article preflight', () async {
+      final requests = <http.Request>[];
+      final client = SupabaseClient(
+        'https://offline.test',
+        'public-test-key',
+        httpClient: MockClient((request) async {
+          requests.add(request);
+          return http.Response('unexpected request', 500, request: request);
+        }),
+      );
+      addTearDown(client.dispose);
+
+      final answer = await AdminAssistantOfflineResponder(client)
+          .reply('What is extraction yield?', skipApprovedArticleSearch: true);
+
+      expect(answer, contains('couldn’t find enough approved information'));
+      expect(requests, isEmpty);
     });
   });
 
@@ -968,26 +1190,32 @@ void main() {
       expect(serialized, contains('متوسط قيمة الطلب'));
     });
 
-    test('excludes private requests and replies before summarizing history', () {
-      final safe = AdminAssistantRepository.boundedModelHistory([
-        {'role': 'user', 'content': 'I meant group by fixture@example.invalid'},
-        {'role': 'assistant', 'content': 'Request received'},
-        {'role': 'user', 'content': 'Check this example'},
-        {'role': 'assistant', 'content': 'Contact ٠٠٠ ٠٠٠ ٠٠٠٠'},
-        {'role': 'user', 'content': 'Bearer fictional-token'},
-        {'role': 'assistant', 'content': 'Private reply'},
-        for (var index = 0; index < 7; index++) ...[
-          {'role': 'user', 'content': 'Show report section $index'},
-          {'role': 'assistant', 'content': 'Ready'},
-        ],
-        {'role': 'user', 'content': 'What was the result?'},
-        {'role': 'assistant', 'content': 'Reference 000-000-0000'},
-      ]);
+    test(
+      'excludes private requests and replies before summarizing history',
+      () {
+        final safe = AdminAssistantRepository.boundedModelHistory([
+          {
+            'role': 'user',
+            'content': 'I meant group by fixture@example.invalid',
+          },
+          {'role': 'assistant', 'content': 'Request received'},
+          {'role': 'user', 'content': 'Check this example'},
+          {'role': 'assistant', 'content': 'Contact ٠٠٠ ٠٠٠ ٠٠٠٠'},
+          {'role': 'user', 'content': 'Bearer fictional-token'},
+          {'role': 'assistant', 'content': 'Private reply'},
+          for (var index = 0; index < 7; index++) ...[
+            {'role': 'user', 'content': 'Show report section $index'},
+            {'role': 'assistant', 'content': 'Ready'},
+          ],
+          {'role': 'user', 'content': 'What was the result?'},
+          {'role': 'assistant', 'content': 'Reference 000-000-0000'},
+        ]);
 
-      expect(safe, hasLength(14));
-      expect(safe.first['content'], 'Show report section 0');
-      expect(safe.last['content'], 'Ready');
-    });
+        expect(safe, hasLength(14));
+        expect(safe.first['content'], 'Show report section 0');
+        expect(safe.last['content'], 'Ready');
+      },
+    );
 
     test('keeps complete latest context turns within the history budget', () {
       final latestUser = List.filled(4000, 'u').join();

@@ -477,6 +477,11 @@ class SupabaseOrdersRepository
     if (orderId.isEmpty) {
       throw ArgumentError.value(orderId, 'orderId', 'must not be empty');
     }
+    final currentOrder = await _readClient
+        .from('orders')
+        .select('status')
+        .eq('id', orderId)
+        .maybeSingle();
     final rows =
         await _readClient
                 .from('order_status_history')
@@ -484,10 +489,19 @@ class SupabaseOrdersRepository
                 .eq('order_id', orderId)
                 .order('created_at')
             as List;
-    return [
+    final events = [
       for (final row in rows)
         if (row is Map<String, dynamic>) OrderStatusEvent.fromDatabase(row),
     ];
+    // The status history is useful for timestamps, but the order header is the
+    // source of truth for the current state. Older orders can have a missing or
+    // delayed final history row, which otherwise leaves tracking at `pending`.
+    final currentStatus = Db.textOrNull(currentOrder?['status']);
+    if (currentStatus != null &&
+        (events.isEmpty || events.last.toStatus != currentStatus)) {
+      events.add(OrderStatusEvent(toStatus: currentStatus));
+    }
+    return events;
   }
 
   /// The one review this customer holds for this product, replaced rather than

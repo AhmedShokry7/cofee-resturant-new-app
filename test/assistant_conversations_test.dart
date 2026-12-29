@@ -107,6 +107,76 @@ void main() {
   });
 
   group('the store', () {
+    test(
+      'clears server memory and task links but retains local chat text',
+      () async {
+        final store = AssistantConversations();
+        const serverConversationId = '123e4567-e89b-42d3-a456-426614174001';
+        const taskId = '123e4567-e89b-42d3-a456-426614174002';
+        await store.save(
+          AssistantConversation(
+            id: 'private-chat',
+            title: 'Private chat',
+            updatedAt: DateTime(2026, 12, 29),
+            messages: [_line(0, MessageRole.user, 'Find a coffee')],
+            serverConversationId: serverConversationId,
+            agentTaskId: taskId,
+            agentTaskState: 'running',
+          ),
+        );
+
+        await store.clearServerLinks();
+
+        final restored = (await AssistantConversations.load()).byId(
+          'private-chat',
+        );
+        expect(restored?.messages.single.text, 'Find a coffee');
+        expect(restored?.serverConversationId, isNull);
+        expect(restored?.agentTaskId, isNull);
+        expect(restored?.agentTaskState, isNull);
+      },
+    );
+
+    test('keeps the server conversation id when saved and restored', () async {
+      final store = AssistantConversations();
+      await store.save(
+        AssistantConversation(
+          id: 'device-chat',
+          title: 'Coffee availability',
+          updatedAt: DateTime(2026, 12, 29),
+          messages: [_line(0, MessageRole.user, 'Is coffee available?')],
+          serverConversationId: '123e4567-e89b-42d3-a456-426614174001',
+        ),
+      );
+      final restored = await AssistantConversations.load();
+      expect(
+        restored.byId('device-chat')?.serverConversationId,
+        '123e4567-e89b-42d3-a456-426614174001',
+      );
+    });
+
+    test(
+      'keeps the Customer Agent task checkpoint when a chat is reopened',
+      () async {
+        final store = AssistantConversations();
+        await store.save(
+          AssistantConversation(
+            id: 'agent-chat',
+            title: 'Compare drinks',
+            updatedAt: DateTime(2026, 12, 29),
+            messages: [_line(0, MessageRole.user, 'قارن بين المشروبين')],
+            agentTaskId: '123e4567-e89b-42d3-a456-426614174002',
+            agentTaskState: 'partially_completed',
+          ),
+        );
+
+        final restored = await AssistantConversations.load();
+        final chat = restored.byId('agent-chat');
+        expect(chat?.agentTaskId, '123e4567-e89b-42d3-a456-426614174002');
+        expect(chat?.agentTaskState, 'partially_completed');
+      },
+    );
+
     test('reads back what it wrote, messages and sources included', () async {
       final store = AssistantConversations();
       await store.save(

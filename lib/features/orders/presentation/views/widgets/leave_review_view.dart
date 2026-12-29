@@ -1,4 +1,5 @@
 import 'package:new_coffee/core/feedback/app_toastification.dart';
+import 'package:new_coffee/shared/widgets/no_composing_underline_controller.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -28,7 +29,7 @@ class LeaveReviewView extends StatefulWidget {
 
 class _LeaveReviewViewState extends State<LeaveReviewView> {
   int _rating = 0;
-  final _reviewController = TextEditingController();
+  final _reviewController = NoComposingUnderlineController();
 
   @override
   void dispose() {
@@ -129,7 +130,15 @@ class _LeaveReviewViewState extends State<LeaveReviewView> {
                 cursorColor: AppColor.greyColor,
                 decoration: InputDecoration(
                   border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  disabledBorder: InputBorder.none,
+                  errorBorder: InputBorder.none,
+                  focusedErrorBorder: InputBorder.none,
                   isDense: true,
+                  filled: false,
+                  fillColor: AppColor.transparent,
+                  contentPadding: EdgeInsets.zero,
                   hintText: S.reviewHint,
                   hintStyle: AppFonts.regular14(context)
                       .copyWith(color: AppColor.inputTextColor),

@@ -172,6 +172,7 @@ const List<KnowledgeArticle> coffeeKnowledge = [
       'cafe mocha',
       'chocolate coffee',
       'coffee with chocolate',
+      'coffee with cocoa',
       'cocoa coffee',
     ],
     keywordsAr: [
@@ -204,6 +205,8 @@ const List<KnowledgeArticle> coffeeKnowledge = [
       'iced coffee',
       'iced latte',
       'cold brew',
+      'coffee without heat',
+      'cold steeped coffee',
       'frappe',
       'frappuccino',
       'coffee over ice',

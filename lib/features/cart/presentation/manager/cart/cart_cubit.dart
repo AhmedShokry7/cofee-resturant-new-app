@@ -211,6 +211,7 @@ class CartCubit extends Cubit<CartState> {
   /// Current server version, when a versioned repository has read this branch.
   int? get serverRevision => _serverSnapshot?.revision;
   bool get hasPendingServerChanges => _pendingMutations.isNotEmpty;
+  bool get requiresServerSync => _canWriteToServer;
   bool get isBranchChanging => _isBranchChanging;
   bool get isRefreshingSnapshot => _pendingLoad != null;
 

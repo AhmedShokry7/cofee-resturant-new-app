@@ -15,8 +15,10 @@ part 'branch_state.dart';
 
 /// Remembers the customer's selected branch and reloads it on startup.
 ///
-/// An active saved choice wins over location. On first use the nearest real
-/// branch is chosen when location is available; manual selection stays possible.
+/// An active saved choice wins over location; the branch of the customer's
+/// last purchase is remembered as that saved choice. On first use the nearest
+/// real branch is chosen when location — or, from checkout, the customer's
+/// address — is available; manual selection stays possible.
 class BranchCubit extends Cubit<BranchState> {
   BranchCubit({
     required this._repository,
@@ -212,5 +214,58 @@ class BranchCubit extends Cubit<BranchState> {
       ),
     );
     await _remember(_identity, branch?.id ?? '');
+  }
+
+  Branch? _branchById(String id) {
+    for (final branch in state.branches) {
+      if (branch.id == id) return branch;
+    }
+    return null;
+  }
+
+  /// Chooses the branch nearest the given coordinates — the customer's
+  /// address, as used by the first-time checkout selection — but only when
+  /// no branch is selected yet. A manual choice, the remembered choice from
+  /// [load], and the branch of the customer's last purchase (remembered via
+  /// [rememberBranchById]) all win over this automatic pick.
+  Future<void> selectNearestBranchTo(
+    double? latitude,
+    double? longitude,
+  ) async {
+    if (isClosed || state.selected != null) return;
+    if (latitude == null || longitude == null) return;
+    var branches = state.branches;
+    if (branches.isEmpty) {
+      await load();
+      if (isClosed || state.selected != null) return;
+      branches = state.branches;
+    }
+    final nearest = _nearest(
+      branches,
+      (latitude: latitude, longitude: longitude),
+    );
+    if (nearest != null) await select(nearest);
+  }
+
+  /// Remembers [branchId] as the branch of the customer's last purchase,
+  /// through the same persisted choice a manual selection uses, so the next
+  /// launch and the next checkout start from it (see the saved-choice path
+  /// in [load]).
+  Future<void> rememberBranchById(String? branchId) async {
+    if (isClosed) return;
+    final id = branchId?.trim() ?? '';
+    if (id.isEmpty) return;
+    var branch = _branchById(id);
+    if (branch == null) {
+      await load();
+      if (isClosed) return;
+      branch = _branchById(id);
+    }
+    if (branch == null) return;
+    if (state.selected?.id == branch.id) {
+      await _remember(_identity, branch.id);
+      return;
+    }
+    await select(branch);
   }
 }

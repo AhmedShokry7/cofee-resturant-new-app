@@ -271,6 +271,7 @@ class AppProviders extends StatelessWidget {
                 deliveryZoneRepository: context.read<DeliveryZoneRepository>(),
                 orders: context.read<OrdersRepository>(),
                 cartCubit: context.read<CartCubit>(),
+                branchCubit: context.read<BranchCubit>(),
                 branchId: context.read<BranchCubit>().state.selected?.id,
                 deferInitialLoad: true,
               ),

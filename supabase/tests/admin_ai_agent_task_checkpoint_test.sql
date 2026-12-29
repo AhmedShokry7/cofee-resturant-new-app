@@ -322,6 +322,7 @@ begin
   perform pg_temp.admin_ai_checkpoint_step(
     v_resume_run_id, 'step_1_2', 'completed', 'verified_result', repeat('f', 64));
   perform set_config('test.agent_resume_run_id', v_resume_run_id::text, true);
+  perform set_config('test.agent_resume_generation', v_recovery_lease_generation::text, true);
 
   v_started := public.admin_ai_agent_task_plan_checkpoint(
     '97f20000-0000-4000-8000-0000000000b1', 'agent-cancel',
@@ -476,8 +477,36 @@ select set_config('request.jwt.claims',
   '{"sub":"00000000-0000-0000-0000-000000000001","role":"service_role","aud":"service_role"}', true);
 select set_config('request.jwt.claim.role', 'service_role', true);
 do $$
-declare v_denied boolean := false;
+declare
+  v_denied boolean := false;
+  v_result jsonb;
 begin
+  v_result := public.admin_ai_agent_task_result_checkpoint(
+    current_setting('test.agent_resume_run_id')::uuid,
+    '97f20000-0000-4000-8000-0000000000b1',
+    current_setting('test.agent_resume_generation')::bigint,
+    'completed', 'Recovered authorized inventory answer.', '[]'::jsonb);
+  if v_result->>'state' <> 'completed'
+     or v_result->>'result_text' <> 'Recovered authorized inventory answer.' then
+    raise exception 'Admin task result checkpoint failed: %', v_result;
+  end if;
+  v_result := public.admin_ai_agent_task_result_checkpoint(
+    current_setting('test.agent_resume_run_id')::uuid,
+    '97f20000-0000-4000-8000-0000000000b1',
+    current_setting('test.agent_resume_generation')::bigint,
+    'completed', 'Recovered authorized inventory answer.', '[]'::jsonb);
+  v_denied := false;
+  begin
+    perform public.admin_ai_agent_task_result_checkpoint(
+      current_setting('test.agent_resume_run_id')::uuid,
+      '97f20000-0000-4000-8000-0000000000b1',
+      current_setting('test.agent_resume_generation')::bigint,
+      'completed', 'Changed stale answer.', '[]'::jsonb);
+  exception when sqlstate '23505' then v_denied := true;
+  end;
+  if not v_denied then
+    raise exception 'completed Admin task result accepted a conflicting replay';
+  end if;
   begin
     perform public.admin_ai_agent_task_lease_heartbeat(
       current_setting('test.agent_cancel_run_id')::uuid,
@@ -525,6 +554,8 @@ begin
      or v_list->0->'steps'->0 ? 'arguments'
      or jsonb_array_length(v_resume_list) <> 1
      or v_resume_list->0->>'state' <> 'completed'
+     or v_resume_list->0->>'result_text' <> 'Recovered authorized inventory answer.'
+     or jsonb_array_length(v_resume_list->0->'result_cards') <> 0
      or (v_resume_list->0->'steps'->0->>'attempt_count')::integer <> 2
      or (v_resume_list->0->'steps'->1->>'attempt_count')::integer <> 2
      or v_summary->>'provenance' <> 'server_agent_task_execution'
@@ -544,6 +575,12 @@ select set_config('request.jwt.claims',
 do $$
 declare v_denied boolean := false;
 begin
+  if has_function_privilege(
+    'authenticated',
+    'public.admin_ai_agent_task_result_checkpoint(uuid,uuid,bigint,text,text,jsonb)',
+    'EXECUTE') then
+    raise exception 'authenticated role can invoke the privileged result checkpoint';
+  end if;
   begin
     perform public.admin_ai_agent_task_runs_list('agent-checkpoint');
   exception when sqlstate '42501' then v_denied := true;

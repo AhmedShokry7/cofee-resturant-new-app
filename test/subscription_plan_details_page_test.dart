@@ -8,8 +8,13 @@ import 'package:toastification/toastification.dart';
 import 'package:new_coffee/core/locale/app_locale.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/features/payment/data/repositories/payment_repository.dart';
+import 'package:new_coffee/features/payment/data/model/card_brand.dart';
+import 'package:new_coffee/features/payment/data/model/saved_card_model.dart';
+import 'package:new_coffee/features/payment/data/repositories/saved_cards_repository.dart';
 import 'package:new_coffee/features/payment/presentation/manager/saved_cards/saved_cards_cubit.dart';
 import 'package:new_coffee/features/payment/presentation/views/card_payment_page.dart';
+import 'package:new_coffee/features/payment/presentation/views/subscription_payment_method_page.dart';
+import 'package:new_coffee/features/checkout/data/repositories/payment_method_repository.dart';
 import 'package:new_coffee/features/subscriptions/data/model/customer_subscription.dart';
 import 'package:new_coffee/features/subscriptions/data/model/subscription_plan.dart';
 import 'package:new_coffee/features/subscriptions/data/model/subscription_plan_product.dart';
@@ -19,6 +24,7 @@ import 'package:new_coffee/shared/utils/formatters.dart';
 import 'package:new_coffee/shared/widgets/db_image.dart';
 
 import 'support/empty_saved_cards_repository.dart';
+import 'support/payment_method_repository_fake.dart';
 import 'support/toastification_test_setup.dart';
 
 /// The plan page is where a customer decides to pay, so every line it prints
@@ -114,18 +120,23 @@ void _setSurface(WidgetTester tester) {
 Future<void> _pumpPage(
   WidgetTester tester,
   SubscriptionRepository repo,
-  SubscriptionPlan plan,
-) async {
+  SubscriptionPlan plan, {
+  SavedCardsRepository? savedCardsRepository,
+}) async {
   await tester.pumpWidget(
     ToastificationWrapper(
       child: MultiRepositoryProvider(
         providers: [
           RepositoryProvider<SubscriptionRepository>.value(value: repo),
           RepositoryProvider<PaymentRepository>(create: (_) => _FakePayment()),
+          RepositoryProvider<PaymentMethodRepository>(
+            create: (_) => const TestPaymentMethodRepository(),
+          ),
         ],
         child: BlocProvider(
-          create: (_) =>
-              SavedCardsCubit(repository: EmptySavedCardsRepository()),
+          create: (_) => SavedCardsCubit(
+            repository: savedCardsRepository ?? EmptySavedCardsRepository(),
+          ),
           child: MaterialApp(home: SubscriptionPlanDetailsPage(plan: plan)),
         ),
       ),
@@ -266,15 +277,67 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.tap(find.widgetWithText(FilledButton, S.subscribeNow));
+    await tester.pumpAndSettle();
+
+    expect(find.text(S.morePaymentOptions), findsOneWidget);
+    expect(find.text('Credit or debit card'), findsOneWidget);
+    await tester.tap(find.text('Credit or debit card'));
+    await tester.pump();
+    expect(
+      tester
+          .widget<FilledButton>(
+            find.widgetWithText(FilledButton, S.continueToPayment),
+          )
+          .onPressed,
+      isNotNull,
+    );
+    await tester.tap(find.text(S.continueToPayment));
     // The card form animates while it waits for the hosted session, so the
     // route is stepped by hand instead of settled.
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
 
+    // debugDumpApp();
+    expect(find.byType(SubscriptionPaymentMethodPage), findsNothing);
+
     final page = tester.widget<CardPaymentPage>(find.byType(CardPaymentPage));
     expect(page.subscriptionId, 'sub-1');
     expect(page.amount, 149);
     expect(page.currency, 'SAR');
+
+    Navigator.of(tester.element(find.byType(CardPaymentPage))).pop();
+    await tester.pump(const Duration(milliseconds: 600));
+  });
+
+  testWidgets('a saved card is an explicit choice for a new subscription', (
+    tester,
+  ) async {
+    _setSurface(tester);
+    final repository = _FakeRepository();
+    final savedCardRepository = _OneSavedCardRepository();
+
+    await _pumpPage(
+      tester,
+      repository,
+      _plan,
+      savedCardsRepository: savedCardRepository,
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(FilledButton, S.subscribeNow));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('**** **** **** 4242'), findsOneWidget);
+    expect(find.byType(CardPaymentPage), findsNothing);
+    await tester.tap(find.textContaining('**** **** **** 4242'));
+    await tester.pump();
+    await tester.tap(find.text(S.continueToPayment));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+
+    final page = tester.widget<CardPaymentPage>(find.byType(CardPaymentPage));
+    expect(page.savedCardId, 'saved-visa');
+    expect(page.paymentMethod, 'card');
 
     Navigator.of(tester.element(find.byType(CardPaymentPage))).pop();
     await tester.pump(const Duration(milliseconds: 600));
@@ -345,4 +408,32 @@ class _FakePayment implements PaymentRepository {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => null;
+}
+
+class _OneSavedCardRepository implements SavedCardsRepository {
+  static const _card = SavedCardModel(
+    id: 'saved-visa',
+    brand: CardBrand.visa,
+    last4: '4242',
+    holder: 'Test Customer',
+    expiry: '12/30',
+  );
+
+  @override
+  Future<List<SavedCardModel>> listSavedCards() async => const [_card];
+
+  @override
+  Future<SavedCardModel> saveCard({
+    required String number,
+    required String expiryMonth,
+    required String expiryYear,
+    required String cvv,
+    required String holderName,
+  }) => throw UnimplementedError();
+
+  @override
+  Future<void> deleteSavedCard(String id) => throw UnimplementedError();
+
+  @override
+  Future<void> setDefaultCard(String id) => throw UnimplementedError();
 }

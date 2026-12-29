@@ -142,9 +142,24 @@ class HomeState {
   /// How many rows the recommendations strip shows.
   static const int maxRecommendations = 4;
 
-  /// The [recommendationPool] ordered using favorites, completed purchase
-  /// categories, and the current weather, with the original catalog order as
-  /// a stable tie-breaker.
+  /// The [recommendationPool] ranked by additive signals, then diversified
+  /// across categories so the strip is not four rows of the same category:
+  ///
+  /// - a favourite is the strongest single-product signal (3 points);
+  /// - completed-purchase category affinity counts 1 point per purchase,
+  ///   capped at 4, so one heavily bought category cannot run away with the
+  ///   strip the way an uncapped count did;
+  /// - the weather-fit category earns 1.5 points — a real nudge, but weaker
+  ///   than a favourite or a purchase history;
+  /// - best-seller rank in [popular] earns up to 2 points, tapering with
+  ///   rank, which is what a guest or new customer (no favourites, no
+  ///   purchases) is ordered by instead of raw catalog position.
+  ///
+  /// Ties break by best-seller rank, then rating, then review count, then
+  /// the original catalog order. Rows that are inactive, presentation-only,
+  /// or unavailable at the selected branch never enter the ranking. The
+  /// cached-presentation fallback below is exempt: those rows carry no
+  /// authoritative availability while prices refresh.
   ///
   /// The home widget used to rank this during build, so the rule could not be
   /// tested and was re-run on every frame.
@@ -164,21 +179,73 @@ class HomeState {
         : weather.isHot
         ? hotDayCategorySlugs
         : coldDayCategorySlugs;
-    int score(ProductModel product) =>
-        (favoriteIds.contains(product.id) ? 2 : 0) +
-        (purchaseCategoryCounts[product.categorySlug] ?? 0) * 2 +
-        (weather != null && seasonalSlugs.contains(product.categorySlug)
-            ? 1
-            : 0);
-    final ranked = recommendationPool.indexed.toList()
-      ..sort((a, b) {
-        final byScore = score(b.$2).compareTo(score(a.$2));
-        return byScore != 0 ? byScore : a.$1.compareTo(b.$1);
-      });
-    return ranked
-        .take(maxRecommendations)
-        .map((entry) => entry.$2)
-        .toList(growable: false);
+    final popularRank = <String, int>{
+      for (var i = 0; i < popular.length; i++) popular[i].id: i,
+    };
+
+    double score(ProductModel product) {
+      final purchases = purchaseCategoryCounts[product.categorySlug] ?? 0;
+      final rank = popularRank[product.id];
+      final popularity = popular.isEmpty || rank == null
+          ? 0.0
+          : 2 * (1 - rank / popular.length);
+      return (favoriteIds.contains(product.id) ? 3.0 : 0.0) +
+          (purchases <= 0 ? 0.0 : purchases >= 4 ? 4.0 : purchases.toDouble()) +
+          (weather != null && seasonalSlugs.contains(product.categorySlug)
+              ? 1.5
+              : 0.0) +
+          popularity;
+    }
+
+    int byPopularRank(ProductModel a, ProductModel b) {
+      final rankA = popularRank[a.id] ?? popular.length;
+      final rankB = popularRank[b.id] ?? popular.length;
+      return rankA.compareTo(rankB);
+    }
+
+    final ranked =
+        recommendationPool
+            .where(
+              (product) =>
+                  product.isCatalogActive &&
+                  !product.presentationOnly &&
+                  product.isAvailableAtBranch != false,
+            )
+            .indexed
+            .toList()
+          ..sort((a, b) {
+            final byScore = score(b.$2).compareTo(score(a.$2));
+            if (byScore != 0) return byScore;
+            final byRank = byPopularRank(a.$2, b.$2);
+            if (byRank != 0) return byRank;
+            final byRating = b.$2.averageRating.compareTo(a.$2.averageRating);
+            if (byRating != 0) return byRating;
+            final byReviews = b.$2.reviewCount.compareTo(a.$2.reviewCount);
+            if (byReviews != 0) return byReviews;
+            return a.$1.compareTo(b.$1);
+          });
+
+    // One pass per category first (an uncategorized row is its own group,
+    // since '' cannot tell two products apart), then backfill in ranked
+    // order when the pool holds fewer categories than slots.
+    final picked = <ProductModel>[];
+    final seenCategories = <String>{};
+    for (final entry in ranked) {
+      if (picked.length >= maxRecommendations) break;
+      final product = entry.$2;
+      final key = product.categorySlug.isNotEmpty
+          ? product.categorySlug
+          : product.id;
+      if (seenCategories.add(key)) picked.add(product);
+    }
+    if (picked.length < maxRecommendations) {
+      final pickedIds = picked.map((product) => product.id).toSet();
+      for (final entry in ranked) {
+        if (picked.length >= maxRecommendations) break;
+        if (!pickedIds.contains(entry.$2.id)) picked.add(entry.$2);
+      }
+    }
+    return picked;
   }
 
   HomeState copyWith({

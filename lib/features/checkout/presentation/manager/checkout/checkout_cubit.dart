@@ -9,6 +9,7 @@ import 'package:new_coffee/core/observability/safe_diagnostics.dart';
 import 'package:new_coffee/core/services/shared_pref.dart';
 import 'package:new_coffee/core/services/supabase_service.dart';
 import 'package:new_coffee/features/marketing/data/marketing_event_recorder.dart';
+import 'package:new_coffee/features/branch/presentation/manager/branch/branch_cubit.dart';
 import 'package:new_coffee/features/cart/presentation/manager/cart/cart_cubit.dart';
 import 'package:new_coffee/features/addresses/data/address_book_editor.dart';
 import 'package:new_coffee/features/addresses/data/model/address_model.dart';
@@ -74,6 +75,7 @@ class CheckoutCubit extends Cubit<CheckoutState> {
     required this._deliveryZoneRepository,
     required this._orders,
     this._cartCubit,
+    this.branchCubit,
     DemoModeRepository? demoModeRepository,
     PickupScheduleRepository? pickupScheduleRepository,
     this.currentUserIdProvider,
@@ -121,6 +123,11 @@ class CheckoutCubit extends Cubit<CheckoutState> {
   final DeliveryZoneRepository _deliveryZoneRepository;
   final OrdersRepository _orders;
   final CartCubit? _cartCubit;
+
+  /// App-wide branch choice, used only for the two automatic rules: nearest
+  /// branch to the customer's address on first use, and remembering the
+  /// branch of a completed purchase for the next checkout.
+  final BranchCubit? branchCubit;
   final bool deferInitialLoad;
   final Duration requestTimeout;
   final String? Function()? currentUserIdProvider;
@@ -768,6 +775,7 @@ class CheckoutCubit extends Cubit<CheckoutState> {
                 clearSelectedAddress: selected == null,
               ),
             );
+            _autoSelectBranchForAddress(selected);
             if (selected?.id != previousAddress?.id ||
                 selected?.latitude != previousAddress?.latitude ||
                 selected?.longitude != previousAddress?.longitude) {
@@ -1370,11 +1378,29 @@ class CheckoutCubit extends Cubit<CheckoutState> {
         clearSelectedAddress: selected == null,
       ),
     );
+    _autoSelectBranchForAddress(selected);
     if (selected?.id != currentId ||
         selected?.latitude != current?.latitude ||
         selected?.longitude != current?.longitude) {
       resolveZoneForSelectedAddress();
     }
+  }
+
+  /// First-time automatic branch: when checkout has no branch yet, the
+  /// branch nearest the selected address wins. Once any branch is selected
+  /// — manually, by GPS at startup, or as the remembered branch of the last
+  /// purchase — this never overrides it; [BranchCubit.selectNearestBranchTo]
+  /// re-checks that guard on its side too.
+  void _autoSelectBranchForAddress(AddressModel? address) {
+    final branches = branchCubit;
+    if (branches == null || address == null) return;
+    if ((branchId?.trim().isNotEmpty ?? false) ||
+        branches.state.selected != null) {
+      return;
+    }
+    unawaited(
+      branches.selectNearestBranchTo(address.latitude, address.longitude),
+    );
   }
 
   /// Prefers the default, else the first — the same choice `load` makes.
@@ -1388,6 +1414,7 @@ class CheckoutCubit extends Cubit<CheckoutState> {
 
   void selectAddress(AddressModel address) {
     emit(state.copyWith(selectedAddress: address));
+    _autoSelectBranchForAddress(address);
     resolveZoneForSelectedAddress();
   }
 
@@ -1416,6 +1443,7 @@ class CheckoutCubit extends Cubit<CheckoutState> {
           selectedAddress: change.saved,
         ),
       );
+      _autoSelectBranchForAddress(change.saved);
       resolveZoneForSelectedAddress();
       return null;
     } on AddressBookFailure catch (failure, stackTrace) {
@@ -2177,6 +2205,9 @@ class CheckoutCubit extends Cubit<CheckoutState> {
           ),
         ),
       );
+      // The branch that just sold becomes the remembered default for the
+      // next checkout and the next launch.
+      unawaited(branchCubit?.rememberBranchById(orderArgs.branchId));
       _subscriptionRunId = null;
       // The server has the last word on the discount. If it granted less than
       // the approval the customer saw (the coupon expired, ran out of uses or
@@ -2519,6 +2550,9 @@ class CheckoutCubit extends Cubit<CheckoutState> {
         clearOrderError: true,
       ),
     );
+    // Same rule as the direct placement path: the selling branch is the
+    // remembered default from here on.
+    unawaited(branchCubit?.rememberBranchById(branchId));
     _subscriptionRunId = null;
     _checkoutDraftIdentity = null;
   }

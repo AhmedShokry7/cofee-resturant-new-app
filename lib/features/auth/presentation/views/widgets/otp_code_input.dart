@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/shared/widgets/no_composing_underline_controller.dart';
 import 'package:flutter/services.dart';
 
 import 'package:new_coffee/core/theme/app_color.dart';
@@ -22,7 +23,7 @@ class OtpCodeController {
 
   late final List<TextEditingController> cells = List.generate(
     length,
-    (_) => TextEditingController(),
+    (_) => NoComposingUnderlineController(),
   );
 
   late final List<FocusNode> focusNodes = List.generate(

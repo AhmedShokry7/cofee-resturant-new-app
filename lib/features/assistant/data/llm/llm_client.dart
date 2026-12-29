@@ -6,6 +6,8 @@ class LlmReply {
     this.topic = 'llm',
     this.provider,
     this.sources = const [],
+    this.taskId,
+    this.taskState,
   });
 
   final String text;
@@ -18,6 +20,8 @@ class LlmReply {
   /// The shop documents this answer was read from, in the order the server
   /// found them. The customer sees them under the reply.
   final List<RetrievedSource> sources;
+  final String? taskId;
+  final String? taskState;
 
   /// True when the answer was remembered rather than freshly generated.
   bool get fromMemory => provider == 'memory';
@@ -30,6 +34,8 @@ abstract class LlmClient {
     required String system,
     required List<Map<String, String>> history,
     required String query,
+    String? conversationId,
+    String? resumeTaskId,
 
     /// Whether the answer may be remembered.
     ///
@@ -52,4 +58,22 @@ abstract class LlmClient {
     /// on for this customer.
     bool captureKnowledgeGap = false,
   });
+}
+
+/// Optional task-control surface exposed by server-backed Customer clients.
+abstract interface class CustomerAgentTaskClient {
+  Future<bool> cancelCustomerAgentTask(String taskId);
+  Future<CustomerAgentTaskSnapshot?> getCustomerAgentTaskState(String taskId);
+}
+
+class CustomerAgentTaskSnapshot {
+  const CustomerAgentTaskSnapshot({
+    required this.state,
+    this.resultText,
+    this.sources = const [],
+  });
+
+  final String state;
+  final String? resultText;
+  final List<RetrievedSource> sources;
 }

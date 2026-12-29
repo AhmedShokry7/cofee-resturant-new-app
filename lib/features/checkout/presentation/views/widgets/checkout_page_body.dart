@@ -1,4 +1,5 @@
 import 'package:new_coffee/core/feedback/app_toastification.dart';
+import 'package:new_coffee/shared/widgets/no_composing_underline_controller.dart';
 import 'package:new_coffee/shared/widgets/custom_btn.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -288,7 +289,7 @@ class _CouponSection extends StatefulWidget {
 }
 
 class _CouponSectionState extends State<_CouponSection> {
-  final _promoController = TextEditingController();
+  final _promoController = NoComposingUnderlineController();
 
   @override
   void dispose() {
@@ -574,13 +575,22 @@ class _PickupSchedulePicker extends StatelessWidget {
                           SizedBox(width: AppSpacing.xs),
                       itemBuilder: (context, index) {
                         final slot = futureSlots[index];
+                        final isSelected =
+                            selected?.isAtSameMomentAs(slot) ?? false;
                         return ChoiceChip(
                           label: Text(
                             TimeOfDay.fromDateTime(
                               cubit.pickupDisplayTime(slot),
                             ).format(context),
+                            style: Theme.of(context).textTheme.labelLarge
+                                ?.copyWith(
+                                  color: isSelected
+                                      ? AppColor.whiteColor
+                                      : AppColor.textPrimary,
+                                ),
                           ),
-                          selected: selected?.isAtSameMomentAs(slot) ?? false,
+                          selected: isSelected,
+                          checkmarkColor: AppColor.whiteColor,
                           onSelected: (_) => cubit.setScheduledPickup(slot),
                         );
                       },

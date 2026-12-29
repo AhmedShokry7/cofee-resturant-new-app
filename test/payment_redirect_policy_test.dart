@@ -3,26 +3,51 @@ import 'package:new_coffee/features/payment/data/payment_redirect_policy.dart';
 
 void main() {
   group('payment provider redirect URLs', () {
-    test('starts 3DS only at Moyasar while allowing HTTPS issuer redirects', () {
+    test('accepts only the registered Moyasar app return URI', () {
       expect(
-        PaymentRedirectPolicy.parseMoyasarTransaction(
-          'https://api.moyasar.com/v1/transaction_auths/fixture',
+        PaymentRedirectPolicy.parseMoyasarAppReturn(
+          'com.newcoffee.customer://moyasar-return?id=fixture&status=paid',
         ),
         isNotNull,
       );
-      expect(
-        PaymentRedirectPolicy.parseMoyasarTransaction(
-          'https://attacker.example/v1/transaction_auths/fixture',
-        ),
-        isNull,
-      );
-      expect(
-        PaymentRedirectPolicy.parseMoyasarTransaction(
-          'https://api.moyasar.com.attacker.example/3ds',
-        ),
-        isNull,
-      );
+      for (final url in <String>[
+        'com.newcoffee.customer://auth-callback?code=fixture',
+        'com.newcoffee.customer://moyasar-return.attacker.example',
+        'com.newcoffee.customer://user@moyasar-return',
+        'com.attacker.customer://moyasar-return',
+        'https://moyasar-return.example/return',
+      ]) {
+        expect(
+          PaymentRedirectPolicy.parseMoyasarAppReturn(url),
+          isNull,
+          reason: url,
+        );
+      }
     });
+
+    test(
+      'starts 3DS only at Moyasar while allowing HTTPS issuer redirects',
+      () {
+        expect(
+          PaymentRedirectPolicy.parseMoyasarTransaction(
+            'https://api.moyasar.com/v1/transaction_auths/fixture',
+          ),
+          isNotNull,
+        );
+        expect(
+          PaymentRedirectPolicy.parseMoyasarTransaction(
+            'https://attacker.example/v1/transaction_auths/fixture',
+          ),
+          isNull,
+        );
+        expect(
+          PaymentRedirectPolicy.parseMoyasarTransaction(
+            'https://api.moyasar.com.attacker.example/3ds',
+          ),
+          isNull,
+        );
+      },
+    );
     test('accepts HTTPS issuer destinations', () {
       expect(
         PaymentRedirectPolicy.parseHttps('https://issuer.example/3ds?id=1'),

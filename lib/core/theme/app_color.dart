@@ -107,6 +107,11 @@ class AppColor {
   static const Color textPrimaryDefault = _black;
   static const Color textSecondaryDefault = _grey;
 
+  /// The thermal-paper strip: near-white in both modes, because a printed
+  /// receipt does not turn dark with the app around it. Its ink stays
+  /// [inkDefault]/[textSecondaryDefault] for the same reason.
+  static const Color thermalPaper = Color(0xFFFFFEFB);
+
   // Keep the published light palette separate from the colours currently
   // painted. A design refresh may arrive while dark mode is active.
   static Color _lightBackground = backgroundDefault;

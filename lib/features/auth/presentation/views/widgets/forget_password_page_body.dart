@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/shared/widgets/no_composing_underline_controller.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
@@ -27,7 +28,7 @@ class ForgetPasswordPageBody extends StatefulWidget {
 
 class _ForgetPasswordPageBodyState extends State<ForgetPasswordPageBody> {
   final _formKey = GlobalKey<FormState>();
-  final _emailController = TextEditingController();
+  final _emailController = NoComposingUnderlineController();
 
   @override
   void dispose() {
@@ -99,7 +100,7 @@ class _ForgetPasswordPageBodyState extends State<ForgetPasswordPageBody> {
                     ),
                   SizedBox(height: AuthSpacings.headerGap),
                   CustomTextFormField(
-                        showFocusTint: false,
+                    showFocusTint: false,
                     controller: _emailController,
                     hint: S.emailHint,
                     icon: AppIcons.mail,
@@ -118,10 +119,11 @@ class _ForgetPasswordPageBodyState extends State<ForgetPasswordPageBody> {
                     AuthSwitchPrompt(
                       question: S.rememberPasswordQ,
                       actionText: S.signIn,
-                      onTap: () => Navigator.of(context).pushNamedAndRemoveUntil(
-                        AuthPage.routeName,
-                        (route) => false,
-                      ),
+                      onTap: () => Navigator.of(context)
+                          .pushNamedAndRemoveUntil(
+                            AuthPage.routeName,
+                            (route) => false,
+                          ),
                     ),
                   SizedBox(height: AuthSpacings.bottom),
                 ],

@@ -1,6 +1,19 @@
 /// Validates navigation targets supplied by the payment provider before they
 /// are opened outside the app or loaded into the embedded 3DS WebView.
 abstract final class PaymentRedirectPolicy {
+  static Uri? parseMoyasarAppReturn(String raw) {
+    final uri = Uri.tryParse(raw);
+    if (uri == null ||
+        uri.scheme.toLowerCase() != 'com.newcoffee.customer' ||
+        uri.host.toLowerCase() != 'moyasar-return' ||
+        uri.userInfo.isNotEmpty ||
+        uri.hasPort ||
+        (uri.path.isNotEmpty && uri.path != '/')) {
+      return null;
+    }
+    return uri;
+  }
+
   static Uri? parseHttps(String raw) {
     final uri = Uri.tryParse(raw);
     if (uri == null ||

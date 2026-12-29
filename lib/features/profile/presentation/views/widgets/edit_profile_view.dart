@@ -1,4 +1,5 @@
 import 'package:new_coffee/core/feedback/app_toastification.dart';
+import 'package:new_coffee/shared/widgets/no_composing_underline_controller.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -29,10 +30,10 @@ class EditProfileView extends StatefulWidget {
 
 class _EditProfileViewState extends State<EditProfileView> {
   final _formKey = GlobalKey<FormState>();
-  final _firstNameController = TextEditingController();
-  final _lastNameController = TextEditingController();
-  final _emailController = TextEditingController();
-  final _phoneController = TextEditingController();
+  final _firstNameController = NoComposingUnderlineController();
+  final _lastNameController = NoComposingUnderlineController();
+  final _emailController = NoComposingUnderlineController();
+  final _phoneController = NoComposingUnderlineController();
 
   /// Whether the account read has already filled the fields. The customer's own
   /// typing is never overwritten by a later rebuild.

@@ -81,11 +81,13 @@ class AssistantPage extends StatelessWidget {
         // المكوّن الفارغ كان يُحقن دائمًا فيومض مؤشر الكتابة ثم يسقط
         // فورًا للمحلي. الآن `_llmAvailable` صادق بحق.
         llmClient: SupabaseService.isConfigured
-            ? const SupabaseLlmClient(
+            ? SupabaseLlmClient(
                 // Some configured reasoning models take longer than a few
                 // seconds. Give the Edge Function time to finish; after this
                 // limit the cubit falls back to its grounded local answer.
                 timeout: Duration(seconds: 35),
+                branchIdProvider: () =>
+                    context.read<BranchCubit>().state.selected?.id,
               )
             : null,
         // Both need a live client, not merely a configured one: reading the
@@ -123,6 +125,12 @@ class AssistantPage extends StatelessWidget {
               unitPrice: action.unitPrice,
             );
           }
+          if (cart.requiresServerSync) {
+            await cart.flushServerSync();
+            if (cart.hasPendingServerChanges || cart.state.error != null) {
+              return false;
+            }
+          }
           return true;
         },
       )..start(isReturning: isReturning, firstName: firstName),
@@ -153,6 +161,7 @@ class _AssistantViewState extends State<_AssistantView>
   void didChangeAppLifecycleState(AppLifecycleState lifecycleState) {
     if (lifecycleState == AppLifecycleState.resumed) {
       unawaited(context.read<AssistantCubit>().refreshSnapshot());
+      unawaited(context.read<AssistantCubit>().refreshAgentTask());
     }
   }
 
@@ -308,6 +317,59 @@ class _AssistantViewState extends State<_AssistantView>
                     );
                   },
                 ),
+              ),
+              BlocBuilder<AssistantCubit, AssistantState>(
+                buildWhen: (previous, current) =>
+                    previous.agentTaskId != current.agentTaskId ||
+                    previous.agentTaskState != current.agentTaskState,
+                builder: (context, state) {
+                  final taskState = state.agentTaskState;
+                  if (state.agentTaskId == null ||
+                      !const {
+                        'running',
+                        'stale',
+                        'partially_completed',
+                        'blocked',
+                      }.contains(taskState)) {
+                    return const SizedBox.shrink();
+                  }
+                  final canResume = taskState != 'running';
+                  return Padding(
+                    padding: EdgeInsetsDirectional.fromSTEB(
+                      AppSpacing.md,
+                      0,
+                      AppSpacing.md,
+                      AppSpacing.xs,
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            taskState == 'running'
+                                ? S.assistantTaskRunning
+                                : S.assistantTaskWaiting,
+                            style: AppFonts.regular12(context),
+                          ),
+                        ),
+                        if (canResume)
+                          CustomTextButton.icon(
+                            onPressed: () {
+                              context.read<AssistantCubit>().resumeAgentTask();
+                              _send(S.assistantContinueTaskPrompt);
+                            },
+                            icon: const Icon(AppIcons.refresh),
+                            label: Text(S.assistantContinueTask),
+                          ),
+                        CustomTextButton.icon(
+                          onPressed: () =>
+                              context.read<AssistantCubit>().cancelAgentTask(),
+                          icon: const Icon(AppIcons.close),
+                          label: Text(S.assistantCancelTask),
+                        ),
+                      ],
+                    ),
+                  );
+                },
               ),
               Padding(
                 padding: EdgeInsets.all(AppSpacing.md),

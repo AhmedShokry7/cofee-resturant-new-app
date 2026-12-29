@@ -11,7 +11,10 @@ if (-not (Test-Path -LiteralPath $full -PathType Leaf)) { throw 'Private destina
 $values=@{}
 foreach ($line in [IO.File]::ReadAllLines($full)) {
   if ($line.Trim().Length -eq 0 -or $line.TrimStart().StartsWith('#')) { continue }
-  if ($line -cnotmatch '^([A-Z][A-Z0-9_]*)=(.*)$') { throw 'Malformed destination config assignment.' }
+  # This private file may also contain unrelated provider configuration whose
+  # values use formats other than KEY=VALUE. Only collect conventional env
+  # assignments; the required destination allowlist below remains strict.
+  if ($line -cnotmatch '^([A-Z][A-Z0-9_]*)=(.*)$') { continue }
   $name=$Matches[1]
   if ($values.ContainsKey($name)) { throw "Duplicate destination config name: $name" }
   $values[$name]=$Matches[2]

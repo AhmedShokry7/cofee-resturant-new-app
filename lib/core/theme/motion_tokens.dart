@@ -40,7 +40,7 @@ class MotionTokens {
   /// already took, so it must register rather than arrive.
   static const Duration stateChange = Duration(milliseconds: 200);
   static const Duration paymentCardEntrance = Duration(milliseconds: 480);
-  static const Duration paymentCardFlip = Duration(milliseconds: 460);
+  static const Duration paymentCardFlip = Duration(milliseconds: 220);
   static const Duration paymentNetworkLogo = Duration(milliseconds: 170);
   static const Duration paymentFocus = Duration(milliseconds: 180);
   static const Duration addToCartPendingHold = Duration(milliseconds: 600);

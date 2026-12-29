@@ -486,8 +486,8 @@ void main() {
           child: ToastificationWrapper(
             child: MaterialApp(
               routes: {
-                'paymentSuccessRoute': (context) =>
-                    const Scaffold(body: Text('payment-success')),
+                'eReceiptRoute': (context) =>
+                    const Scaffold(body: Text('e-receipt')),
               },
               home: const Scaffold(body: PaymentMethodBottomBar()),
             ),
@@ -613,7 +613,7 @@ void main() {
         expect(tree.orders.placedCartRevisions, [7]);
         expect(tree.orders.placedPaymentMethodCodes, ['cash']);
         expect(tree.orders.placeCalls, 1);
-        expect(find.text('payment-success'), findsOneWidget);
+        expect(find.text('e-receipt'), findsOneWidget);
       },
     );
 
@@ -689,7 +689,7 @@ void main() {
       expect(tree.orders.placeCalls, 0);
       expect(tree.moyasar.verifyCalls, 1);
       expect(tree.cart.state.items, isEmpty);
-      expect(find.text('payment-success'), findsOneWidget);
+      expect(find.text('e-receipt'), findsOneWidget);
       // The emptied cart is mirrored to the server; the timer it armed must
       // not outlive the test.
       await tree.cart.flushServerSync();
@@ -704,7 +704,7 @@ void main() {
       expect(tree.moyasar.verifyCalls, 1);
       expect(tree.orders.placeCalls, 0);
       expect(tree.cart.state.items, isNotEmpty);
-      expect(find.text('payment-success'), findsNothing);
+      expect(find.text('e-receipt'), findsNothing);
     });
 
     testWidgets('a saved card is only used for a card method', (tester) async {

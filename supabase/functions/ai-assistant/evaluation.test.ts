@@ -1,4 +1,7 @@
-import { ADMIN_CAPABILITY_REGISTRY } from "./admin-agent.ts";
+import {
+  ADMIN_CAPABILITY_REGISTRY,
+  relevantAdminTools,
+} from "./admin-agent.ts";
 import {
   AI_AGENT_EVALUATION_CASES,
   scoreEvaluationRun,
@@ -86,6 +89,44 @@ Deno.test("agent evaluation corpus has 200+ unique multilingual cases", () => {
     ),
     "all fixtures should pass schema, context, risk, and outcome validation",
   );
+});
+
+Deno.test("admin capability routing covers the fixture intents with bounded schemas", () => {
+  const tools = [...ADMIN_CAPABILITY_REGISTRY.all()];
+  let expected = 0;
+  let covered = 0;
+  let selected = 0;
+  for (const item of AI_AGENT_EVALUATION_CASES) {
+    const query = item.messages.filter((message) => message.role === "user")
+      .slice(-4).map((message) => message.content).join("\n").slice(-1800);
+    const available = new Set(
+      relevantAdminTools(tools, query).map((tool) => tool.name),
+    );
+    selected += available.size;
+    for (const capability of item.expectedCapabilities) {
+      expected++;
+      if (available.has(capability)) covered++;
+    }
+  }
+  assert(expected > 0);
+  assert(
+    covered / expected >= 0.95,
+    `static capability coverage ${covered}/${expected}`,
+  );
+  assert(
+    selected / AI_AGENT_EVALUATION_CASES.length < 14.5,
+    "tool schemas should remain bounded",
+  );
+});
+
+Deno.test("admin routing recognizes a natural rewards-program paraphrase", () => {
+  const tools = [...ADMIN_CAPABILITY_REGISTRY.all()];
+  const selected = new Set(
+    relevantAdminTools(tools, "Show customers in the rewards program").map(
+      (tool) => tool.name,
+    ),
+  );
+  assert(selected.has("search_audience_segments"));
 });
 
 Deno.test("evaluation scorer reports measured dimensions and leaves unmeasured ones null", () => {

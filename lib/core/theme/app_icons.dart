@@ -42,6 +42,10 @@ abstract final class AppIcons {
   static const discountTag = HugeIcons.strokeRoundedDiscountTag01;
   static const percent = HugeIcons.strokeRoundedPercent;
   static const receipt = HugeIcons.strokeRoundedReceiptDollar;
+  static const printer = HugeIcons.strokeRoundedPrinter;
+  static const share = HugeIcons.strokeRoundedShare01;
+  static const copy = HugeIcons.strokeRoundedCopy01;
+  static const download = Icons.download_outlined;
   static const sent = HugeIcons.strokeRoundedSent;
 
   // Products

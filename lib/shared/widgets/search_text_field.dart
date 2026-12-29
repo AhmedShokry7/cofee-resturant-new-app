@@ -4,10 +4,11 @@ import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/shared/widgets/search_pill.dart';
+import 'package:new_coffee/shared/widgets/no_composing_underline_controller.dart';
 
 /// Search input styled with [SearchPill], so the search page and the Home bar
 /// cannot drift apart.
-class SearchTextField extends StatelessWidget {
+class SearchTextField extends StatefulWidget {
   const SearchTextField({
     super.key,
     required this.onChanged,
@@ -32,6 +33,20 @@ class SearchTextField extends StatelessWidget {
   final bool enableInteractiveSelection;
 
   @override
+  State<SearchTextField> createState() => _SearchTextFieldState();
+}
+
+class _SearchTextFieldState extends State<SearchTextField> {
+  final TextEditingController _fallbackController =
+      NoComposingUnderlineController();
+
+  @override
+  void dispose() {
+    _fallbackController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     // Keep the entered text and placeholder on the one lead-grey role
     // ([AppColor.inputTextColor]) so every input field reads the same.
@@ -43,17 +58,17 @@ class SearchTextField extends StatelessWidget {
     );
     return TextField(
       spellCheckConfiguration: const SpellCheckConfiguration.disabled(),
-      controller: controller,
-      onChanged: onChanged,
-      readOnly: readOnly,
-      onTap: onTap,
-      enableInteractiveSelection: enableInteractiveSelection,
-      showCursor: readOnly ? false : null,
-      textInputAction: textInputAction,
+      controller: widget.controller ?? _fallbackController,
+      onChanged: widget.onChanged,
+      readOnly: widget.readOnly,
+      onTap: widget.onTap,
+      enableInteractiveSelection: widget.enableInteractiveSelection,
+      showCursor: widget.readOnly ? false : null,
+      textInputAction: widget.textInputAction,
       style: textStyle,
       cursorColor: AppColor.greyColor,
       decoration: InputDecoration(
-        hintText: hint ?? S.searchHint,
+        hintText: widget.hint ?? S.searchHint,
         hintStyle: AppFonts.regular14(context)
             .copyWith(color: AppColor.inputTextColor),
         prefixIcon: SearchPill.icon(),

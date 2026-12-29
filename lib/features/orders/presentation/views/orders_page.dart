@@ -2,6 +2,8 @@ import 'package:new_coffee/shared/widgets/design_text.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
+import 'package:new_coffee/core/services/supabase_service.dart';
+import 'package:new_coffee/features/orders/data/orders_realtime_feed.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/features/orders/data/repositories/order_repository.dart';
@@ -22,8 +24,18 @@ class OrdersPage extends StatelessWidget {
         title: DesignText(S.myOrders, page: 'orders', label: 'myOrders'),
       ),
       body: BlocProvider(
-        create: (context) =>
-            OrdersCubit(repository: context.read<OrdersRepository>()),
+        create: (context) {
+          final cubit = OrdersCubit(
+            repository: context.read<OrdersRepository>(),
+          );
+          if (SupabaseService.isReady &&
+              SupabaseService.client.auth.currentUser != null) {
+            cubit.startLiveUpdates(
+              CustomerOrdersRealtimeFeed(client: SupabaseService.client),
+            );
+          }
+          return cubit;
+        },
         child: const OrdersPageBody(),
       ),
     );

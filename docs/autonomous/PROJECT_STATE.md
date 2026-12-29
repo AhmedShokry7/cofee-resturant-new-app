@@ -1,5 +1,214 @@
 # Current project state
 
+## Active deployment and AI checkpoint
+
+- The local semantic embedding probe now records cold initialization and
+  per-call latency: 1,104.57 ms cold, 4.32 ms p50 and 8.58 ms p95 over 93
+  calls. This is Node development-host evidence only; the 31-pair synthetic
+  retrieval set is not held out and does not justify app integration. The
+  focused Customer assistant Flutter set passed 106/106, Admin assistant UI
+  and offline responder passed 84/84, and the full AI Edge suite passed
+  239/239 with `deno test --allow-env --allow-net`. Edge type-check and format
+  checks passed. Customer and Admin assistant Dart analysis both reported no
+  issues. No hosted model workflow or Zurich deployment was run.
+- A separate 32-pair synthetic holdout run for multilingual E5 scored 21/32
+  top-1 (65.63%) versus 11/32 for Jaccard. It missed all three English-to-
+  Arabic cases and passed only one of two mixed-language cases. The fixture is
+  not independently reviewed or user-derived. This fails the app-integration
+  quality gate; no embedding dependency or model was added to either app.
+- A quantized multilingual MiniLM alternative scored 19/32 on the same holdout
+  (59.38%), with mixed-language recall at 0/2. Its 1.93 s initialization and
+  6.40/14.83 ms p50/p95 Node-host inference are also not Flutter device
+  measurements. This candidate fails the quality gate too.
+- Admin historical conversation retrieval now combines trigram and simple
+  full-text token matching under the existing staff ownership boundary. The
+  English and Arabic token-order cases and migrations 315–320 passed the
+  minimal PGlite runner. It remains lexical retrieval; neither assistant has
+  vector-semantic memory integrated.
+- Edge0 was evaluated for optional Admin inference against this Windows
+  device (16 GB RAM, Intel UHD 730, no NVIDIA GPU). Its documented 8B/35B
+  tiers are preview, tool use and multi-step planning are not optimized, and
+  current 120B/145B Windows releases require NVIDIA CUDA. It was not installed
+  or integrated; no local Edge0 performance or Arabic-quality result is
+  claimed.
+
+- The Customer home search backdrop extends farther below the search field;
+  its field position, header controls, and bottom corner shape are unchanged.
+  Formatting and scoped diff checks passed; tests and runtime visual QA were
+  not run.
+- Customer payment result now shows a status-specific success/pending mark, an
+  order/total summary when available, and clear home/receipt actions. On short
+  screens the content scrolls and the footer stays in the safe area. Targeted
+  Dart analysis and formatting passed; tests and emulator QA were not run.
+- Customer e-receipt now ends with a QR: the official invoice QR when supplied
+  by the server, otherwise a clearly labelled order-reference QR. The stepped
+  printer feed reveals it last. AppBar download saves a PDF copy through the
+  system file picker; sharing opens the native share sheet. A signed official
+  invoice PDF is used unchanged when available, with a local receipt PDF as the
+  fallback. Targeted Dart analysis and formatting passed; Flutter tests and
+  runtime device QA were not run.
+- Customer category product content now uses horizontal paging tied to its
+  category tabs. A swipe updates the selected category and tab selection moves
+  the page; category-specific pages stay pinned. Formatting and scoped diff
+  checks completed; tests and runtime visual QA were not run.
+- Customer e-receipt uses one white surface and a solid primary-colour printer
+  with the app logo; the earlier split green backdrop is gone.
+- One-time active-order status update requested: fresh read-only Zurich query
+  found 2 active orders, both `ready`; cancelled/completed orders are outside
+  scope. No write occurred because Production backup/restore recovery is
+  unverified. Require verified recovery before a production status mutation.
+  Customer completed-card actions use the shared 44 px token; Track Order is
+  beside the total at 40 px high.
+- Customer Orders now pages horizontally with the status tabs, and the active
+  bucket refreshes from an owner-filtered Realtime subscription to order header
+  updates. Tracking sits below the order summary. Completed review, save-as-list
+  and reorder actions share an equal-width outlined row; the review field has no
+  nested borders. The existing Realtime publication migration covers
+  `orders.orders`. No tests or runtime visual QA were run for this follow-up.
+- Moyasar callback function `moyasar-token-callback` is deployed to the
+  authorized Zurich project as version 8 (ACTIVE, JWT verification disabled).
+  Live fixture request returned HTTP 302 with the allowlisted
+  `com.newcoffee.customer://moyasar-return` deep link. The previous HTML
+  callback was replaced because hosted Edge Functions served its body as
+  `text/plain`. Local Deno callback tests/check and focused Flutter payment
+  tests passed; a debug APK was installed on the emulator and synthetic deep
+  link launch returned `Status: ok`. No real 3DS challenge or payment was run.
+  The Flutter changes are local; customers need a build containing them. The
+  production app config currently disables Moyasar. No database writes or
+  migration deployment occurred. Exact v6/v7 function snapshots are retained
+  under `.tmp/` for rollback.
+- Zurich access reuses the existing private configuration, IPv4 pooler, and
+  Management token. Project/Edge reads and read-only DB preflight pass. Backup
+  listing returns 403 even though the token scope includes Backups read/write.
+  The Zurich dashboard identifies the project as Free with no scheduled backups;
+  PITR starts at USD 100/month. Recovery is still unverified: the available
+  117-file source-project artifact passed checksum verification but is not a
+  Zurich restore/readback.
+- Local Customer Agent conversation records retain the server task checkpoint
+  ID/state across save and reopen. Explicit resume/cancel UI targets the stored
+  task; resume forwards its original request hash and checks owner, branch and
+  conversation server-side. Stale read recovery uses a 120-second idle window
+  and execution-generation fencing. Opening a saved chat and resuming the app
+  refresh task state. Memory opt-out deletes server task rows and clears local
+  server links. The Edge handler now hands the bounded Customer run to
+  `EdgeRuntime.waitUntil` after the first durable plan checkpoint and commits
+  its final result plus transcript atomically under consent. Durable checkpoints
+  remain the recovery path after runtime termination. Migrations 315/316 and
+  both Customer rollback-only SQL contracts now apply/pass in a minimal local
+  PGlite fixture. This does not verify the complete Supabase schema or hosted
+  continuation. Handler Deno coverage passed 99/99; shared
+  runtime/Customer/Admin tests passed 119/119; handler type check and formatting
+  passed. Focused Flutter order/conversation/learning/LLM tests passed 59/59
+  and targeted analysis found no issues. Admin assistant UI/background polling
+  tests passed 43/43
+  and targeted analysis found no issues. Adaptive read replanning now marks a
+  failed read path recovered only after the required read evidence is verified;
+  failed write previews remain blocking. A generation-fenced Admin result
+  checkpoint now saves bounded answer text/cards and returns the result from
+  the owner-scoped task list; the panel renders the saved answer. Admin read
+  plans now use Edge `waitUntil` after a read-only initial plan, and the open
+  panel polls task status every five seconds for up to 90 seconds. The focused
+  Admin UI/background refresh set passed 43/43; targeted analysis found no
+  issues (latest focused analysis 3.1s). Migration `20261229144900` and Admin
+  SQL checks remain unexecuted in isolation. Hosted continuation and isolated
+  model workflows remain open. No AI migration or deployment ran.
+  This remains separate from the Moyasar 3DS callback fix.
+
+## Agent Runtime implementation · 2026-12-29
+
+- The Customer Edge route now uses the existing generic capability loop with
+  an isolated read-only registry and caller-JWT RPC access. Flutter selects it
+  for authenticated branch-scoped, non-personal turns; absent evidence falls
+  back locally. With current consent, prior turns come from the caller-scoped
+  server transcript. It is source-code integration only, not deployed or
+  live-tested.
+- Existing Admin agent already provides bounded model turns, dynamic tool
+  selection, observation, replanning, task checkpoints and confirmation. A
+  shared runtime primitive now bounds ready reads to three concurrent calls
+  and serializes write previews. Deno runtime/Admin tests passed 115/115.
+- Customer is connected to the same bounded model/tool loop with a separate
+  authenticated, branch-bound read registry for shop knowledge, catalog and
+  the caller's cart. An explicit product comparison capability now requires
+  at least two current catalog rows with effective prices and availability;
+  verified rows are exposed as answer sources. Deno Customer/handler tests
+  passed 99/99. Product references carry into the next local turn. The
+  Customer transcript id is now preserved with its local conversation and
+  sent on reopen; a new authenticated RPC reads only that owned server
+  conversation. Its forward migration is not deployed or isolated-DB tested.
+  The confirmed cart path waits for server sync when the signed-in cart supports
+  it and reports failure while writes remain pending. Focused Customer tests
+  passed 55/55, targeted analysis reported no issues, and Admin assistant
+  conversation/task UI tests passed 42/42. No Zurich deployment
+  or live model run was performed. Customer durable tasks, background resume,
+  and model-selected cart previews remain open.
+
+## Local-first Agent implementation · 2026-12-29
+
+- Customer memory recall now combines bounded trigram and simple full-text
+  matching under the existing owner, consent, expiry and redaction rules.
+  Migration 319 and English/Arabic phrase-overlap PGlite contracts passed in
+  the local minimal-schema runner. This is hybrid lexical recall; vector-semantic
+  retrieval and Arabic/dialect quality remain unimplemented/unmeasured.
+- Embedding feasibility review found no preinstalled local Python/Ollama/ONNX
+  runtime. A standalone, pinned Node/Transformers.js benchmark now reproduces
+  quantized multilingual E5-small on 31 balanced synthetic pairs: 22/31 top-1
+  (70.97%) versus 3/31 for token overlap; Arabic-only is 4/7 and dialect probes
+  are still only five Egyptian and four Saudi prompts. Its separate npm audit reports zero
+  vulnerabilities. These authored probes are too small for rollout; mobile
+  footprint/performance and customer-memory retrieval remain untested.
+
+- Customer routes reviewed local coffee/help article answers directly when
+  their answer carries explicit grounding provenance. The representative
+  76-task fixture recorded 59 requests under the prior policy and 5 under the
+  current policy; this fixture is not held-out evaluation or live traffic.
+- Admin checks stable locally-authored facts and approved article retrieval
+  before model generation; a mocked authenticated repository workflow verifies
+  the bypass and confirms operational facts stay on the scoped Agent Runtime.
+  Existing Learning Center, durable conversations, and scoped operational
+  tools remain in place. No second shared-learning store or third-party
+  embedding/model dependency was introduced.
+- Focused Customer tests passed 10/10; Admin offline-responder tests passed
+  41/41. Targeted analysis of both changed assistant paths found no issues.
+- Repeated successful Customer learned intents now refresh their FIFO recency;
+  near-duplicate lookup favors the strongest match and uses the newest entry
+  for ties, and feedback removes that same selected match. Lessons expire after
+  180 days and legacy local entries migrate to timestamped form. All 26
+  Customer learning tests and targeted analysis pass. A repeatable minimal
+  PGlite runner covers Customer migrations 315/316/317 and owner, consent,
+  recovery, and expiry contracts. Migration 317 adds per-kind Customer memory
+  expiry and service-only cleanup; its focused contract passes. Personal model
+  turns refresh memory before inference; the memory store suite passes 29/29.
+  Admin now recalls up to four relevant saved turn pairs per authenticated
+  staff member, excluding the current conversation and keeping history separate
+  from the shared reviewed-learning corpus. The Edge Function suite passed
+  236/236 and migration 318's narrow PGlite contract passed.
+  Current local storage is account-scoped but semantic vector retrieval is not
+  implemented. Arabic/dialect held-out quality and device cost are unmeasured.
+- Zurich remains production and the user confirms there is no isolated hosted
+  environment. PGlite applied migrations 315–318 plus the Admin task-result
+  migration and passed narrow SQL ownership/generation contracts. It is not
+  full Supabase verification. No full AI migration replay, live model workflow,
+  or deployment was run.
+- Follow-up Admin routing work combines tool intent matches with domain and
+  evidence-dependency rules and considers up to four user turns. Its 281-case
+  static capability coverage is 458/458 (100%), up from 351/458 (76.64%);
+  average selected schemas fell from 26.36 to 12.14. This is not a live-model
+  quality score. A separate natural-language set covers 27/27 expected
+  assignments (36/36). The routing regressions and full AI Edge suite passed 239/239;
+  Edge entry point type-check and the focused PGlite contracts passed. Hosted
+  workflows, held-out validation, and deployment gates remain open.
+
+## Assistant intelligence upgrade · 2026-12-29
+
+- Customer negative feedback now retracts the corresponding local learned
+  intent, including a near-identical match, from that account's storage scope.
+  Focused Customer tests passed 21/21 and targeted analysis found no issues.
+  No live assistant conversation or
+  provider call was performed in this slice.
+- Zurich Edge route reachability was observed by anonymous GET only; function
+  versions, staff-authorized execution, learning corpus, and scheduler state
+  still require authenticated readback.
+
 ## Customer permissions, phone inputs, and navigation · 2026-12-29
 
 - First launch requests location and notifications through the native OS
@@ -1848,3 +2057,51 @@ Help/privacy follow-up (2026-12-29): customer pages now show bilingual starter
 FAQs and privacy text when their CMS data is absent. Existing Admin → Content
 CRUD now opens new FAQ/privacy records with editable starter copy. Nothing was
 written to production; policy copy requires owner review before publication.
+
+Settings icon treatment (2026-12-29): preference and shortcut icon circles use
+transparent fill, a primary-color border, and primary-color glyphs.
+
+Personal bundle editor spacing (2026-12-29): removed the redundant 96 px
+bottom list padding; the save footer already occupies a separate scaffold slot.
+
+Home banner gap correction (2026-12-29): the rendered gap is controlled by the
+page's `_gapBetween` rule, not the single-banner widget. It now uses 8 dp above
+and below the mid-page banner; redundant local padding was removed.
+
+Admin POS card polish (2026-12-29): product images preserve aspect ratio with
+cover fit, and the add action uses the shared circular icon-only button style.
+
+Admin POS checkout redesign (2026-12-29): payment entry now has a dedicated
+responsive workspace with configured cash/card/split modes, numeric keypad,
+quick tenders, amount-due/change feedback, and an always-visible tablet confirm
+action. The existing cubit remains responsible for checkout and authorization;
+receipts include tender/change and support sharing. Full analysis passed and
+174 targeted tests passed. Web release ZIP is
+`app/admin_app/build/admin_pos_release_web.zip` (SHA-256
+`F05D87479DA4A4F822C5CEDD2B59D9CE38CFB03A403074B1EB9146375A481AAE`). No
+production backend writes or deployments occurred.
+
+Customer orders follow-up (2026-12-29): tracking reconciles status history with
+its authoritative current order header, and the existing Realtime refresh keeps
+the timeline current while tracking. The Customer order status list responds to
+horizontal swipes; review submission hides the review action on the current
+order card; review entry is unfilled; scoped coupon guidance is in a compact
+info dialog. Targeted analysis of five files passed. No tests or backend writes.
+
+Admin POS second visual iteration (2026-12-29): replaced the first iteration’s presentation with an adaptive cashier workspace and payment surface, captured all 12 RTL viewport screenshots, and completed visual review. The final targeted suite passed (187), analysis had no issues, and the web release built successfully. Release and screenshot archives plus hashes are recorded in RESUME.md. Product screenshots use placeholder imagery; no production backend operation was performed.
+
+Admin POS final visual follow-up (2026-12-29): moved the title to the app bar, removed side gutters from the POS canvas, enlarged product images and removed card add buttons, and verified payment has no scroll extent at all six target sizes. All 188 targeted tests passed, analysis had no issues, and the updated Web Release plus 12 screenshots are packaged; final paths and hashes are in RESUME.md.
+
+Admin POS gutter correction (2026-12-29): POS now follows the Admin responsive side-gutter scale without the fixed max-width that caused large desktop margins. Refreshed all 12 screenshots, confirmed payment has zero scroll extent across target sizes, passed 188 targeted tests and analysis, and rebuilt the Web Release. Latest archives and hashes are in RESUME.md.
+
+Admin POS cashier-clarity follow-up (2026-12-29): clearer same-line discounted/final prices, separated branch/shift actions, added table-picker spacing and a purpose-specific live-refresh label, and emphasized payment metrics. Refreshed six-size screenshot matrix plus table-picker capture; 191 tests, analysis, and Web Release build passed. Latest archive paths/hashes are in RESUME.md.
+
+## Customer subscription payment selection · 2026-12-29
+
+- Subscription plan payment, renewal, and pending-payment routes now ask the customer to select an available online method or saved card before opening the existing payment flow.
+- Regular product checkout already supports the same choices. Scheduled product subscriptions create future recurring orders and do not charge when created, so their form remains a scheduling flow.
+- Focused Flutter analysis passed. Subscription and checkout payment tests passed **47/47**. No production backend operation or release build was run.
+
+- Admin hosted preview branch `codex/admin-preview-pages` and its auto-build workflow are pushed. GitHub Actions build/upload succeeded, but Pages deploy was blocked by the `github-pages` environment branch allow-list. Preview path remains unpublished until that allow-list is updated; existing Admin URL was untouched. Details: `docs/autonomous/RESUME.md`.
+
+- Customer scheduled pickup slot labels now use white text and a white checkmark when selected on the green chip. Focused file analysis passed; no widget tests were run.

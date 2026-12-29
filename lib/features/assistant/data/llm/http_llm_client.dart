@@ -18,6 +18,8 @@ class HttpLlmClient implements LlmClient {
     required String system,
     required List<Map<String, String>> history,
     required String query,
+    String? conversationId,
+    String? resumeTaskId,
     bool learn = true,
     bool personal = false,
     bool webSearch = false,

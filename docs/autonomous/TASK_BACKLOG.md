@@ -1,5 +1,193 @@
 # Active task backlog
 
+## Shared Agent Runtime priority · 2026-12-29
+
+- [x] Reuse the existing Admin orchestration loop rather than duplicate it.
+  Extract bounded batch execution and serialize consequence previews; focused
+  Deno runtime/Admin tests passed 115/115.
+- [x] Connect a Customer-only authenticated, branch-bound knowledge read tool
+  to the shared server capability loop and Flutter's existing fallback path.
+- [x] Add caller-owned, branch-bound cart readback to the Customer registry.
+- [x] Add branch-bound product search with a verified maximum-price filter.
+- [x] Add an explicit Customer product-comparison capability over current
+  branch catalog results; require at least two rows with current price and
+  availability, and surface the verified rows as answer sources. Deno tests
+  cover branch binding, incomplete result rejection, and model observation.
+- [x] Carry verified Customer Agent product sources into the next turn and
+  turn an explicit “add it” request into the existing confirmation draft.
+  Signed-in confirmation waits for the revisioned cart RPC's accepted server
+  snapshot before reporting success; focused Flutter coverage passed. A
+  separate post-write cart read is unnecessary because the write response
+  itself is the authoritative revisioned snapshot.
+- [x] Verify adaptive Customer replanning after a transient read failure: the
+  model observes the bounded failure, retries from a new plan, and completes
+  when the required evidence is later verified. Recovered read steps remain
+  visible in execution state without turning the completed answer into a
+  partial result. Shared runtime/Customer/Admin tests passed 119/119.
+- [x] Keep plan, bounded tool dispatch, observation, evidence verification,
+  persistence hooks and replay in the shared `runCapabilityAgent` loop. The
+  Customer handler calls it directly and `runAdminAgent` is its alias; each
+  retains its own permission-scoped registry and durable task adapter. Existing
+  shared runtime/Customer/Admin suites and handler contracts cover the paths.
+- [x] Carry the Customer server transcript anchor through local conversation
+  persistence and scope transcript retrieval to the owned conversation. The
+  additive forward migration and handler/client path are local-only; the
+  migration and owner/conversation contract now pass in a minimal PGlite
+  fixture, pending complete Supabase schema replay.
+- [x] Carry Customer Agent task checkpoint ID/state through local conversation
+  save/reopen, expose explicit resume/cancel controls, and forward a one-shot
+  resume request bound to original task hash, branch and owned conversation.
+  Refresh task state when a chat/app is reopened. Isolated server-backed
+  verification remains.
+- [x] Add Customer read-only task plan/step checkpoints, ownership and consent
+  checks, cancellation, 120-second stale-run recovery with execution-generation
+  fencing, and status readback. Memory opt-out clears server task rows. The
+  Edge handler now schedules bounded execution with `EdgeRuntime.waitUntil`
+  after the first plan checkpoint and atomically checkpoints the final answer
+  and transcript under current consent. Migrations 315/316 and the Customer
+  rollback-only SQL contracts pass in a minimal local PGlite fixture; complete
+  Supabase schema replay and hosted runtime behavior are not verified.
+- [x] Preserve a repeatable local PGlite contract runner at
+  `tools/testing/assistant_pglite_contracts.ts`. It bootstraps only the
+  required Supabase-compatible base objects and runs migrations 315–320 plus
+  rollback-only SQL contracts; it is not full schema or hosted evidence.
+- [x] Bind Customer recovery to the original owner-scoped transcript turn:
+  retrieve recent turns, match the persisted request hash, and fail before
+  inference when the original turn is unavailable. Preserve completed step
+  identity across plan replay by rejecting tool/dependency changes for a
+  completed checkpoint. Handler coverage and type-check pass; the SQL
+  contract passes in a minimal local PGlite fixture, pending full Supabase
+  schema replay.
+- [x] Add permission-safe Customer background execution without delegating the
+  caller JWT: after an owner-scoped plan checkpoint, the Edge runtime continues
+  bounded read-only execution with the request's caller client, persists the
+  final result under memory consent, and exposes it to the app's task refresh.
+  Durable plan/step fencing covers worker termination. Local handler/Flutter
+  coverage passes; no hosted runtime or isolated SQL execution is claimed.
+- [x] Store Admin Agent final answer and bounded result cards in a
+  generation-fenced, server-owned result checkpoint, and expose them through
+  the owner-scoped run list and assistant task panel. The forward migration
+  and narrow role/generation assertions pass in PGlite; complete Supabase
+  schema and hosted verification remain.
+- [x] Dispatch Admin runs whose initial persisted plan contains only read-only
+  steps through Edge `waitUntil`, persist the final result under the task's
+  lease generation, and refresh an open panel every five seconds while a run
+  remains active (bounded to 90 seconds). Writes stay on their existing
+  confirmation-gated lifecycle. Handler and panel coverage pass locally; the
+  Admin result migration passes a narrow PGlite contract but not full schema
+  or hosted verification.
+- [ ] Verify both assistants' background and resumed workflows in an isolated
+  hosted environment. Customer and Admin Edge continuation remain subject to
+  platform hard runtime limits; durable checkpoints remain the recovery path.
+- [ ] Demonstrate the four requested workflows with genuine Zurich identity,
+  provider, scoped data, checkpoint and readback evidence in an isolated setup.
+
+## Advanced Customer/Admin assistant upgrade · 2026-12-29
+
+- [x] Record local multilingual E5 retrieval and inference timing against the
+  standalone benchmark. Current host result is 22/31 top-1; cold initialization
+  is 1,104.57 ms and p50/p95 inference is 4.32/8.58 ms across 93 calls. This
+  is a measurement checkpoint only. Independent held-out recall quality,
+  mobile runtime/footprint and app integration remain open.
+- [x] Run a separate, previously unused 32-pair synthetic holdout twice against
+  the frozen candidate. E5 scored 21/32 (65.63%) versus Jaccard 11/32; it
+  scored 0/3 English-to-Arabic and 1/2 mixed-language cases. This fails the
+  quality gate and rules out app integration for this candidate. The set is
+  hand-authored and not independent user-data validation.
+- [x] Compare a quantized multilingual MiniLM candidate against that same
+  holdout without changing the fixture: 19/32 top-1 (59.38%) versus E5's
+  21/32 and lexical Jaccard's 11/32. Mixed-language recall was 0/2. It fails
+  the quality gate; do not integrate it.
+- [x] Extend Admin private conversation recall with token-level full-text
+  matching alongside trigram similarity. Owner scoping, current-conversation
+  exclusion, and separation from shared learning remain intact. English and
+  Arabic token-order cases passed in the minimal PGlite runner after migrations
+  315–320. This remains lexical hybrid retrieval, not vector semantics.
+
+- [x] Keep reviewed Customer coffee/help article answers on the local route
+  when the answer explicitly carries grounding provenance; add a representative
+  76-task routing regression fixture (59→5 model requests). This is not a
+  held-out quality result and does not establish real-world call reduction.
+- [x] Keep Admin's no-model route grounded: stable authored facts and approved
+  article retrieval can bypass model generation, while operational data stays
+  permission-scoped and product/customer state/actions stay on server flows.
+  Repository integration is covered with a mocked authenticated session;
+  offline-responder tests passed 41/41.
+- [x] Refresh recency when an already-correct Customer learned intent is
+  confirmed again, so active lessons survive the 300-entry FIFO bound. A
+  storage-order regression verifies the refreshed lesson is retained and the
+  next oldest entry is evicted. Near-duplicate lookup now chooses the strongest
+  whole-sentence match and resolves ties in favor of the newest correction.
+  Lessons expire after 180 days without confirmation, and legacy local rows
+  migrate to timestamps. Customer learning tests passed 26/26 and targeted
+  analysis found no issues.
+- [x] Add four bilingual paraphrase probes for approved local coffee articles;
+  fill two missing English cocoa/cold-extraction aliases exposed by the probes.
+  Focused probes, the local-first suite (11/11), and analysis passed. This is a
+  narrow regression check, not held-out semantic quality evidence.
+- [x] Bound governed Customer memory retention: explicit facts expire after
+  365 days, preferences/opinions after 180 days, and assumptions after 60 days;
+  expired rows cannot be recalled and a service-only cleanup removes them.
+  Personal model turns refresh the consented memory before using it, so an
+  already-open screen cannot feed expired/deleted cached rows to inference.
+  Flutter tests passed 29/29. The rollback-only PGlite contract verifies expiry,
+  owner isolation, and cleanup authorization. Local-only, not full schema replay.
+- [x] Add private Admin conversation recall from the current staff member's own
+  saved turns. Keep it outside approved shared learning and verified tool
+  context; label snippets as stale, untrusted history, exclude the current
+  conversation, and cap recall at four turn pairs. The Edge Function suite
+  passed 239/239, including the authenticated handler's exclusion argument,
+  the 281-case Admin routing regression (458/458; 12.14 mean schemas), and a
+  separate 27-prompt natural-language set (36/36 expected assignments). A rollback-only PGlite
+  contract verified owner isolation and the RPC grant. Routing coverage is a
+  static tool-selection measure, not live model accuracy.
+- [x] Add Customer memory full-text plus trigram recall as a first hybrid
+  retrieval increment. Migration 319 preserves owner/consent/expiry/secret
+  controls; English and Arabic phrase-overlap PGlite cases and all four SQL contracts pass.
+  This is lexical hybrid retrieval only, not embedding-based semantic memory.
+- [x] Add a standalone, pinned ONNX embedding benchmark tool outside the app
+  dependency graph. Its 31 position-balanced synthetic probes score 22/31
+  top-1 versus 3/31 for token overlap; Arabic-only prompts score 4/7.
+  `npm audit` is clean. This is a smoke benchmark, not
+  held-out evidence or mobile performance evidence.
+- [ ] Integrate governed vector-semantic memory across Customer and Admin
+  without mixing personal and approved shared knowledge. The current E5
+  candidate failed the separate synthetic holdout; select and benchmark another
+  Arabic-capable adapter on held-out cases before enabling downloads.
+- [x] Evaluate Edge0 as an optional Admin inference provider against published
+  platform/model capabilities and the current Windows device. The available
+  8B/35B tiers are preview and multi-step tool use is not optimized; latest
+  120B/145B Windows models require NVIDIA CUDA. No dependency or model was
+  added. A local inference benchmark remains out of scope until compatible
+  hardware/runtime and tool-use quality evidence are available.
+- [ ] Measure correctness, call rate, latency, storage and device cost on
+  held-out Arabic/Egyptian/Saudi/English cases; only then assess the 70% target.
+
+- [x] Inventory existing Customer/Admin assistant architecture, memory,
+  learning, tools, and prior evidence; confirm Zurich as both apps' source
+  default and anonymously check four Zurich Edge routes.
+- [x] Retract a Customer's local learned intent after negative feedback,
+  including near-identical replay; verify account isolation and Cubit flow
+  with 21 focused tests.
+- [ ] Establish reviewed baseline cases and comparable p50/p95 response times
+  before broad orchestration/model changes.
+- [ ] Obtain authenticated, read-only Zurich function/ledger/corpus/scheduler
+  state; anonymous reachability cannot prove execution or learning status.
+- [ ] Extend bounded planning, tool verification, and resumable task execution
+  using existing server task infrastructure; evaluate each new business tool
+  against its real RPC, permission, preview, receipt, and audit contract.
+- [ ] Add governed conversation summaries and semantic memory with deletion,
+  expiry, provenance, and account/branch isolation.
+- [x] Run a local structural check of the 1,272 candidate file: all rows parse,
+  meet the candidate/fixture contract, have non-empty expected steps, and have
+  unique candidate keys and exact utterances. The 53 canonical scenarios have
+  four generated variants across each of six dialect labels.
+- [ ] Semantically review candidate meaning and tool/argument correctness,
+  then measure any published-example effectiveness against held-out cases
+  before ingestion. Structural checks do not establish language quality.
+- [ ] Complete authorized background workflows, UI integration, performance
+  comparison, security checks, isolated E2E verification, and release artifacts.
+
 ## Customer permissions, phone inputs, and navigation · 2026-12-29
 
 - [x] Remove the duplicate first-launch location and push rationale dialogs;
@@ -1471,6 +1659,13 @@ Current evidence and exact production state are recorded in
 - [x] Run targeted analysis on the success page and push-banner manager; no
   issues found. Widget tests and rendered visual QA were not run.
 
+## Customer payment result layout (2026-12-29)
+
+- [x] Add a responsive order/total summary, status-specific success and pending
+  marks, scrollable content, and balanced home/receipt actions. Preserve reduced
+  motion and demo behavior. Targeted Dart analysis and formatting passed; tests
+  and emulator visual QA were not run.
+
 ## Customer personal-bundle image cache (2026-12-21)
 
 - [x] Trace the delayed `My Bundles` image to its private Storage signed URL;
@@ -1816,3 +2011,61 @@ by `docs/ai-agent/AI_LEARNING_CENTER_STATUS.md`.
 - [x] Add bilingual starter FAQ/privacy content and prefill the existing Admin
   Content editor so a manager can publish and customize both pages.
 - [ ] Review the starter privacy text with the business before publishing it.
+- [x] Replace filled settings icon circles with primary outlined circles.
+- [x] Remove redundant bottom padding below the personal bundle estimate.
+- [x] Fix the rendered mid-page banner gap at the page spacing rule and match
+  its top and bottom gaps at 8 dp.
+- [x] Make Admin POS product add actions circular and prevent product image
+  distortion in the card viewport.
+- [x] Move tender entry into a responsive tablet-first POS checkout with cash,
+  card, split tender, keypad, visible confirmation, and receipt sharing. Verify
+  targeted POS/token tests and full analysis; build the Admin web release.
+
+- [x] Reconcile Customer order tracking with the current order status and retain
+  immediate Realtime timeline refresh; add horizontal swipe between order tabs.
+- [x] Hide the completed-order review action after successful submission, remove
+  the review field's grey fill, and move coupon scope explanation into an info
+  dialog.
+- [x] Complete the second visual iteration of the Admin POS workspace and payment interface. Review workspace/payment screenshots at all six requested viewport sizes; verify 187 targeted tests, full Admin analysis, and a successful web release build. Delivery archives and hashes are in `docs/autonomous/RESUME.md`.
+
+- [x] Add horizontal category switching to the Customer category product area;
+  category-specific pages remain pinned to the requested category. The follow-
+  up uses a PageView synchronized with the category tabs.
+
+- [x] Refine Add Card preview motion from 3D rotation to a quick fade and subtle
+  slide; shorten only this form's card preview slightly. Targeted analysis passed.
+
+- [x] Remove the visual composing underline from Customer text fields through a
+  shared controller override, preserving IME composition and suggestions.
+  Targeted analysis completed; physical-device keyboard behavior remains to be
+  observed.
+- [x] Complete the Admin POS visual follow-up: top app-bar title, edge-to-edge POS canvas, taller product photos with card-tap add/configure, and payment content with zero scroll extent at all six target viewport sizes. Final 188-test run, analysis, release build, and delivery archives are recorded in `docs/autonomous/RESUME.md`.
+
+- [x] Keep saved-card Moyasar 3DS authentication in the app's WebView, detect
+  the callback, verify the charge, and return to checkout on success. Targeted
+  payment tests passed. Zurich callback function v8 now returns an HTTP 302
+  app deep link; a synthetic emulator launch passed. A live 3DS transaction
+  and customer release build remain unverified/not published.
+- [x] Refresh customer order buckets when owned order headers change, make the
+  order status pages horizontally swipeable, place tracking below the order
+  summary, align completed review/save/reorder actions in one row, and remove
+  nested review-field borders. Code formatted and diff whitespace checked;
+  tests and runtime visual QA skipped.
+- [ ] Apply the one-time active-only `completed` status correction only after a
+  current Zurich backup and isolated restore/readback are verified. Read-only
+  query found two active `ready` orders; cancelled/completed rows are out of
+  scope. No write occurred.
+- [x] Unify the Customer e-receipt and invoice on a white surface, recolour only
+  the printer housing with the brand primary, and use the app logo on the
+  printer. Add an end-of-receipt QR, native PDF sharing, and a save-file flow;
+  use the official invoice PDF when available and label local receipt copies
+  clearly. Targeted analysis and formatting passed; tests and runtime visual QA
+  were not run.
+- [x] Keep normal responsive side gutters on Admin POS while removing its oversized desktop max-width margins. Re-review all six workspace/payment sizes, keep payment scroll-free, re-run 188 targeted tests and analysis, and rebuild the web release. Latest artifacts and hashes are recorded in `docs/autonomous/RESUME.md`.
+- [x] Finish the POS cashier-clarity pass: align discounted and final prices, space branch/shift controls, add table-search breathing room and clarify live table refresh, and emphasize paid/change amounts. Verify 191 targeted tests, analysis, release build, and final screenshots; delivery paths and hashes are in `docs/autonomous/RESUME.md`.
+
+- [x] Add an explicit online-payment or saved-card choice to Customer plan subscription, renewal, and pending-payment entry points. Keep normal product checkout's existing choice flow, and keep scheduled product subscriptions free of a fictitious upfront charge. Focused analysis passed; 47 subscription/payment tests passed. No backend writes or APK build.
+
+- [ ] Publish the Admin preview by allowing `codex/admin-preview-pages` in the GitHub `github-pages` environment branch policy and rerunning `admin-preview-pages.yml`. Build and upload already passed; deployment was rejected by the environment protection rule. Preserve the existing `/admin/` path. See `docs/autonomous/RESUME.md`.
+
+- [x] Set selected Customer pickup-time chip text and checkmark to white on the green surface; preserve unselected colors. Focused analysis passed; widget tests not run.

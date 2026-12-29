@@ -1,4 +1,5 @@
 import 'package:new_coffee/core/feedback/app_toastification.dart';
+import 'package:new_coffee/shared/widgets/no_composing_underline_controller.dart';
 import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/shared/widgets/custom_btn.dart';
 import 'package:material_ui/material_ui.dart';
@@ -26,7 +27,7 @@ class ProductSubscriptionFormPage extends StatefulWidget {
 
 class _ProductSubscriptionFormPageState
     extends State<ProductSubscriptionFormPage> {
-  final _name = TextEditingController();
+  final _name = NoComposingUnderlineController();
   final _idempotencyKey = IdempotencyKey.create();
   String _frequency = 'weekly';
   int _intervalValue = 1;

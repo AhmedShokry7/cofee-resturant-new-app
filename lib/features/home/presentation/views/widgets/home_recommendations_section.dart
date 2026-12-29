@@ -32,26 +32,14 @@ class HomeRecommendationsSection extends StatelessWidget {
         final home = context.watch<HomeCubit>().state;
         final favoriteIds = context.select((FavoritesCubit c) => c.state.ids);
 
-        // Only offer the seasonal subtitle once the pool has actually loaded,
-        // otherwise the heading promises picks that are not there yet.
+        // The picks still follow the weather and purchase history, but the
+        // heading carries no subtitle line under it.
         final weather = weatherState is WeatherLoaded
             ? weatherState.weather
             : null;
-        final hasWeather =
-            weather != null && home.recommendationPool.isNotEmpty;
-        final hasPurchaseHistory = home.purchaseCategoryCounts.isNotEmpty;
         final sectionTitle = title?.trim().isNotEmpty == true
             ? title!.trim()
             : S.recommendations;
-        final subtitle = hasPurchaseHistory && hasWeather
-            ? S.purchaseAndWeatherPicks
-            : hasPurchaseHistory
-            ? S.purchaseBasedPicks
-            : !hasWeather
-            ? null
-            : weather.isHot
-            ? S.hotDayPicks
-            : S.coldDayPicks;
 
         final pricePending = home.hasPendingCachedProducts;
         if (home.recommendationPool.isEmpty &&
@@ -60,7 +48,6 @@ class HomeRecommendationsSection extends StatelessWidget {
           return AppSkeletonizer(
             child: HomeProductsCarousel(
               title: sectionTitle,
-              subtitle: subtitle,
               products: SkeletonPlaceholders.products(4),
               maxItems: maxItems,
               showPrice: showPrice,
@@ -78,7 +65,6 @@ class HomeRecommendationsSection extends StatelessWidget {
 
         return HomeProductsCarousel(
           title: sectionTitle,
-          subtitle: subtitle,
           products: products,
           maxItems: maxItems,
           showPrice: showPrice,

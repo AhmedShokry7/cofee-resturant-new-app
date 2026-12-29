@@ -1,4 +1,5 @@
 import 'package:new_coffee/core/feedback/app_toastification.dart';
+import 'package:new_coffee/shared/widgets/no_composing_underline_controller.dart';
 
 import 'dart:typed_data';
 
@@ -35,10 +36,10 @@ class CustomerBundleEditorPage extends StatefulWidget {
 }
 
 class _CustomerBundleEditorPageState extends State<CustomerBundleEditorPage> {
-  final _nameAr = TextEditingController();
-  final _nameEn = TextEditingController();
-  final _descriptionAr = TextEditingController();
-  final _descriptionEn = TextEditingController();
+  final _nameAr = NoComposingUnderlineController();
+  final _nameEn = NoComposingUnderlineController();
+  final _descriptionAr = NoComposingUnderlineController();
+  final _descriptionEn = NoComposingUnderlineController();
   final List<CustomerBundleItem> _items = <CustomerBundleItem>[];
   bool _saving = false;
   bool _pickingImage = false;
@@ -656,7 +657,7 @@ class _CustomerBundleEditorPageState extends State<CustomerBundleEditorPage> {
                 ),
               )
             : ListView(
-                padding: AppLayout.pageBody.copyWith(bottom: AppSizes.px96),
+                padding: AppLayout.pageBody,
                 children: [
                   TextField(
                     spellCheckConfiguration:

@@ -27,6 +27,7 @@ class AssistantAnswer {
     required this.text,
     this.sourceId,
     this.topic = 'general',
+    this.isGroundedKnowledge = false,
     this.products = const [],
     this.destination,
     this.navigateLabel,
@@ -36,6 +37,11 @@ class AssistantAnswer {
   final String text;
   final String? sourceId;
   final String topic;
+
+  /// True only when this answer was copied from a reviewed local article.
+  /// It allows the router to skip a redundant provider call without treating
+  /// ordinary menu or business snapshots as stable knowledge.
+  final bool isGroundedKnowledge;
   final List<ProductModel> products;
   final AssistantDestination? destination;
   final String? navigateLabel;
@@ -833,6 +839,7 @@ class AssistantEngine {
       text: match.article.bodyFor(arabic: arabic),
       topic: match.article.topic,
       sourceId: match.article.id,
+      isGroundedKnowledge: true,
     );
   }
 
@@ -1126,13 +1133,13 @@ class AssistantEngine {
     if (ids.isEmpty) return null;
     final tokens = tokenize(query);
     int index = -1;
-    if (tokens.intersection({'first', 'الاول'}).isNotEmpty) {
+    if (tokens.intersection({'first', 'الاول', 'اول'}).isNotEmpty) {
       index = 0;
-    } else if (tokens.intersection({'second', 'التاني'}).isNotEmpty) {
+    } else if (tokens.intersection({'second', 'التاني', 'تاني'}).isNotEmpty) {
       index = 1;
-    } else if (tokens.intersection({'third', 'التالت'}).isNotEmpty) {
+    } else if (tokens.intersection({'third', 'التالت', 'تالت'}).isNotEmpty) {
       index = 2;
-    } else if (tokens.intersection({'الاخير', 'اخر'}).isNotEmpty ||
+    } else if (tokens.intersection({'الاخير', 'اخير', 'اخر'}).isNotEmpty ||
         normalizeText(query).contains('last one')) {
       index = ids.length - 1;
     }
@@ -1153,6 +1160,7 @@ class AssistantEngine {
     bool arabic = false,
   }) {
     memory.pendingQuestion = null;
+    memory.lastSuggestedIds = [product.id];
     return AssistantAnswer(
       text: arabic
           ? 'اختيار موفق — ${AssistantSnapshot.canonicalName(product)}! اضغط على الكارت لفتحه.'

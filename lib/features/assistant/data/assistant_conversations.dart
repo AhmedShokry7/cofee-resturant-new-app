@@ -9,11 +9,19 @@ import 'package:new_coffee/features/assistant/data/assistant_storage_scope.dart'
 /// The messages are the point: someone coming back tomorrow wants the answer
 /// they were given, with the sources it cited — not a summary of it.
 class AssistantConversation {
+  static final RegExp _serverConversationIdPattern = RegExp(
+    r'^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
+    caseSensitive: false,
+  );
+
   const AssistantConversation({
     required this.id,
     required this.title,
     required this.updatedAt,
     required this.messages,
+    this.serverConversationId,
+    this.agentTaskId,
+    this.agentTaskState,
   });
 
   /// Arabic carries the same question in fewer glyphs, so a row of a Latin
@@ -46,11 +54,23 @@ class AssistantConversation {
   final DateTime updatedAt;
   final List<ChatMessage> messages;
 
+  /// Server transcript id, separate from the device conversation key.
+  /// Older local conversations may not have one.
+  final String? serverConversationId;
+
+  /// Latest durable Customer Agent checkpoint associated with this chat.
+  final String? agentTaskId;
+  final String? agentTaskState;
+
   Map<String, dynamic> toJson() => {
     'id': id,
     'title': title,
     'updatedAt': updatedAt.toIso8601String(),
     'messages': [for (final message in messages) message.toJson()],
+    if (serverConversationId != null)
+      'serverConversationId': serverConversationId,
+    if (agentTaskId != null) 'agentTaskId': agentTaskId,
+    if (agentTaskState != null) 'agentTaskState': agentTaskState,
   };
 
   /// Null for anything unreadable. Half a conversation shown as a whole one is
@@ -75,17 +95,42 @@ class AssistantConversation {
           DateTime.tryParse(value['updatedAt']?.toString() ?? '') ??
           DateTime.now(),
       messages: messages,
+      serverConversationId:
+          value['serverConversationId'] is String &&
+              _serverConversationIdPattern.hasMatch(
+                value['serverConversationId'] as String,
+              )
+          ? value['serverConversationId'] as String
+          : null,
+      agentTaskId:
+          value['agentTaskId'] is String &&
+              _serverConversationIdPattern.hasMatch(
+                value['agentTaskId'] as String,
+              )
+          ? value['agentTaskId'] as String
+          : null,
+      agentTaskState:
+          const {
+            'running',
+            'stale',
+            'completed',
+            'partially_completed',
+            'blocked',
+            'cancelled',
+          }.contains(value['agentTaskState'])
+          ? value['agentTaskState'] as String
+          : null,
     );
   }
 }
 
 /// The customer's own chat history: newest first, capped, on the device.
 ///
-/// It lives in SharedPreferences because that is the only place it can live
-/// today. The server has no table of conversations to list and no function that
-/// returns one, so a history read over the network would come back empty for
-/// everyone, signed in or not. Each signed-in account and the guest use a
-/// separate device namespace.
+/// The history drawer lives in SharedPreferences, with a separate device
+/// namespace for each signed-in account and the guest. When the customer has
+/// enabled memory, the local row may also retain the server transcript id so
+/// model context can resume from that same owned conversation. The drawer does
+/// not depend on a server conversation-list endpoint.
 ///
 /// It is not shared with another customer and it is not a brain: the prompt
 /// history is built from the conversation open on screen, never from this list.
@@ -183,6 +228,9 @@ class AssistantConversations {
         title: title,
         updatedAt: conversation.updatedAt,
         messages: messages,
+        serverConversationId: conversation.serverConversationId,
+        agentTaskId: conversation.agentTaskId,
+        agentTaskState: conversation.agentTaskState,
       ),
     );
     _sortNewestFirst();
@@ -192,6 +240,26 @@ class AssistantConversations {
 
   Future<void> remove(String id) async {
     _items.removeWhere((item) => item.id == id);
+    await _persist();
+  }
+
+  /// Clears server-owned memory/task anchors after the customer opts out.
+  /// Local conversation text stays available on this device.
+  Future<void> clearServerLinks() async {
+    for (var index = 0; index < _items.length; index++) {
+      final conversation = _items[index];
+      if (conversation.serverConversationId == null &&
+          conversation.agentTaskId == null &&
+          conversation.agentTaskState == null) {
+        continue;
+      }
+      _items[index] = AssistantConversation(
+        id: conversation.id,
+        title: conversation.title,
+        updatedAt: conversation.updatedAt,
+        messages: conversation.messages,
+      );
+    }
     await _persist();
   }
 

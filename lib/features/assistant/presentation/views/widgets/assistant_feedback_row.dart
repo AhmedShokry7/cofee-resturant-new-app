@@ -1,4 +1,5 @@
 import 'package:new_coffee/shared/widgets/custom_btn.dart';
+import 'package:new_coffee/shared/widgets/no_composing_underline_controller.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -54,7 +55,7 @@ class AssistantFeedbackRow extends StatelessWidget {
   }
 
   Future<void> _rateDown(BuildContext context, AssistantCubit cubit) async {
-    final controller = TextEditingController();
+    final controller = NoComposingUnderlineController();
     final correction = await showDialog<String?>(
       context: context,
       builder: (dialogContext) => AlertDialog(

@@ -129,6 +129,729 @@ Deno.test("deterministic recovery reports the correlated provider rejection", ()
 
 const BRANCH = "branch";
 
+Deno.test("customer agent rejects invalid branch and unauthenticated execution", async () => {
+  const { deps: d } = deps();
+  const invalid = await handleRequest(
+    postRequest({
+      assistantMode: "customer_agent",
+      branchId: "not-a-branch",
+      messages: [{ role: "user", content: "Recommend a drink" }],
+    }),
+    d,
+  );
+  assertEquals(invalid.status, 400);
+  assertEquals((await invalid.json()).error, "valid_customer_branch_required");
+
+  const invalidConversation = await handleRequest(
+    postRequest({
+      assistantMode: "customer_agent",
+      branchId: "123e4567-e89b-42d3-a456-426614174001",
+      conversationId: "not-a-conversation",
+      messages: [{ role: "user", content: "Recommend a drink" }],
+    }),
+    d,
+  );
+  assertEquals(invalidConversation.status, 400);
+  assertEquals(
+    (await invalidConversation.json()).error,
+    "invalid_customer_conversation",
+  );
+
+  const guest = await handleRequest(
+    postRequest({
+      assistantMode: "customer_agent",
+      branchId: "123e4567-e89b-42d3-a456-426614174001",
+      messages: [{ role: "user", content: "Recommend a drink" }],
+    }),
+    d,
+  );
+  assertEquals(guest.status, 401);
+});
+
+Deno.test("customer agent uses caller JWT for branch knowledge and returns its sources", async () => {
+  const previousFetch = globalThis.fetch;
+  const branchId = "123e4567-e89b-42d3-a456-426614174001";
+  const conversationId = "123e4567-e89b-42d3-a456-426614174002";
+  const taskId = "123e4567-e89b-42d3-a456-426614174003";
+  let rpcCalls = 0;
+  let cartCalls = 0;
+  let catalogCalls = 0;
+  let modelCalls = 0;
+  let backgroundWork: Promise<unknown> | null = null;
+  globalThis.fetch = (async (input, init) => {
+    const request = input instanceof Request ? input : new Request(input, init);
+    const url = new URL(request.url);
+    assertEquals(
+      request.headers.get("authorization"),
+      "Bearer customer.jwt.token",
+    );
+    if (url.pathname === "/rest/v1/rpc/assistant_get_consent") {
+      return new Response(JSON.stringify([{ memory_enabled: true }]), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    }
+    if (
+      url.pathname ===
+        "/rest/v1/rpc/assistant_recent_conversation_messages"
+    ) {
+      const args = await request.json();
+      assertEquals(args.p_conversation_id, conversationId);
+      assertEquals(args.p_limit, 20);
+      return new Response(
+        JSON.stringify([{
+          role: "user",
+          text: "I prefer cold coffee",
+        }]),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    }
+    if (url.pathname === "/rest/v1/rpc/assistant_recall_memory") {
+      return new Response(
+        JSON.stringify([{
+          kind: "preference",
+          value: "not too sweet",
+          confidence: 0.9,
+        }, {
+          kind: "assumption",
+          value: "FAKE_MEMORY_FACT",
+          confidence: 0.9,
+        }]),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    }
+    if (url.pathname === "/rest/v1/rpc/get_my_cart_snapshot") {
+      const args = await request.json();
+      assertEquals(args.p_branch_id, branchId);
+      cartCalls++;
+      return new Response(
+        JSON.stringify([{
+          revision: 4,
+          lines: [{ product_id: branchId, quantity: 2, note: "private" }],
+        }]),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    }
+    if (url.pathname === "/functions/v1/catalog-search") {
+      const args = await request.json();
+      assertEquals(args.branchId, branchId);
+      assertEquals(args.maxPrice, 20);
+      catalogCalls++;
+      return new Response(
+        JSON.stringify([{
+          id: branchId,
+          name_en: "Cold coffee",
+          effective_price: 18,
+          is_available: true,
+        }]),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    }
+    if (
+      url.pathname ===
+        "/rest/v1/rpc/customer_ai_agent_task_plan_checkpoint"
+    ) {
+      const args = await request.json();
+      assertEquals(args.p_task_run_id, null);
+      assertEquals(
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+          .test(args.p_execution_id),
+        true,
+      );
+      assertEquals(args.p_branch_id, branchId);
+      assertEquals(args.p_conversation_id, conversationId);
+      assertEquals(/^[a-f0-9]{64}$/.test(args.p_request_message_hash), true);
+      assertEquals(args.p_steps.length, 3);
+      return new Response(
+        JSON.stringify({
+          task_id: taskId,
+          state: "running",
+          provenance: "server_customer_agent_task_execution",
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    }
+    if (
+      url.pathname ===
+        "/rest/v1/rpc/customer_ai_agent_task_step_checkpoint"
+    ) {
+      const args = await request.json();
+      assertEquals(args.p_task_run_id, taskId);
+      assertEquals(
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+          .test(args.p_execution_id),
+        true,
+      );
+      assertEquals(["running", "completed"].includes(args.p_state), true);
+      return new Response(
+        JSON.stringify({
+          task_id: taskId,
+          state: "running",
+          provenance: "server_customer_agent_task_execution",
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    }
+    if (
+      url.pathname ===
+        "/rest/v1/rpc/customer_ai_agent_task_result_checkpoint"
+    ) {
+      const args = await request.json();
+      assertEquals(args.p_task_run_id, taskId);
+      assertEquals(args.p_state, "completed");
+      assertEquals(
+        args.p_text,
+        "Cold coffee is available for 18 SAR; your cart has two items.",
+      );
+      assertEquals(args.p_log_transcript, true);
+      return new Response(
+        JSON.stringify({
+          task_id: taskId,
+          state: "completed",
+          result_text: args.p_text,
+          result_sources: args.p_sources,
+          provenance: "server_customer_agent_task_execution",
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    }
+    assertEquals(url.pathname, "/rest/v1/rpc/assistant_search_knowledge");
+    const args = await request.json();
+    assertEquals(args.p_branch_id, branchId);
+    rpcCalls++;
+    return new Response(
+      JSON.stringify([{
+        source_type: "product",
+        source_id: branchId,
+        title: "Cold coffee",
+        body: "18 SAR, available",
+        score: 0.8,
+      }]),
+      { status: 200, headers: { "content-type": "application/json" } },
+    );
+  }) as typeof fetch;
+  try {
+    const { deps: d } = deps({
+      resolveUser: async () => ({ id: "customer-1" }),
+      providers: () => [{
+        ...provider(),
+        name: "openrouter",
+        model: "nvidia/nemotron-3.5-lightning:free",
+      }],
+      env: {
+        AI_FREE_ONLY: "true",
+        OPENROUTER_FREE_DATA_USE_ACKNOWLEDGED: "true",
+        OPENROUTER_FREE_BUSINESS_DATA_USE_ACKNOWLEDGED: "true",
+        SUPABASE_URL: "https://project.test",
+        SUPABASE_ANON_KEY: "anon-key",
+        SUPABASE_SERVICE_ROLE_KEY: "service-key",
+      },
+      waitUntil: (work) => {
+        backgroundWork = work;
+        return true;
+      },
+      askProviderTools: async (_route, messages, tools) => {
+        modelCalls++;
+        assertEquals(
+          JSON.stringify(messages).includes("FAKE_SHOP_CONTEXT"),
+          false,
+        );
+        assertEquals(
+          JSON.stringify(messages).includes("I prefer cold coffee"),
+          true,
+        );
+        assertEquals(JSON.stringify(messages).includes("not too sweet"), true);
+        assertEquals(
+          JSON.stringify(messages).includes("FAKE_MEMORY_FACT"),
+          false,
+        );
+        if (modelCalls === 1) {
+          assertEquals(tools.map((tool) => tool.name).sort(), [
+            "compare_branch_products",
+            "read_my_cart",
+            "search_branch_products",
+            "search_current_shop_knowledge",
+          ]);
+        }
+        return modelCalls === 1
+          ? {
+            calls: [{
+              id: "shop-read",
+              name: "search_current_shop_knowledge",
+              arguments: JSON.stringify({ query: "cold coffee", locale: "en" }),
+            }, {
+              id: "cart-read",
+              name: "read_my_cart",
+              arguments: "{}",
+            }, {
+              id: "budget-read",
+              name: "search_branch_products",
+              arguments: JSON.stringify({
+                query: "cold coffee",
+                max_price: 20,
+              }),
+            }],
+          }
+          : {
+            text:
+              "Cold coffee is available for 18 SAR; your cart has two items.",
+          };
+      },
+    });
+    const response = await handleRequest(
+      postRequest({
+        assistantMode: "customer_agent",
+        branchId,
+        conversationId,
+        messages: [
+          { role: "user", content: "FAKE_SHOP_CONTEXT" },
+          {
+            role: "user",
+            content: "Recommend a cold drink under 20 SAR and check my cart",
+          },
+        ],
+      }, { authorization: "Bearer customer.jwt.token" }),
+      d,
+    );
+    assertEquals(response.status, 202);
+    const body = await response.json();
+    assertEquals(body.task.state, "running");
+    assertEquals(body.task.id, taskId);
+    assert(backgroundWork);
+    await backgroundWork;
+    assertEquals(modelCalls, 2);
+    assertEquals(body.sources.length, 0);
+    assertEquals(rpcCalls, 1);
+    assertEquals(cartCalls, 1);
+    assertEquals(catalogCalls, 1);
+  } finally {
+    globalThis.fetch = previousFetch;
+  }
+});
+
+Deno.test("customer agent excludes stored memory when consent is off", async () => {
+  const priorFetch = globalThis.fetch;
+  let memoryReads = 0;
+  globalThis.fetch = (async (input, init) => {
+    const request = input instanceof Request ? input : new Request(input, init);
+    const path = new URL(request.url).pathname;
+    if (path === "/rest/v1/rpc/assistant_get_consent") {
+      return new Response(JSON.stringify([{ memory_enabled: false }]), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    }
+    if (path !== "/rest/v1/rpc/assistant_search_knowledge") memoryReads++;
+    return new Response(
+      JSON.stringify([{
+        source_type: "product",
+        source_id: "p1",
+        title: "Coffee",
+        body: "Available",
+        score: 0.8,
+      }]),
+      { status: 200, headers: { "content-type": "application/json" } },
+    );
+  }) as typeof fetch;
+  try {
+    let turns = 0;
+    const { deps: d } = deps({
+      resolveUser: async () => ({ id: "customer-1" }),
+      providers: () => [{
+        ...provider(),
+        name: "openrouter",
+        model: "nvidia/nemotron-3.5-lightning:free",
+      }],
+      env: {
+        AI_FREE_ONLY: "true",
+        OPENROUTER_FREE_DATA_USE_ACKNOWLEDGED: "true",
+        OPENROUTER_FREE_BUSINESS_DATA_USE_ACKNOWLEDGED: "true",
+        SUPABASE_URL: "https://project.test",
+        SUPABASE_ANON_KEY: "anon-key",
+        SUPABASE_SERVICE_ROLE_KEY: "service-key",
+      },
+      askProviderTools: async (_provider, messages) => {
+        turns++;
+        assertEquals(
+          JSON.stringify(messages).includes("STORED_PRIVATE_MEMORY"),
+          false,
+        );
+        return turns === 1
+          ? {
+            calls: [{
+              id: "read",
+              name: "search_current_shop_knowledge",
+              arguments: JSON.stringify({ query: "coffee", locale: "en" }),
+            }],
+          }
+          : { text: "Coffee is available." };
+      },
+    });
+    const response = await handleRequest(
+      postRequest({
+        assistantMode: "customer_agent",
+        branchId: "123e4567-e89b-42d3-a456-426614174001",
+        messages: [{ role: "user", content: "Find coffee" }],
+      }, { authorization: "Bearer customer.jwt.token" }),
+      d,
+    );
+    assertEquals(response.status, 200);
+    assertEquals(memoryReads, 0);
+  } finally {
+    globalThis.fetch = priorFetch;
+  }
+});
+
+Deno.test("customer task cancellation is owner-scoped and skips model inference", async () => {
+  const previousFetch = globalThis.fetch;
+  const taskId = "123e4567-e89b-42d3-a456-426614174003";
+  let modelCalls = 0;
+  globalThis.fetch = (async (input, init) => {
+    const request = input instanceof Request ? input : new Request(input, init);
+    assertEquals(
+      request.headers.get("authorization"),
+      "Bearer customer.jwt.token",
+    );
+    assertEquals(
+      new URL(request.url).pathname,
+      "/rest/v1/rpc/customer_ai_agent_task_run_cancel",
+    );
+    assertEquals((await request.json()).p_task_run_id, taskId);
+    return new Response(
+      JSON.stringify({
+        task_id: taskId,
+        state: "cancelled",
+        cancelled: true,
+        provenance: "server_customer_agent_task_execution",
+      }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    );
+  }) as typeof fetch;
+  try {
+    const { deps: d } = deps({
+      resolveUser: async () => ({ id: "customer-1" }),
+      askProviderTools: async () => {
+        modelCalls++;
+        return { text: "unexpected" };
+      },
+      env: {
+        SUPABASE_URL: "https://project.test",
+        SUPABASE_ANON_KEY: "anon-key",
+      },
+    });
+    const response = await handleRequest(
+      postRequest({
+        assistantMode: "customer_agent",
+        branchId: "123e4567-e89b-42d3-a456-426614174001",
+        customerTaskAction: "cancel",
+        taskId,
+      }, { authorization: "Bearer customer.jwt.token" }),
+      d,
+    );
+    assertEquals(response.status, 200);
+    assertEquals((await response.json()).cancelled, true);
+    assertEquals(modelCalls, 0);
+  } finally {
+    globalThis.fetch = previousFetch;
+  }
+});
+
+Deno.test("customer task state reads require the caller-owned branch task", async () => {
+  const previousFetch = globalThis.fetch;
+  const taskId = "123e4567-e89b-42d3-a456-426614174003";
+  const branchId = "123e4567-e89b-42d3-a456-426614174001";
+  let modelCalls = 0;
+  globalThis.fetch = (async (input, init) => {
+    const request = input instanceof Request ? input : new Request(input, init);
+    assertEquals(
+      new URL(request.url).pathname,
+      "/rest/v1/rpc/customer_ai_agent_task_run_get",
+    );
+    assertEquals((await request.json()).p_task_run_id, taskId);
+    return new Response(
+      JSON.stringify({
+        task_id: taskId,
+        state: "partially_completed",
+        branch_id: branchId,
+        result_text: "The verified results are available.",
+        result_sources: [{
+          source_type: "article",
+          source_id: "article-1",
+          title: "Menu",
+          body: "Current menu facts",
+          score: 0.9,
+        }],
+        provenance: "server_customer_agent_task_execution",
+      }),
+      {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      },
+    );
+  }) as typeof fetch;
+  try {
+    const { deps: d } = deps({
+      resolveUser: async () => ({ id: "customer-1" }),
+      askProviderTools: async () => {
+        modelCalls++;
+        return { text: "unexpected" };
+      },
+      env: {
+        SUPABASE_URL: "https://project.test",
+        SUPABASE_ANON_KEY: "anon-key",
+      },
+    });
+    const response = await handleRequest(
+      postRequest({
+        assistantMode: "customer_agent",
+        branchId,
+        customerTaskAction: "get",
+        taskId,
+      }, { authorization: "Bearer customer.jwt.token" }),
+      d,
+    );
+    assertEquals(response.status, 200);
+    assertEquals(await response.json(), {
+      task_id: taskId,
+      state: "partially_completed",
+      cancel_requested: false,
+      stale: false,
+      result_text: "The verified results are available.",
+      result_sources: [{
+        source_type: "article",
+        source_id: "article-1",
+        title: "Menu",
+        body: "Current menu facts",
+        score: 0.9,
+      }],
+      provenance: "server_customer_agent_task_execution",
+    });
+    assertEquals(modelCalls, 0);
+  } finally {
+    globalThis.fetch = previousFetch;
+  }
+});
+
+Deno.test("customer task resume uses the saved hash and owner conversation", async () => {
+  const previousFetch = globalThis.fetch;
+  const taskId = "123e4567-e89b-42d3-a456-426614174003";
+  const branchId = "123e4567-e89b-42d3-a456-426614174001";
+  const conversationId = "123e4567-e89b-42d3-a456-426614174002";
+  const savedQuery = "Tell me about current shop policies";
+  const savedDigest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(savedQuery),
+  );
+  const savedHash = Array.from(new Uint8Array(savedDigest))
+    .map((byte) => byte.toString(16).padStart(2, "0")).join("");
+  const checkpointHashes: string[] = [];
+  const rpcPaths: string[] = [];
+  let includeOriginalTranscript = true;
+  globalThis.fetch = (async (input, init) => {
+    const request = input instanceof Request ? input : new Request(input, init);
+    const url = new URL(request.url);
+    const path = url.pathname;
+    rpcPaths.push(path);
+    if (path === "/rest/v1/rpc/assistant_get_consent") {
+      return new Response(JSON.stringify([{ memory_enabled: true }]), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    }
+    if (path === "/rest/v1/rpc/assistant_recent_conversation_messages") {
+      assertEquals((await request.json()).p_conversation_id, conversationId);
+      return new Response(
+        JSON.stringify(
+          includeOriginalTranscript
+            ? [{
+              role: "user",
+              text: savedQuery,
+            }]
+            : [],
+        ),
+        {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        },
+      );
+    }
+    if (path === "/rest/v1/rpc/assistant_recall_memory") {
+      return new Response("[]", {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    }
+    if (path === "/rest/v1/rpc/customer_ai_agent_task_run_get") {
+      const args = await request.json();
+      assertEquals(args.p_task_run_id, taskId);
+      return new Response(
+        JSON.stringify({
+          task_id: taskId,
+          state: "blocked",
+          branch_id: branchId,
+          conversation_id: conversationId,
+          request_message_hash: savedHash,
+          cancel_requested: false,
+          provenance: "server_customer_agent_task_execution",
+        }),
+        {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        },
+      );
+    }
+    if (path === "/rest/v1/rpc/customer_ai_agent_task_plan_checkpoint") {
+      const args = await request.json();
+      assertEquals(args.p_task_run_id, taskId);
+      assertEquals(args.p_request_message_hash, savedHash);
+      assertEquals(args.p_conversation_id, conversationId);
+      checkpointHashes.push(args.p_request_message_hash);
+      return new Response(
+        JSON.stringify({
+          task_id: taskId,
+          state: "running",
+          provenance: "server_customer_agent_task_execution",
+        }),
+        {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        },
+      );
+    }
+    if (path === "/rest/v1/rpc/customer_ai_agent_task_step_checkpoint") {
+      const args = await request.json();
+      assertEquals(args.p_task_run_id, taskId);
+      return new Response(
+        JSON.stringify({
+          task_id: taskId,
+          state: args.p_state === "completed" ? "completed" : "running",
+          provenance: "server_customer_agent_task_execution",
+        }),
+        {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        },
+      );
+    }
+    if (path === "/rest/v1/rpc/customer_ai_agent_task_result_checkpoint") {
+      const args = await request.json();
+      assertEquals(args.p_task_run_id, taskId);
+      assertEquals(args.p_state, "completed");
+      assertEquals(args.p_log_transcript, false);
+      return new Response(
+        JSON.stringify({
+          task_id: taskId,
+          state: "completed",
+          result_text: args.p_text,
+          result_sources: args.p_sources,
+          provenance: "server_customer_agent_task_execution",
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    }
+    assertEquals(path, "/rest/v1/rpc/assistant_search_knowledge");
+    return new Response(
+      JSON.stringify([{
+        source_type: "article",
+        source_id: "article-1",
+        title: "Current menu",
+        body: "Current menu facts",
+        score: 0.9,
+      }]),
+      {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      },
+    );
+  }) as typeof fetch;
+  try {
+    let modelCalls = 0;
+    const { deps: d } = deps({
+      resolveUser: async () => ({ id: "customer-1" }),
+      providers: () => [{
+        ...provider(),
+        name: "openrouter",
+        model: "nvidia/nemotron-3.5-lightning:free",
+      }],
+      env: {
+        AI_FREE_ONLY: "true",
+        OPENROUTER_FREE_DATA_USE_ACKNOWLEDGED: "true",
+        OPENROUTER_FREE_BUSINESS_DATA_USE_ACKNOWLEDGED: "true",
+        SUPABASE_URL: "https://project.test",
+        SUPABASE_ANON_KEY: "anon-key",
+        SUPABASE_SERVICE_ROLE_KEY: "service-key",
+      },
+      askProviderTools: async (_route, _messages, _tools) => {
+        modelCalls++;
+        assertEquals(JSON.stringify(_messages).includes(savedQuery), true);
+        assertEquals(
+          JSON.stringify(_messages).includes(
+            "Continue the previous task from its saved checkpoint.",
+          ),
+          false,
+        );
+        return modelCalls === 1
+          ? {
+            calls: [{
+              id: "resume-read",
+              name: "search_current_shop_knowledge",
+              arguments: JSON.stringify({ query: "menu", locale: "en" }),
+            }],
+          }
+          : { text: "I checked the current menu." };
+      },
+    });
+    const response = await handleRequest(
+      postRequest({
+        assistantMode: "customer_agent",
+        branchId,
+        conversationId,
+        resumeTaskId: taskId,
+        messages: [{
+          role: "user",
+          content: "Continue the previous task from its saved checkpoint.",
+        }],
+      }, { authorization: "Bearer customer.jwt.token" }),
+      d,
+    );
+    assertEquals(
+      response.status,
+      200,
+      `${JSON.stringify(rpcPaths)} ${
+        JSON.stringify(await response.clone().json())
+      }`,
+    );
+    const body = await response.json();
+    assertEquals(body.task.id, taskId);
+    assertEquals(body.task.state, "completed");
+    assertEquals(checkpointHashes, [savedHash]);
+    assertEquals(modelCalls, 2);
+
+    includeOriginalTranscript = false;
+    const unavailableResume = await handleRequest(
+      postRequest({
+        assistantMode: "customer_agent",
+        branchId,
+        conversationId,
+        resumeTaskId: taskId,
+        messages: [{
+          role: "user",
+          content: "Continue the previous task from its saved checkpoint.",
+        }],
+      }, { authorization: "Bearer customer.jwt.token" }),
+      d,
+    );
+    assertEquals(unavailableResume.status, 409);
+    assertEquals(
+      (await unavailableResume.json()).error,
+      "customer_task_original_turn_unavailable",
+    );
+    assertEquals(modelCalls, 2);
+  } finally {
+    globalThis.fetch = previousFetch;
+  }
+});
+
 function provider(): Provider {
   return {
     name: "configured",
@@ -564,6 +1287,7 @@ type Overrides = {
   isSyntheticProviderPolicyApproved?:
     AssistantDeps["isSyntheticProviderPolicyApproved"];
   recordUsage?: AssistantDeps["recordUsage"];
+  waitUntil?: AssistantDeps["waitUntil"];
 };
 
 function deps(overrides: Overrides = {}) {
@@ -597,8 +1321,10 @@ function deps(overrides: Overrides = {}) {
             },
           };
         }
-        if (functionName === "admin_ai_agent_task_plan_checkpoint" ||
-          functionName === "admin_ai_agent_task_plan_resume_checkpoint") {
+        if (
+          functionName === "admin_ai_agent_task_plan_checkpoint" ||
+          functionName === "admin_ai_agent_task_plan_resume_checkpoint"
+        ) {
           return {
             data: {
               task_id: params.p_task_run_id ??
@@ -663,6 +1389,7 @@ function deps(overrides: Overrides = {}) {
     log: (entry) => diagnostics.push(entry),
     quotaTimeoutMs: overrides.quotaTimeoutMs ?? 200,
     recordUsage: overrides.recordUsage,
+    waitUntil: overrides.waitUntil,
   };
 
   return {
@@ -1781,6 +2508,82 @@ Deno.test("admin inference fails closed without a durable route-specific policy 
   assertEquals(providerCalls(), 0);
 });
 
+Deno.test("Admin request retrieves owned history and excludes its current chat", async () => {
+  const previousFetch = globalThis.fetch;
+  const rpcCalls: Array<{ path: string; body: Record<string, unknown> }> = [];
+  const modelInputs: string[] = [];
+  globalThis.fetch = (async (input, init) => {
+    const request = input instanceof Request ? input : undefined;
+    const url = new URL(request ? request.url : input.toString());
+    const bodyText = init?.body ??
+      (request ? await request.clone().text() : "{}");
+    const body = typeof bodyText === "string"
+      ? JSON.parse(bodyText) as Record<string, unknown>
+      : {};
+    rpcCalls.push({ path: url.pathname, body });
+    return new Response(
+      JSON.stringify([{
+        conversation_id: "prior-chat",
+        title: "Prior report",
+        user_message: "How should weekly sales be compared?",
+        assistant_message: "Use matching periods and verify branch scope.",
+        score: 0.7,
+      }]),
+      { status: 200, headers: { "content-type": "application/json" } },
+    );
+  }) as typeof fetch;
+
+  try {
+    const { deps: d } = deps({
+      resolveUser: async () => ({ id: "staff-test" }),
+      authorizeAdminAssistant: async () => true,
+      isBusinessProviderPolicyApproved: async () => true,
+      providers: () => [{
+        ...provider(),
+        name: "openrouter",
+        model: "nvidia/nemotron-3.5-lightning:free",
+      }],
+      env: {
+        AI_FREE_ONLY: "true",
+        OPENROUTER_FREE_DATA_USE_ACKNOWLEDGED: "true",
+        OPENROUTER_FREE_BUSINESS_DATA_USE_ACKNOWLEDGED: "true",
+        SUPABASE_URL: "https://project.test",
+        SUPABASE_ANON_KEY: "anon-key",
+        SUPABASE_SERVICE_ROLE_KEY: "service-key",
+      },
+      askProviderTools: async (_route, messages) => {
+        modelInputs.push(JSON.stringify(messages));
+        return { text: "I will compare equal-length periods." };
+      },
+    });
+    const response = await handleRequest(
+      postRequest({
+        assistantMode: "admin_agent",
+        conversationId: "current-chat",
+        messages: [{ role: "user", content: "Compare weekly sales." }],
+      }, { authorization: "Bearer a.b.c" }),
+      d,
+    );
+
+    assertEquals(response.status, 200);
+    const recall = rpcCalls.find((call) =>
+      call.path.endsWith("/rpc/admin_ai_conversation_recall")
+    );
+    assert(recall);
+    assertEquals(recall.body, {
+      p_query: "Compare weekly sales.",
+      p_limit: 4,
+      p_exclude_conversation_id: "current-chat",
+    });
+    assert(modelInputs[0].includes("Relevant excerpts from this staff member"));
+    assert(
+      modelInputs[0].includes("Use matching periods and verify branch scope."),
+    );
+  } finally {
+    globalThis.fetch = previousFetch;
+  }
+});
+
 Deno.test("synthetic diagnostics use a fixed prompt and only in-memory fixture tools", async () => {
   let modelRequests = 0;
   const modelInputs: string[] = [];
@@ -1986,11 +2789,11 @@ Deno.test("admin agent resumes only when the server confirms the saved user turn
     checkpointAgentTask: async (functionName) => {
       checkpointCalls.push(functionName);
       return {
-          data: {
+        data: {
           task_id: taskId,
           request_message_hash: "0".repeat(64),
           request_message_ordinal: 1,
-            lease_generation: 1,
+          lease_generation: 1,
           provenance: "server_agent_task_execution",
         },
       };
@@ -2023,6 +2826,7 @@ Deno.test("admin agent resumes only its saved plan metadata and step ID", async 
     params: Record<string, unknown>;
   }> = [];
   let modelCalls = 0;
+  let backgroundWork: Promise<unknown> | null = null;
   const { deps: d } = deps({
     resolveUser: async () => ({ id: "staff-123" }),
     authorizeAdminAssistant: async () => true,
@@ -2032,6 +2836,10 @@ Deno.test("admin agent resumes only its saved plan metadata and step ID", async 
       model: "test/model:free",
     }],
     isBusinessProviderPolicyApproved: async () => true,
+    waitUntil: (promise) => {
+      backgroundWork = promise;
+      return true;
+    },
     env: {
       AI_FREE_ONLY: "true",
       OPENROUTER_FREE_DATA_USE_ACKNOWLEDGED: "true",
@@ -2071,7 +2879,9 @@ Deno.test("admin agent resumes only its saved plan metadata and step ID", async 
             arguments: "{}",
           }],
         }
-        : { text: "The read has been retried against current authorized data." };
+        : {
+          text: "The read has been retried against current authorized data.",
+        };
     },
   });
   const response = await handleRequest(
@@ -2083,7 +2893,12 @@ Deno.test("admin agent resumes only its saved plan metadata and step ID", async 
     }, { authorization: "Bearer a.b.c" }),
     d,
   );
-  assertEquals(response.status, 200);
+  assertEquals(response.status, 202);
+  assert(
+    backgroundWork !== null,
+    "read-only Admin task was handed to waitUntil",
+  );
+  await backgroundWork;
   const planCall = checkpointCalls.find((call) =>
     call.name === "admin_ai_agent_task_plan_resume_checkpoint"
   );
@@ -2096,7 +2911,17 @@ Deno.test("admin agent resumes only its saved plan metadata and step ID", async 
       "admin_ai_agent_task_step_checkpoint",
       "admin_ai_agent_task_step_checkpoint",
       "admin_ai_agent_task_lease_release",
+      "admin_ai_agent_task_result_checkpoint",
     ],
+  );
+  const resultCall = checkpointCalls.find((call) =>
+    call.name === "admin_ai_agent_task_result_checkpoint"
+  );
+  assertEquals(resultCall?.params.p_task_run_id, taskId);
+  assertEquals(resultCall?.params.p_state, "blocked");
+  assertEquals(
+    resultCall?.params.p_text,
+    "The request could not be completed. Review the failed steps below, then retry.",
   );
   assertEquals(typeof planCall?.params.p_lease_owner_id, "string");
   assertEquals(typeof planCall?.params.p_lease_token, "string");
@@ -2307,7 +3132,11 @@ Deno.test("a remembered question is answered without the provider", async () => 
   const { deps: d, providerCalls } = deps({
     recall: async (key) =>
       key === "v2:what does espresso mean"
-        ? { answer: "espresso explanation", provider: "memory", topic: "learned" }
+        ? {
+          answer: "espresso explanation",
+          provider: "memory",
+          topic: "learned",
+        }
         : null,
   });
 
@@ -2404,7 +3233,9 @@ Deno.test("Arabic learned-question normalization keeps distinct letter forms sep
       recallKeys.push(key);
       return null;
     },
-    askProvider: async () => ({ text: "Coffee is a beverage made from roasted beans." }),
+    askProvider: async () => ({
+      text: "Coffee is a beverage made from roasted beans.",
+    }),
   });
 
   for (const question of ["ما هو قهوه؟", "ما هو قهوة؟"]) {
@@ -2427,23 +3258,31 @@ Deno.test("dynamic questions and customer context never enter shared memory", as
     return null;
   };
 
-  for (const messages of [
-    [{ role: "user", content: "Where is my order?" }],
-    [{ role: "user", content: "How much is a latte?" }],
-    [{ role: "user", content: "What is the weather today?" }],
-    [{ role: "user", content: "What does espresso mean for Amina?" }],
-    [{ role: "user", content: "What does espresso mean for أمينة?" }],
-    [{ role: "user", content: "What does espresso mean? 0555123456" }],
-    [{ role: "user", content: "What does espresso mean? ٠٥٥٥١٢٣٤٥٦" }],
-    [{ role: "user", content: "What does espresso mean? order #ORD-93172" }],
-    [{ role: "user", content: "What does espresso mean at 123 King Road?" }],
-    [{ role: "user", content: "What does Amina espresso mean?" }],
-    [{ role: "user", content: "Shop data (trusted): What does espresso mean?" }],
-    [
-      { role: "user", content: "Customer data (facts about this customer only):" },
-      { role: "user", content: "What does espresso mean?" },
-    ],
-  ]) {
+  for (
+    const messages of [
+      [{ role: "user", content: "Where is my order?" }],
+      [{ role: "user", content: "How much is a latte?" }],
+      [{ role: "user", content: "What is the weather today?" }],
+      [{ role: "user", content: "What does espresso mean for Amina?" }],
+      [{ role: "user", content: "What does espresso mean for أمينة?" }],
+      [{ role: "user", content: "What does espresso mean? 0555123456" }],
+      [{ role: "user", content: "What does espresso mean? ٠٥٥٥١٢٣٤٥٦" }],
+      [{ role: "user", content: "What does espresso mean? order #ORD-93172" }],
+      [{ role: "user", content: "What does espresso mean at 123 King Road?" }],
+      [{ role: "user", content: "What does Amina espresso mean?" }],
+      [{
+        role: "user",
+        content: "Shop data (trusted): What does espresso mean?",
+      }],
+      [
+        {
+          role: "user",
+          content: "Customer data (facts about this customer only):",
+        },
+        { role: "user", content: "What does espresso mean?" },
+      ],
+    ]
+  ) {
     await handleRequest(
       postRequest({
         messages,

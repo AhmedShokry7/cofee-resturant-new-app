@@ -272,6 +272,21 @@ class AssistantDraftFlow {
   }) {
     final parsed = parseOrderMessage(query);
     if (parsed.items.isEmpty && !parsed.unclearDessert) {
+      final normalized = query.toLowerCase();
+      final refersToSelection = RegExp(
+        r'(?:\b(?:it|that one)\b|(?:ده|دي|دا|الاختيار|المنتج)|ضيفه|اضفه|حطه)',
+      ).hasMatch(normalized);
+      final selectedId =
+          refersToSelection && memory.lastSuggestedIds.length == 1
+          ? memory.lastSuggestedIds.single
+          : null;
+      if (selectedId != null &&
+          AssistantSnapshot.current.productById(selectedId) != null) {
+        memory.draft.add(OrderDraftItem(productId: selectedId));
+        return confirmDraftMessage(memory, arabic: arabic);
+      }
+    }
+    if (parsed.items.isEmpty && !parsed.unclearDessert) {
       return AssistantAnswer(
         text: arabic
             ? 'أضيف ايش للسلة؟ قل لي اسم المشروب أو الحلو.'

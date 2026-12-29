@@ -161,7 +161,11 @@ abstract final class AppToastification {
       ),
       closeOnClick: false,
       pauseOnHover: true,
-      dragToClose: true,
+      // toastification's drag listener pauses/starts its timer on every
+      // pointer down/up. If the toast is dismissed while a touch is active,
+      // the pointer-up callback can hit the disposed timer notifier.
+      // Toasts still have an explicit close button and their normal timeout.
+      dragToClose: false,
     );
   }
 

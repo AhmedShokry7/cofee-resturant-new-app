@@ -196,6 +196,11 @@ class AssistantCubit extends Cubit<AssistantState> {
   /// the customer is not looking at.
   String? _conversationId;
 
+  /// Durable Customer Agent checkpoint metadata for this open chat.
+  String? _agentTaskId;
+  String? _agentTaskState;
+  bool _resumeCustomerTask = false;
+
   /// Server message ids by local chat message id, so a thumbs-up can be
   /// attached to the answer it is about.
   final Map<String, String> _serverMessageIds = {};
@@ -299,6 +304,8 @@ class AssistantCubit extends Cubit<AssistantState> {
     _firstName = null;
     _lastCartIds = const {};
     _conversationId = null;
+    _agentTaskId = null;
+    _agentTaskState = null;
     _serverMessageIds.clear();
     _snapshotFuture = null;
     _snapshot = const AssistantSnapshot.empty();
@@ -384,6 +391,8 @@ class AssistantCubit extends Cubit<AssistantState> {
     _serverMessageIds.clear();
     _chatId = 'chat_${DateTime.now().microsecondsSinceEpoch}';
     _conversationId = null;
+    _agentTaskId = null;
+    _agentTaskState = null;
     // A new chat starts with no open question and no unconfirmed draft, so a
     // stray "أيوه" cannot execute an order left over from a previous chat.
     _memory.resetConversation();
@@ -412,8 +421,11 @@ class AssistantCubit extends Cubit<AssistantState> {
         ],
         chats: _chats.all,
         activeChatId: _chatId,
+        agentTaskId: _agentTaskId,
+        agentTaskState: _agentTaskState,
         products: const [],
         typing: false,
+        clearTask: true,
         clearAction: true,
       ),
     );
@@ -432,6 +444,9 @@ class AssistantCubit extends Cubit<AssistantState> {
         title: AssistantConversation.titleOf(messages),
         updatedAt: DateTime.now(),
         messages: messages,
+        serverConversationId: _conversationId,
+        agentTaskId: _agentTaskId,
+        agentTaskState: _agentTaskState,
       ),
     );
     // The drawer lists the conversations, so a chat that just gained its first
@@ -463,18 +478,24 @@ class AssistantCubit extends Cubit<AssistantState> {
     _turn++;
     _chatId = conversation.id;
     // Its lines are on screen now, which is the only way this chat gets a past.
-    _conversationId = null;
+    _conversationId = conversation.serverConversationId;
+    _agentTaskId = conversation.agentTaskId;
+    _agentTaskState = conversation.agentTaskState;
+    _resumeCustomerTask = false;
     _serverMessageIds.clear();
     emit(
       state.copyWith(
         messages: _bounded(conversation.messages),
         chats: scope.chats.all,
         activeChatId: conversation.id,
+        agentTaskId: _agentTaskId,
+        agentTaskState: _agentTaskState,
         products: const [],
         typing: false,
         clearAction: true,
       ),
     );
+    unawaited(refreshAgentTask());
   }
 
   /// Deletes one conversation and returns it, so the screen can put it back
@@ -542,6 +563,12 @@ class AssistantCubit extends Cubit<AssistantState> {
     required bool enabled,
     bool webSearch = false,
   }) async {
+    if (!enabled) {
+      // Do not let an in-flight model result repopulate server memory or a
+      // checkpoint after the customer has opted out.
+      ++_turn;
+      _resumeCustomerTask = false;
+    }
     final scope = _captureScope();
     if (!_isCurrentScope(scope)) return;
     await _store.setConsent(memory: enabled, webSearch: webSearch);
@@ -555,6 +582,7 @@ class AssistantCubit extends Cubit<AssistantState> {
           webSearchEnabled: webSearch,
           version: 'v1',
         ),
+        typing: enabled ? null : false,
       ),
     );
     if (enabled) {
@@ -564,8 +592,20 @@ class AssistantCubit extends Cubit<AssistantState> {
     if (!_isCurrentScope(scope)) return;
     await _store.erase();
     if (!_isCurrentScope(scope)) return;
+    await scope.chats.clearServerLinks();
+    if (!_isCurrentScope(scope)) return;
     _conversationId = null;
-    emit(state.copyWith(memories: const []));
+    _agentTaskId = null;
+    _agentTaskState = null;
+    _resumeCustomerTask = false;
+    emit(
+      state.copyWith(
+        memories: const [],
+        chats: scope.chats.all,
+        clearTask: true,
+      ),
+    );
+    unawaited(_saveOpenChat(scope));
   }
 
   Future<void> sendMessage(
@@ -590,6 +630,70 @@ class AssistantCubit extends Cubit<AssistantState> {
       cartProductIds: cartProductIds,
       channel: channel,
     );
+  }
+
+  /// Cancels the current server-owned Customer Agent task.
+  Future<bool> cancelAgentTask() async {
+    final taskId = _agentTaskId;
+    final client = _llmClient;
+    if (taskId == null || client is! CustomerAgentTaskClient) return false;
+    final taskClient = client as CustomerAgentTaskClient;
+    final cancelled = await taskClient.cancelCustomerAgentTask(taskId);
+    if (!cancelled || isClosed || taskId != _agentTaskId) return false;
+    _agentTaskState = 'cancelled';
+    _resumeCustomerTask = false;
+    emit(state.copyWith(agentTaskState: _agentTaskState));
+    unawaited(_saveOpenChat());
+    return true;
+  }
+
+  /// Refreshes the authoritative state of the task attached to this chat.
+  Future<void> refreshAgentTask() async {
+    final taskId = _agentTaskId;
+    final client = _llmClient;
+    if (taskId == null || client is! CustomerAgentTaskClient) return;
+    final taskClient = client as CustomerAgentTaskClient;
+    final task = await taskClient.getCustomerAgentTaskState(taskId);
+    if (task == null || isClosed || taskId != _agentTaskId) return;
+    final recoveredText = task.resultText?.trim();
+    final alreadyShown =
+        recoveredText == null ||
+        state.messages.any(
+          (message) =>
+              message.role == MessageRole.assistant &&
+              message.text.trim() == recoveredText,
+        );
+    final messages = !alreadyShown && task.state != 'running'
+        ? [
+            ...state.messages,
+            ChatMessage(
+              id: _nextId(),
+              role: MessageRole.assistant,
+              text: recoveredText,
+              sources: task.sources,
+            ),
+          ]
+        : state.messages;
+    if (task.state == _agentTaskState && identical(messages, state.messages)) {
+      return;
+    }
+    _agentTaskState = task.state;
+    emit(state.copyWith(agentTaskState: task.state, messages: messages));
+    unawaited(_saveOpenChat());
+  }
+
+  /// Arms one explicit continuation request for the durable task in this chat.
+  void resumeAgentTask() {
+    if (_agentTaskId == null ||
+        !const {
+          'running',
+          'stale',
+          'partially_completed',
+          'blocked',
+        }.contains(_agentTaskState)) {
+      return;
+    }
+    _resumeCustomerTask = true;
   }
 
   Future<void> _send(
@@ -707,18 +811,11 @@ class AssistantCubit extends Cubit<AssistantState> {
     // Supabase credentials describe the backend, not whether an AI provider is
     // configured. An injected client is an explicit provider choice (and lets
     // tests exercise the same model path without live credentials).
-    // Prefer the configured provider for customer-facing information, not
-    // only for questions the local classifier cannot place. The live menu and
-    // retrieved shop documents are supplied to the model below, while the
-    // local answer remains the fallback (and supplies tappable products).
-    // Customer-specific order/cart state, ingredient safety, and actions stay
-    // on the deterministic path above.
-    final apiOwnsInformationalReply =
-        reading.wantsLanguageModel ||
-        reading.subject == SentenceSubject.shopFact ||
-        (reading.subject == SentenceSubject.menuItem &&
-            !AssistantEngine.asksPrice(text)) ||
-        reading.subject == SentenceSubject.recommendation;
+    // Use the provider when local approved knowledge cannot ground the answer,
+    // or when a fresh menu/recommendation needs synthesis. A verified static
+    // article stays local and avoids a redundant model request. Customer
+    // order/cart state, ingredient safety, prices, and actions remain on their
+    // deterministic live-data paths above.
     final detectedIntent = detectIntent(
       text,
       recentQueries: memory.recentQueries,
@@ -737,9 +834,12 @@ class AssistantCubit extends Cubit<AssistantState> {
           AssistantIntent.cancelOrder => true,
           _ => false,
         };
-    if (apiOwnsInformationalReply &&
-        (reading.subject == SentenceSubject.shopFact || _llmAvailable) &&
-        !isSensitiveAction) {
+    if (reading.shouldUseExternalModel(
+      answer: answer,
+      query: text,
+      modelAvailable: _llmAvailable,
+      sensitiveAction: isSensitiveAction,
+    )) {
       // The canned line is kept in the pocket: it answers this question only
       // when the model cannot be reached. Showing it first is what made the
       // assistant look like it was answering a different sentence.
@@ -1077,6 +1177,10 @@ class AssistantCubit extends Cubit<AssistantState> {
         scope: scope,
         turn: turn,
       );
+      if (!_isCurrentOperation(scope, turn)) return;
+      // Persist the server transcript anchor after the first user line creates
+      // it; the earlier UI save can race before the RPC returns that id.
+      await _saveOpenChat(scope);
     }
     if (!_isCurrentOperation(scope, turn)) return;
     await _keepWhatTheySaid(text, scope: scope, turn: turn);
@@ -1276,7 +1380,10 @@ class AssistantCubit extends Cubit<AssistantState> {
         (reading.subject == SentenceSubject.recommendation ||
             reading.intent == AssistantIntent.memory);
     var memories = state.memories;
-    if (personal && memories.isEmpty) {
+    if (personal) {
+      // The visible memory list can outlive a server-side expiry or deletion
+      // while this chat stays open. Refresh the consented island at the point
+      // it is actually used so stale rows never reach the model prompt.
       memories = await _store.recall(limit: 20);
       if (!_isCurrentOperation(scope, turn)) return;
       emit(state.copyWith(memories: memories));
@@ -1335,6 +1442,8 @@ class AssistantCubit extends Cubit<AssistantState> {
         ...promptHistory,
       ],
       query: text,
+      conversationId: _conversationId,
+      resumeTaskId: _resumeCustomerTask ? _agentTaskId : null,
       // The question is remembered by the function, never by the app: a client
       // that could write the memory could poison it for every customer.
       // The edge function derives the shared key from the final user message.
@@ -1352,6 +1461,7 @@ class AssistantCubit extends Cubit<AssistantState> {
           !AssistantUnderstanding.isWeatherQuestion(text) &&
           AssistantUnderstanding.isCafeRelatedQuestion(text),
     );
+    _resumeCustomerTask = false;
     if (!_isCurrentOperation(scope, turn)) return;
     // A newer question is on screen: this answer belongs to the one the
     // customer already replaced, so it is dropped with the typing bubble it
@@ -1380,8 +1490,33 @@ class AssistantCubit extends Cubit<AssistantState> {
         for (final order in _snapshot.orders) order.product,
       ],
     );
+    final agentProducts = reply.topic == 'customer_agent'
+        ? reply.sources
+              .where((source) => source.sourceType == 'product')
+              .map((source) => _snapshot.productById(source.sourceId))
+              .whereType<ProductModel>()
+              .take(6)
+              .toList()
+        : <ProductModel>[];
     if (!_isCurrentOperation(scope, turn)) return;
+    if (reply.topic == 'customer_agent') {
+      _agentTaskId = reply.taskId;
+      _agentTaskState = reply.taskState;
+      emit(
+        state.copyWith(
+          agentTaskId: _agentTaskId,
+          agentTaskState: _agentTaskState,
+        ),
+      );
+      await _saveOpenChat(scope);
+      if (!_isCurrentOperation(scope, turn)) return;
+    }
     scope.memory.recordTopic(reply.topic);
+    if (agentProducts.isNotEmpty) {
+      scope.memory.lastSuggestedIds = agentProducts
+          .map((product) => product.id)
+          .toList();
+    }
     unawaited(scope.memory.save());
     unawaited(
       scope.log.logAssistant(
@@ -1409,7 +1544,7 @@ class AssistantCubit extends Cubit<AssistantState> {
         typing: false,
         // Keep the products selected from the live catalogue available as
         // product cards even when the configured API writes the explanation.
-        products: fallback.products,
+        products: agentProducts.isNotEmpty ? agentProducts : fallback.products,
       ),
     );
     // The language model's lines are part of this conversation as well.
@@ -1580,6 +1715,10 @@ class AssistantCubit extends Cubit<AssistantState> {
     if (!_isCurrentScope(scope)) return;
     await scope.memory.save();
     if (!_isCurrentScope(scope)) return;
+    if (!liked && question.isNotEmpty) {
+      await scope.learnedIntents.forget(question);
+      if (!_isCurrentScope(scope)) return;
+    }
     // The stored conversation carries the vote too, so reopening this chat
     // tomorrow shows the answer exactly as the customer left it.
     unawaited(_saveOpenChat(scope));

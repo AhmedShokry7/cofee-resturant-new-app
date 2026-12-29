@@ -25,12 +25,14 @@ class OrderInvoiceCard extends StatefulWidget {
     required this.repository,
     this.currentOrder,
     this.openDocument,
+    this.embedded = false,
   });
 
   final String orderId;
   final OrderInvoiceRepository repository;
   final OrderModel? currentOrder;
   final InvoiceDocumentOpener? openDocument;
+  final bool embedded;
 
   @override
   State<OrderInvoiceCard> createState() => _OrderInvoiceCardState();
@@ -79,6 +81,7 @@ class _OrderInvoiceCardState extends State<OrderInvoiceCard> {
         if (snapshot.hasError) {
           return _InvoicePanel(
             message: S.invoiceLoadFailed,
+            embedded: widget.embedded,
             action: CustomTextButton(
               onPressed: () => setState(() {
                 _invoiceFuture = widget.repository.invoiceForOrder(
@@ -92,7 +95,10 @@ class _OrderInvoiceCardState extends State<OrderInvoiceCard> {
         if (snapshot.connectionState != ConnectionState.done ||
             !snapshot.hasData ||
             snapshot.data == null) {
-          return _InvoicePanel(message: S.invoicePending);
+          return _InvoicePanel(
+            message: S.invoicePending,
+            embedded: widget.embedded,
+          );
         }
 
         final invoice = snapshot.data!;
@@ -104,6 +110,7 @@ class _OrderInvoiceCardState extends State<OrderInvoiceCard> {
           }.contains(invoice.status.trim().toLowerCase());
           return _InvoicePanel(
             message: failed ? S.invoiceUnavailable : S.invoicePending,
+            embedded: widget.embedded,
           );
         }
 
@@ -116,6 +123,7 @@ class _OrderInvoiceCardState extends State<OrderInvoiceCard> {
         );
         final uri = invoice.secureDocumentUri;
         return _InvoicePanel(
+          embedded: widget.embedded,
           title: S.invoiceNumber,
           value: currentOrder?.invoiceNumber ?? invoice.invoiceNumber,
           details: [
@@ -151,6 +159,9 @@ class _OrderInvoiceCardState extends State<OrderInvoiceCard> {
               : CustomBtn(
                   text: S.downloadInvoice,
                   onPressed: () => _download(uri),
+                  variant: widget.embedded
+                      ? BtnVariant.outlined
+                      : BtnVariant.primary,
                 ),
         );
       },
@@ -165,6 +176,7 @@ class _InvoicePanel extends StatelessWidget {
     this.message,
     this.details = const [],
     this.action,
+    this.embedded = false,
   });
 
   final String? title;
@@ -172,15 +184,16 @@ class _InvoicePanel extends StatelessWidget {
   final String? message;
   final List<Widget> details;
   final Widget? action;
+  final bool embedded;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: EdgeInsets.all(AppSpacing.md),
+      padding: embedded ? EdgeInsets.zero : EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: AppColor.cardSurface,
+        color: embedded ? AppColor.transparent : AppColor.cardSurface,
         borderRadius: BorderRadius.circular(AppRadius.r16),
-        border: Border.all(color: AppColor.borderColor),
+        border: embedded ? null : Border.all(color: AppColor.borderColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/shared/widgets/no_composing_underline_controller.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
@@ -45,10 +46,10 @@ class _ProgressiveProfileSheet extends StatefulWidget {
 }
 
 class _ProgressiveProfileSheetState extends State<_ProgressiveProfileSheet> {
-  late final TextEditingController _name = TextEditingController(
+  late final TextEditingController _name = NoComposingUnderlineController(
     text: widget.user.name ?? '',
   );
-  late final TextEditingController _phone = TextEditingController(
+  late final TextEditingController _phone = NoComposingUnderlineController(
     text: AuthFormRules.localInputOf(widget.user.contactPhone),
   );
   bool _saving = false;
