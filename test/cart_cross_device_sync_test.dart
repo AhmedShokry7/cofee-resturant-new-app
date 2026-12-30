@@ -113,6 +113,24 @@ void main() {
     expect(line.optionValueIds, ['large']);
   });
 
+  test('an already-open device reloads after a remote cart change', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final first = await device('customer.a@test.local');
+
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final second = await device('customer.a@test.local');
+    expect(second.state.items, isEmpty);
+
+    first.add(latte, quantity: 2);
+    await first.flushServerSync();
+    second.refreshAfterRemoteCartChange();
+    await Future<void>.delayed(const Duration(milliseconds: 350));
+    await second.settled;
+
+    expect(second.state.items, hasLength(1));
+    expect(second.state.items.single.quantity, 2);
+  });
+
   test('a line removed on one device disappears on the other one', () async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     final first = await device('customer.a@test.local');

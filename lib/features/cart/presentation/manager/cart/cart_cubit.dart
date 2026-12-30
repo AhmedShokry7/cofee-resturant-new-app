@@ -6,6 +6,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/locale/app_copy.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
+import 'package:new_coffee/core/observability/safe_diagnostics.dart';
 import 'package:new_coffee/core/services/shared_pref.dart';
 import 'package:new_coffee/core/services/supabase_service.dart';
 import 'package:new_coffee/features/marketing/data/marketing_event_recorder.dart';
@@ -19,7 +20,15 @@ import 'package:new_coffee/features/menu/data/repositories/batch_product_reposit
 import 'package:new_coffee/features/menu/data/repositories/product_repository.dart';
 import 'package:new_coffee/shared/utils/idempotency_key.dart';
 import 'package:supabase_flutter/supabase_flutter.dart'
-    show AuthChangeEvent, AuthState, PostgrestException;
+    show
+        AuthChangeEvent,
+        AuthState,
+        PostgresChangeEvent,
+        PostgresChangeFilter,
+        PostgresChangeFilterType,
+        PostgrestException,
+        RealtimeChannel,
+        RealtimeSubscribeStatus;
 
 part 'cart_state.dart';
 part 'cart_line_mapper.dart';
@@ -57,6 +66,7 @@ class CartCubit extends Cubit<CartState> {
       _authSubscription = SupabaseService.client.auth.onAuthStateChange.listen(
         _onAuthStateChanged,
       );
+      _openCartRealtime(_identity);
     }
     load();
   }
@@ -71,6 +81,12 @@ class CartCubit extends Cubit<CartState> {
   String? branchId;
 
   StreamSubscription<AuthState>? _authSubscription;
+  RealtimeChannel? _cartRealtimeChannel;
+  Timer? _cartRealtimeRefreshTimer;
+  Timer? _cartRealtimeRetryTimer;
+  int _cartRealtimeGeneration = 0;
+  int _cartRealtimeRetryAttempt = 0;
+  static int _cartRealtimeChannelSequence = 0;
 
   /// Device key for one account's cart. `null` is the signed-out guest cart.
   /// Never share a key across accounts: that leaks one customer's lines
@@ -165,8 +181,123 @@ class CartCubit extends Cubit<CartState> {
 
   void _onAuthStateChanged(AuthState auth) {
     if (!shouldReloadOnAuthEvent(auth)) return;
-    applyIdentityTransition(auth.session?.user.id);
+    final changed = applyIdentityTransition(auth.session?.user.id);
+    if (changed) _openCartRealtime(_identity);
     load();
+  }
+
+  /// Invalidates the visible cart when the same account changes it on another
+  /// device. Realtime only wakes a fresh, owner-scoped snapshot read; the
+  /// subscription never carries or writes cart contents.
+  void _openCartRealtime(String? userId) {
+    _cartRealtimeGeneration++;
+    final generation = _cartRealtimeGeneration;
+    _cartRealtimeRetryTimer?.cancel();
+    _cartRealtimeRetryTimer = null;
+    final previous = _cartRealtimeChannel;
+    _cartRealtimeChannel = null;
+    if (previous != null) unawaited(_removeCartRealtimeChannel(previous));
+    if (userId == null ||
+        userId.isEmpty ||
+        !SupabaseService.isReady ||
+        SupabaseService.client.auth.currentUser?.id != userId) {
+      return;
+    }
+    try {
+      final channel = SupabaseService.client
+          .channel('customer-cart-live-${_cartRealtimeChannelSequence++}')
+          .onPostgresChanges(
+            event: PostgresChangeEvent.all,
+            schema: 'orders',
+            table: 'carts',
+            filter: PostgresChangeFilter(
+              type: PostgresChangeFilterType.eq,
+              column: 'user_id',
+              value: userId,
+            ),
+            callback: (_) => _queueCartRealtimeRefresh(generation),
+          );
+      _cartRealtimeChannel = channel;
+      channel.subscribe((status, _) {
+        if (isClosed ||
+            generation != _cartRealtimeGeneration ||
+            !identical(channel, _cartRealtimeChannel)) {
+          return;
+        }
+        switch (status) {
+          case RealtimeSubscribeStatus.subscribed:
+            _cartRealtimeRetryAttempt = 0;
+            // Cover a cart change that landed between the initial snapshot
+            // request and the channel becoming active.
+            _queueCartRealtimeRefresh(generation);
+          case RealtimeSubscribeStatus.channelError:
+          case RealtimeSubscribeStatus.timedOut:
+          case RealtimeSubscribeStatus.closed:
+            _scheduleCartRealtimeRetry(generation);
+        }
+      });
+    } catch (error) {
+      if (kDebugMode) {
+        SafeDiagnostics.recordFailure(
+          operation: 'cart.realtime_subscribe',
+          error: error,
+        );
+      }
+      _scheduleCartRealtimeRetry(generation);
+    }
+  }
+
+  void _queueCartRealtimeRefresh(int generation) {
+    if (isClosed || generation != _cartRealtimeGeneration) return;
+    _cartRealtimeRefreshTimer?.cancel();
+    _cartRealtimeRefreshTimer = Timer(const Duration(milliseconds: 300), () {
+      _cartRealtimeRefreshTimer = null;
+      if (!isClosed && generation == _cartRealtimeGeneration) {
+        unawaited(load());
+      }
+    });
+  }
+
+  /// Simulates the owner-filtered realtime invalidation in cart sync tests.
+  @visibleForTesting
+  void refreshAfterRemoteCartChange() =>
+      _queueCartRealtimeRefresh(_cartRealtimeGeneration);
+
+  void _scheduleCartRealtimeRetry(int generation) {
+    if (isClosed ||
+        generation != _cartRealtimeGeneration ||
+        _cartRealtimeRetryTimer != null ||
+        _identity == null) {
+      return;
+    }
+    final seconds = 1 << _cartRealtimeRetryAttempt.clamp(0, 4);
+    _cartRealtimeRetryAttempt = (_cartRealtimeRetryAttempt + 1).clamp(0, 4);
+    _cartRealtimeRetryTimer = Timer(Duration(seconds: seconds), () {
+      _cartRealtimeRetryTimer = null;
+      if (!isClosed && generation == _cartRealtimeGeneration) {
+        _openCartRealtime(_identity);
+      }
+    });
+  }
+
+  Future<void> _removeCartRealtimeChannel(RealtimeChannel channel) async {
+    if (!SupabaseService.isReady) return;
+    try {
+      await SupabaseService.client.removeChannel(channel);
+    } catch (_) {
+      // A closed or replaced realtime channel needs no additional recovery.
+    }
+  }
+
+  void _closeCartRealtime() {
+    _cartRealtimeGeneration++;
+    _cartRealtimeRefreshTimer?.cancel();
+    _cartRealtimeRefreshTimer = null;
+    _cartRealtimeRetryTimer?.cancel();
+    _cartRealtimeRetryTimer = null;
+    final channel = _cartRealtimeChannel;
+    _cartRealtimeChannel = null;
+    if (channel != null) unawaited(_removeCartRealtimeChannel(channel));
   }
 
   /// Lines one cart can hold, from the shared [CartLimits] contract.
@@ -1043,12 +1174,13 @@ class CartCubit extends Cubit<CartState> {
   }
 
   @override
-  Future<void> close() {
+  Future<void> close() async {
     _authSubscription?.cancel();
     _authSubscription = null;
+    _closeCartRealtime();
     _syncTimer?.cancel();
     _syncTimer = null;
-    return super.close();
+    await super.close();
   }
 
   /// A cart change: persist its semantic operation before scheduling sync.
