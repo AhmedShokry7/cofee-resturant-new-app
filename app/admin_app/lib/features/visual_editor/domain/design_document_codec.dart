@@ -423,38 +423,13 @@ class DesignDocumentCodec {
     // Seed only the native category browser so publishing the editor defaults
     // cannot add a second heading, divider or product grid over that UI.
     'categories': [('categoryList', null)],
-    'product_details': [
-      ('image', null),
-      ('spacer', null),
-      ('heading', null),
-      ('text', null),
-      ('spacer', null),
-      ('button', null),
-    ],
-    'cart': [
-      ('heading', null),
-      ('bundleList', null),
-      ('divider', null),
-      ('text', null),
-      ('spacer', null),
-      ('button', null),
-    ],
-    'search': [
-      ('searchBar', null),
-      ('spacer', null),
-      ('heading', null),
-      ('productGrid', null),
-    ],
-    // Favorites owns its title, empty state and product grid. Keep the editor
-    // page available for custom additions without duplicating those widgets.
+    // These screens render live catalog data, forms and order controls.
+    // Only add new free-form sections explicitly chosen by an editor.
+    'product_details': [],
+    'cart': [],
+    'search': [],
     'favourites': [],
-    'settings': [
-      ('heading', null),
-      ('divider', null),
-      ('text', null),
-      ('spacer', null),
-      ('button', null),
-    ],
+    'settings': [],
   };
 
   /// مكوّنات صفحة كما ترسمها مصادر العميل اليوم، فارغة لما لا عقد أصلية
@@ -621,6 +596,26 @@ class DesignDocumentCodec {
         'Everything the assistant knew about you has been deleted.',
       ),
     },
+    'product_details': {
+      'productDetails': ('تفاصيل المنتج', 'Product Details'),
+      'quantity': ('الكمية', 'Quantity'),
+    },
+    'settings': {
+      'myAccount': ('حسابي', 'My Account'),
+      'coffeeLifestyle': ('القهوة ونمط الحياة', 'Coffee & Lifestyle'),
+      'preferencesSupport': ('التفضيلات والدعم', 'Preferences & Support'),
+    },
+    'help': {'title': ('المساعدة', 'Help')},
+    'privacy': {'title': ('سياسة الخصوصية', 'Privacy Policy')},
+    'edit_profile': {'title': ('حسابك', 'Your Profile')},
+    'address_form': {
+      'enterLocation': ('أدخل موقعك', 'Enter your location'),
+      'editAddress': ('تعديل العنوان', 'Edit address'),
+    },
+    'add_address': {
+      'enterLocation': ('أدخل موقعك', 'Enter your location'),
+      'editAddress': ('تعديل العنوان', 'Edit address'),
+    },
     'cart': {'cart': ('السلة', 'Cart')},
     'categories': {'categories': ('التصنيفات', 'Categories')},
     'checkout': {
@@ -679,7 +674,14 @@ class DesignDocumentCodec {
       'delete': ('حذف', 'Delete'),
       'retry': ('إعادة المحاولة', 'Retry'),
     },
-    'search': {'search': ('بحث', 'Search')},
+    'search': {
+      'search': ('بحث', 'Search'),
+      'searchPromptTitle': ('ابحث عن ما تريد', 'Search for what you crave'),
+      'searchPromptHint': (
+        'اكتب اسم مشروب أو حلو… مثال: لاتيه، كابتشينو',
+        'Type a drink or dessert… e.g. latte, cappuccino',
+      ),
+    },
     'cashier_subscription': {
       'consumeSubscription': ('استهلاك اشتراك', 'Consume a subscription'),
       'deduct': ('خصم', 'Deduct'),
@@ -732,6 +734,7 @@ class DesignDocumentCodec {
     List<EditableComponent> nodes,
   ) {
     const bodyPages = {
+      'see_all_products',
       'checkout',
       'shipping_addresses',
       'add_address',
@@ -768,25 +771,26 @@ class DesignDocumentCodec {
     };
     final labels = nativeLabels[pageId] ?? const <String, (String, String)>{};
     final ids = nodes.map((node) => node.componentId).toSet();
+    var next = nodes.where((node) => node.parentId == null).length;
     return [
       ...nodes,
-      if ((bodyPages.contains(pageId) || nativeLabels.containsKey(pageId)) &&
-          !ids.contains('${pageId}_body'))
-        _defaultComponent(
-          ('nativeBody', null),
-          nodes.length + labels.length,
-          pageId: pageId,
-        ).copyWith(componentId: '${pageId}_body'),
-      for (final (index, entry) in labels.entries.indexed)
+      for (final entry in labels.entries)
         if (!ids.contains('${pageId}_label_${entry.key}'))
           _defaultComponent(
             ('nativeLabel', null),
-            nodes.length + index,
+            next++,
             pageId: pageId,
           ).copyWith(
             componentId: '${pageId}_label_${entry.key}',
             properties: {'text_ar': entry.value.$1, 'text_en': entry.value.$2},
           ),
+      if ((bodyPages.contains(pageId) || nativeLabels.containsKey(pageId)) &&
+          !ids.contains('${pageId}_body'))
+        _defaultComponent(
+          ('nativeBody', null),
+          next,
+          pageId: pageId,
+        ).copyWith(componentId: '${pageId}_body'),
     ];
   }
 

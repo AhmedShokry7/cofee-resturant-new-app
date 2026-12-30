@@ -1,0 +1,29 @@
+{
+  "pages": [
+    {
+      "page": "cart",
+      "root": {
+        "id": "root_cart",
+        "type": "page.home",
+        "children": [
+          {
+            "id": "cart_label_cart",
+            "type": "native.label",
+            "visible": true,
+            "properties": {
+              "text_ar": "سلة الطلبات",
+              "text_en": "Cart"
+            }
+          },
+          {
+            "id": "cart_body",
+            "type": "native.body",
+            "visible": true,
+            "properties": {}
+          }
+        ]
+      }
+    }
+  ],
+  "schema_version": 3
+}

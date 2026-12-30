@@ -159,7 +159,14 @@ class NativeDesignPreview extends StatelessWidget {
       return _welcomePage(context, roots, byParent);
     }
     final sections = <Widget>[];
+    final header = roots
+        .where((node) => node.componentType == 'header')
+        .firstOrNull;
     for (final root in roots) {
+      if (root.componentType == 'searchBar' &&
+          header?.properties['showSearch'] == false) {
+        continue;
+      }
       final child = _render(root, byParent);
       if (child == null) continue;
       if (sections.isNotEmpty) {
@@ -314,6 +321,23 @@ class NativeDesignPreview extends StatelessWidget {
     if (component.properties['visible'] == false) return null;
     late Widget content;
     switch (component.componentType) {
+      case 'nativeLabel':
+        content = _text(component);
+      case 'nativeBody':
+        content = SizedBox(
+          height: AppSizes.px64,
+          child: Center(
+            child: Text(
+              _effectiveLanguage.isArabic
+                  ? 'محتوى الصفحة الأصلي'
+                  : 'Native page content',
+              style: TextStyle(
+                color: _textSecondary,
+                fontSize: AppFontSizes.size14,
+              ),
+            ),
+          ),
+        );
       case 'header':
         content = _header(component);
       case 'searchBar':
@@ -402,9 +426,12 @@ class NativeDesignPreview extends StatelessWidget {
   // ---------------------------------------------------------------- الأقسام
 
   Widget _header(EditableComponent c) {
-    final showSearch = c.properties['showSearch'] as bool? ?? true;
     final showGreeting = c.properties['showGreeting'] as bool? ?? true;
-    final greetingText = _locOr(c, 'greeting', 'أهلًا بك في كوفي ☕');
+    final greetingText = _locOr(
+      c,
+      'greeting',
+      _effectiveLanguage.isArabic ? 'أهلًا بك في كوفي' : 'Welcome to Coffee',
+    );
     final questionText = _loc(c, 'question');
     return Container(
       color: _surface,
@@ -431,10 +458,6 @@ class NativeDesignPreview extends StatelessWidget {
                 ),
               ),
             ],
-          ],
-          if (showSearch) ...[
-            const SizedBox(height: AppSpacing.sm),
-            _searchField(_locOr(c, 'hint', 'ابحث عن منتج...')),
           ],
         ],
       ),
@@ -892,12 +915,14 @@ class NativeDesignPreview extends StatelessWidget {
   Widget _text(EditableComponent c) {
     final text = _loc(c, 'text');
     if (text.isEmpty) return const SizedBox.shrink();
-    final size = _numProp(c, 'size') ?? 14.0;
+    final native = c.componentType == 'nativeLabel';
+    final size = _numProp(c, native ? 'fontSize' : 'size') ?? 14.0;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
       child: Text(
         text,
-        textAlign: switch (c.property('alignment')) {
+        textAlign: switch (c.property(native ? 'textAlignment' : 'alignment')) {
+          'justify' => TextAlign.justify,
           'center' => TextAlign.center,
           'end' => TextAlign.end,
           _ => TextAlign.start,
@@ -909,8 +934,9 @@ class NativeDesignPreview extends StatelessWidget {
         },
         style: TextStyle(
           fontSize: size * _textFactor,
-          fontWeight: _weight(c.property('weight')),
-          color: _hex(c.property('color')) ?? _textPrimary,
+          fontWeight: _weight(c.property(native ? 'fontWeight' : 'weight')),
+          color:
+              _hex(c.property(native ? 'textColor' : 'color')) ?? _textPrimary,
           height: (c.properties['lineHeight'] as num?)?.toDouble() ?? 1.4,
           letterSpacing: _numProp(c, 'letterSpacing'),
         ),
@@ -1686,6 +1712,12 @@ class NativeDesignPreview extends StatelessWidget {
     final needsChrome = _needsChrome(c);
     if (!needsChrome) return current;
 
+    // A legacy document may contain a negative or malformed measurement.
+    double? dimension(String key) {
+      final value = _numProp(c, key);
+      return value != null && value.isFinite && value >= 0 ? value : null;
+    }
+
     // Opacity first
     final opacity = _numProp(c, 'opacity');
     if (opacity != null && opacity >= 0 && opacity <= 1) {
@@ -1693,16 +1725,16 @@ class NativeDesignPreview extends StatelessWidget {
     }
 
     // Aspect ratio
-    final aspectRatio = _numProp(c, 'aspectRatio');
-    if (aspectRatio != null && aspectRatio > 0) {
+    final aspectRatio = dimension('aspectRatio');
+    if (!c.ownsGeometry && aspectRatio != null && aspectRatio > 0) {
       current = AspectRatio(aspectRatio: aspectRatio, child: current);
     }
 
     // Padding
-    final padLeft = _numProp(c, 'padLeft');
-    final padRight = _numProp(c, 'padRight');
-    final padTop = _numProp(c, 'padTop');
-    final padBottom = _numProp(c, 'padBottom');
+    final padLeft = dimension('padLeft');
+    final padRight = dimension('padRight');
+    final padTop = dimension('padTop');
+    final padBottom = dimension('padBottom');
     if (padLeft != null ||
         padRight != null ||
         padTop != null ||
@@ -1721,7 +1753,7 @@ class NativeDesignPreview extends StatelessWidget {
     // Background, border, radius, shadow
     final background = _hexColor(c.property('backgroundColor'));
     final borderColor = _hexColor(c.property('borderColor'));
-    final borderWidth = _numProp(c, 'borderWidth');
+    final borderWidth = dimension('borderWidth');
     final hasRadius =
         c.properties.containsKey('radiusTL') ||
         c.properties.containsKey('radiusTR') ||
@@ -1729,10 +1761,10 @@ class NativeDesignPreview extends StatelessWidget {
         c.properties.containsKey('radiusBR');
     final hasShadow = c.properties.containsKey('shadowColor');
     if (background != null || borderColor != null || hasRadius || hasShadow) {
-      final tl = _numProp(c, 'radiusTL') ?? 0;
-      final tr = _numProp(c, 'radiusTR') ?? 0;
-      final bl = _numProp(c, 'radiusBL') ?? 0;
-      final br = _numProp(c, 'radiusBR') ?? 0;
+      final tl = dimension('radiusTL') ?? 0;
+      final tr = dimension('radiusTR') ?? 0;
+      final bl = dimension('radiusBL') ?? 0;
+      final br = dimension('radiusBR') ?? 0;
       final radius = BorderRadius.only(
         topLeft: Radius.circular(tl),
         topRight: Radius.circular(tr),
@@ -1743,11 +1775,8 @@ class NativeDesignPreview extends StatelessWidget {
       final decoration = BoxDecoration(
         color: background,
         borderRadius: radius,
-        border: (borderColor != null || borderWidth != null)
-            ? Border.all(
-                color: borderColor ?? const Color(0xFF000000),
-                width: borderWidth ?? 1,
-              )
+        border: borderColor != null
+            ? Border.all(color: borderColor, width: borderWidth ?? 1)
             : null,
         boxShadow: shadowColor == null
             ? null
@@ -1758,47 +1787,45 @@ class NativeDesignPreview extends StatelessWidget {
                     _numProp(c, 'shadowOffsetX') ?? 0,
                     _numProp(c, 'shadowOffsetY') ?? 2,
                   ),
-                  blurRadius: _numProp(c, 'shadowBlur') ?? 8,
+                  blurRadius: dimension('shadowBlur') ?? 8,
                 ),
               ],
       );
       current = DecoratedBox(decoration: decoration, child: current);
-      if (hasRadius || borderColor != null || borderWidth != null) {
+      if (hasRadius || borderColor != null) {
         current = ClipRRect(borderRadius: radius, child: current);
       }
     }
 
-    // Width/height constraints (structural height components handle height differently)
-    final structuralHeight =
-        c.componentType == 'bannerCarousel' || c.componentType == 'promoBanner';
-    final width = _numProp(c, 'width');
-    final height = structuralHeight ? null : _numProp(c, 'height');
-    final minWidth = _numProp(c, 'minWidth');
-    final maxWidth = _numProp(c, 'maxWidth');
-    final minHeight = _numProp(c, 'minHeight');
-    final maxHeight = _numProp(c, 'maxHeight');
-    if (width != null ||
-        height != null ||
-        minWidth != null ||
-        maxWidth != null ||
-        minHeight != null ||
-        maxHeight != null) {
+    final width = dimension('width');
+    final height = dimension('height');
+    final minWidth = dimension('minWidth');
+    final maxWidth = dimension('maxWidth');
+    final minHeight = dimension('minHeight');
+    final maxHeight = dimension('maxHeight');
+    if (!c.ownsGeometry &&
+        (width != null ||
+            height != null ||
+            minWidth != null ||
+            maxWidth != null ||
+            minHeight != null ||
+            maxHeight != null)) {
       current = ConstrainedBox(
         constraints: BoxConstraints(
           minWidth: minWidth ?? 0,
           maxWidth: maxWidth ?? double.infinity,
           minHeight: minHeight ?? 0,
           maxHeight: maxHeight ?? double.infinity,
-        ),
+        ).normalize(),
         child: SizedBox(width: width, height: height, child: current),
       );
     }
 
     // Margin (applied last, outside everything)
-    final mLeft = _numProp(c, 'marginLeft');
-    final mRight = _numProp(c, 'marginRight');
-    final mTop = _numProp(c, 'marginTop');
-    final mBottom = _numProp(c, 'marginBottom');
+    final mLeft = dimension('marginLeft');
+    final mRight = dimension('marginRight');
+    final mTop = dimension('marginTop');
+    final mBottom = dimension('marginBottom');
     if (mLeft != null || mRight != null || mTop != null || mBottom != null) {
       current = Padding(
         padding: EdgeInsets.only(

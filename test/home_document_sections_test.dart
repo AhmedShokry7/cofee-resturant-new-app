@@ -20,6 +20,36 @@ import 'package:new_coffee/features/home/presentation/views/widgets/home_section
 /// عامة: فكل عقدة في المستند تُقرأ هنا باسم المكوّن الذي يخرج من القارئ، لا
 /// بشكلها. وعقدة لا يعرفها الهاتف لا تُخترع لها لوحة — تُترك.
 void main() {
+  testWidgets(
+    'the live home field uses the published hint and header visibility',
+    (tester) async {
+      const search = PublishedSection(
+        id: 'home_searchBar_1',
+        type: DesignWidgetTypes.searchBar,
+        properties: {'hint_ar': 'اختر مشروبك'},
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Column(children: buildHomeDocumentSections([search])),
+          ),
+        ),
+      );
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).decoration!.hintText,
+        'اختر مشروبك',
+      );
+      final sections = buildHomeDocumentSections(const [
+        PublishedSection(
+          id: 'home_header_0',
+          type: DesignWidgetTypes.header,
+          properties: {'showSearch': false},
+        ),
+        search,
+      ]);
+      expect(sections, hasLength(1));
+    },
+  );
   testWidgets('هوامش الموضع المنشورة تغيّر موضع عنصر شاشة الزبون', (
     tester,
   ) async {

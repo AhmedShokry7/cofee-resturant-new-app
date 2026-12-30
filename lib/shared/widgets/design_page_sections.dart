@@ -29,7 +29,8 @@ class DesignPageSectionsAbove extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final sections = context.select(
-      (DesignCubit cubit) => cubit.state.pageSections(pageId),
+      (DesignCubit? cubit) =>
+          cubit?.state.pageSections(pageId) ?? const <PublishedSection>[],
     );
     // Favorites renders its own saved-product grid, and search must open on its
     // search field rather than on a generic product shelf. Old published
@@ -43,14 +44,7 @@ class DesignPageSectionsAbove extends StatelessWidget {
       pageId: pageId,
       sections: pageSections,
     );
-    final body = sections
-        .where((node) => node.type == 'native.body')
-        .firstOrNull;
-    final content = body == null
-        ? child
-        : body.visible
-        ? DesignSectionChrome(section: body, child: child)
-        : const SizedBox.shrink();
+    final content = designNativeContent(sections, child);
     if (built.isEmpty) return content;
     // Other published sections may be tall. Keep the search UI usable and let
     // them scroll within a bounded area.
@@ -80,6 +74,13 @@ class DesignPageSectionsAbove extends StatelessWidget {
   }
 }
 
+Widget designNativeContent(List<PublishedSection> sections, Widget child) {
+  final body = sections.where((node) => node.type == 'native.body').firstOrNull;
+  if (body == null) return child;
+  if (!body.visible) return const SizedBox.shrink();
+  return DesignSectionChrome(section: body, child: child);
+}
+
 /// Keep added splash elements in the same order as the editor's component
 /// tree, with the native logo/text settings occupying their own tree position.
 Widget _buildSplashSections(List<PublishedSection> sections, Widget child) {
@@ -101,7 +102,7 @@ Widget _buildSplashSections(List<PublishedSection> sections, Widget child) {
       continue;
     }
     if (!section.visible) continue;
-    final widget = DesignSectionRenderers.build(section);
+    final widget = DesignSectionRenderers.build(section, pageId: 'splash');
     if (widget == null) continue;
     append(
       previewSectionWrap(
@@ -132,14 +133,19 @@ class DesignPageSectionsInline extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final sections = context.select(
-      (DesignCubit cubit) => cubit.state.pageSections(pageId),
+      (DesignCubit? cubit) =>
+          cubit?.state.pageSections(pageId) ?? const <PublishedSection>[],
     );
     if (pageId == 'splash') {
       return _buildSplashSections(sections, child);
     }
     final built = buildDesignPageSections(pageId: pageId, sections: sections);
-    if (built.isEmpty) return child;
-    return Column(mainAxisSize: MainAxisSize.min, children: [...built, child]);
+    final content = designNativeContent(sections, child);
+    if (built.isEmpty) return content;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [...built, content],
+    );
   }
 }
 
@@ -150,7 +156,7 @@ List<Widget> buildDesignPageSections({
   final widgets = <Widget>[];
   for (final section in sections) {
     if (!section.visible) continue;
-    final widget = DesignSectionRenderers.build(section);
+    final widget = DesignSectionRenderers.build(section, pageId: pageId);
     if (widget != null) {
       widgets.add(
         previewSectionWrap(

@@ -22,6 +22,9 @@ import 'package:admin_app/features/visual_editor/domain/component_registry.dart'
 import 'package:admin_app/features/visual_editor/domain/visual_editor_models.dart';
 import 'package:admin_app/shared/widgets/admin_empty_state.dart';
 
+import 'inspector_sections.dart';
+import 'studio_pickers.dart';
+
 // نفس أبعاد العرض التلقائي في معاينة المحرر وشاشة الافتتاحية عند الزبون.
 // تُستخدم لعرض القيمة الفعّالة في الحقل حين تكون الخاصية متروكة على «تلقائي».
 const double _splashWidthRatio = 0.66;
@@ -69,462 +72,275 @@ class PropertiesInspectorPanel extends StatelessWidget {
   final bool showHeader;
   final String? splashGroup;
 
+  void _changeMany(Map<String, dynamic> values) {
+    if (onPropertiesChanged != null) {
+      onPropertiesChanged!(componentId: component.componentId, values: values);
+      return;
+    }
+    for (final entry in values.entries) {
+      onPropertyChanged(
+        componentId: component.componentId,
+        propertyKey: entry.key,
+        value: entry.value,
+      );
+    }
+  }
+
+  void _resetMany(Iterable<String> keys) {
+    if (onPropertiesChanged != null) {
+      _changeMany({for (final key in keys) key: component.defaultValues[key]});
+      return;
+    }
+    for (final key in keys) {
+      onResetProperty(componentId: component.componentId, propertyKey: key);
+    }
+  }
+
+  bool _changed(String key) =>
+      component.properties[key] != null &&
+      component.properties[key] != component.defaultValues[key];
+
+  String _sectionTitle(
+    InspectorSection group,
+    List<MapEntry<String, ComponentPropertyDefinition>> entries,
+  ) {
+    if (entries.length != 2 || !entries.first.key.endsWith('_ar')) {
+      return group.title;
+    }
+    final ar = entries.first.value;
+    final base = ar.key.substring(0, ar.key.length - 3);
+    if (base == 'hint') return S.inspectorSearchHint;
+    final label = ar.label.replaceFirst(RegExp(r' بالعربية?$'), '').trim();
+    return S.studioName(base, label);
+  }
+
+  bool _inSplashGroup(String key, InspectorSection section) {
+    final selected = splashGroup;
+    if (selected == null || component.componentType != 'splashSettings') {
+      return true;
+    }
+    if (key == 'backgroundColor') {
+      return selected == S.visualEditorSplashBackground;
+    }
+    if (key == 'textColor' ||
+        section == InspectorSection.typography ||
+        section == InspectorSection.content) {
+      return selected == S.visualEditorSplashText;
+    }
+    if (section == InspectorSection.media ||
+        section == InspectorSection.image) {
+      return selected == S.visualEditorSplashImageSettings;
+    }
+    if (section == InspectorSection.timing) {
+      return selected == S.visualEditorSplashNavigationSettings;
+    }
+    return selected == S.visualEditorSplashLayout;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final entry = ComponentRegistry.get(component.componentType);
-    final registryProps = entry?.properties ?? {};
-    final editableProps = Map.fromEntries(
-      registryProps.entries.where(
-        (e) =>
-            e.value.type != PropertyType.json &&
-            !e.key.startsWith('bannerDraft_'),
-      ),
-    );
-
-    // تجميع الخصائص حسب المجموعة
+    final type = component.componentType;
+    final registry = ComponentRegistry.get(type)?.properties ?? const {};
     final grouped =
-        <String?, List<MapEntry<String, ComponentPropertyDefinition>>>{};
-    for (final e in editableProps.entries) {
-      final definition = e.value;
-      final group =
-          definition.type == PropertyType.spacing ||
-              RegExp(
-                r'^(padding|margin|inset|gap)',
-                caseSensitive: false,
-              ).hasMatch(e.key)
-          ? 'المسافات'
-          : definition.group;
-      grouped.putIfAbsent(group, () => []).add(e);
+        <
+          InspectorSection,
+          List<MapEntry<String, ComponentPropertyDefinition>>
+        >{};
+    if (type == 'bannerCarousel') grouped[InspectorSection.banners] = [];
+    for (final field in registry.entries) {
+      final key = field.key;
+      if (!component.supportsProperty(key) ||
+          field.value.type == PropertyType.json ||
+          key.startsWith('bannerDraft_') ||
+          (type == 'splashSettings' && key == 'imageVisible')) {
+        continue;
+      }
+      final group = InspectorSection.forProperty(type, field.value);
+      if (!_inSplashGroup(key, group)) continue;
+      grouped.putIfAbsent(group, () => []).add(field);
     }
-
-    // --- خصائص حقيقية موجودة في المكوّن لكن غير مسجلة ---
-    // نعرضها كحقول نصية خام حتى يمكن التعديل عليها
-    final knownKeys = registryProps.keys.toSet()..add('visible');
-    final docProps = component.properties;
-    final extraProps = docProps.entries
+    // Keep legacy values editable without exposing a second copy of a
+    // translated field, or any of the banner editor's internal keys.
+    final extras = component.properties.entries
         .where(
-          (e) =>
-              !knownKeys.contains(e.key) &&
-              e.value is! Map &&
-              e.value is! List &&
-              // المفاتيح القديمة أحادية اللغة يغطيها زوج _ar/_en المسجل
-              // في المستند نفسه — لا عرض لها كخصائص إضافية خام.
-              !docProps.containsKey('${e.key}_ar') &&
-              !docProps.containsKey('${e.key}_en'),
+          (item) =>
+              !registry.containsKey(item.key) &&
+              item.key != 'visible' &&
+              !item.key.startsWith('bannerDraft_') &&
+              item.value is! Map &&
+              item.value is! List &&
+              !component.properties.containsKey('${item.key}_ar') &&
+              !component.properties.containsKey('${item.key}_en'),
         )
         .toList();
-
-    final hasContent = editableProps.isNotEmpty || extraProps.isNotEmpty;
-
-    // عائلات الخصائص المتقاربة: كل ما يتعلق بالصورة في قسم واحد بصفوف
-    // ثلاثية، وكذلك النص — بأسلوب فيجما بدل تشتّتها بين المجموعات.
-    final imageFamily = <MapEntry<String, ComponentPropertyDefinition>>[];
-    final textFamily = <MapEntry<String, ComponentPropertyDefinition>>[];
-    final reducedGroups =
-        <String?, List<MapEntry<String, ComponentPropertyDefinition>>>{};
-    for (final entry in grouped.entries) {
-      final kept = <MapEntry<String, ComponentPropertyDefinition>>[];
-      for (final e in entry.value) {
-        final family = _fieldFamily(e.value);
-        if (family == 'image') {
-          imageFamily.add(e);
-        } else if (family == 'text') {
-          textFamily.add(e);
-        } else {
-          kept.add(e);
-        }
-      }
-      if (kept.isNotEmpty) reducedGroups[entry.key] = kept;
-    }
-    _sortFamilyFields(imageFamily, const [
-      'imageFit',
-      'imageShape',
-      'imageAlignment',
-      'imageCornerRadius',
-      'imageWidth',
-      'imageHeight',
-      'imageGap',
-      'imagePadding',
-    ]);
-    _sortFamilyFields(textFamily, const [
-      'size',
-      'textWeight',
-      'alignment',
-      'lineHeight',
-    ]);
-    final familySections = <Widget>[
-      if (imageFamily.isNotEmpty)
-        _PropertySection(
-          groupLabel: 'الصورة',
-          fields: [for (final e in imageFamily) _FieldItem.single(e.value)],
-          fieldsPerRow: 3,
-          component: component,
-          onChanged: onPropertyChanged,
-          onReset: onResetProperty,
-          onPickImage: onPickImage,
-          onBrowseImages: onBrowseImages,
-        ),
-      if (textFamily.isNotEmpty)
-        _PropertySection(
-          groupLabel: 'النص',
-          fields: [for (final e in textFamily) _FieldItem.single(e.value)],
-          fieldsPerRow: 3,
-          component: component,
-          onChanged: onPropertyChanged,
-          onReset: onResetProperty,
-          onPickImage: onPickImage,
-          onBrowseImages: onBrowseImages,
-        ),
-    ];
-
-    return Container(
-      decoration: BoxDecoration(
-        color: dark ? AppColor.darkSurface : AppColor.whiteColor,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(
-          color: dark ? AppColor.darkBorder : AppColor.adminCardBorder,
-        ),
-      ),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final isUnbounded = constraints.maxHeight.isInfinite;
-          final content = !hasContent
-              ? AdminEmptyState(
-                  icon: AppIcons.settings01,
-                  message: S.visualEditorNoEditableProperties,
-                )
-              : ListView(
-                  shrinkWrap: isUnbounded,
-                  physics: isUnbounded
-                      ? const NeverScrollableScrollPhysics()
-                      : null,
-                  padding: const EdgeInsets.all(AppSpacing.sm),
-                  children: [
-                    if (component.componentType == 'splashSettings') ...[
-                      _splashLayer(
-                        S.visualEditorSplashBackground,
-                        const {'backgroundColor'},
-                        editableProps,
-                        component,
-                        onPropertyChanged,
-                        onResetProperty,
-                        onPickImage,
-                        onBrowseImages,
-                      ),
-                      _splashLayer(
-                        S.visualEditorSplashImageSettings,
-                        const {
-                          'imageVisible',
-                          'imageUrl',
-                          'imageFit',
-                          'imageShape',
-                          'imageCornerRadius',
-                          'imageWidth',
-                          'imageHeight',
-                          'imageAlignment',
-                        },
-                        editableProps,
-                        component,
-                        onPropertyChanged,
-                        onResetProperty,
-                        onPickImage,
-                        onBrowseImages,
-                      ),
-                      _splashLayer(
-                        S.visualEditorSplashText,
-                        const {
-                          'text_ar',
-                          'text_en',
-                          'textColor',
-                          'textSize',
-                          'textWeight',
-                          'textAlignment',
-                        },
-                        editableProps,
-                        component,
-                        onPropertyChanged,
-                        onResetProperty,
-                        onPickImage,
-                        onBrowseImages,
-                      ),
-                      _splashLayer(
-                        S.visualEditorSplashLayout,
-                        const {
-                          'verticalAlignment',
-                          'imageGap',
-                          'contentPaddingHorizontal',
-                          'contentPaddingVertical',
-                          'imagePadding',
-                          'textPaddingHorizontal',
-                          'textPaddingVertical',
-                          'textMarginTop',
-                          'textMarginBottom',
-                        },
-                        editableProps,
-                        component,
-                        onPropertyChanged,
-                        onResetProperty,
-                        onPickImage,
-                        onBrowseImages,
-                      ),
-                      _splashLayer(
-                        S.visualEditorSplashNavigationSettings,
-                        const {
-                          'durationMs',
-                          'animation',
-                          'animationDurationMs',
-                        },
-                        editableProps,
-                        component,
-                        onPropertyChanged,
-                        onResetProperty,
-                        onPickImage,
-                        onBrowseImages,
-                      ),
-                    ] else ...[
-                      // تعديل البنارات أول ما يفتح: قائمة البانرات
-                      // ومفاتيح التنقل والنقاط فوق كل شيء — الموظف
-                      // لا يبحث عنها تحت مجموعات عامة.
-                      if (component.componentType == 'bannerCarousel')
-                        _BannerDraftControls(
-                          component: component,
-                          onChanged: onPropertyChanged,
-                          onPropertiesChanged: onPropertiesChanged,
-                          pickImage:
-                              onPickImage ?? DesignImageUpload.pickAndUpload,
-                        ),
-                      // أقسام بأسلوب فيجما: عائلات الصورة/النص أولًا
-                      // بصفوف ثلاثية، ثم بقية المجموعات بترتيب ثابت
-                      // (الموضع ← الأبعاد ← المظهر ← الانتقال) — بلا
-                      // طيّ يخفي الإعدادات.
-                      ...familySections,
-                      for (final groupKey in _orderedGroupKeys(
-                        reducedGroups.keys,
-                      ))
-                        _PropertySection(
-                          groupLabel: groupKey,
-                          fields: _pairBilingualFields(
-                            reducedGroups[groupKey]!,
-                          ),
-                          component: component,
-                          onChanged: onPropertyChanged,
-                          onReset: onResetProperty,
-                          onPickImage: onPickImage,
-                          onBrowseImages: onBrowseImages,
-                        ),
-                      if (extraProps.isNotEmpty)
-                        _ExtraPropsGroup(
-                          props: extraProps,
-                          componentId: component.componentId,
-                          onChanged: onPropertyChanged,
-                          dark: dark,
-                        ),
-                    ],
-                  ],
-                );
-
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: isUnbounded ? MainAxisSize.min : MainAxisSize.max,
-            children: [
-              if (showHeader) ...[
-                _InspectorHeader(component: component, entry: entry),
-                const Divider(height: 1),
-              ],
-              if (isUnbounded) content else Expanded(child: content),
-            ],
-          );
-        },
-      ),
-    );
-  }
-
-  Widget _splashLayer(
-    String title,
-    Set<String> keys,
-    Map<String, ComponentPropertyDefinition> properties,
-    EditableComponent component,
-    void Function({
-      required String componentId,
-      required String propertyKey,
-      required dynamic value,
-    })
-    onChanged,
-    void Function({required String componentId, required String propertyKey})
-    onReset,
-    Future<String?> Function()? onPickImage,
-    Future<String?> Function()? onBrowseImages,
-  ) {
-    if (splashGroup != null && splashGroup != title) {
-      return const SizedBox.shrink();
-    }
-    final fields = properties.entries
-        .where((entry) => keys.contains(entry.key))
+    if (extras.isNotEmpty) grouped[InspectorSection.extra] = [];
+    final sections = InspectorSection.values
+        .where(grouped.containsKey)
         .toList();
-    if (fields.isEmpty) return const SizedBox.shrink();
-    return _PropertySection(
-      groupLabel: title,
-      fields: _pairBilingualFields(fields),
-      component: component,
-      onChanged: onChanged,
-      onReset: onReset,
-      onPickImage: onPickImage,
-      onBrowseImages: onBrowseImages,
-    );
-  }
-}
-
-/// ترتيب أقسام لوحة الخصائص بأسلوب فيجما: الهندسة أولًا (الموضع ←
-/// الأبعاد ← المظهر ← الانتقال ← المسافات) ثم مجموعات المحتوى بترتيب
-/// السجل — بلا طيّ يخفي الإعدادات.
-const List<String> _figmaSectionOrder = [
-  'الموضع',
-  'التخطيط',
-  'المظهر',
-  'الانتقال',
-  'المسافات',
-];
-
-List<String?> _orderedGroupKeys(Iterable<String?> keys) {
-  int rank(String? key) {
-    final index = key == null ? -1 : _figmaSectionOrder.indexOf(key);
-    return index < 0 ? _figmaSectionOrder.length : index;
-  }
-
-  final list = keys.toList()
-    ..sort((a, b) {
-      final byRank = rank(a).compareTo(rank(b));
-      return byRank != 0 ? byRank : (a ?? '').compareTo(b ?? '');
-    });
-  return list;
-}
-
-/// تصنيف الخصائص إلى عائلات بصفوف موحدة: الصورة، النص.
-String? _fieldFamily(ComponentPropertyDefinition d) {
-  if (d.type == PropertyType.color ||
-      d.type == PropertyType.boolean ||
-      d.type == PropertyType.imageUrl ||
-      d.type == PropertyType.json) {
-    return null;
-  }
-  if (d.key.startsWith('image') || d.label.contains('الصورة')) {
-    return 'image';
-  }
-  if (d.type == PropertyType.fontSize || d.type == PropertyType.fontWeight) {
-    return 'text';
-  }
-  if (d.type == PropertyType.alignment && d.label.contains('محاذاة')) {
-    return 'text';
-  }
-  const textKeyStems = [
-    'size',
-    'textWeight',
-    'lineHeight',
-    'highlight',
-    'rest',
-    'label',
-    'text',
-    'subtitle',
-    'question',
-  ];
-  if (textKeyStems.any(d.key.startsWith)) {
-    return 'text';
-  }
-  return null;
-}
-
-/// ترتيب حقول العائلة بأولوية ثابتة حتى تتجمع المتقاربات في صفوف
-/// منطقية (طريقة العرض/الشكل/المحاذاة ثم الأبعاد...).
-void _sortFamilyFields(
-  List<MapEntry<String, ComponentPropertyDefinition>> entries,
-  List<String> priority,
-) {
-  int rank(MapEntry<String, ComponentPropertyDefinition> e) {
-    final index = priority.indexOf(e.key);
-    return index < 0 ? priority.length : index;
-  }
-
-  entries.sort((a, b) => rank(a).compareTo(rank(b)));
-}
-
-class _PropertySection extends StatelessWidget {
-  const _PropertySection({
-    required this.groupLabel,
-    required this.fields,
-    required this.component,
-    required this.onChanged,
-    required this.onReset,
-    this.onPickImage,
-    this.onBrowseImages,
-    this.fieldsPerRow = 0,
-  });
-
-  final String? groupLabel;
-  final List<_FieldItem> fields;
-  final EditableComponent component;
-  final int fieldsPerRow;
-  final void Function({
-    required String componentId,
-    required String propertyKey,
-    required dynamic value,
-  })
-  onChanged;
-  final void Function({
-    required String componentId,
-    required String propertyKey,
-  })
-  onReset;
-  final Future<String?> Function()? onPickImage;
-  final Future<String?> Function()? onBrowseImages;
-
-  @override
-  Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final label = groupLabel?.trim().isNotEmpty == true
-        ? groupLabel!
-        : S.visualEditorProperties;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.md),
+    if (sections.isEmpty) {
+      return AdminEmptyState(
+        icon: AppIcons.settings01,
+        message: S.visualEditorNoEditableProperties,
+      );
+    }
+    final scroll = SingleChildScrollView(
+      key: ValueKey('inspector-scroll-${component.componentId}'),
+      primary: false,
+      padding: const EdgeInsets.all(AppSpacing.md),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // ترويسة القسم بنبرة فيجما: عنوان صغير عريض، والمحتوى ظاهر
-          // دائمًا تحته بلا طيّ.
-          Padding(
-            padding: const EdgeInsetsDirectional.only(
-              start: AppSpacing.xs,
-              end: AppSpacing.xs,
-              bottom: AppSpacing.xs,
+          for (final section in sections) ...[
+            if (section != sections.first)
+              const SizedBox(height: AppSpacing.sm),
+            InspectorSectionCard(
+              key: ValueKey('${component.componentId}-${section.name}'),
+              section: section,
+              initiallyOpen: section == sections.first,
+              title: _sectionTitle(section, grouped[section]!),
+              child: switch (section) {
+                InspectorSection.banners => _BannerDraftControls(
+                  component: component,
+                  onChanged: onPropertyChanged,
+                  onPropertiesChanged: onPropertiesChanged,
+                  pickImage: onPickImage ?? DesignImageUpload.pickAndUpload,
+                ),
+                InspectorSection.extra => _ExtraPropsGroup(
+                  props: extras,
+                  componentId: component.componentId,
+                  onChanged: onPropertyChanged,
+                  dark: Theme.of(context).brightness == Brightness.dark,
+                ),
+                _ => _fields(grouped[section]!),
+              },
             ),
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 11.5,
-                fontWeight: AppFontWeights.semiBold,
-                color: dark ? AppColor.darkText : AppColor.adminHeading,
-              ),
-            ),
-          ),
-          _PropertyGroup(
-            groupLabel: null,
-            fields: fields,
-            fieldsPerRow: fieldsPerRow,
-            component: component,
-            onChanged: onChanged,
-            onReset: onReset,
-            onPickImage: onPickImage,
-            onBrowseImages: onBrowseImages,
-          ),
+          ],
         ],
       ),
     );
+    return ColoredBox(
+      color: VisualEditorTokens.surfaceSecondary(context),
+      child: showHeader
+          ? Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.lg,
+                    AppSpacing.md,
+                    AppSpacing.lg,
+                    0,
+                  ),
+                  child: Text(
+                    studioTypeTitle(type),
+                    style: AppFonts.semiBold16(context),
+                  ),
+                ),
+                Flexible(child: scroll),
+              ],
+            )
+          : scroll,
+    );
+  }
+
+  Widget _fields(List<MapEntry<String, ComponentPropertyDefinition>> entries) {
+    final widgets = <Widget>[];
+    final values = {for (final e in entries) e.key: e.value};
+    final combined = <String>{};
+    for (final field in _pairBilingualFields(entries)) {
+      final definition = field.definition;
+      if (definition == null) {
+        final ar = field.arDefinition!;
+        final en = field.enDefinition!;
+        widgets.add(
+          _BilingualPropertyField(
+            key: ValueKey('inspector-pair-${ar.key}'),
+            showLabel: entries.length != 2,
+            canReset: _changed(ar.key) || _changed(en.key),
+            arDefinition: ar,
+            enDefinition: en,
+            arValue: component.properties[ar.key],
+            enValue: component.properties[en.key],
+            onChanged: (arabic, english, value) =>
+                _changeMany({arabic: value, english: value}),
+            onSingleChanged: (key, value) => onPropertyChanged(
+              componentId: component.componentId,
+              propertyKey: key,
+              value: value,
+            ),
+            onReset: (arabic, english) => _resetMany([arabic, english]),
+          ),
+        );
+        continue;
+      }
+      final key = definition.key;
+      if (combined.contains(key)) continue;
+      final edges = _EdgeGroup.forKey(key);
+      if (edges != null && edges.keys.every(values.containsKey)) {
+        combined.addAll(edges.keys);
+        widgets.add(
+          _EdgeEditor(
+            key: ValueKey('inspector-edges-${edges.name}'),
+            group: edges,
+            definitions: values,
+            values: component.properties,
+            onApply: _changeMany,
+            onReset: edges.keys.any(_changed)
+                ? () => _resetMany(edges.keys)
+                : null,
+          ),
+        );
+        continue;
+      }
+      widgets.add(
+        _PropertyField(
+          key: ValueKey('inspector-field-$key'),
+          componentType: component.componentType,
+          definition: definition,
+          currentValue: component.properties[key],
+          onChanged: (value) => onPropertyChanged(
+            componentId: component.componentId,
+            propertyKey: key,
+            value: value,
+          ),
+          onReset: _changed(key)
+              ? () => onResetProperty(
+                  componentId: component.componentId,
+                  propertyKey: key,
+                )
+              : null,
+          onPickImage: onPickImage,
+          onBrowseImages: onBrowseImages,
+          splashImageVisible:
+              component.properties['imageVisible'] as bool? ?? true,
+          onSplashImageVisibilityChanged: (visible) => onPropertyChanged(
+            componentId: component.componentId,
+            propertyKey: 'imageVisible',
+            value: visible,
+          ),
+          clearLabel:
+              const {
+                'welcomeHero',
+                'onboardingSlide',
+                'splashSettings',
+              }.contains(component.componentType)
+              ? S.visualEditorRestoreOriginalImage
+              : S.visualEditorRemoveImage,
+        ),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (index, field) in widgets.indexed) ...[
+          if (index != 0) const SizedBox(height: AppSpacing.md),
+          field,
+        ],
+      ],
+    );
   }
 }
-
-// --------------- خصائص إضافية (غير مسجلة في السجل) ---------------
 
 class _ExtraPropsGroup extends StatelessWidget {
   const _ExtraPropsGroup({
@@ -546,23 +362,10 @@ class _ExtraPropsGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final muted = dark ? AppColor.darkTextSecondary : AppColor.adminMuted;
     final body = dark ? AppColor.darkText : AppColor.adminBody;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
-          padding: const EdgeInsets.only(bottom: AppSpacing.xs),
-          child: Text(
-            'خصائص إضافية',
-            style: TextStyle(
-              fontSize: AppFontSizes.size10,
-              fontWeight: AppFontWeights.semiBold,
-              color: muted,
-              letterSpacing: 0.8,
-            ),
-          ),
-        ),
         for (final entry in props)
           Padding(
             padding: const EdgeInsets.only(bottom: AppSpacing.sm),
@@ -654,7 +457,6 @@ class _ExtraPropFieldState extends State<_ExtraPropField> {
           propertyKey: widget.propKey,
           value: v,
         ),
-        activeThumbColor: const Color(0xFF5A6A3A),
       );
     }
     // رقمي
@@ -694,32 +496,8 @@ class _ExtraPropFieldState extends State<_ExtraPropField> {
       ),
     );
   }
-
-  InputDecoration _inputDecoration(bool dark) => InputDecoration(
-    isDense: true,
-    contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-    border: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(AppRadius.sm),
-      borderSide: BorderSide(
-        color: dark ? AppColor.darkBorder : AppColor.adminCardBorder,
-      ),
-    ),
-    enabledBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(AppRadius.sm),
-      borderSide: BorderSide(
-        color: dark ? AppColor.darkBorder : AppColor.adminCardBorder,
-      ),
-    ),
-    focusedBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(AppRadius.sm),
-      borderSide: const BorderSide(color: Color(0xFF5A6A3A)),
-    ),
-    filled: true,
-    fillColor: dark ? AppColor.darkSurfaceContainer : const Color(0xFFF9F7F4),
-  );
 }
 
-/// عنصر حقل بعد التجميع: خاصية واحدة، أو زوج عربي/إنجليزي في حقل واحد.
 class _FieldItem {
   const _FieldItem.single(this.definition)
     : arDefinition = null,
@@ -733,11 +511,7 @@ class _FieldItem {
   final ComponentPropertyDefinition? enDefinition;
 }
 
-/// تجميع خصائص `x_ar`/`x_en` في حقل واحد ثنائي اللغة.
-///
-/// طبيعة النص في التطبيق أن واحدًا يُكتب فيسري في اللغتين، والترجمة
-/// المنفصلة استثناء يفتح بزر — فالحقل الواحد هو الوجه الأول لا حقلان
-/// يبدو كأن تغيير أحدهما نصف تغيير.
+/// Treat the two translations as one field without changing their stored keys.
 List<_FieldItem> _pairBilingualFields(
   List<MapEntry<String, ComponentPropertyDefinition>> entries,
 ) {
@@ -759,72 +533,6 @@ List<_FieldItem> _pairBilingualFields(
     items.add(_FieldItem.single(e.value));
   }
   return items;
-}
-
-class _InspectorHeader extends StatelessWidget {
-  const _InspectorHeader({required this.component, this.entry});
-
-  final EditableComponent component;
-  final ComponentRegistryEntry? entry;
-
-  @override
-  Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final muted = dark ? AppColor.darkTextSecondary : AppColor.adminMuted;
-    final heading = dark ? AppColor.darkText : AppColor.adminHeading;
-    final accent = dark ? AppColor.secondaryColor : AppColor.adminAccent;
-
-    return Padding(
-      padding: const EdgeInsets.all(AppSpacing.md),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(AppSpacing.xs),
-            decoration: BoxDecoration(
-              color: dark
-                  ? AppColor.darkSurfaceContainer
-                  : AppColor.adminAccentSurface,
-              borderRadius: BorderRadius.circular(AppRadius.sm),
-            ),
-            child: Icon(
-              AppIcons.tune,
-              size: AppDimensions.iconSizeSm,
-              color: accent,
-            ),
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  component.componentType == 'splashSettings'
-                      ? S.visualEditorSplashImage
-                      : entry?.displayName ?? component.componentType,
-                  style: TextStyle(
-                    fontSize: AppFontSizes.size12,
-                    fontWeight: AppFontWeights.semiBold,
-                    color: heading,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                Text(
-                  component.componentId,
-                  style: TextStyle(
-                    fontSize: AppFontSizes.size9_5,
-                    color: muted,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 class _BannerDraftControls extends StatefulWidget {
@@ -1061,112 +769,18 @@ class _BannerDraftControlsState extends State<_BannerDraftControls> {
     final count = _count;
     final dark = Theme.of(context).brightness == Brightness.dark;
     final muted = dark ? AppColor.darkTextSecondary : AppColor.adminMuted;
-    bool flag(String key) => widget.component.properties[key] as bool? ?? true;
     return Padding(
-      padding: const EdgeInsets.only(top: AppSpacing.sm),
+      padding: const EdgeInsets.only(top: AppSpacing.xs),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // ترويسة المجموعة: أيقونة + عنوان + عدّاد — ثم بطاقة السلوك
-          // بصفّين مفصولين: التنقل التلقائي والنقاط.
-          Padding(
-            padding: const EdgeInsetsDirectional.only(
-              start: AppSpacing.xs,
-              bottom: AppSpacing.xs,
+          if (count > 0)
+            Text(
+              '$count / 10',
+              textDirection: TextDirection.ltr,
+              textAlign: TextAlign.center,
+              style: AppFonts.medium12(context).copyWith(color: muted),
             ),
-            child: Row(
-              children: [
-                Container(
-                  width: 24,
-                  height: 24,
-                  decoration: BoxDecoration(
-                    color: VisualEditorTokens.accentSurface(context),
-                    borderRadius: BorderRadius.circular(
-                      VisualEditorTokens.radiusSm,
-                    ),
-                  ),
-                  child: Icon(
-                    AppIcons.promotion,
-                    size: 14,
-                    color: AppColor.primaryColor,
-                  ),
-                ),
-                const SizedBox(width: 7),
-                Expanded(
-                  child: Text(
-                    S.banners,
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: AppFontWeights.semiBold,
-                      color: VisualEditorTokens.text(context),
-                    ),
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: VisualEditorTokens.surfaceSecondary(context),
-                    borderRadius: BorderRadius.circular(
-                      VisualEditorTokens.radiusPill,
-                    ),
-                    border: Border.all(
-                      color: VisualEditorTokens.border(context),
-                    ),
-                  ),
-                  child: Text(
-                    '$count/10',
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: AppFontWeights.medium,
-                      color: muted,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Container(
-            decoration: BoxDecoration(
-              color: VisualEditorTokens.surface(context),
-              borderRadius: BorderRadius.circular(VisualEditorTokens.radiusMd),
-              border: Border.all(color: VisualEditorTokens.border(context)),
-            ),
-            child: Column(
-              children: [
-                _BannerBehaviorRow(
-                  icon: Icons.motion_photos_on_outlined,
-                  label: AppLocale.instance.isArabic
-                      ? 'التنقل التلقائي بين البانرات'
-                      : 'Autoplay',
-                  value: flag('autoplay'),
-                  dark: dark,
-                  onChanged: (value) => widget.onChanged(
-                    componentId: widget.component.componentId,
-                    propertyKey: 'autoplay',
-                    value: value,
-                  ),
-                ),
-                Divider(height: 1, color: VisualEditorTokens.border(context)),
-                _BannerBehaviorRow(
-                  icon: Icons.more_horiz_rounded,
-                  label: AppLocale.instance.isArabic
-                      ? 'نقاط عدد البانرات'
-                      : 'Banner count dots',
-                  value: flag('showDots'),
-                  dark: dark,
-                  onChanged: (value) => widget.onChanged(
-                    componentId: widget.component.componentId,
-                    propertyKey: 'showDots',
-                    value: value,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: AppSpacing.sm),
           if (_loadingBanners && count == 0)
             const Padding(
               padding: EdgeInsets.all(AppSpacing.sm),
@@ -1553,310 +1167,201 @@ class _BannerDraftItem extends StatelessWidget {
       );
 }
 
-// صف سلوك داخل بطاقة البانرات: أيقونة + تسمية + مفتاح — بنفس نبرة
-// لوحة المحرر (حدود ناعمة، سطح ثانوي، ودعم داكن).
-class _BannerBehaviorRow extends StatelessWidget {
-  const _BannerBehaviorRow({
-    required this.icon,
-    required this.label,
-    required this.value,
-    required this.dark,
-    required this.onChanged,
-  });
+/// Physical sides match EdgeInsets and BorderRadius in the Customer renderer.
+/// Choose display order separately so left stays left in either UI language.
+enum _EdgeGroup {
+  pad,
+  margin,
+  radius;
 
-  final IconData icon;
-  final String label;
-  final bool value;
-  final bool dark;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final muted = dark ? AppColor.darkTextSecondary : AppColor.adminMuted;
-    return Padding(
-      padding: const EdgeInsetsDirectional.only(
-        start: AppSpacing.sm + 2,
-        end: AppSpacing.xs,
-      ),
-      child: Row(
-        children: [
-          Icon(icon, size: 13, color: muted),
-          const SizedBox(width: 7),
-          Expanded(
-            child: Text(
-              label,
-              style: TextStyle(fontSize: 11.5, color: muted),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-          Switch(
-            value: value,
-            activeTrackColor: AppColor.primaryColor,
-            activeThumbColor: Colors.white,
-            onChanged: onChanged,
-          ),
-        ],
-      ),
-    );
+  static _EdgeGroup? forKey(String key) {
+    for (final group in values) {
+      if (group.keys.contains(key)) return group;
+    }
+    return null;
   }
+
+  List<String> get keys => switch (this) {
+    pad => const ['padTop', 'padBottom', 'padLeft', 'padRight'],
+    margin => const ['marginTop', 'marginBottom', 'marginLeft', 'marginRight'],
+    radius => const ['radiusTL', 'radiusTR', 'radiusBL', 'radiusBR'],
+  };
+
+  String get title => switch (this) {
+    pad => S.inspectorPadding,
+    margin => S.inspectorMargin,
+    radius => S.inspectorRadius,
+  };
 }
 
-class _PropertyGroup extends StatelessWidget {
-  const _PropertyGroup({
-    required this.groupLabel,
-    required this.fields,
-    required this.component,
-    required this.onChanged,
+class _EdgeEditor extends StatefulWidget {
+  const _EdgeEditor({
+    super.key,
+    required this.group,
+    required this.definitions,
+    required this.values,
+    required this.onApply,
     required this.onReset,
-    this.onPickImage,
-    this.onBrowseImages,
-    this.fieldsPerRow = 0,
   });
+  final _EdgeGroup group;
+  final Map<String, ComponentPropertyDefinition> definitions;
+  final Map<String, dynamic> values;
+  final ValueChanged<Map<String, dynamic>> onApply;
+  final VoidCallback? onReset;
+  @override
+  State<_EdgeEditor> createState() => _EdgeEditorState();
+}
 
-  final String? groupLabel;
-  final List<_FieldItem> fields;
-  final EditableComponent component;
-  final int fieldsPerRow;
-  final void Function({
-    required String componentId,
-    required String propertyKey,
-    required dynamic value,
-  })
-  onChanged;
-  final void Function({
-    required String componentId,
-    required String propertyKey,
-  })
-  onReset;
-  final Future<String?> Function()? onPickImage;
-  final Future<String?> Function()? onBrowseImages;
+class _EdgeEditorState extends State<_EdgeEditor> {
+  bool? _individual;
+
+  bool get _mixed =>
+      widget.group.keys.map((key) => widget.values[key]).toSet().length > 1;
+
+  @override
+  void didUpdateWidget(_EdgeEditor oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // A restored design or undo can bring back asymmetric values.
+    if (_mixed &&
+        widget.group.keys.any((k) => oldWidget.values[k] != widget.values[k])) {
+      _individual = true;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    final group = widget.group;
+    final individual = _individual ?? _mixed;
+    final keys = group.keys;
+    final corners = group == _EdgeGroup.radius;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final ordered = !rtl
+        ? keys
+        : corners
+        ? [keys[1], keys[0], keys[3], keys[2]]
+        : [keys[0], keys[1], keys[3], keys[2]];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (groupLabel != null) ...[
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              0,
-              AppSpacing.sm,
-              0,
-              AppSpacing.xs,
-            ),
-            child: _GroupLabel(label: groupLabel!),
-          ),
-        ],
-        // صفوف الخصائص: عائلة مخصصة (٣ حقول بالصف) أو التزاوج
-        // العام للحقول الرقمية الصغيرة والأزواج ثنائية اللغة.
-        for (final row
-            in fieldsPerRow > 0
-                ? _chunkFields(fields, fieldsPerRow)
-                : _layoutFieldRows(fields))
-          if (row.length == 2)
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: _fieldWidget(
-                    component,
-                    row[0],
-                    onChanged,
-                    onReset,
-                    onPickImage,
-                    onBrowseImages,
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: _fieldWidget(
-                    component,
-                    row[1],
-                    onChanged,
-                    onReset,
-                    onPickImage,
-                    onBrowseImages,
-                  ),
-                ),
-              ],
-            )
-          else if (row.length > 1)
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                for (var i = 0; i < row.length; i++) ...[
-                  if (i > 0) const SizedBox(width: AppSpacing.sm),
-                  Expanded(
-                    child: _fieldWidget(
-                      component,
-                      row[i],
-                      onChanged,
-                      onReset,
-                      onPickImage,
-                      onBrowseImages,
+        _FieldLabel(title: group.title, onReset: widget.onReset),
+        const SizedBox(height: AppSpacing.xs),
+        if (!individual)
+          _NumberInput(
+            key: ValueKey('inspector-all-${group.name}'),
+            withSteps: true,
+            value: _mixed ? null : widget.values[keys.first],
+            defaultValue: null,
+            hint: _mixed ? S.inspectorMixed : null,
+            validation: widget.definitions[keys.first]!.effectiveValidation,
+            isInteger: false,
+            onChanged: (value) =>
+                widget.onApply({for (final key in keys) key: value}),
+          )
+        else
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final split =
+                  constraints.maxWidth >= AppSizes.px96 * 2 + AppSpacing.sm &&
+                  MediaQuery.textScalerOf(context).scale(14) <= 18;
+              return Wrap(
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.sm,
+                children: [
+                  for (final key in ordered)
+                    SizedBox(
+                      key: ValueKey('inspector-side-$key'),
+                      width: split
+                          ? (constraints.maxWidth - AppSpacing.sm) / 2
+                          : constraints.maxWidth,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            S.inspectorSide(key.substring(group.name.length)),
+                            style: AppFonts.medium12(context),
+                          ),
+                          const SizedBox(height: AppSpacing.xs),
+                          _NumberInput(
+                            value: widget.values[key],
+                            defaultValue: null,
+                            isInteger: false,
+                            validation:
+                                widget.definitions[key]!.effectiveValidation,
+                            onChanged: (value) => widget.onApply({key: value}),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
                 ],
-              ],
-            )
-          else
-            _fieldWidget(
-              component,
-              row.single,
-              onChanged,
-              onReset,
-              onPickImage,
-              onBrowseImages,
+              );
+            },
+          ),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton.icon(
+            key: ValueKey('inspector-split-${group.name}'),
+            onPressed: () => setState(() => _individual = !individual),
+            icon: Icon(
+              individual ? AppIcons.link01 : AppIcons.gridView,
+              size: AppSizes.px16,
             ),
+            label: Text(
+              individual
+                  ? S.inspectorSameValue
+                  : corners
+                  ? S.inspectorPerCorner
+                  : S.inspectorPerSide,
+              style: AppFonts.medium12(context)
+                  .copyWith(color: VisualEditorTokens.accent(context)),
+            ),
+          ),
+        ),
       ],
-    );
-  }
-
-  /// تقسيم مباشر إلى صفوف ثابتة (للعائلات المتقاربة).
-  List<List<_FieldItem>> _chunkFields(List<_FieldItem> fields, int size) {
-    final rows = <List<_FieldItem>>[];
-    for (var i = 0; i < fields.length; i += size) {
-      rows.add(fields.sublist(i, (i + size).clamp(0, fields.length)));
-    }
-    return rows;
-  }
-
-  /// تجميع الحقول في صفوف: الحقلان المتتاليان الصغيران (رقم/حجم خط/
-  /// مسافة، أو زوج ثنائي اللغة) يتشاركان صفًّا — والباقي منفرد.
-  List<List<_FieldItem>> _layoutFieldRows(List<_FieldItem> fields) {
-    bool isCompact(_FieldItem item) {
-      final def = item.definition ?? item.arDefinition;
-      if (def == null) return false;
-      return const {
-            PropertyType.number,
-            PropertyType.integer,
-            PropertyType.fontSize,
-            PropertyType.spacing,
-          }.contains(def.type) ||
-          item.arDefinition != null;
-    }
-
-    final rows = <List<_FieldItem>>[];
-    var pending = List<_FieldItem>.empty(growable: true);
-    for (final field in fields) {
-      if (isCompact(field)) {
-        pending.add(field);
-        if (pending.length == 2) {
-          rows.add(pending);
-          pending = List<_FieldItem>.empty(growable: true);
-        }
-      } else {
-        if (pending.isNotEmpty) {
-          rows.add(pending);
-          pending = List<_FieldItem>.empty(growable: true);
-        }
-        rows.add([field]);
-      }
-    }
-    if (pending.isNotEmpty) rows.add(pending);
-    return rows;
-  }
-
-  Widget _fieldWidget(
-    EditableComponent component,
-    _FieldItem field,
-    void Function({
-      required String componentId,
-      required String propertyKey,
-      required dynamic value,
-    })
-    onChanged,
-    void Function({required String componentId, required String propertyKey})
-    onReset,
-    Future<String?> Function()? onPickImage,
-    Future<String?> Function()? onBrowseImages,
-  ) {
-    if (field.definition != null) {
-      return _PropertyField(
-        componentType: component.componentType,
-        definition: field.definition!,
-        currentValue: component.properties[field.definition!.key],
-        onChanged: (v) => onChanged(
-          componentId: component.componentId,
-          propertyKey: field.definition!.key,
-          value: v,
-        ),
-        onReset: () => onReset(
-          componentId: component.componentId,
-          propertyKey: field.definition!.key,
-        ),
-        onPickImage: onPickImage,
-        onBrowseImages: onBrowseImages,
-        splashImageVisible:
-            component.properties['imageVisible'] as bool? ?? true,
-        onSplashImageVisibilityChanged: (visible) => onChanged(
-          componentId: component.componentId,
-          propertyKey: 'imageVisible',
-          value: visible,
-        ),
-        clearLabel:
-            component.componentType == 'welcomeHero' ||
-                component.componentType == 'onboardingSlide' ||
-                component.componentType == 'splashSettings'
-            ? S.visualEditorRestoreOriginalImage
-            : S.visualEditorRemoveImage,
-      );
-    }
-    return _BilingualPropertyField(
-      arDefinition: field.arDefinition!,
-      enDefinition: field.enDefinition!,
-      arValue: component.properties[field.arDefinition!.key],
-      enValue: component.properties[field.enDefinition!.key],
-      onChanged: (arKey, enKey, v) {
-        // الحقل الواحد يكتب اللغتين معًا: هذا هو الطبيعي —
-        // والفصل بين اللغتين يبقى متاحًا بزر داخل الحقل نفسه.
-        onChanged(
-          componentId: component.componentId,
-          propertyKey: arKey,
-          value: v,
-        );
-        onChanged(
-          componentId: component.componentId,
-          propertyKey: enKey,
-          value: v,
-        );
-      },
-      onSingleChanged: (key, v) => onChanged(
-        componentId: component.componentId,
-        propertyKey: key,
-        value: v,
-      ),
-      onReset: (arKey, enKey) {
-        onReset(componentId: component.componentId, propertyKey: arKey);
-        onReset(componentId: component.componentId, propertyKey: enKey);
-      },
     );
   }
 }
 
-class _GroupLabel extends StatelessWidget {
-  const _GroupLabel({required this.label});
-
-  final String label;
+class _ResetButton extends StatelessWidget {
+  const _ResetButton(this.reset);
+  final VoidCallback reset;
 
   @override
-  Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    return Text(
-      label,
-      style: TextStyle(
-        fontSize: AppFontSizes.size10,
-        fontWeight: AppFontWeights.semiBold,
-        color: dark ? AppColor.darkTextSecondary : AppColor.adminMuted,
-        letterSpacing: AppLetterSpacings.space0_8,
-      ),
-    );
-  }
+  Widget build(BuildContext context) => IconButton(
+    onPressed: reset,
+    tooltip: S.visualEditorResetProperty,
+    padding: EdgeInsets.zero,
+    constraints: const BoxConstraints.tightFor(
+      width: AppSizes.px36,
+      height: AppSizes.px36,
+    ),
+    icon: Icon(
+      AppIcons.undo,
+      size: AppSizes.px16,
+      color: VisualEditorTokens.textMuted(context),
+    ),
+  );
+}
+
+class _FieldLabel extends StatelessWidget {
+  const _FieldLabel({required this.title, this.onReset});
+  final String title;
+  final VoidCallback? onReset;
+
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(
+    constraints: const BoxConstraints(minHeight: AppSizes.px32),
+    child: Row(
+      children: [
+        Expanded(child: Text(title, style: AppFonts.medium14(context))),
+        if (onReset != null) _ResetButton(onReset!),
+      ],
+    ),
+  );
 }
 
 class _PropertyField extends StatelessWidget {
   const _PropertyField({
+    super.key,
     required this.componentType,
     required this.definition,
     required this.currentValue,
@@ -1873,7 +1378,7 @@ class _PropertyField extends StatelessWidget {
   final ComponentPropertyDefinition definition;
   final dynamic currentValue;
   final void Function(dynamic value) onChanged;
-  final VoidCallback onReset;
+  final VoidCallback? onReset;
   final Future<String?> Function()? onPickImage;
   final Future<String?> Function()? onBrowseImages;
   final bool splashImageVisible;
@@ -1882,51 +1387,46 @@ class _PropertyField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    final label = definition.key == 'opacity'
+        ? S.inspectorOpacity
+        : S.studioName(definition.key, definition.label);
+    if (definition.type == PropertyType.imageUrl ||
+        definition.key == 'imageUrl') {
+      return _buildInput(context);
+    }
+    if (definition.type == PropertyType.boolean) {
+      final value =
+          currentValue as bool? ?? definition.defaultValue as bool? ?? false;
+      return Row(
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  definition.label,
-                  style: TextStyle(
-                    fontSize: AppFontSizes.size11,
-                    fontWeight: AppFontWeights.medium,
-                    color: Theme.of(context).brightness == Brightness.dark
-                        ? AppColor.darkText
-                        : AppColor.adminBody,
-                  ),
-                ),
-              ),
-              Semantics(
-                container: true,
-                child: Tooltip(
-                  message: S.visualEditorResetProperty,
-                  child: InkWell(
-                    onTap: onReset,
-                    borderRadius: BorderRadius.circular(AppRadius.xs),
-                    child: Padding(
-                      padding: const EdgeInsets.all(2),
-                      child: Icon(
-                        AppIcons.refresh,
-                        size: 12,
-                        color: Theme.of(context).brightness == Brightness.dark
-                            ? AppColor.darkTextSecondary
-                            : AppColor.adminMuted,
-                      ),
+          Expanded(
+            child: MergeSemantics(
+              child: InkWell(
+                onTap: () => onChanged(!value),
+                borderRadius: BorderRadius.circular(AppRadius.md),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(label, style: AppFonts.medium14(context)),
                     ),
-                  ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Switch(value: value, onChanged: onChanged),
+                  ],
                 ),
               ),
-            ],
+            ),
           ),
-          const SizedBox(height: AppSpacing.xs),
-          _buildInput(context),
+          if (onReset != null) _ResetButton(onReset!),
         ],
-      ),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _FieldLabel(title: label, onReset: onReset),
+        const SizedBox(height: AppSpacing.xs),
+        _buildInput(context),
+      ],
     );
   }
 
@@ -1953,23 +1453,17 @@ class _PropertyField extends StatelessWidget {
   }
 
   Widget _buildInput(BuildContext context) {
-    if (definition.type == PropertyType.color &&
-        componentType == 'splashSettings') {
-      return _SplashColorInput(
-        value:
-            currentValue?.toString() ??
-            definition.defaultValue?.toString() ??
-            '#000000',
-        pickerKey:
-            componentType == 'splashSettings' &&
-                definition.key == 'backgroundColor'
-            ? const ValueKey('splash-color-picker')
-            : ValueKey('color-picker-$componentType-${definition.key}'),
+    if (definition.key == 'opacity') {
+      return _OpacityInput(
+        value: (double.tryParse(currentValue?.toString() ?? '') ?? 1)
+            .clamp(0, 1)
+            .toDouble(),
         onChanged: onChanged,
       );
     }
     if (definition.key == 'imageUrl' && componentType == 'splashSettings') {
-      return _SplashImageInput(
+      return _ImageUrlInput(
+        fallbackAsset: AppImages.logo,
         value: currentValue?.toString() ?? '',
         imageVisible: splashImageVisible,
         onChanged: (value) {
@@ -1997,20 +1491,19 @@ class _PropertyField extends StatelessWidget {
         value: _effectiveNumberValue(context),
         defaultValue: definition.defaultValue,
         isInteger: definition.type == PropertyType.integer,
-        validation: definition.validation,
+        validation: definition.effectiveValidation,
         onChanged: onChanged,
       ),
-      PropertyType.boolean => _BooleanInput(
-        value:
-            currentValue as bool? ?? definition.defaultValue as bool? ?? false,
-        onChanged: onChanged,
-      ),
-      PropertyType.color => _SplashColorInput(
+      PropertyType.color => _ColorInput(
         value:
             currentValue?.toString() ??
             definition.defaultValue?.toString() ??
-            '#000000',
-        pickerKey: ValueKey('color-picker-$componentType-${definition.key}'),
+            '',
+        pickerKey:
+            componentType == 'splashSettings' &&
+                definition.key == 'backgroundColor'
+            ? const ValueKey('splash-color-picker')
+            : ValueKey('color-picker-$componentType-${definition.key}'),
         onChanged: onChanged,
       ),
       PropertyType.enum_ => _EnumInput(
@@ -2105,13 +1598,12 @@ class _PropertyField extends StatelessWidget {
   }
 }
 
-/// حقل نص ثنائي اللغة: حقل واحد يكتب اللغتين، أو حقلان منفصلان بزر.
-///
-/// الوجه الأول حقل واحد — تغيير النص يصل للعربي والإنجليزي معًا كما
-/// يتوقّع من نص واحد. من أراد ترجمة مختلفة فتح زر «كل لغة منفصلة»
-/// فيظهر حقلان بلغة كل منهما، والقيم كما هي بلا فقد.
+/// Two independent translations by default. Linked edits use one undo step.
 class _BilingualPropertyField extends StatefulWidget {
   const _BilingualPropertyField({
+    super.key,
+    required this.showLabel,
+    required this.canReset,
     required this.arDefinition,
     required this.enDefinition,
     required this.arValue,
@@ -2121,6 +1613,8 @@ class _BilingualPropertyField extends StatefulWidget {
     required this.onSingleChanged,
   });
 
+  final bool showLabel;
+  final bool canReset;
   final ComponentPropertyDefinition arDefinition;
   final ComponentPropertyDefinition enDefinition;
   final dynamic arValue;
@@ -2160,114 +1654,88 @@ class _BilingualPropertyFieldState extends State<_BilingualPropertyField> {
   /// تصبح «الوصف»، فالحقل الواحد لا يحتاج أن يقول أي لغة هو.
   String get _label {
     final label = widget.arDefinition.label;
-    const suffix = ' بالعربي';
-    final stripped = label.endsWith(suffix)
-        ? label.substring(0, label.length - suffix.length)
-        : '';
-    final trimmed = stripped.trim();
-    return trimmed.isNotEmpty ? trimmed : label;
+    final trimmed = label.replaceFirst(RegExp(r' بالعربية?$'), '').trim();
+    return S.studioName(
+      widget.arDefinition.key.replaceFirst(RegExp(r'_ar$'), ''),
+      trimmed.isEmpty ? label : trimmed,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final muted = dark ? AppColor.darkTextSecondary : AppColor.adminMuted;
-    final accent = dark ? AppColor.secondaryColor : AppColor.adminAccent;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  _label,
-                  style: TextStyle(
-                    fontSize: AppFontSizes.size11,
-                    fontWeight: AppFontWeights.medium,
-                    color: dark ? AppColor.darkText : AppColor.adminBody,
-                  ),
-                ),
-              ),
-              Semantics(
-                container: true,
-                child: Tooltip(
-                  message: S.visualEditorResetProperty,
-                  child: InkWell(
-                    onTap: () => widget.onReset(
-                      widget.arDefinition.key,
-                      widget.enDefinition.key,
-                    ),
-                    borderRadius: BorderRadius.circular(AppRadius.xs),
-                    child: Padding(
-                      padding: const EdgeInsets.all(2),
-                      child: Icon(AppIcons.refresh, size: 12, color: muted),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
+    final muted = VisualEditorTokens.textMuted(context);
+    final accent = VisualEditorTokens.accent(context);
+    void reset() =>
+        widget.onReset(widget.arDefinition.key, widget.enDefinition.key);
+    final labelStyle = AppFonts.medium12(context).copyWith(color: muted);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (widget.showLabel) ...[
+          _FieldLabel(title: _label, onReset: widget.canReset ? reset : null),
           const SizedBox(height: AppSpacing.xs),
-          if (!_separate)
-            _BilingualTextInput(
-              value: _mergedText,
-              hint: S.visualEditorBilingualHint,
-              onChanged: (v) => widget.onChanged(
-                widget.arDefinition.key,
-                widget.enDefinition.key,
-                v,
-              ),
-            )
-          else ...[
-            Text(
-              S.visualEditorBilingualArabicLabel,
-              style: TextStyle(fontSize: AppFontSizes.size10, color: muted),
+        ],
+        if (!_separate)
+          _BilingualTextInput(
+            value: _mergedText,
+            hint: S.visualEditorBilingualHint,
+            onChanged: (v) => widget.onChanged(
+              widget.arDefinition.key,
+              widget.enDefinition.key,
+              v,
             ),
-            _BilingualTextInput(
-              value: _arText,
-              onChanged: (v) =>
-                  widget.onSingleChanged(widget.arDefinition.key, v),
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              S.visualEditorBilingualEnglishLabel,
-              style: TextStyle(fontSize: AppFontSizes.size10, color: muted),
-            ),
-            _BilingualTextInput(
-              value: _enText,
-              onChanged: (v) =>
-                  widget.onSingleChanged(widget.enDefinition.key, v),
-            ),
-          ],
-          const SizedBox(height: AppSpacing.xxs),
-          // زر الفصل/الدمج: من يريد ترجمة مختلفة يفتح حقلين، ومن عدل
-          // يغلقها على الحقل الواحد الذي يكتب اللغتين.
-          Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: InkWell(
-              onTap: () => setState(() => _separate = !_separate),
-              borderRadius: BorderRadius.circular(AppRadius.xs),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.xs,
-                  vertical: 2,
-                ),
-                child: Text(
-                  _separate
-                      ? S.visualEditorBilingualBoth
-                      : S.visualEditorBilingualSeparate,
-                  style: TextStyle(
-                    fontSize: AppFontSizes.size10,
-                    color: accent,
-                  ),
-                ),
-              ),
-            ),
+          )
+        else ...[
+          Text(S.visualEditorBilingualArabicLabel, style: labelStyle),
+          const SizedBox(height: AppSpacing.xs),
+          _BilingualTextInput(
+            direction: TextDirection.rtl,
+            value: _arText,
+            onChanged: (v) =>
+                widget.onSingleChanged(widget.arDefinition.key, v),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Text(S.visualEditorBilingualEnglishLabel, style: labelStyle),
+          const SizedBox(height: AppSpacing.xs),
+          _BilingualTextInput(
+            direction: TextDirection.ltr,
+            value: _enText,
+            onChanged: (v) =>
+                widget.onSingleChanged(widget.enDefinition.key, v),
           ),
         ],
-      ),
+        const SizedBox(height: AppSpacing.xs),
+        Row(
+          children: [
+            Expanded(
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton.icon(
+                  style: TextButton.styleFrom(
+                    foregroundColor: accent,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.xs,
+                      vertical: AppSpacing.sm,
+                    ),
+                  ),
+                  onPressed: () => setState(() => _separate = !_separate),
+                  icon: Icon(
+                    _separate ? AppIcons.link01 : AppIcons.translate,
+                    size: AppSizes.px16,
+                  ),
+                  label: Text(
+                    _separate
+                        ? S.visualEditorBilingualBoth
+                        : S.visualEditorBilingualSeparate,
+                    style: AppFonts.medium12(context).copyWith(color: accent),
+                  ),
+                ),
+              ),
+            ),
+            if (!widget.showLabel && widget.canReset) _ResetButton(reset),
+          ],
+        ),
+      ],
     );
   }
 }
@@ -2277,6 +1745,7 @@ class _BilingualPropertyFieldState extends State<_BilingualPropertyField> {
 /// الأخرى: تغيّرت من الخارج فالحقل يتبعها ما لم يكتب فيها الموظف الآن.
 class _BilingualTextInput extends StatefulWidget {
   const _BilingualTextInput({
+    this.direction,
     required this.value,
     required this.onChanged,
     this.hint,
@@ -2285,6 +1754,7 @@ class _BilingualTextInput extends StatefulWidget {
   final String value;
   final ValueChanged<String> onChanged;
   final String? hint;
+  final TextDirection? direction;
 
   @override
   State<_BilingualTextInput> createState() => _BilingualTextInputState();
@@ -2318,14 +1788,18 @@ class _BilingualTextInputState extends State<_BilingualTextInput> {
     final dark = Theme.of(context).brightness == Brightness.dark;
     return TextField(
       controller: _ctrl,
+      textDirection: widget.direction,
       maxLines: 2,
       minLines: 1,
       onChanged: widget.onChanged,
       style: TextStyle(
-        fontSize: AppFontSizes.size12,
+        fontSize: AppFontSizes.size14,
         color: dark ? AppColor.darkText : AppColor.adminBody,
       ),
-      decoration: _inputDecoration(dark).copyWith(hintText: widget.hint),
+      decoration: _inputDecoration(dark).copyWith(
+        hintText: widget.hint ?? S.inspectorTextFallback,
+        hintMaxLines: 2,
+      ),
     );
   }
 }
@@ -2377,17 +1851,58 @@ class _TextInputState extends State<_TextInput> {
       controller: _ctrl,
       maxLines: widget.multiline ? 3 : 1,
       onChanged: widget.onChanged,
-      style: TextStyle(
-        fontSize: AppFontSizes.size12,
-        color: dark ? AppColor.darkText : AppColor.adminBody,
-      ),
+      style: AppFonts.regular14(context),
       decoration: _inputDecoration(dark),
+    );
+  }
+}
+
+/// Preview the percentage locally while dragging. A release counts as one
+/// edit, so Undo restores the previous opacity in a single step.
+class _OpacityInput extends StatefulWidget {
+  const _OpacityInput({required this.value, required this.onChanged});
+  final double value;
+  final ValueChanged<double> onChanged;
+
+  @override
+  State<_OpacityInput> createState() => _OpacityInputState();
+}
+
+class _OpacityInputState extends State<_OpacityInput> {
+  double? _drag;
+
+  @override
+  Widget build(BuildContext context) {
+    final value = _drag ?? widget.value;
+    return Row(
+      children: [
+        Expanded(
+          child: Slider(
+            value: value,
+            divisions: 100,
+            semanticFormatterCallback: (v) => '${(v * 100).round()}%',
+            onChanged: (v) => setState(() => _drag = v),
+            onChangeEnd: (v) {
+              setState(() => _drag = null);
+              widget.onChanged((v * 100).round() / 100);
+            },
+          ),
+        ),
+        Text(
+          '${(value * 100).round()}%',
+          textDirection: TextDirection.ltr,
+          style: AppFonts.semiBold14(context),
+        ),
+      ],
     );
   }
 }
 
 class _NumberInput extends StatefulWidget {
   const _NumberInput({
+    super.key,
+    this.hint,
+    this.withSteps = false,
     required this.value,
     required this.defaultValue,
     required this.isInteger,
@@ -2397,6 +1912,8 @@ class _NumberInput extends StatefulWidget {
 
   final dynamic value;
   final dynamic defaultValue;
+  final String? hint;
+  final bool withSteps;
   final bool isInteger;
   final Map<String, dynamic>? validation;
   final void Function(dynamic) onChanged;
@@ -2407,12 +1924,41 @@ class _NumberInput extends StatefulWidget {
 
 class _NumberInputState extends State<_NumberInput> {
   late final TextEditingController _ctrl;
+  bool _invalid = false;
+
+  static String _format(dynamic value) {
+    if (value is num && value.isFinite && value == value.truncate()) {
+      return value.truncate().toString();
+    }
+    return value?.toString() ?? '';
+  }
+
+  String _normalize(String input) => input
+      .trim()
+      .replaceAllMapped(
+        RegExp('[٠-٩]'),
+        (m) => (m[0]!.codeUnitAt(0) - '٠'.codeUnitAt(0)).toString(),
+      )
+      .replaceAll('٫', '.');
+
+  void _step(int delta) {
+    final value = num.tryParse(_normalize(_ctrl.text)) ?? 0;
+    final min = widget.validation?['min'] as num? ?? 0;
+    final max = widget.validation?['max'] as num? ?? double.infinity;
+    final next = (value + delta).clamp(min, max);
+    if (!next.isFinite) return;
+    setState(() {
+      _invalid = false;
+      _ctrl.text = _format(next);
+    });
+    widget.onChanged(next);
+  }
 
   @override
   void initState() {
     super.initState();
     _ctrl = TextEditingController(
-      text: widget.value?.toString() ?? widget.defaultValue?.toString() ?? '',
+      text: _format(widget.value ?? widget.defaultValue),
     );
   }
 
@@ -2423,11 +1969,10 @@ class _NumberInputState extends State<_NumberInput> {
     final newValue = widget.value ?? widget.defaultValue;
     if (oldValue == newValue) return;
 
-    final currentValue = widget.isInteger
-        ? int.tryParse(_ctrl.text)
-        : double.tryParse(_ctrl.text);
-    if (currentValue == newValue) return;
-    _ctrl.text = newValue?.toString() ?? '';
+    final currentValue = num.tryParse(_normalize(_ctrl.text));
+    if (currentValue == newValue && !_invalid) return;
+    _invalid = false;
+    _ctrl.text = _format(newValue);
   }
 
   @override
@@ -2441,150 +1986,55 @@ class _NumberInputState extends State<_NumberInput> {
     final dark = Theme.of(context).brightness == Brightness.dark;
     return TextField(
       controller: _ctrl,
+      textAlign: widget.withSteps ? TextAlign.center : TextAlign.start,
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
       onChanged: (v) {
-        final num = widget.isInteger ? int.tryParse(v) : double.tryParse(v);
-        if (num != null) widget.onChanged(num);
+        final input = _normalize(v);
+        final number = widget.isInteger
+            ? int.tryParse(input)
+            : double.tryParse(input);
+        final min = widget.validation?['min'];
+        final max = widget.validation?['max'];
+        final invalid =
+            input.isNotEmpty &&
+            (number == null ||
+                !number.isFinite ||
+                (min is num && number < min) ||
+                (max is num && number > max));
+        if (_invalid != invalid) setState(() => _invalid = invalid);
+        if (!invalid) widget.onChanged(number);
       },
-      style: TextStyle(
-        fontSize: AppFontSizes.size12,
-        color: dark ? AppColor.darkText : AppColor.adminBody,
-      ),
+      style: AppFonts.regular14(context),
       decoration: _inputDecoration(dark).copyWith(
-        hintText: widget.defaultValue == null ? S.visualEditorAutoValue : null,
+        prefixIcon: widget.withSteps
+            ? IconButton(
+                tooltip: S.inspectorDecrease,
+                icon: const Icon(AppIcons.remove01, size: AppSizes.px16),
+                onPressed: () => _step(-1),
+              )
+            : null,
+        suffixIcon: widget.withSteps
+            ? IconButton(
+                tooltip: S.inspectorIncrease,
+                icon: const Icon(AppIcons.add01, size: AppSizes.px16),
+                onPressed: () => _step(1),
+              )
+            : null,
+        hintText:
+            widget.hint ??
+            (widget.defaultValue == null ? S.visualEditorAutoValue : null),
+        errorText: _invalid
+            ? S.studioInvalidNumber(
+                widget.validation?['min'],
+                widget.validation?['max'],
+              )
+            : null,
+        errorMaxLines: 3,
       ),
     );
   }
 }
 
-class _BooleanInput extends StatelessWidget {
-  const _BooleanInput({required this.value, required this.onChanged});
-
-  final bool value;
-  final void Function(bool) onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final accent = dark ? AppColor.secondaryColor : AppColor.adminAccent;
-    return Row(
-      children: [
-        Switch(value: value, onChanged: onChanged, activeThumbColor: accent),
-        const SizedBox(width: AppSpacing.xs),
-        Text(
-          value ? S.visualEditorOn : S.visualEditorOff,
-          style: TextStyle(
-            fontSize: AppFontSizes.size12,
-            color: dark ? AppColor.darkText : AppColor.adminBody,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _ColorInput extends StatefulWidget {
-  const _ColorInput({required this.value, required this.onChanged});
-
-  final String value;
-  final ValueChanged<String> onChanged;
-
-  @override
-  State<_ColorInput> createState() => _ColorInputState();
-}
-
-class _ColorInputState extends State<_ColorInput> {
-  late final TextEditingController _controller;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = TextEditingController(text: widget.value);
-  }
-
-  @override
-  void didUpdateWidget(_ColorInput oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.value != widget.value && _controller.text != widget.value) {
-      _controller.text = widget.value;
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final color = _parseColor(widget.value) ?? Colors.white;
-    return Row(
-      children: [
-        Semantics(
-          container: true,
-          child: Tooltip(
-            message: S.visualEditorColorHint,
-            child: InkWell(
-              key: ValueKey('color-picker-${widget.value}'),
-              onTap: () => _showPicker(context, color),
-              borderRadius: BorderRadius.circular(AppRadius.sm),
-              child: Container(
-                width: 42,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: color,
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
-                  border: Border.all(
-                    color: dark
-                        ? AppColor.darkBorder
-                        : AppColor.adminCardBorder,
-                  ),
-                ),
-                child: Icon(
-                  AppIcons.paintBrush,
-                  size: 18,
-                  color: color.computeLuminance() > 0.5
-                      ? AppColor.adminBody
-                      : AppColor.whiteColor,
-                ),
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(width: AppSpacing.sm),
-        Expanded(
-          child: TextField(
-            controller: _controller,
-            onChanged: (v) {
-              if (_parseColor(v) != null) widget.onChanged(v);
-            },
-            style: TextStyle(
-              fontSize: AppFontSizes.size12,
-              color: dark ? AppColor.darkText : AppColor.adminBody,
-            ),
-            decoration: _inputDecoration(dark),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Future<void> _showPicker(BuildContext context, Color initial) async {
-    final hex = await showVisualEditorColorPicker(
-      context: context,
-      initialColor: initial,
-    );
-    if (!mounted || hex == null) return;
-    _controller.text = hex;
-    widget.onChanged(hex);
-  }
-
-  Color? _parseColor(String hex) => _parseSplashColor(hex);
-}
-
-/// حقل صورة شاشة الافتتاحية: معاينة واختيار من المكتبة أو رفع صورة جديدة.
 String _spacingLabel(String token) {
   final size = switch (token) {
     'none' => AppSpacing.none,
@@ -2598,7 +2048,8 @@ String _spacingLabel(String token) {
     'xxxl' => 48.0,
     _ => null,
   };
-  return size == null ? token : '$token (${size.toStringAsFixed(0)} px)';
+  final label = S.inspectorOption(token);
+  return size == null ? label : '$label (${size.toStringAsFixed(0)})';
 }
 
 class _EnumInput extends StatelessWidget {
@@ -2628,52 +2079,51 @@ class _EnumInput extends StatelessWidget {
           .map(
             (o) => DropdownMenuItem(
               value: o,
-              child: Text(optionLabel?.call(o) ?? o),
+              child: Text(
+                optionLabel?.call(o) ?? S.inspectorOption(o),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
           )
           .toList(),
       onChanged: (v) {
         if (v != null) onChanged(v);
       },
-      style: TextStyle(
-        fontSize: AppFontSizes.size12,
-        color: dark ? AppColor.darkText : AppColor.adminBody,
-      ),
+      style: AppFonts.regular14(context),
       decoration: _inputDecoration(dark),
     );
   }
 }
 
-InputDecoration _inputDecoration(bool dark) => InputDecoration(
-  isDense: true,
-  contentPadding: const EdgeInsets.symmetric(
-    horizontal: AppSpacing.sm,
-    vertical: AppSpacing.sm,
-  ),
-  border: OutlineInputBorder(
-    borderRadius: BorderRadius.circular(AppRadius.sm),
+InputDecoration _inputDecoration(bool dark) {
+  final border = OutlineInputBorder(
+    borderRadius: BorderRadius.circular(AppRadius.md),
     borderSide: BorderSide(
       color: dark ? AppColor.darkBorder : AppColor.adminControlBorder,
     ),
-  ),
-  enabledBorder: OutlineInputBorder(
-    borderRadius: BorderRadius.circular(AppRadius.sm),
-    borderSide: BorderSide(
-      color: dark ? AppColor.darkBorder : AppColor.adminControlBorder,
+  );
+  return InputDecoration(
+    isDense: true,
+    constraints: const BoxConstraints(minHeight: AppSizes.px44),
+    contentPadding: const EdgeInsets.symmetric(
+      horizontal: AppSpacing.md,
+      vertical: AppSpacing.md,
     ),
-  ),
-  focusedBorder: OutlineInputBorder(
-    borderRadius: BorderRadius.circular(AppRadius.sm),
-    borderSide: BorderSide(
-      color: dark ? AppColor.secondaryColor : AppColor.adminAccent,
+    border: border,
+    enabledBorder: border,
+    focusedBorder: border.copyWith(
+      borderSide: BorderSide(
+        color: dark ? VisualEditorTokens.ffPrimaryLight : AppColor.adminAccent,
+      ),
     ),
-  ),
-  filled: true,
-  fillColor: dark ? AppColor.darkSurfaceContainer : AppColor.adminTableHeader,
-);
+    filled: true,
+    fillColor: dark ? AppColor.darkSurfaceContainer : AppColor.adminTableHeader,
+  );
+}
 
-class _SplashColorInput extends StatefulWidget {
-  const _SplashColorInput({
+class _ColorInput extends StatefulWidget {
+  const _ColorInput({
     required this.value,
     required this.onChanged,
     this.pickerKey = const ValueKey('splash-color-picker'),
@@ -2684,10 +2134,11 @@ class _SplashColorInput extends StatefulWidget {
   final Key pickerKey;
 
   @override
-  State<_SplashColorInput> createState() => _SplashColorInputState();
+  State<_ColorInput> createState() => _ColorInputState();
 }
 
-class _SplashColorInputState extends State<_SplashColorInput> {
+class _ColorInputState extends State<_ColorInput> {
+  bool _invalid = false;
   late final TextEditingController _controller;
 
   @override
@@ -2697,9 +2148,10 @@ class _SplashColorInputState extends State<_SplashColorInput> {
   }
 
   @override
-  void didUpdateWidget(_SplashColorInput oldWidget) {
+  void didUpdateWidget(_ColorInput oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.value != widget.value && _controller.text != widget.value) {
+      _invalid = false;
       _controller.text = widget.value;
     }
   }
@@ -2712,64 +2164,48 @@ class _SplashColorInputState extends State<_SplashColorInput> {
 
   @override
   Widget build(BuildContext context) {
-    final color = _parseSplashColor(widget.value) ?? Colors.white;
-    return Row(
-      children: [
-        Semantics(
-          container: true,
-          child: Tooltip(
-            message: S.visualEditorColorHint,
-            child: InkWell(
-              key: widget.pickerKey,
-              onTap: () => _showPicker(context, color),
-              borderRadius: BorderRadius.circular(AppRadius.sm),
-              child: Container(
-                width: 42,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: color,
-                  borderRadius: BorderRadius.circular(AppRadius.sm),
-                  border: Border.all(
-                    color: Theme.of(context).brightness == Brightness.dark
-                        ? AppColor.darkBorder
-                        : AppColor.adminCardBorder,
-                  ),
-                ),
-                child: Icon(
-                  AppIcons.paintBrush,
-                  size: 18,
-                  color: color.computeLuminance() > 0.5
-                      ? AppColor.adminBody
-                      : AppColor.whiteColor,
-                ),
-              ),
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final color = _parseColor(widget.value);
+    return TextField(
+      key: ValueKey('${widget.pickerKey}-hex'),
+      controller: _controller,
+      textDirection: TextDirection.ltr,
+      onChanged: (raw) {
+        final normalized = _normalizeColor(raw);
+        if (_invalid != (normalized == null)) {
+          setState(() => _invalid = normalized == null);
+        }
+        if (normalized != null) widget.onChanged(normalized);
+      },
+      style: AppFonts.medium14(context),
+      decoration: _inputDecoration(dark).copyWith(
+        hintText: S.visualEditorAutoValue,
+        errorText: _invalid ? S.visualEditorColorInvalid : null,
+        errorMaxLines: 3,
+        prefixIcon: IconButton(
+          key: widget.pickerKey,
+          tooltip: S.visualEditorPickColor,
+          onPressed: () => _showPicker(context, color ?? AppColor.whiteColor),
+          icon: Container(
+            width: AppSizes.px24,
+            height: AppSizes.px24,
+            decoration: BoxDecoration(
+              color: color ?? VisualEditorTokens.surface(context),
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              border: Border.all(color: VisualEditorTokens.border(context)),
+            ),
+            child: Icon(
+              AppIcons.paintBrush,
+              size: AppSizes.px16,
+              color: color == null
+                  ? VisualEditorTokens.textMuted(context)
+                  : color.computeLuminance() > .5
+                  ? AppColor.adminBody
+                  : AppColor.whiteColor,
             ),
           ),
         ),
-        const SizedBox(width: AppSpacing.sm),
-        Expanded(
-          child: SizedBox(
-            height: 38,
-            child: TextField(
-              key: ValueKey('${widget.pickerKey}-hex'),
-              controller: _controller,
-              onChanged: (raw) {
-                final normalized = _normalizeSplashColor(raw);
-                if (normalized != null) widget.onChanged(normalized);
-              },
-              style: TextStyle(
-                fontSize: AppFontSizes.size12,
-                color: Theme.of(context).brightness == Brightness.dark
-                    ? AppColor.darkText
-                    : AppColor.adminBody,
-              ),
-              decoration: _inputDecoration(
-                Theme.of(context).brightness == Brightness.dark,
-              ).copyWith(hintText: S.visualEditorColorHint),
-            ),
-          ),
-        ),
-      ],
+      ),
     );
   }
 
@@ -2779,13 +2215,16 @@ class _SplashColorInputState extends State<_SplashColorInput> {
       initialColor: initial,
     );
     if (!mounted || hex == null) return;
-    _controller.text = hex;
+    setState(() {
+      _controller.text = hex;
+      _invalid = false;
+    });
     widget.onChanged(hex);
   }
 }
 
-Color? _parseSplashColor(String raw) {
-  final value = _normalizeSplashColor(raw);
+Color? _parseColor(String raw) {
+  final value = _normalizeColor(raw);
   if (value == null) return null;
   final clean = value.substring(1);
   final parsed = int.tryParse(clean, radix: 16);
@@ -2793,7 +2232,7 @@ Color? _parseSplashColor(String raw) {
   return clean.length == 8 ? Color(parsed) : Color(0xFF000000 | parsed);
 }
 
-String? _normalizeSplashColor(String raw) {
+String? _normalizeColor(String raw) {
   final clean = raw.trim().replaceFirst('#', '');
   if (!RegExp(r'^(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$').hasMatch(clean)) {
     return null;
@@ -2801,228 +2240,7 @@ String? _normalizeSplashColor(String raw) {
   return '#${clean.toUpperCase()}';
 }
 
-class _SplashImageInput extends StatefulWidget {
-  const _SplashImageInput({
-    required this.value,
-    required this.imageVisible,
-    required this.onChanged,
-    required this.onVisibilityChanged,
-    required this.pickAndUpload,
-    required this.clearLabel,
-    this.browseImages,
-  });
-
-  final String value;
-  final bool imageVisible;
-  final ValueChanged<String> onChanged;
-  final ValueChanged<bool> onVisibilityChanged;
-  final Future<String?> Function() pickAndUpload;
-  final String clearLabel;
-  final Future<String?> Function()? browseImages;
-
-  @override
-  State<_SplashImageInput> createState() => _SplashImageInputState();
-}
-
-class _SplashImageInputState extends State<_SplashImageInput> {
-  late final TextEditingController _controller;
-  bool _uploading = false;
-  String? _error;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = TextEditingController(text: widget.value);
-  }
-
-  @override
-  void didUpdateWidget(_SplashImageInput oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.value != widget.value && _controller.text != widget.value) {
-      _controller.text = widget.value;
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  Future<void> _browse() async {
-    final url = await widget.browseImages?.call();
-    if (!mounted || url == null || url.isEmpty) return;
-    setState(() {
-      _controller.text = url;
-      _error = null;
-    });
-    widget.onChanged(url);
-  }
-
-  Future<void> _upload() async {
-    setState(() {
-      _uploading = true;
-      _error = null;
-    });
-    try {
-      final url = await widget.pickAndUpload();
-      if (!mounted || url == null || url.isEmpty) return;
-      setState(() => _controller.text = url);
-      widget.onChanged(url);
-    } catch (error) {
-      if (mounted) {
-        setState(() => _error = adminErrorMessage(error));
-      }
-    } finally {
-      if (mounted) setState(() => _uploading = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final url = _controller.text.trim();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(AppRadius.sm),
-          child: SizedBox(
-            height: 150,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                ColoredBox(
-                  color: dark
-                      ? AppColor.darkSurfaceContainer
-                      : AppColor.adminTableHeader,
-                ),
-                if (widget.imageVisible)
-                  url.isEmpty
-                      ? Image.asset(
-                          AppImages.logo,
-                          fit: BoxFit.contain,
-                          errorBuilder: (_, _, _) => Icon(
-                            AppIcons.image01,
-                            color: dark
-                                ? AppColor.darkTextSecondary
-                                : AppColor.adminMuted,
-                          ),
-                        )
-                      : Image.network(
-                          url,
-                          fit: BoxFit.contain,
-                          errorBuilder: (_, _, _) => Icon(
-                            AppIcons.image01,
-                            color: dark
-                                ? AppColor.darkTextSecondary
-                                : AppColor.adminMuted,
-                          ),
-                        ),
-                if (!widget.imageVisible)
-                  Center(
-                    child: Text(
-                      S.visualEditorSplashImageHidden,
-                      style: TextStyle(
-                        color: dark
-                            ? AppColor.darkTextSecondary
-                            : AppColor.adminMuted,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: AppSpacing.xs),
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                url.isEmpty
-                    ? S.visualEditorSplashDefaultImage
-                    : S.visualEditorSplashCustomImage,
-                style: TextStyle(
-                  fontSize: AppFontSizes.size10,
-                  color: dark
-                      ? AppColor.darkTextSecondary
-                      : AppColor.adminMuted,
-                ),
-              ),
-            ),
-            TextButton.icon(
-              onPressed: () => widget.onVisibilityChanged(!widget.imageVisible),
-              icon: Icon(
-                widget.imageVisible ? AppIcons.eyeOff : AppIcons.eye,
-                size: 14,
-              ),
-              label: Text(
-                widget.imageVisible
-                    ? S.visualEditorHideImage
-                    : S.visualEditorShowImage,
-              ),
-            ),
-          ],
-        ),
-        TextField(
-          controller: _controller,
-          onChanged: (value) {
-            setState(() {});
-            widget.onChanged(value);
-          },
-          style: TextStyle(
-            fontSize: AppFontSizes.size12,
-            color: dark ? AppColor.darkText : AppColor.adminBody,
-          ),
-          decoration: _inputDecoration(dark).copyWith(hintText: 'https://…'),
-        ),
-        const SizedBox(height: AppSpacing.xs),
-        if (url.isNotEmpty)
-          OutlinedButton.icon(
-            onPressed: () {
-              _controller.clear();
-              setState(() => _error = null);
-              widget.onChanged('');
-            },
-            icon: Icon(AppIcons.remove01, size: 14),
-            label: Text(widget.clearLabel),
-          ),
-        if (widget.browseImages != null)
-          OutlinedButton.icon(
-            onPressed: _uploading ? null : _browse,
-            icon: const Icon(AppIcons.image01, size: 14),
-            label: Text(S.visualEditorImageLibrary),
-          ),
-        OutlinedButton.icon(
-          onPressed: _uploading ? null : _upload,
-          icon: _uploading
-              ? const SizedBox(
-                  width: 14,
-                  height: 14,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : Icon(AppIcons.image01, size: 14),
-          label: Text(
-            _uploading ? S.visualEditorUploadingImage : S.visualEditorPickImage,
-          ),
-        ),
-        if (_error != null)
-          Text(
-            _error!,
-            style: TextStyle(
-              fontSize: AppFontSizes.size11,
-              color: AppColor.errorColor,
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-/// حقل صورة: معاينة صغيرة + رابط + زر اختر من الكمبيوتر وارفع.
-///
-/// الصورة تُرفع إلى دلو التصميم فيُضع رابطها العام هنا — لا حاجة لأي
-/// خدمة خارجية. فارغ يعني صورة التطبيق الأصلية للمكان.
+/// Shared media editor for ordinary images, onboarding and the splash logo.
 class _ImageUrlInput extends StatefulWidget {
   const _ImageUrlInput({
     required this.value,
@@ -3032,8 +2250,9 @@ class _ImageUrlInput extends StatefulWidget {
     this.browseImages,
     this.fallbackAsset,
     this.imageFit = BoxFit.contain,
+    this.imageVisible = true,
+    this.onVisibilityChanged,
   });
-
   final String value;
   final ValueChanged<String> onChanged;
   final Future<String?> Function() pickAndUpload;
@@ -3041,166 +2260,197 @@ class _ImageUrlInput extends StatefulWidget {
   final String clearLabel;
   final String? fallbackAsset;
   final BoxFit imageFit;
+  final bool imageVisible;
+  final ValueChanged<bool>? onVisibilityChanged;
 
   @override
   State<_ImageUrlInput> createState() => _ImageUrlInputState();
 }
 
 class _ImageUrlInputState extends State<_ImageUrlInput> {
-  late final TextEditingController _ctrl;
-  bool _uploading = false;
+  late final _controller = TextEditingController(text: widget.value);
+  bool _busy = false;
   String? _error;
-
-  @override
-  void initState() {
-    super.initState();
-    _ctrl = TextEditingController(text: widget.value);
-  }
 
   @override
   void didUpdateWidget(_ImageUrlInput oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.value != oldWidget.value && widget.value != _ctrl.text) {
-      _ctrl.text = widget.value;
+    if (widget.value != oldWidget.value && widget.value != _controller.text) {
+      _controller.text = widget.value;
+      _error = null;
     }
   }
 
   @override
   void dispose() {
-    _ctrl.dispose();
+    _controller.dispose();
     super.dispose();
   }
 
-  Future<void> _browseImages() async {
-    final browse = widget.browseImages;
-    if (browse == null) return;
-    final url = await browse();
-    if (!mounted || url == null || url.isEmpty) return;
+  Future<void> _choose(Future<String?> Function() pick) async {
     setState(() {
-      _ctrl.text = url;
-      _error = null;
-    });
-    widget.onChanged(url);
-  }
-
-  Future<void> _pickAndUpload() async {
-    setState(() {
-      _uploading = true;
+      _busy = true;
       _error = null;
     });
     try {
-      final url = await widget.pickAndUpload();
-      if (!mounted) return;
-      if (url != null && url.isNotEmpty) {
-        widget.onChanged(url);
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() => _error = e.toString());
-      }
+      final url = await pick();
+      if (!mounted || url == null || url.isEmpty) return;
+      _controller.text = url;
+      widget.onChanged(url);
+    } catch (error) {
+      if (mounted) _error = adminErrorMessage(error);
     } finally {
-      if (mounted) setState(() => _uploading = false);
+      if (mounted) setState(() => _busy = false);
     }
+  }
+
+  Widget _preview(BuildContext context, String url) {
+    Widget fallback(BuildContext context, Object error, StackTrace? stack) =>
+        Center(
+          child: Icon(
+            AppIcons.image01,
+            color: VisualEditorTokens.textMuted(context),
+          ),
+        );
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(AppRadius.md),
+      child: SizedBox(
+        height: AppDimensions.editorImagePreviewHeight,
+        child: ColoredBox(
+          color: VisualEditorTokens.surfaceSecondary(context),
+          child: !widget.imageVisible
+              ? Center(
+                  child: Text(
+                    S.visualEditorSplashImageHidden,
+                    style: AppFonts.medium12(context),
+                  ),
+                )
+              : url.isEmpty
+              ? Image.asset(
+                  widget.fallbackAsset!,
+                  fit: widget.imageFit,
+                  errorBuilder: fallback,
+                )
+              : Image.network(
+                  url,
+                  fit: widget.imageFit,
+                  errorBuilder: fallback,
+                ),
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final url = _ctrl.text.trim();
-    final showImagePreview = url.isNotEmpty || widget.fallbackAsset != null;
+    final url = _controller.text.trim();
+    final muted = VisualEditorTokens.textMuted(context);
+    final accent = VisualEditorTokens.accent(context);
+    final actionStyle = AppFonts.medium14(context).copyWith(color: accent);
+    final library = widget.browseImages;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (showImagePreview) ...[
-          ClipRRect(
-            borderRadius: BorderRadius.circular(AppRadius.sm),
-            child: SizedBox(
-              height: 120,
-              child: ColoredBox(
-                color: dark
-                    ? AppColor.darkSurfaceContainer
-                    : AppColor.adminTableHeader,
-                child: url.isEmpty
-                    ? Image.asset(
-                        widget.fallbackAsset!,
-                        fit: widget.imageFit,
-                        errorBuilder: (_, _, _) => Icon(
-                          AppIcons.image01,
-                          color: dark
-                              ? AppColor.darkTextSecondary
-                              : AppColor.adminMuted,
-                        ),
-                      )
-                    : Image.network(
-                        url,
-                        fit: widget.imageFit,
-                        errorBuilder: (_, _, _) => Icon(
-                          AppIcons.image01,
-                          color: dark
-                              ? AppColor.darkTextSecondary
-                              : AppColor.adminMuted,
-                        ),
-                      ),
+        if (url.isNotEmpty || widget.fallbackAsset != null) ...[
+          _preview(context, url),
+          const SizedBox(height: AppSpacing.sm),
+        ],
+        if (widget.onVisibilityChanged != null) ...[
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            alignment: WrapAlignment.spaceBetween,
+            spacing: AppSpacing.xs,
+            children: [
+              Text(
+                url.isEmpty
+                    ? S.visualEditorSplashDefaultImage
+                    : S.visualEditorSplashCustomImage,
+                style: AppFonts.medium12(context).copyWith(color: muted),
+              ),
+              TextButton.icon(
+                onPressed: () =>
+                    widget.onVisibilityChanged!(!widget.imageVisible),
+                icon: Icon(
+                  widget.imageVisible ? AppIcons.eyeOff : AppIcons.eye,
+                  size: AppSizes.px16,
+                ),
+                label: Text(
+                  widget.imageVisible
+                      ? S.visualEditorHideImage
+                      : S.visualEditorShowImage,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.xs),
+        ],
+        if (library != null) ...[
+          TextButton.icon(
+            style: TextButton.styleFrom(
+              backgroundColor: VisualEditorTokens.accentSurface(context),
+              foregroundColor: accent,
+              padding: const EdgeInsets.all(AppSpacing.md),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppRadius.md),
               ),
             ),
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          OutlinedButton.icon(
-            onPressed: () {
-              _ctrl.clear();
-              setState(() => _error = null);
-              widget.onChanged('');
-            },
-            icon: Icon(AppIcons.remove01, size: 14),
-            label: Text(widget.clearLabel),
-          ),
-        ],
-        const SizedBox(height: AppSpacing.xs),
-        TextField(
-          controller: _ctrl,
-          onChanged: (v) {
-            setState(() {});
-            widget.onChanged(v);
-          },
-          style: TextStyle(
-            fontSize: AppFontSizes.size12,
-            color: dark ? AppColor.darkText : AppColor.adminBody,
-          ),
-          decoration: _inputDecoration(dark).copyWith(hintText: 'https://…'),
-        ),
-        const SizedBox(height: AppSpacing.xs),
-        if (widget.browseImages != null) ...[
-          OutlinedButton.icon(
-            onPressed: _uploading ? null : _browseImages,
-            icon: const Icon(AppIcons.image01, size: 14),
-            label: Text(S.visualEditorImageLibrary),
-          ),
-          const SizedBox(height: AppSpacing.xs),
-        ],
-        OutlinedButton.icon(
-          onPressed: _uploading ? null : _pickAndUpload,
-          icon: _uploading
-              ? const SizedBox(
-                  width: 14,
-                  height: 14,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : Icon(AppIcons.image01, size: 14),
-          label: Text(
-            _uploading ? S.visualEditorUploadingImage : S.visualEditorPickImage,
-            style: TextStyle(fontSize: AppFontSizes.size12),
-          ),
-        ),
-        if (_error != null) ...[
-          const SizedBox(height: AppSpacing.xxs),
-          Text(
-            _error!,
-            style: TextStyle(
-              fontSize: AppFontSizes.size11,
-              color: AppColor.errorColor,
+            onPressed: _busy ? null : () => _choose(library),
+            icon: const Icon(AppIcons.image01, size: AppSizes.px18),
+            label: Text(
+              S.visualEditorImageLibrary,
+              style: actionStyle,
+              textAlign: TextAlign.center,
             ),
           ),
+          const SizedBox(height: AppSpacing.sm),
         ],
+        OutlinedButton.icon(
+          onPressed: _busy ? null : () => _choose(widget.pickAndUpload),
+          icon: _busy
+              ? const SizedBox.square(
+                  dimension: AppSizes.px16,
+                  child: CircularProgressIndicator(strokeWidth: AppSpacing.xxs),
+                )
+              : const Icon(AppIcons.upload01, size: AppSizes.px18),
+          label: Text(S.visualEditorPickImage, textAlign: TextAlign.center),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        TextField(
+          controller: _controller,
+          keyboardType: TextInputType.url,
+          textDirection: TextDirection.ltr,
+          onChanged: (value) {
+            setState(() => _error = null);
+            widget.onChanged(value);
+          },
+          style: AppFonts.regular14(context),
+          decoration: _inputDecoration(dark).copyWith(
+            hintText: 'https://…',
+            hintTextDirection: TextDirection.ltr,
+            prefixIcon: const Icon(AppIcons.link01, size: AppSizes.px16),
+          ),
+        ),
+        if (url.isNotEmpty)
+          TextButton.icon(
+            onPressed: _busy
+                ? null
+                : () {
+                    setState(() {
+                      _controller.clear();
+                      _error = null;
+                    });
+                    widget.onChanged('');
+                  },
+            icon: const Icon(AppIcons.remove01, size: AppSizes.px16),
+            label: Text(widget.clearLabel),
+          ),
+        if (_error != null)
+          Text(
+            _error!,
+            style: AppFonts.regular12(context)
+                .copyWith(color: AppColor.errorColor),
+          ),
       ],
     );
   }

@@ -8001,6 +8001,90 @@ class S {
   // ---------- Customer preview strings (kept for other features) ----------
 
   // ---------- Visual Editor ----------
+  static String get studioScreen => _ar ? 'شاشة التطبيق' : 'App screen';
+  static String get studioFindScreen => _ar ? 'ابحث عن شاشة' : 'Find a screen';
+  static String get studioFindLayer =>
+      _ar ? 'ابحث في العناصر…' : 'Find a layer…';
+  static String get studioAdd => _ar ? 'إضافة عنصر' : 'Add element';
+  static String get studioAddInside => _ar ? 'إضافة بالداخل' : 'Add inside';
+  static String get studioUp => _ar ? 'تحريك لأعلى' : 'Move up';
+  static String get studioDown => _ar ? 'تحريك لأسفل' : 'Move down';
+  static String get studioDevice => _ar ? 'جهاز المعاينة' : 'Preview device';
+  static String get studioLocal => _ar ? 'معاينة محلية' : 'Local preview';
+  static String get studioLive => _ar ? 'معاينة مباشرة' : 'Live preview';
+  static String get studioSyncing =>
+      _ar ? 'جارٍ تحديث المعاينة' : 'Updating preview';
+  static String get studioConnecting => _ar ? 'جارٍ الاتصال' : 'Connecting';
+  static String get studioPublishing =>
+      _ar ? 'جارٍ نشر التصميم' : 'Publishing design';
+  static String get studioNoPublish =>
+      _ar ? 'تحتاج صلاحية نشر التصميم' : 'Publish permission required';
+  static String get studioJson =>
+      _ar ? 'تحرير ملف التصميم' : 'Edit design JSON';
+  static String studioInvalidNumber(Object? min, Object? max) =>
+      min != null && max != null
+      ? (_ar ? 'أدخل رقمًا بين $min و$max' : 'Enter a number from $min to $max')
+      : (_ar ? 'أدخل رقمًا صالحًا' : 'Enter a valid number');
+  static String get studioSavedDraft => _ar ? 'تم حفظ المسودة' : 'Draft saved';
+  static String get studioNoDraft => _ar
+      ? 'لا توجد مسودة لهذا النطاق. عدّل الشاشة أو اختر نطاقًا آخر.'
+      : 'No draft in this scope. Edit the screen or choose another scope.';
+  static String get studioThemeScope => _ar
+      ? 'تشمل عملية النشر هوية التطبيق المشتركة بين الشاشات.'
+      : 'Publishing includes the app theme shared across screens.';
+  static String get studioVersionsError => _ar
+      ? 'تعذّر تحميل الإصدارات. حاول مرة أخرى.'
+      : 'Could not load versions. Try again.';
+  static String get studioUnchanged => _ar ? 'جاهز' : 'Ready';
+  static String studioGroup(String label) => _ar
+      ? label
+      : switch (label) {
+          'المحتوى' => 'Content',
+          'التخطيط' => 'Layout',
+          'المظهر' => 'Appearance',
+          'الموضع' => 'Position',
+          'الانتقال' => 'Navigation',
+          'المسافات' => 'Spacing',
+          'الصورة' => 'Image',
+          'النص' => 'Text',
+          'العنوان' => 'Title',
+          'العنوان الفرعي' => 'Subtitle',
+          'الوصف' => 'Description',
+          'الرابط' => 'Link',
+          'السلوك' => 'Behavior',
+          'بانرات المعاينة' => 'Preview banners',
+          _ => label,
+        };
+  static String studioName(String key, String arabic) => _ar || key.isEmpty
+      ? arabic
+      : switch (key) {
+          'auth' => 'Sign in',
+          'forget_password' => 'Forgot password',
+          'favourites' => 'Favorites',
+          'e_receipt' => 'E-receipt',
+          'phone_auth' => 'Phone sign-in',
+          'email_auth' => 'Email sign-in',
+          'nativeLabel' => 'Page text',
+          'nativeBody' => 'Page content',
+          'welcomeCta' => 'Welcome button',
+          'splashSettings' => 'Splash screen',
+          'store' => 'Store',
+          'start' => 'Welcome and sign-in',
+          'payment' => 'Checkout and orders',
+          'account' => 'Account and settings',
+          'phoneSmall' => 'Small phone',
+          'phoneLarge' => 'Large phone',
+          'tabletPortrait' => 'Portrait tablet',
+          'tabletLandscape' => 'Landscape tablet',
+          _ =>
+            key
+                .replaceAll('_', ' ')
+                .replaceAllMapped(
+                  RegExp('[A-Z]'),
+                  (m) => ' ${m[0]!.toLowerCase()}',
+                )
+                .replaceFirst(key[0], key[0].toUpperCase()),
+        };
   static String get visualEditor => _ar ? 'المحرر المرئي' : 'Visual Editor';
   static String get visualEditorHint => _ar
       ? 'صمّم تطبيق العميل مباشرة بمعاينة حية وتحرير فوري'
@@ -8097,17 +8181,155 @@ class S {
       _ar ? 'إظهار الصورة' : 'Show image';
   static String get visualEditorResetProperty =>
       _ar ? 'إعادة القيمة الافتراضية' : 'Reset to default';
+  static String get inspectorVisible => _ar ? 'ظاهر' : 'Visible';
+  static String get inspectorHidden => _ar ? 'مخفي' : 'Hidden';
+  static String get inspectorSearchHint => _ar ? 'تلميح البحث' : 'Search hint';
+  static String get inspectorContent => _ar ? 'المحتوى' : 'Content';
+  static String get inspectorOptions =>
+      _ar ? 'خيارات العرض' : 'Display options';
+  static String get inspectorData =>
+      _ar ? 'العناصر المعروضة' : 'Displayed items';
+  static String get inspectorType => _ar ? 'تنسيق النص' : 'Typography';
+  static String get inspectorSize =>
+      _ar ? 'الحجم والمحاذاة' : 'Size and alignment';
+  static String get inspectorSpacing =>
+      _ar ? 'المسافات والهوامش' : 'Spacing and margins';
+  static String get inspectorColors =>
+      _ar ? 'الألوان والمظهر' : 'Colors and style';
+  static String get inspectorBorder =>
+      _ar ? 'الحدود والزوايا' : 'Borders and corners';
+  static String get inspectorShadow => _ar ? 'الظل' : 'Shadow';
+  static String get inspectorLimits => _ar ? 'حدود المقاس' : 'Size limits';
+  static String get inspectorMore => _ar ? 'خصائص إضافية' : 'Other properties';
+  static String get inspectorSameValue => _ar ? 'قيمة واحدة' : 'One value';
+  static String get inspectorPerSide =>
+      _ar ? 'كل جهة على حدة' : 'Edit each side';
+  static String get inspectorPerCorner =>
+      _ar ? 'كل زاوية على حدة' : 'Edit each corner';
+  static String get inspectorMixed => _ar ? 'قيم مختلفة' : 'Mixed values';
+  static String get inspectorTextFallback =>
+      _ar ? 'النص الافتراضي للتطبيق' : 'Default app text';
+  static String get inspectorIncrease =>
+      _ar ? 'زيادة القيمة' : 'Increase value';
+  static String get inspectorDecrease =>
+      _ar ? 'تقليل القيمة' : 'Decrease value';
+  static String get inspectorOpacity => _ar ? 'وضوح العنصر' : 'Opacity';
+  static String inspectorOption(String token) {
+    if (!_ar) {
+      return switch (token) {
+        'start' => 'Start',
+        'rtl' => 'Right to left',
+        'ltr' => 'Left to right',
+        'semibold' => 'Semi-bold',
+        'xs' => 'Extra small',
+        'sm' => 'Small',
+        'md' => 'Medium',
+        'lg' => 'Large',
+        'xl' => 'Extra large',
+        'xxl' => 'Double extra large',
+        'xxxl' => 'Triple extra large',
+        _ => studioName(token, token),
+      };
+    }
+    return switch (token) {
+      'none' => 'بدون',
+      'auto' => 'تلقائي',
+      'rtl' => 'من اليمين لليسار',
+      'ltr' => 'من اليسار لليمين',
+      'light' => 'خفيف',
+      'regular' || 'normal' => 'عادي',
+      'medium' => 'متوسط',
+      'semibold' => 'شبه عريض',
+      'bold' => 'عريض',
+      'brand' => 'خط الهوية',
+      'start' => 'البداية',
+      'end' => 'النهاية',
+      'center' => 'الوسط',
+      'justify' => 'ضبط الطرفين',
+      'stretch' => 'تمديد',
+      'top' || 'topCenter' => 'أعلى',
+      'bottom' || 'bottomCenter' => 'أسفل',
+      'centerLeft' => 'يسار',
+      'centerRight' => 'يمين',
+      'topLeft' => 'أعلى اليسار',
+      'topRight' => 'أعلى اليمين',
+      'bottomLeft' => 'أسفل اليسار',
+      'bottomRight' => 'أسفل اليمين',
+      'contain' => 'إظهار الصورة كاملة',
+      'cover' => 'تغطية الإطار',
+      'fill' => 'ملء الإطار',
+      'fitWidth' => 'حسب العرض',
+      'fitHeight' => 'حسب الارتفاع',
+      'scaleDown' => 'تصغير عند الحاجة',
+      'original' => 'الشكل الأصلي',
+      'circle' => 'دائرة',
+      'square' => 'مربع',
+      'rounded' => 'زوايا مستديرة',
+      'xs' => 'صغير جدًا',
+      'sm' => 'صغير',
+      'md' => 'متوسط',
+      'lg' => 'كبير',
+      'xl' => 'كبير جدًا',
+      'xxl' => 'واسع',
+      'xxxl' => 'واسع جدًا',
+      'full' => 'استدارة كاملة',
+      'ellipsis' => 'نقاط في النهاية',
+      'clip' => 'قص الزائد',
+      'visible' => 'إظهار الكل',
+      'fade' => 'تلاشي',
+      'fadeScale' => 'تلاشي مع تكبير',
+      'hero' => 'أعلى الصفحة',
+      'inline' => 'ضمن الصفحة',
+      'marquee' => 'شريط متحرك',
+      'tabs' => 'تبويبات',
+      'primary' => 'أساسي',
+      'secondary' => 'ثانوي',
+      'outline' || 'outlined' => 'بإطار',
+      'text' => 'نص فقط',
+      'featured' => 'منتجات مميزة',
+      'recommendations' => 'ترشيحات',
+      'categoryProducts' => 'منتجات تصنيف',
+      'searchResults' => 'نتائج البحث',
+      'navigateHome' => 'الصفحة الرئيسية',
+      'navigateCategories' => 'التصنيفات',
+      'navigateSearch' => 'البحث',
+      'navigateCart' => 'السلة',
+      'navigateFavourites' => 'المفضلة',
+      'navigateSettings' => 'الإعدادات',
+      'openCategory' => 'فتح تصنيف',
+      'openProduct' => 'فتح منتج',
+      'seeAllProducts' => 'كل المنتجات',
+      _ => token,
+    };
+  }
+
+  static String get inspectorPadding =>
+      _ar ? 'المسافة الداخلية' : 'Inner spacing';
+  static String get inspectorMargin => _ar ? 'الهامش الخارجي' : 'Outer margin';
+  static String get inspectorRadius =>
+      _ar ? 'استدارة الزوايا' : 'Corner radius';
+  static String inspectorSide(String suffix) => switch (suffix) {
+    'Top' => _ar ? 'أعلى' : 'Top',
+    'Bottom' => _ar ? 'أسفل' : 'Bottom',
+    'Left' => _ar ? 'يسار' : 'Left',
+    'Right' => _ar ? 'يمين' : 'Right',
+    'TL' => _ar ? 'أعلى اليسار' : 'Top left',
+    'TR' => _ar ? 'أعلى اليمين' : 'Top right',
+    'BL' => _ar ? 'أسفل اليسار' : 'Bottom left',
+    'BR' => _ar ? 'أسفل اليمين' : 'Bottom right',
+    _ => suffix,
+  };
   static String get visualEditorBilingualHint => _ar
       ? 'يُكتب للغتين معًا — العربي والإنجليزي بنفس النص'
       : 'Written for both languages — Arabic and English at once';
   static String get visualEditorBilingualBoth =>
-      _ar ? 'لغتين معًا' : 'Both languages';
+      _ar ? 'استخدام نفس النص للغتين' : 'Use one text for both';
   static String get visualEditorBilingualSeparate =>
-      _ar ? 'كل لغة منفصلة' : 'Per language';
+      _ar ? 'تحرير كل لغة على حدة' : 'Edit languages separately';
   static String get visualEditorBilingualArabicLabel =>
-      _ar ? 'بالعربي' : 'Arabic';
+      _ar ? 'العربية' : 'Arabic';
   static String get visualEditorBilingualEnglishLabel =>
-      _ar ? 'بالإنجليزي' : 'English';
+      _ar ? 'الإنجليزية' : 'English';
   static String get visualEditorOn => _ar ? 'مفعّل' : 'On';
   static String get visualEditorOff => _ar ? 'معطّل' : 'Off';
   static String get visualEditorZoomIn => _ar ? 'تكبير' : 'Zoom in';

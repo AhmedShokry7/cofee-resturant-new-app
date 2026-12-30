@@ -1,6 +1,7 @@
 import 'package:new_coffee/core/feedback/app_toastification.dart';
 import 'package:new_coffee/shared/widgets/no_composing_underline_controller.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/shared/widgets/design_text.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
@@ -120,7 +121,11 @@ class _EditProfileViewState extends State<EditProfileView> {
       child: Scaffold(
         appBar: AppBar(
           leading: const AppBackButton(),
-          title: Text(S.yourProfile),
+          title: DesignText(
+            S.yourProfile,
+            page: 'edit_profile',
+            label: 'title',
+          ),
         ),
         body: BlocBuilder<AccountDetailsCubit, AccountDetailsState>(
           builder: (context, state) {

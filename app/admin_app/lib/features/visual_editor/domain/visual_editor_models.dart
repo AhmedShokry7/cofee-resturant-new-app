@@ -192,6 +192,35 @@ class EditableComponent {
     required this.version,
   });
 
+  /// These sections are sized by their native Customer widgets.
+  bool get ownsGeometry => const {
+    'header',
+    'searchBar',
+    'bannerCarousel',
+    'promoBanner',
+  }.contains(componentType);
+
+  bool supportsProperty(String key) {
+    if (pageId == 'categories' &&
+        componentType == 'categoryList' &&
+        const {'title_ar', 'title_en', 'layout'}.contains(key)) {
+      return false;
+    }
+    if (!ownsGeometry) return true;
+    if (key == 'height') {
+      return componentType == 'bannerCarousel' ||
+          componentType == 'promoBanner';
+    }
+    return !const {
+      'width',
+      'minWidth',
+      'maxWidth',
+      'minHeight',
+      'maxHeight',
+      'aspectRatio',
+    }.contains(key);
+  }
+
   EditableComponent copyWith({
     String? componentId,
     String? componentType,
@@ -256,7 +285,15 @@ const List<(String, IconData, List<String>)> editorPageCategories = [
   (
     'المتجر',
     Icons.storefront_outlined,
-    ['home', 'categories', 'search', 'product_details', 'cart', 'favourites'],
+    [
+      'home',
+      'categories',
+      'see_all_products',
+      'search',
+      'product_details',
+      'cart',
+      'favourites',
+    ],
   ),
   (
     'الافتتاح والتسجيل',

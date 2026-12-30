@@ -272,7 +272,7 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
       // bound, so its own filter state matches the cleared app bar.
       _searchController.clear();
       _searchTextController.clear();
-      if (id == 'pos') {
+      if (id == 'pos' || id == 'visualEditor') {
         _assistantOpen = false;
         _assistantExpanded = false;
       }
@@ -391,6 +391,7 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
         );
       case 'visualEditor':
         return VisualEditorPage(
+          onOpenAssistant: () => setState(() => _assistantOpen = true),
           canPublish: widget.session.hasPermission('design.publish'),
           imagePermissions: widget.session.permissions,
         );
@@ -813,7 +814,9 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
               ),
             ),
           ),
-        if (_destinations.isNotEmpty && _selectedId != 'pos')
+        if (_destinations.isNotEmpty &&
+            _selectedId != 'pos' &&
+            _selectedId != 'visualEditor')
           PositionedDirectional(
             end: 20,
             bottom: 20,

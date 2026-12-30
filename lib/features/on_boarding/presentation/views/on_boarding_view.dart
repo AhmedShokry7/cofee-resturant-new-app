@@ -6,6 +6,7 @@ import 'package:new_coffee/features/design/presentation/manager/design/design_st
 import 'package:new_coffee/features/on_boarding/data/on_boarding_document.dart';
 import 'package:new_coffee/features/on_boarding/presentation/manager/on_boarding/on_boarding_cubit.dart';
 import 'package:new_coffee/features/on_boarding/presentation/views/widgets/on_boarding_view_body.dart';
+import 'package:new_coffee/shared/widgets/design_page_sections.dart';
 
 /// The intro slides a first-time customer is walked through.
 ///
@@ -54,7 +55,12 @@ class OnBoardingView extends StatelessWidget {
               Navigator.of(context).pushReplacementNamed(state.nextRoute);
             }
           },
-          child: const Scaffold(body: OnBoardingViewBody()),
+          child: const Scaffold(
+            body: DesignPageSectionsAbove(
+              pageId: 'onboarding',
+              child: OnBoardingViewBody(),
+            ),
+          ),
         ),
       ),
     );

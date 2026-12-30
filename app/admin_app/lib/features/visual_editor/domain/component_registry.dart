@@ -53,6 +53,36 @@ class ComponentPropertyDefinition {
   final List<dynamic>? options; // For enum/select types
   final String? group; // For grouping in inspector
 
+  /// Sizing constraints cannot be negative. Signed values such as shadow
+  /// offsets keep their own rules.
+  Map<String, dynamic>? get effectiveValidation {
+    if (validation != null) return validation;
+    return const {
+          'width',
+          'height',
+          'minWidth',
+          'maxWidth',
+          'minHeight',
+          'maxHeight',
+          'padTop',
+          'padBottom',
+          'padLeft',
+          'padRight',
+          'marginTop',
+          'marginBottom',
+          'marginLeft',
+          'marginRight',
+          'borderWidth',
+          'radiusTL',
+          'radiusTR',
+          'radiusBL',
+          'radiusBR',
+          'shadowBlur',
+        }.contains(key)
+        ? const {'min': 0}
+        : null;
+  }
+
   const ComponentPropertyDefinition({
     required this.key,
     required this.label,

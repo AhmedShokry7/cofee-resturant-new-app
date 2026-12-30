@@ -1,571 +1,378 @@
 import 'package:material_ui/material_ui.dart';
-
+import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
+import 'package:admin_app/core/theme/app_color.dart';
 import 'package:admin_app/core/theme/app_icons.dart';
 import 'package:admin_app/core/theme/typography.dart';
 import 'package:admin_app/features/visual_editor/domain/visual_editor_models.dart';
 import 'package:admin_app/features/visual_editor/presentation/manager/visual_editor_cubit.dart';
-import 'package:admin_app/features/visual_editor/presentation/widgets/preview_display_controls.dart';
-import 'package:admin_app/features/visual_editor/presentation/widgets/preview_panel.dart';
-import 'package:admin_app/features/visual_editor/presentation/widgets/visual_editor_theme_tokens.dart';
-import 'package:admin_app/features/visual_editor/presentation/widgets/visual_editor_toolbar.dart';
+import 'package:admin_app/features/visual_editor/data/visual_editor_image_asset_repository.dart';
 
-/// شريط الأدوات العلوي للاستوديو — صف أفقي واحد قابل للتمرير على كل العروض.
-///
-/// التوزيع: كتلة الهوية وحالة الحفظ، ثم قوائم الجهاز والصفحة، ثم وضع
-/// التحرير/المعاينة، ثم مجموعة الإجراءات (تراجع/إعادة/تحديث/حفظ/سجل/هوية)،
-/// وفي الطرف زر النشر الرئيسي.
-class StudioSingleRowToolbar extends StatefulWidget {
+import 'source_editor_dialog.dart';
+import 'studio_pickers.dart';
+import 'visual_editor_image_asset_picker.dart';
+import 'visual_editor_theme_tokens.dart';
+import 'visual_editor_toolbar.dart';
+
+/// Project actions stay visible even with a narrow viewport or large type.
+class StudioSingleRowToolbar extends StatelessWidget {
   const StudioSingleRowToolbar({
     super.key,
     required this.state,
     required this.cubit,
     required this.canPublish,
-    required this.device,
-    required this.pageId,
-    required this.interactive,
-    required this.onDeviceChanged,
+    required this.imagePermissions,
     required this.onPageChanged,
-    required this.onModeChanged,
-    required this.onReloadPreview,
+    required this.saving,
+    required this.saved,
+    required this.onSave,
+    this.onOpenAssistant,
   });
-
   final VisualEditorState state;
   final VisualEditorCubit cubit;
   final bool canPublish;
-  final PreviewDevice device;
-  final String pageId;
-  final bool interactive;
-  final ValueChanged<PreviewDevice> onDeviceChanged;
+  final Set<String> imagePermissions;
   final ValueChanged<String> onPageChanged;
-  final ValueChanged<bool> onModeChanged;
-  final VoidCallback onReloadPreview;
+  final bool saving;
+  final bool saved;
+  final VoidCallback onSave;
+  final VoidCallback? onOpenAssistant;
 
-  @override
-  State<StudioSingleRowToolbar> createState() => _StudioSingleRowToolbarState();
-}
+  Future<void> _choosePage(BuildContext context) async {
+    final result = await pickStudioScreen(context, state.previewPageId);
+    if (context.mounted && result != null) onPageChanged(result);
+  }
 
-class _StudioSingleRowToolbarState extends State<StudioSingleRowToolbar> {
-  static const double _gap = 18.0;
+  Future<void> _chooseImage(BuildContext context) async {
+    final url = await showVisualEditorImageAssetPicker(
+      context: context,
+      repository: VisualEditorImageAssetRepository(),
+      permissions: imagePermissions,
+    );
+    if (!context.mounted || url == null || url.isEmpty) return;
+    cubit.addComponent(
+      pageId: state.previewPageId,
+      componentType: 'image',
+      imageUrl: url,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    final cubit = widget.cubit;
     final muted = VisualEditorTokens.textMuted(context);
-
-    Widget action(
-      String id,
-      IconData icon,
-      String label,
-      VoidCallback? run, {
-      bool accent = false,
-    }) {
-      final foreground = accent
-          ? Colors.white
-          : run == null
-          ? VisualEditorTokens.textMuted(context).withValues(alpha: 0.55)
-          : VisualEditorTokens.text(context);
-      return SizedBox(
-        key: ValueKey('studio-tool-$id'),
-        child: TextButton.icon(
-          onPressed: run,
-          icon: Icon(icon, size: 15),
-          label: Text(label, maxLines: 1, softWrap: false),
-          style: TextButton.styleFrom(
-            foregroundColor: foreground,
-            backgroundColor: accent
-                ? VisualEditorTokens.primaryOliveGreen
-                : Colors.transparent,
-            disabledForegroundColor: accent
-                ? Colors.white.withValues(alpha: 0.8)
-                : foreground,
-            disabledBackgroundColor: accent
-                ? VisualEditorTokens.primaryOliveGreen.withValues(alpha: 0.35)
-                : Colors.transparent,
-            textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
-              fontSize: AppFontSizes.size11_5,
-              fontWeight: AppFontWeights.medium,
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            minimumSize: const Size(0, 34),
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(VisualEditorTokens.radiusMd),
-            ),
-          ),
-        ),
-      );
-    }
-
-    return SizedBox(
-      width: double.infinity,
-      child: Container(
-        height: VisualEditorTokens.topBarHeight,
-        decoration: BoxDecoration(
-          color: VisualEditorTokens.surface(context),
-          border: Border(
-            bottom: BorderSide(color: VisualEditorTokens.border(context)),
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Theme.of(context).brightness == Brightness.dark
-                  ? Colors.black.withValues(alpha: 0.3)
-                  : const Color(0x0A22332B),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
-        child: LayoutBuilder(
-          builder: (context, constraints) => SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minWidth: constraints.maxWidth),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                child: Row(
-                  key: const ValueKey('studio-toolbar-row'),
-                  mainAxisSize: MainAxisSize.max,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    // ——— الهوية وحالة الحفظ ———
-                    _BrandBlock(
-                      key: const ValueKey('studio-tool-title'),
-                      title: S.studioTitle,
-                      dirty: widget.state.isDirty,
-                    ),
-                    const SizedBox(width: _gap),
-                    const _ToolbarDivider(),
-                    const SizedBox(width: _gap),
-                    // ——— الجهاز ———
-                    _menu<PreviewDevice>(
-                      'device',
-                      widget.device.icon,
-                      widget.device.label,
-                      widget.device,
-                      widget.onDeviceChanged,
-                      [
-                        for (final d in PreviewDevice.values)
-                          PopupMenuItem(
-                            value: d,
-                            child: Row(
-                              children: [
-                                Icon(d.icon, size: d.iconSize, color: muted),
-                                const SizedBox(width: 10),
-                                // التسمية مرنة حتى لا يفيض صف القائمة
-                                // في القوائم الضيقة قرب حواف الشاشة.
-                                Flexible(
-                                  child: Text(
-                                    d.label,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                                const SizedBox(width: 10),
-                                Text(
-                                  '${d.width.round()}×${d.height.round()}',
-                                  style: TextStyle(
-                                    fontSize: AppFontSizes.size9_5,
-                                    color: muted,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(width: 10),
-                    // ——— الصفحة ———
-                    _menu<String>(
-                      'pages',
-                      AppIcons.menu01,
-                      EditorPages.findById(widget.pageId)?.label ??
-                          widget.pageId,
-                      widget.pageId,
-                      widget.onPageChanged,
-                      _categorizedPageItems(),
-                    ),
-                    const SizedBox(width: 10),
-                    // ——— القوالب ———
-                    _pill(
-                      'templates',
-                      AppIcons.folder01,
-                      S.visualEditorTemplates,
-                      () => showVisualEditorTemplates(context, cubit),
-                    ),
-                    const SizedBox(width: _gap),
-                    const _ToolbarDivider(),
-                    const SizedBox(width: _gap),
-                    // ——— وضع التحرير/المعاينة ———
-                    _menu<bool>(
-                      'mode',
-                      widget.interactive ? AppIcons.eyeIcon : AppIcons.edit01,
-                      widget.interactive ? S.studioPreview : S.studioEdit,
-                      widget.interactive,
-                      widget.onModeChanged,
-                      [
-                        PopupMenuItem(
-                          value: true,
-                          child: Text(S.studioPreview),
-                        ),
-                        PopupMenuItem(value: false, child: Text(S.studioEdit)),
-                      ],
-                    ),
-                    const SizedBox(width: _gap),
-                    const _ToolbarDivider(),
-                    const SizedBox(width: _gap),
-                    // ——— لغة ومظهر معاينة تطبيق العميل ———
-                    PreviewDisplayControls(state: widget.state, cubit: cubit),
-                    const SizedBox(width: _gap),
-                    const _ToolbarDivider(),
-                    const SizedBox(width: _gap),
-                    // ——— مجموعة الإجراءات ———
-                    action(
-                      'undo',
-                      AppIcons.undo,
-                      S.visualEditorUndo,
-                      cubit.canUndo ? cubit.undo : null,
-                    ),
-                    action(
-                      'redo',
-                      AppIcons.redo,
-                      S.visualEditorRedo,
-                      cubit.canRedo ? cubit.redo : null,
-                    ),
-                    action(
-                      'reload',
-                      AppIcons.refresh,
-                      S.refresh,
-                      widget.onReloadPreview,
-                    ),
-                    action(
-                      'save',
-                      AppIcons.upload01,
-                      S.visualEditorSaveDraft,
-                      widget.state.isDirty ? cubit.saveDraft : null,
-                    ),
-                    action(
-                      'history',
-                      AppIcons.time01,
-                      S.visualEditorVersions,
-                      () => showVisualEditorVersions(
-                        context,
-                        cubit,
-                        canPublish: widget.canPublish,
-                      ),
-                    ),
-                    action(
-                      'identity',
-                      AppIcons.paintBrush,
-                      S.studioIdentity,
-                      () => showVisualEditorThemeStudio(context, cubit),
-                    ),
-                    const SizedBox(width: _gap),
-                    // ——— النشر ———
-                    action(
-                      'publish',
-                      AppIcons.sent,
-                      S.visualEditorPublish,
-                      widget.canPublish
-                          ? () => publishVisualEditor(context, cubit)
-                          : null,
-                      accent: true,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
+    final accent = VisualEditorTokens.accent(context);
+    final title = studioPageTitle(state.previewPageId);
+    final status = saving
+        ? S.saving
+        : state.isDirty
+        ? S.studioUnsaved
+        : saved && cubit.currentPageHasDraft
+        ? S.studioSavedDraft
+        : cubit.currentPageHasDraft
+        ? S.studioSaved
+        : S.studioUnchanged;
+    final statusColor = state.isDirty
+        ? Theme.of(context).brightness == Brightness.dark
+              ? AppColor.adminWarningSurface
+              : AppColor.adminWarning
+        : accent;
+    final history = [
+      (AppIcons.undo, S.visualEditorUndo, cubit.canUndo ? cubit.undo : null),
+      (AppIcons.redo, S.visualEditorRedo, cubit.canRedo ? cubit.redo : null),
+    ];
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border(
+          bottom: BorderSide(color: VisualEditorTokens.border(context)),
         ),
       ),
-    );
-  }
-
-  /// قائمة منسدلة على هيئة زرّ كبسولة.
-  /// قائمة الصفحات مصنّفة: ترويسة فئة (أيقونة + اسم) ثم صفوفها —
-  /// ٣٤ صفحة مسطّحة لا يقار بها الموظف.
-  List<PopupMenuEntry<String>> _categorizedPageItems() {
-    final items = <PopupMenuEntry<String>>[];
-    final remaining = {for (final p in EditorPages.pages) p.pageId: p};
-    for (final (categoryLabel, categoryIcon, ids) in editorPageCategories) {
-      final categoryPages = [
-        for (final id in ids)
-          if (remaining.remove(id) != null) EditorPages.findById(id)!,
-      ];
-      if (categoryPages.isEmpty) continue;
-      items.add(
-        PopupMenuItem<String>(
-          enabled: false,
-          child: Row(
-            children: [
-              Icon(
-                categoryIcon,
-                size: 13,
-                color: VisualEditorTokens.textMuted(context),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final available =
+              constraints.maxWidth /
+              MediaQuery.textScalerOf(context).scale(1).clamp(1, 2);
+          final brand = available >= AppBreakpoints.wideLayout;
+          final actions = available >= AppBreakpoints.cardGrid;
+          final identity = available >= AppBreakpoints.adminDesktopShell;
+          final compact = available < AppBreakpoints.wideLayout + AppSizes.px96;
+          final menu = <(IconData, String, VoidCallback?)>[
+            if (!actions) ...history,
+            if (onOpenAssistant != null)
+              (AppIcons.sparkles, S.adminAssistantOpen, onOpenAssistant),
+            if (!identity)
+              (
+                AppIcons.paintBrush,
+                S.studioIdentity,
+                () => showVisualEditorThemeStudio(context, cubit),
               ),
-              const SizedBox(width: 6),
-              Text(
-                categoryLabel,
-                style: TextStyle(
-                  fontSize: 10.5,
-                  fontWeight: AppFontWeights.semiBold,
-                  color: VisualEditorTokens.textMuted(context),
-                  letterSpacing: 0.3,
-                ),
+            if (!identity)
+              (
+                AppIcons.folder01,
+                S.visualEditorTemplates,
+                () => showVisualEditorTemplates(context, cubit),
               ),
-            ],
-          ),
-        ),
-      );
-      for (final p in categoryPages) {
-        items.add(
-          PopupMenuItem<String>(
-            height: 34,
-            value: p.pageId,
-            child: Text(
-              p.label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 12.5),
-            ),
-          ),
-        );
-      }
-      items.add(const PopupMenuDivider());
-    }
-    // صفحات لا تغطيها الفئات (احتياط)
-    if (remaining.isNotEmpty) {
-      items.add(
-        PopupMenuItem<String>(
-          enabled: false,
-          child: Text(
-            'صفحات أخرى',
-            style: TextStyle(
-              fontSize: 10.5,
-              fontWeight: AppFontWeights.semiBold,
-              color: VisualEditorTokens.textMuted(context),
-            ),
-          ),
-        ),
-      );
-      for (final p in remaining.values) {
-        items.add(
-          PopupMenuItem<String>(
-            height: 34,
-            value: p.pageId,
-            child: Text(
-              p.label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 12.5),
-            ),
-          ),
-        );
-      }
-    }
-    return items;
-  }
-
-  Widget _menu<T>(
-    String id,
-    IconData icon,
-    String label,
-    T value,
-    ValueChanged<T> onSelected,
-    List<PopupMenuEntry<T>> items,
-  ) {
-    return PopupMenuButton<T>(
-      key: ValueKey('studio-tool-$id'),
-      tooltip: label,
-      initialValue: value,
-      onSelected: onSelected,
-      itemBuilder: (_) => items,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(VisualEditorTokens.radiusMd),
-      ),
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 32),
-        padding: const EdgeInsetsDirectional.only(start: 10, end: 6),
-        decoration: BoxDecoration(
-          color: VisualEditorTokens.surfaceSecondary(context),
-          borderRadius: BorderRadius.circular(VisualEditorTokens.radiusPill),
-          border: Border.all(color: VisualEditorTokens.border(context)),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 15, color: VisualEditorTokens.textMuted(context)),
-            const SizedBox(width: 6),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 150),
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                softWrap: false,
-                style: TextStyle(
-                  fontSize: AppFontSizes.size11_5,
-                  fontWeight: AppFontWeights.medium,
-                  color: VisualEditorTokens.text(context),
-                ),
+            if (EditorPages.findById(state.previewPageId)!.allowedComponentTypes
+                .contains('image'))
+              (
+                AppIcons.imageAdd01,
+                S.visualEditorImageLibrary,
+                () => _chooseImage(context),
+              ),
+            (
+              AppIcons.time01,
+              S.visualEditorVersions,
+              () => showVisualEditorVersions(
+                context,
+                cubit,
+                canPublish: canPublish,
               ),
             ),
-            const SizedBox(width: 2),
-            Icon(
-              AppIcons.arrowDown01,
-              size: 14,
-              color: VisualEditorTokens.textMuted(context),
+            (
+              AppIcons.edit01,
+              S.studioJson,
+              () => showVisualEditorJsonEditor(context, cubit),
             ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  /// زر كبسولة بسيط (بدون قائمة) — يشترك في الشكل مع القوائم المنسدلة.
-  Widget _pill(String id, IconData icon, String label, VoidCallback onTap) {
-    return SizedBox(
-      key: ValueKey('studio-tool-$id'),
-      child: Tooltip(
-        message: label,
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: onTap,
-            borderRadius: BorderRadius.circular(VisualEditorTokens.radiusPill),
-            child: Container(
-              constraints: const BoxConstraints(minHeight: 32),
-              padding: const EdgeInsetsDirectional.only(start: 10, end: 10),
-              decoration: BoxDecoration(
-                color: VisualEditorTokens.surfaceSecondary(context),
-                borderRadius: BorderRadius.circular(
-                  VisualEditorTokens.radiusPill,
-                ),
-                border: Border.all(color: VisualEditorTokens.border(context)),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    icon,
-                    size: 15,
-                    color: VisualEditorTokens.textMuted(context),
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    label,
-                    maxLines: 1,
-                    softWrap: false,
-                    style: TextStyle(
-                      fontSize: AppFontSizes.size11_5,
-                      fontWeight: AppFontWeights.medium,
-                      color: VisualEditorTokens.text(context),
-                    ),
-                  ),
-                ],
-              ),
+            (
+              AppIcons.delete01,
+              S.visualEditorDiscard,
+              saving ? null : () => confirmVisualEditorDiscard(context, cubit),
             ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// كتلة الهوية: شارة متدرّجة + عنوان الاستوديو + حالة الحفظ.
-class _BrandBlock extends StatelessWidget {
-  const _BrandBlock({super.key, required this.title, required this.dirty});
-
-  final String title;
-  final bool dirty;
-
-  @override
-  Widget build(BuildContext context) {
-    final statusColor = dirty
-        ? VisualEditorTokens.statusWarning
-        : VisualEditorTokens.statusSuccess;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 30,
-          height: 30,
-          decoration: BoxDecoration(
-            gradient: VisualEditorTokens.primaryGradient,
-            borderRadius: BorderRadius.circular(9),
-            boxShadow: [
-              BoxShadow(
-                color: VisualEditorTokens.primaryOliveGreen.withValues(
-                  alpha: 0.35,
-                ),
-                blurRadius: 8,
-                offset: const Offset(0, 3),
-              ),
-            ],
-          ),
-          child: const Icon(AppIcons.paintBrush, size: 15, color: Colors.white),
-        ),
-        const SizedBox(width: 9),
-        Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              title,
-              maxLines: 1,
-              softWrap: false,
-              style: TextStyle(
-                fontSize: AppFontSizes.size12_5,
-                fontWeight: AppFontWeights.bold,
-                color: VisualEditorTokens.text(context),
-                height: 1.2,
-              ),
-            ),
-            const SizedBox(height: 3),
-            Row(
+          ];
+          final saveAction = state.isDirty && !saving ? onSave : null;
+          final saveIcon = saving
+              ? const SizedBox.square(
+                  dimension: AppSizes.px18,
+                  child: CircularProgressIndicator(strokeWidth: AppSpacing.xxs),
+                )
+              : const Icon(AppIcons.upload01, size: AppSizes.px18);
+          final badge = Semantics(
+            liveRegion: true,
+            child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Container(
-                  width: 6,
-                  height: 6,
-                  decoration: BoxDecoration(
-                    color: statusColor,
-                    shape: BoxShape.circle,
-                  ),
+                Icon(
+                  state.isDirty ? AppIcons.clock01 : AppIcons.checkmarkCircle01,
+                  size: AppSizes.px14,
+                  color: statusColor,
                 ),
-                const SizedBox(width: 4),
-                Text(
-                  dirty ? S.studioUnsaved : S.studioSaved,
-                  maxLines: 1,
-                  softWrap: false,
-                  style: TextStyle(
-                    fontSize: AppFontSizes.size10,
-                    fontWeight: AppFontWeights.medium,
-                    color: dirty
-                        ? VisualEditorTokens.statusWarning
-                        : VisualEditorTokens.textMuted(context),
-                    height: 1,
+                const SizedBox(width: AppSpacing.xs),
+                Flexible(
+                  child: Text(
+                    status,
+                    style: AppFonts.medium12(context)
+                        .copyWith(color: statusColor),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
               ],
             ),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-/// فاصل رأسي ناعم بين مجموعات الشريط.
-class _ToolbarDivider extends StatelessWidget {
-  const _ToolbarDivider();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 1,
-      height: 22,
-      color: VisualEditorTokens.border(context),
+          );
+          return Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: compact ? AppSpacing.xs : AppSpacing.lg,
+              vertical: AppSpacing.sm,
+            ),
+            child: Row(
+              key: const ValueKey('studio-toolbar-row'),
+              children: [
+                if (brand) ...[
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: VisualEditorTokens.accentSurface(context),
+                      borderRadius: BorderRadius.circular(AppRadius.lg),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(AppSpacing.md),
+                      child: Icon(
+                        AppIcons.layers01,
+                        size: AppSizes.px20,
+                        color: accent,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.md),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(S.studioTitle, style: AppFonts.semiBold16(context)),
+                      badge,
+                    ],
+                  ),
+                  const SizedBox(width: AppSpacing.xxl),
+                ],
+                Expanded(
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        maxWidth: AppDimensions.editorLayersWidth,
+                      ),
+                      child: Material(
+                        shape: RoundedRectangleBorder(
+                          side: BorderSide(
+                            color: VisualEditorTokens.border(context),
+                          ),
+                          borderRadius: BorderRadius.circular(AppRadius.md),
+                        ),
+                        color: VisualEditorTokens.surfaceSecondary(context),
+                        child: InkWell(
+                          key: const ValueKey('studio-tool-pages'),
+                          borderRadius: BorderRadius.circular(AppRadius.md),
+                          onTap: () => _choosePage(context),
+                          child: Tooltip(
+                            message: S.studioScreen,
+                            child: Padding(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: compact
+                                    ? AppSpacing.sm
+                                    : AppSpacing.md,
+                                vertical: AppSpacing.xs,
+                              ),
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  minHeight: AppSizes.px36,
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    if (actions) ...[
+                                      Icon(
+                                        AppIcons.smartPhone01,
+                                        size: AppSizes.px18,
+                                        color: muted,
+                                      ),
+                                      const SizedBox(width: AppSpacing.sm),
+                                    ],
+                                    Flexible(
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            title,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: AppFonts.semiBold14(context),
+                                          ),
+                                          if (!brand) badge,
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(width: AppSpacing.sm),
+                                    Icon(
+                                      AppIcons.arrowDown01,
+                                      size: AppSizes.px16,
+                                      color: muted,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                if (actions)
+                  for (final (icon, label, run) in history)
+                    IconButton(
+                      tooltip: label,
+                      onPressed: run,
+                      icon: Icon(icon, size: AppSizes.px18),
+                    ),
+                if (identity) ...[
+                  IconButton(
+                    tooltip: S.visualEditorTemplates,
+                    onPressed: () => showVisualEditorTemplates(context, cubit),
+                    icon: const Icon(AppIcons.folder01, size: AppSizes.px18),
+                  ),
+                  TextButton.icon(
+                    key: const ValueKey('studio-tool-identity'),
+                    onPressed: () =>
+                        showVisualEditorThemeStudio(context, cubit),
+                    icon: const Icon(AppIcons.paintBrush, size: AppSizes.px18),
+                    label: Text(S.studioIdentity),
+                  ),
+                ],
+                PopupMenuButton<int>(
+                  key: const ValueKey('studio-tool-more'),
+                  tooltip: S.visualEditorMoreActions,
+                  icon: const Icon(
+                    AppIcons.moreHorizontal,
+                    size: AppSizes.px20,
+                  ),
+                  onSelected: (index) => menu[index].$3?.call(),
+                  itemBuilder: (context) => [
+                    for (final (index, item) in menu.indexed)
+                      PopupMenuItem(
+                        value: index,
+                        enabled: item.$3 != null,
+                        child: Row(
+                          children: [
+                            Icon(item.$1, size: AppSizes.px18),
+                            const SizedBox(width: AppSpacing.md),
+                            Flexible(child: Text(item.$2)),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+                if (!compact) const SizedBox(width: AppSpacing.sm),
+                SizedBox(
+                  key: const ValueKey('studio-tool-save'),
+                  child: compact
+                      ? IconButton(
+                          tooltip: S.visualEditorSaveDraft,
+                          onPressed: saveAction,
+                          icon: saveIcon,
+                        )
+                      : OutlinedButton.icon(
+                          onPressed: saveAction,
+                          icon: saveIcon,
+                          label: Text(S.visualEditorSaveDraft),
+                        ),
+                ),
+                SizedBox(width: compact ? AppSpacing.xs : AppSpacing.sm),
+                Tooltip(
+                  message: canPublish
+                      ? S.visualEditorPublish
+                      : S.studioNoPublish,
+                  child: SizedBox(
+                    key: const ValueKey('studio-tool-publish'),
+                    child: TextButton.icon(
+                      style: TextButton.styleFrom(
+                        foregroundColor: AppColor.whiteColor,
+                        backgroundColor: AppColor.primaryColor,
+                        disabledBackgroundColor:
+                            VisualEditorTokens.surfaceSecondary(context),
+                        disabledForegroundColor: muted,
+                        padding: EdgeInsets.symmetric(
+                          horizontal: compact ? AppSpacing.sm : AppSpacing.lg,
+                        ),
+                        minimumSize: const Size(AppSizes.px48, AppSizes.px42),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(AppRadius.md),
+                        ),
+                      ),
+                      onPressed: canPublish && !saving && !state.hasConflict
+                          ? () => publishVisualEditor(context, cubit)
+                          : null,
+                      icon: available < AppBreakpoints.cardGrid
+                          ? null
+                          : const Icon(AppIcons.sent, size: AppSizes.px18),
+                      label: Text(S.visualEditorPublish),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 }

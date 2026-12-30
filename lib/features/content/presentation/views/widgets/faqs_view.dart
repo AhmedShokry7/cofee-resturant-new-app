@@ -17,6 +17,7 @@ class FaqsView extends StatelessWidget {
       builder: (context, state) {
         return ContentPageShell(
           title: S.help,
+          page: 'help',
           isLoading: state.isLoading,
           loadingView: const FaqLoadingView(),
           failureMessage: state.hasError ? S.couldNotLoadFaqs : null,

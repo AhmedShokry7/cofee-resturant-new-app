@@ -8,6 +8,7 @@ import 'package:new_coffee/core/theme/tokens.dart';
 import 'package:new_coffee/features/design/data/model/published_design.dart';
 import 'package:new_coffee/features/favorites/presentation/manager/favorites/favorites_cubit.dart';
 import 'package:new_coffee/features/home/presentation/manager/home/home_cubit.dart';
+import 'package:new_coffee/features/home/presentation/views/widgets/design_section_chrome.dart';
 import 'package:new_coffee/features/home/presentation/views/widgets/home_section_link.dart';
 import 'package:new_coffee/features/home/presentation/views/widgets/home_section_title.dart';
 import 'package:new_coffee/features/main/presentation/views/main_page.dart';
@@ -29,7 +30,15 @@ abstract final class DesignSectionRenderers {
   DesignSectionRenderers._();
 
   /// رسم قسم بمكوّنه الحقيقي، أو null لما لا يملك خصائصه الدنيا.
-  static Widget? build(PublishedSection section) {
+  static Widget? build(PublishedSection section, {String pageId = 'home'}) {
+    if (!section.visible) return null;
+    Widget? nested(PublishedSection child) {
+      final content = build(child, pageId: pageId);
+      return content == null
+          ? null
+          : DesignSectionChrome(section: child, child: content);
+    }
+
     switch (section.type) {
       case DesignWidgetTypes.text:
         return _DesignText(section: section);
@@ -48,12 +57,14 @@ abstract final class DesignSectionRenderers {
       case DesignWidgetTypes.column:
         return _DesignColumn(
           section: section,
-          childBuilder: (child) => build(child),
+          pageId: pageId,
+          childBuilder: nested,
         );
       case DesignWidgetTypes.row:
         return _DesignRow(
           section: section,
-          childBuilder: (child) => build(child),
+          pageId: pageId,
+          childBuilder: nested,
         );
       default:
         return null;
@@ -506,7 +517,12 @@ class _DesignProductGrid extends StatelessWidget {
 /// المرونة (`flex`) تخصّ الأبناء هنا فقط: الابن صاحب `flex` يُغلَّف بـ
 /// `Expanded` بصنف توازيه، وغيره بـ `Flexible` فلا ينهار القصّ الأفقي.
 class _DesignRow extends StatelessWidget {
-  const _DesignRow({required this.section, required this.childBuilder});
+  const _DesignRow({
+    required this.section,
+    required this.childBuilder,
+    required this.pageId,
+  });
+  final String pageId;
   final PublishedSection section;
 
   final Widget? Function(PublishedSection) childBuilder;
@@ -518,7 +534,7 @@ class _DesignRow extends StatelessWidget {
       final built = childBuilder(child);
       if (built == null) continue;
       final flex = child.numberProperty('flex')?.round();
-      Widget wrapped = previewSectionWrap(child, pageId: 'home', child: built);
+      Widget wrapped = previewSectionWrap(child, pageId: pageId, child: built);
       if (flex != null && flex > 0) {
         wrapped = Expanded(flex: flex, child: wrapped);
       } else {
@@ -560,7 +576,12 @@ class _DesignRow extends StatelessWidget {
 // ------------------------------------------------------------------- عمود
 
 class _DesignColumn extends StatelessWidget {
-  const _DesignColumn({required this.section, required this.childBuilder});
+  const _DesignColumn({
+    required this.section,
+    required this.childBuilder,
+    this.pageId = 'home',
+  });
+  final String pageId;
   final PublishedSection section;
 
   /// بناء ابن: نفس دالة رسم الأقسام، فتتكرر الأعمدة بلا شكل خاص.
@@ -576,7 +597,7 @@ class _DesignColumn extends StatelessWidget {
       if (rendered.isNotEmpty) {
         rendered.add(SizedBox(height: _spacing(section.property('gap'))));
       }
-      rendered.add(previewSectionWrap(child, pageId: 'home', child: widget));
+      rendered.add(previewSectionWrap(child, pageId: pageId, child: widget));
     }
     if (rendered.isEmpty) return const SizedBox.shrink();
     // حشو العمود بخصائصه هو، فلا يتزداد مع حشو الأب: ابن عمود داخل

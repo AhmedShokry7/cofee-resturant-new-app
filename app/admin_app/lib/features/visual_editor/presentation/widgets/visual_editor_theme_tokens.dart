@@ -13,6 +13,10 @@ import 'package:admin_app/core/theme/app_color.dart';
 /// - نصوص واضحة: Dark Charcoal و Muted Gray
 /// - حدود ناعمة: Soft Warm Gray
 class VisualEditorTokens {
+  static Color accent(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark
+      ? ffPrimaryLight
+      : AppColor.adminAccent;
   // --- ألوان الواجهة الفاتحة (Light Theme) ---
   static const Color bgWarmOffWhite = Color(0xFFFAF9F6);
   static const Color surfaceSoftCream = Color(0xFFFDFBF7);
@@ -78,21 +82,23 @@ class VisualEditorTokens {
 
   static Color surface(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark
-      ? ffDarkSurface
+      ? AppColor.darkSurface
       : AppColor.whiteColor;
 
   static Color surfaceSecondary(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark
-      ? ffDarkSurfaceSecondary
-      : surfaceSoftCreamSecondary;
+      ? AppColor.darkSurfaceContainer
+      : AppColor.adminTableHeader;
 
   static Color canvas(BuildContext context) =>
-      Theme.of(context).brightness == Brightness.dark ? ffDarkCanvas : canvasBg;
+      Theme.of(context).brightness == Brightness.dark
+      ? AppColor.darkBackground
+      : AppColor.lightGreyColor;
 
   static Color border(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark
-      ? ffDarkBorder
-      : borderWarmGray;
+      ? AppColor.darkBorder
+      : AppColor.adminControlBorder;
 
   static Color text(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark
@@ -101,8 +107,8 @@ class VisualEditorTokens {
 
   static Color textMuted(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark
-      ? const Color(0xFF94A3B8)
-      : textMutedGray;
+      ? AppColor.darkTextSecondary
+      : AppColor.greyColor;
 
   /// لون مميز بحسب نوع المكوّن (مثل شجرة FlutterFlow)
   static Color widgetTypeColor(String type, {bool isDark = true}) {
@@ -157,7 +163,7 @@ class VisualEditorTokens {
   static Color canvasDot(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark
       ? const Color(0xFF2B3547)
-      : const Color(0xFFDCD6CB);
+      : AppColor.adminSubtle.withValues(alpha: 0.4);
 
   /// تدرّج اللون الأساسي للأزرار الرئيسية وشارات العنوان.
   static const LinearGradient primaryGradient = LinearGradient(

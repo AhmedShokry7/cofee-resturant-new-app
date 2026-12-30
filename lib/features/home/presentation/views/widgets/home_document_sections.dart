@@ -22,7 +22,14 @@ import 'package:new_coffee/features/home/presentation/views/widgets/home_section
 /// فارغة: الجسم يرجع عندئذ لترتيبه المكتوب في مصدره.
 List<Widget> buildHomeDocumentSections(List<PublishedSection> document) {
   final widgets = <Widget>[];
+  final header = document
+      .where((s) => s.type == DesignWidgetTypes.header)
+      .firstOrNull;
   for (final section in document) {
+    if (section.type == DesignWidgetTypes.searchBar &&
+        header?.flagProperty('showSearch', fallback: true) == false) {
+      continue;
+    }
     final widget = buildHomeDocumentSection(section);
     if (widget == null) continue;
     widgets.add(
@@ -83,10 +90,11 @@ Widget? buildHomeDocumentSection(PublishedSection section) {
         fallback: true,
       ),
     ),
-    // حقل بحث الرئيسية هو حقل صفحة البحث نفسه بهينته نفسها: نص
-    // التلميح من المستند لا يُمرَّر هنا حتى لا يختلف عن الصفحة
-    // التي يفتحها المربع.
-    DesignWidgetTypes.searchBar => const HomeSearchBar(),
+    DesignWidgetTypes.searchBar => HomeSearchBar(
+      hint: section.localizedText('hint')?.trim().isNotEmpty == true
+          ? section.localizedText('hint')!.trim()
+          : null,
+    ),
     DesignWidgetTypes.bannerCarousel =>
       // إذا حمل التصميم قائمة بانرات، تُعرض هنا كبديل للقائمة المنشورة،
       // فيظهر أثر النشر دون تعديل جدول البانرات يدويًا. المفتاح يعيد إنشاء

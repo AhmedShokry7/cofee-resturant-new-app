@@ -213,6 +213,32 @@ class _FakeVisualEditorRepository extends VisualEditorRepository {
   }
 }
 
+class _PartialDraftRepository extends SupabaseVisualEditorRepository {
+  @override
+  Future<Map<String, dynamic>?> loadDraftDocument() async =>
+      DesignDocumentMeta.withPageRevision(
+        DesignDocumentCodec.document({
+          'splash': DesignDocumentCodec.defaultComponentsFor('splash'),
+        }),
+        'splash',
+        2,
+      );
+
+  @override
+  Future<Map<String, dynamic>?> loadPublishedDocument() async =>
+      DesignDocumentMeta.withPageRevision(
+        DesignDocumentCodec.document({
+          'home': [
+            DesignDocumentCodec.defaultHomeComponents().first.copyWith(
+              properties: {'question_ar': 'منشور بالفعل'},
+            ),
+          ],
+        }),
+        'home',
+        8,
+      );
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -225,6 +251,55 @@ void main() {
   });
 
   tearDown(() => cubit.close());
+
+  test(
+    'a partial draft inherits live pages without approving their revisions',
+    () async {
+      final repo = _PartialDraftRepository();
+      final draft = await repo.loadDraft();
+      expect(draft!.savedPageIds, {'splash'});
+      expect(draft.pageRevisions, {'splash': 2});
+      expect(
+        draft.componentsByPage['home']!.single.properties['question_ar'],
+        'منشور بالفعل',
+      );
+      final editor = VisualEditorCubit(repository: repo);
+      addTearDown(editor.close);
+      await editor.initialize();
+      expect(editor.currentPageHasDraft, isFalse);
+      editor.loadPage('splash');
+      expect(editor.currentPageHasDraft, isTrue);
+      expect(editor.state.previewPageId, 'splash');
+      editor.handleElementSelected({'componentId': 'home_header_0'});
+      expect(editor.state.selectedComponent!.pageId, 'splash');
+    },
+  );
+
+  test('saving a theme immediately has a revision-checked page, including after undo', () async {
+    await cubit.initialize();
+    cubit.loadPage('cart');
+    cubit.updateTheme(const DesignTheme(textScale: 'large'), recordUndo: false);
+    expect(await cubit.saveDraft(), {'cart'});
+    expect(repository.savedTheme!.textScale, 'large');
+    cubit.undo();
+    expect(await cubit.saveDraft(), {'cart'});
+    expect(repository.savedTheme!.textScale, isNull);
+    expect(cubit.state.isDirty, isFalse);
+  });
+
+  test('undo and redo of one property only write that screen', () async {
+    await cubit.initialize();
+    cubit.updateProperty(
+      componentId: 'home_searchBar_1',
+      propertyKey: 'hint_ar',
+      value: 'ابحث عن القهوة',
+    );
+    cubit.undo();
+    cubit.redo();
+    expect(await cubit.saveDraft(), {'home'});
+    expect(repository.savedDraft!.keys, ['home']);
+    expect(cubit.state.isDirty, isFalse);
+  });
 
   void confirmPreview(String requestId, {bool success = true}) {
     cubit.handlePropertyUpdated({
@@ -380,6 +455,28 @@ void main() {
 
     expect(cubit.state.getComponentsForPage('categories'), categoriesBefore);
   });
+
+  test(
+    'an image from the library is inserted with its URL as one undo step',
+    () async {
+      await cubit.initialize();
+      const imageUrl = 'https://example.org/offer.jpg';
+      cubit.addComponent(
+        pageId: 'home',
+        componentType: 'image',
+        imageUrl: imageUrl,
+      );
+      final image = cubit.state.selectedComponent!;
+      expect(image.properties['imageUrl'], imageUrl);
+      final document = DesignDocumentCodec.parseDocument(
+        cubit.currentDesignDocument,
+      );
+      expect(document['home']!.last.properties['imageUrl'], imageUrl);
+      cubit.undo();
+      expect(cubit.state.findComponent(image.componentId), isNull);
+      expect(cubit.canUndo, isFalse);
+    },
+  );
 
   test('إضافة مكوّن يترك أثرًا في الشجرة والمستند ويدفع مسودة', () async {
     await cubit.initialize();
@@ -620,6 +717,14 @@ void main() {
         .findComponent(grid.componentId)!
         .properties['columns'];
     expect(afterInvalid, 2, reason: 'القيمة الافتراضية لم تتغير');
+    cubit.updateProperties(
+      componentId: grid.componentId,
+      values: {'width': -12, 'maxHeight': double.infinity, 'shadowOffsetX': -6},
+    );
+    final props = cubit.state.findComponent(grid.componentId)!.properties;
+    expect(props['width'], isNull);
+    expect(props['maxHeight'], isNull);
+    expect(props['shadowOffsetX'], -6);
     // قيمة داخل الحدود تُقبل.
     cubit.updateProperty(
       componentId: grid.componentId,

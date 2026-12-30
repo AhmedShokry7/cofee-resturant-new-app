@@ -5,6 +5,7 @@ import 'package:new_coffee/features/categories/presentation/views/widgets/catego
 import 'package:new_coffee/features/categories/presentation/views/widgets/category_tabs.dart';
 import 'package:new_coffee/features/design/data/model/published_design.dart';
 import 'package:new_coffee/features/home/presentation/views/widgets/design_sections.dart';
+import 'package:new_coffee/features/home/presentation/views/widgets/design_section_chrome.dart';
 import 'package:new_coffee/features/home/presentation/views/widgets/home_section.dart';
 
 /// أقسام مستند التصنيفات بترتيبها المنشور، وسقط منها ما لا يعرفه الهاتف.
@@ -24,16 +25,58 @@ List<Widget> buildCategoriesDocumentSections(List<PublishedSection> document) =>
         // CategoryBody already renders the products for the selected tab.
         // A generic productGrid here creates a second, unbounded grid above
         // that body and makes the page's Column overflow on phone screens.
-        if (section.type != DesignWidgetTypes.categoryList &&
-            section.type != DesignWidgetTypes.productGrid &&
-            section.type != DesignWidgetTypes.divider)
-          if (DesignSectionRenderers.build(section) case Widget widget)
+        if (section.visible &&
+            section.type != DesignWidgetTypes.categoryList &&
+            section.type != DesignWidgetTypes.productGrid)
+          if (DesignSectionRenderers.build(section, pageId: 'categories')
+              case Widget widget)
             previewSectionWrap(
               section,
               pageId: 'categories',
-              child: HomeSection(child: widget),
+              child: HomeSection(
+                child: DesignSectionChrome(section: section, child: widget),
+              ),
             ),
     ];
+
+/// The catalog owns its tabs and product list. Only the extras above the
+/// browser should scroll when editors add large images or longer headings.
+class CategoryDesignHeader extends StatelessWidget {
+  const CategoryDesignHeader({
+    super.key,
+    required this.sections,
+    required this.title,
+  });
+  final List<PublishedSection> sections;
+  final Widget title;
+
+  @override
+  Widget build(BuildContext context) {
+    final tabs = sections
+        .where((s) => s.type == DesignWidgetTypes.categoryList)
+        .firstOrNull;
+    final extras = buildCategoriesDocumentSections(sections);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (tabs?.flagProperty('showTitle', fallback: true) != false) title,
+        if (tabs == null)
+          const CategoryTabs()
+        else if (tabs.visible)
+          previewSectionWrap(
+            tabs,
+            pageId: 'categories',
+            child: DesignSectionChrome(
+              section: tabs,
+              child: const CategoryTabs(),
+            ),
+          ),
+        ...extras,
+      ],
+    );
+  }
+}
 
 /// هل المستند يحمل عنصر تصفّح التصنيفات ظاهرًا؟ غيابه يعني أن الموظف حذفه،
 /// فتُلحق الشاشة بمتصفّحها بعد المحتوى المرسم — لا تسأل الزبون أين منتجاته.
@@ -64,7 +107,10 @@ Widget buildCategoriesDocumentBrowser(List<PublishedSection> document) {
       pageId: 'categories',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: const [CategoryTabs(), Expanded(child: CategoryBody())],
+        children: const [
+          CategoryTabs(),
+          Expanded(child: CategoryBody()),
+        ],
       ),
     ),
   );

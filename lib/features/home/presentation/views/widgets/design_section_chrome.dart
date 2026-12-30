@@ -88,6 +88,12 @@ class DesignSectionChrome extends StatelessWidget {
     Widget current = child;
     if (!needsChrome(section)) return current;
 
+    // A legacy document may contain a negative or malformed measurement.
+    double? dimension(String key) {
+      final value = section.numberProperty(key);
+      return value != null && value.isFinite && value >= 0 ? value : null;
+    }
+
     // الشفافية أولًا حتى يُحسب كل ما تحتها معتمًا كأثر بصري واحد.
     final opacity = section.numberProperty('opacity');
     if (opacity != null && (opacity < 0 || opacity > 1)) {
@@ -102,15 +108,15 @@ class DesignSectionChrome extends StatelessWidget {
     // عُشر عرضه في الصفحة المحمّلة بينما يظهر سليمًا في شاشة
     // التحميل التي لا تمر بهذه الطبقة، فيبدو مربعان مختلفان.
     final ownsGeometry = _ownsGeometry(section.type);
-    final aspectRatio = section.numberProperty('aspectRatio');
+    final aspectRatio = dimension('aspectRatio');
     if (!ownsGeometry && aspectRatio != null && aspectRatio > 0) {
       current = AspectRatio(aspectRatio: aspectRatio, child: current);
     }
 
-    final padLeft = section.numberProperty('padLeft');
-    final padRight = section.numberProperty('padRight');
-    final padTop = section.numberProperty('padTop');
-    final padBottom = section.numberProperty('padBottom');
+    final padLeft = dimension('padLeft');
+    final padRight = dimension('padRight');
+    final padTop = dimension('padTop');
+    final padBottom = dimension('padBottom');
     if (padLeft != null ||
         padRight != null ||
         padTop != null ||
@@ -128,7 +134,7 @@ class DesignSectionChrome extends StatelessWidget {
 
     final background = _hexColor(section.property('backgroundColor'));
     final borderColor = _hexColor(section.property('borderColor'));
-    final borderWidth = section.numberProperty('borderWidth');
+    final borderWidth = dimension('borderWidth');
     final hasRadius =
         section.properties.containsKey('radiusTL') ||
         section.properties.containsKey('radiusTR') ||
@@ -138,10 +144,10 @@ class DesignSectionChrome extends StatelessWidget {
         borderColor != null ||
         hasRadius ||
         section.properties.containsKey('shadowColor')) {
-      final tl = section.numberProperty('radiusTL') ?? 0;
-      final tr = section.numberProperty('radiusTR') ?? 0;
-      final bl = section.numberProperty('radiusBL') ?? 0;
-      final br = section.numberProperty('radiusBR') ?? 0;
+      final tl = dimension('radiusTL') ?? 0;
+      final tr = dimension('radiusTR') ?? 0;
+      final bl = dimension('radiusBL') ?? 0;
+      final br = dimension('radiusBR') ?? 0;
       final radius = BorderRadius.only(
         topLeft: Radius.circular(tl),
         topRight: Radius.circular(tr),
@@ -165,8 +171,7 @@ class DesignSectionChrome extends StatelessWidget {
                   section.numberProperty('shadowOffsetX') ?? AppSpacing.none,
                   section.numberProperty('shadowOffsetY') ?? AppSizes.px2,
                 ),
-                blurRadius:
-                    section.numberProperty('shadowBlur') ?? AppSizes.px8,
+                blurRadius: dimension('shadowBlur') ?? AppSizes.px8,
               ),
       );
       current = DecoratedBox(decoration: decoration, child: current);
@@ -182,12 +187,12 @@ class DesignSectionChrome extends StatelessWidget {
     // يقرأها قسم البانر نفسه): تكبيرها هنا يضاعف الارتفاع أو يسحقه
     // ويخرج الشكل عن إطاره، كما فعلت قيمة `height` الشاردة بمربع
     // البحث في المستند المنشور.
-    final width = section.numberProperty('width');
-    final height = section.numberProperty('height');
-    final minWidth = section.numberProperty('minWidth');
-    final maxWidth = section.numberProperty('maxWidth');
-    final minHeight = section.numberProperty('minHeight');
-    final maxHeight = section.numberProperty('maxHeight');
+    final width = dimension('width');
+    final height = dimension('height');
+    final minWidth = dimension('minWidth');
+    final maxWidth = dimension('maxWidth');
+    final minHeight = dimension('minHeight');
+    final maxHeight = dimension('maxHeight');
     if (!ownsGeometry &&
         (width != null ||
             height != null ||
@@ -201,15 +206,15 @@ class DesignSectionChrome extends StatelessWidget {
           maxWidth: maxWidth ?? double.infinity,
           minHeight: minHeight ?? 0,
           maxHeight: maxHeight ?? double.infinity,
-        ),
+        ).normalize(),
         child: SizedBox(width: width, height: height, child: current),
       );
     }
 
-    final mLeft = section.numberProperty('marginLeft');
-    final mRight = section.numberProperty('marginRight');
-    final mTop = section.numberProperty('marginTop');
-    final mBottom = section.numberProperty('marginBottom');
+    final mLeft = dimension('marginLeft');
+    final mRight = dimension('marginRight');
+    final mTop = dimension('marginTop');
+    final mBottom = dimension('marginBottom');
     if (mLeft != null || mRight != null || mTop != null || mBottom != null) {
       current = Padding(
         padding: EdgeInsets.only(

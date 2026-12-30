@@ -158,6 +158,13 @@ abstract final class AppMotion {
 
 /// مقاسات دلالية لمكون بعينه؛ لا رقم هنا يكرر رقمًا في العائلات الثلاث.
 abstract final class AppDimensions {
+  static const double editorLayersWidth = 282;
+  static const double editorInspectorWidth = 350;
+  static const double editorImagePreviewHeight = 120;
+  static const double editorPreviewMinWidth = 384;
+  static const double editorWide =
+      editorLayersWidth + editorInspectorWidth + editorPreviewMinWidth;
+  static const double editorPickerHeight = 560;
   const AppDimensions._();
 
   // الشعار

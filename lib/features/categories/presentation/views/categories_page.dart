@@ -10,10 +10,10 @@ import 'package:new_coffee/features/categories/presentation/views/widgets/all_ca
 import 'package:new_coffee/features/categories/presentation/views/widgets/categories_document_sections.dart';
 import 'package:new_coffee/features/categories/presentation/views/widgets/category_body.dart';
 import 'package:new_coffee/features/categories/presentation/views/widgets/category_scoped_header.dart';
-import 'package:new_coffee/features/categories/presentation/views/widgets/category_tabs.dart';
 import 'package:new_coffee/features/categories/presentation/views/widgets/categories_stale_notice.dart';
 import 'package:new_coffee/features/design/presentation/manager/design/design_cubit.dart';
 import 'package:new_coffee/shared/widgets/page_title.dart';
+import 'package:new_coffee/shared/widgets/design_page_sections.dart';
 
 /// The catalogue: every category and the products under the one being looked at.
 ///
@@ -61,37 +61,50 @@ class CategoriesPage extends StatelessWidget {
         : context.watch<DesignCubit>().state.categoriesSections;
     return Scaffold(
       body: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (isAllCategories)
-              CategoryScopedHeader(
-                title: S.allCategories,
-                onBack: () => Navigator.of(context).maybePop(),
-              )
-            else if (!isOneCategory) ...[
-              PageTitle(
-                title: S.categories,
-                page: 'categories',
-                label: 'categories',
+        child: LayoutBuilder(
+          builder: (context, constraints) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (isAllCategories)
+                CategoryScopedHeader(
+                  title: S.allCategories,
+                  onBack: () => Navigator.of(context).maybePop(),
+                )
+              else if (!isOneCategory)
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: constraints.maxHeight * 0.45,
+                  ),
+                  child: SingleChildScrollView(
+                    primary: false,
+                    child: CategoryDesignHeader(
+                      sections: document,
+                      title: PageTitle(
+                        title: S.categories,
+                        page: 'categories',
+                        label: 'categories',
+                      ),
+                    ),
+                  ),
+                ),
+              if (!isAllCategories && categoryState.showStaleNotice)
+                CategoriesStaleNotice(
+                  isRefreshing: categoryState.isLoading,
+                  onRetry: cubit.load,
+                ),
+              Expanded(
+                child: isAllCategories
+                    ? AllCategoriesView(
+                        onCategoryTap: (category) =>
+                            _openCategory(context, category),
+                      )
+                    : designNativeContent(
+                        document,
+                        CategoryBody(categoryId: initialCategoryId),
+                      ),
               ),
-              const CategoryTabs(),
-              ...buildCategoriesDocumentSections(document),
             ],
-            if (!isAllCategories && categoryState.showStaleNotice)
-              CategoriesStaleNotice(
-                isRefreshing: categoryState.isLoading,
-                onRetry: cubit.load,
-              ),
-            Expanded(
-              child: isAllCategories
-                  ? AllCategoriesView(
-                      onCategoryTap: (category) =>
-                          _openCategory(context, category),
-                    )
-                  : CategoryBody(categoryId: initialCategoryId),
-            ),
-          ],
+          ),
         ),
       ),
     );

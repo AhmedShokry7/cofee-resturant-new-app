@@ -8,8 +8,7 @@ import 'package:admin_app/features/visual_editor/domain/component_registry.dart'
 import 'package:admin_app/features/visual_editor/domain/visual_editor_models.dart';
 import 'package:admin_app/features/visual_editor/presentation/widgets/properties_inspector_panel.dart';
 
-/// حقل النص ثنائي اللغة في لوحة الخصائص: حقل واحد يكتب اللغتين معًا،
-/// والفصل بين اللغتين استثناء يفتحه الموظف زرًا — لا وجه افتراضي.
+/// Coverage of the same inspector used by the desktop and mobile editor.
 void main() {
   ComponentRegistry.initialize();
 
@@ -73,47 +72,17 @@ void main() {
     await tester.pump();
   }
 
-  /// توسيع أقسام الخصائص المطوية — الحقول تعيش داخل ExpansionTile
-  /// والاختبارات تتفاعل مع الحقول مباشرة. لا نلمس الأقسام الموسوعة أصلًا
-  /// حتى لا تُطوى بالتبديل.
-  Future<void> expandAllGroups(WidgetTester tester) async {
-    Future<void> tapIfPresent(String label) async {
-      final header = find.text(label);
-      if (header.evaluate().isEmpty) return;
-      final before = find.byType(TextField).evaluate().length;
-      await tester.ensureVisible(header.first);
-      await tester.tap(header.first, warnIfMissed: false);
-      await tester.pumpAndSettle();
-      // إن كان القسم موسوعًا أصلًا فقد طوانا به — نعيده كما كان.
-      final after = find.byType(TextField).evaluate().length;
-      if (after < before) {
-        await tester.tap(find.text(label).first, warnIfMissed: false);
-        await tester.pumpAndSettle();
-      }
-    }
-
-    // المجموعات المتقدمة تعيش خلف زر «المزيد من الإعدادات».
-    await tapIfPresent('المزيد من الإعدادات');
-    for (final label in const [
-      'Properties',
-      'العنوان',
-      'الوصف',
-      'المحتوى',
-      'الصورة',
-      'النص',
-      'الخلفية',
-    ]) {
-      await tapIfPresent(label);
-    }
+  Future<void> openSection(WidgetTester tester, String name) async {
+    final header = find.byKey(ValueKey('inspector-toggle-$name'));
+    await tester.ensureVisible(header);
+    await tester.pumpAndSettle();
+    await tester.tap(header);
+    await tester.pumpAndSettle();
   }
 
   testWidgets('general color properties open the full color picker', (
     tester,
   ) async {
-    // حقول الموضع الجديدة تطول اللوحة؛ نرفع سطح الاختبار ليظل زر اللون
-    // داخل الشاشة بدل الاعتماد على تمرير لوحة غير قابلة للتمرير في الاختبار.
-    await tester.binding.setSurfaceSize(const Size(800, 1200));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
     final text = component.copyWith(
       componentId: 'text',
       componentType: 'text',
@@ -125,7 +94,7 @@ void main() {
       onReset: (_) {},
       panelComponent: text,
     );
-    await expandAllGroups(tester);
+    await openSection(tester, 'colors');
 
     await tester.ensureVisible(
       find.byKey(const ValueKey('color-picker-text-color')),
@@ -162,7 +131,11 @@ void main() {
         onReset: (_) {},
         panelComponent: splash,
       );
-      await expandAllGroups(tester);
+      await openSection(tester, 'colors');
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('splash-color-picker')),
+      );
+      await tester.pumpAndSettle();
 
       await tester.tap(find.byKey(const ValueKey('splash-color-picker')).first);
       await tester.pumpAndSettle();
@@ -208,6 +181,7 @@ void main() {
         panelComponent: splash,
       );
 
+      await openSection(tester, 'image');
       final numericValues = tester
           .widgetList<TextField>(
             find.byWidgetPredicate(
@@ -233,41 +207,43 @@ void main() {
     },
   );
 
-  testWidgets('Arabic and English fields show both source texts by default', (
-    tester,
-  ) async {
-    final bilingual = component.copyWith(
-      properties: {
-        ...component.properties,
-        'title_ar': 'عنوان عربي موجود',
-        'title_en': 'Existing English title',
-      },
-    );
-    await pumpPanel(
-      tester,
-      onKeyChanged: (_) {},
-      onReset: (_) {},
-      panelComponent: bilingual,
-    );
-    await expandAllGroups(tester);
+  testWidgets(
+    'opening a text section shows the two source languages together',
+    (tester) async {
+      final bilingual = component.copyWith(
+        properties: {
+          ...component.properties,
+          'title_ar': 'عنوان عربي موجود',
+          'title_en': 'Existing English title',
+        },
+      );
+      await pumpPanel(
+        tester,
+        onKeyChanged: (_) {},
+        onReset: (_) {},
+        panelComponent: bilingual,
+      );
+      expect(find.text(S.visualEditorBilingualArabicLabel), findsNothing);
+      await openSection(tester, 'content');
+      await openSection(tester, 'secondaryText');
+      expect(find.text(S.visualEditorBilingualArabicLabel), findsNWidgets(2));
+      expect(find.text(S.visualEditorBilingualEnglishLabel), findsNWidgets(2));
+      expect(
+        tester
+            .widgetList<TextField>(find.byType(TextField))
+            .any((field) => field.controller?.text == 'عنوان عربي موجود'),
+        isTrue,
+      );
+      expect(
+        tester
+            .widgetList<TextField>(find.byType(TextField))
+            .any((field) => field.controller?.text == 'Existing English title'),
+        isTrue,
+      );
+    },
+  );
 
-    expect(find.text(S.visualEditorBilingualArabicLabel), findsNWidgets(2));
-    expect(find.text(S.visualEditorBilingualEnglishLabel), findsNWidgets(2));
-    expect(
-      tester
-          .widgetList<TextField>(find.byType(TextField))
-          .any((field) => field.controller?.text == 'عنوان عربي موجود'),
-      isTrue,
-    );
-    expect(
-      tester
-          .widgetList<TextField>(find.byType(TextField))
-          .any((field) => field.controller?.text == 'Existing English title'),
-      isTrue,
-    );
-  });
-
-  testWidgets('the merged field prefers the current interface language', (
+  testWidgets('the two language values stay visible in an English interface', (
     tester,
   ) async {
     final previousLanguage = AppLocale.instance.language;
@@ -287,7 +263,7 @@ void main() {
       onReset: (_) {},
       panelComponent: bilingual,
     );
-    await expandAllGroups(tester);
+    await openSection(tester, 'content');
 
     final fields = tester.widgetList<TextField>(find.byType(TextField));
     expect(
@@ -367,12 +343,12 @@ void main() {
     expect(tester.widget<TextField>(numberField).controller!.text, '2');
   });
 
-  testWidgets('typing in the merged field writes both languages', (
+  testWidgets('editing the Arabic field preserves the English translation', (
     tester,
   ) async {
     final changed = <String>[];
     await pumpPanel(tester, onKeyChanged: changed.add, onReset: (_) {});
-    await expandAllGroups(tester);
+    await openSection(tester, 'content');
 
     // حقل الصورة أولًا، ثم حقل العربية وحقل الإنجليزية.
     final arabicField = find.byType(TextField).at(1);
@@ -383,21 +359,20 @@ void main() {
     expect(changed, isNot(contains('title_en=قهوة الصباح')));
   });
 
-  testWidgets('the separate mode edits each language on its own', (
-    tester,
-  ) async {
+  testWidgets('linking two languages updates both keys', (tester) async {
     final changed = <String>[];
     await pumpPanel(tester, onKeyChanged: changed.add, onReset: (_) {});
-    await expandAllGroups(tester);
+    await openSection(tester, 'content');
 
     // دمج الزوج متاح لكنه اختيار صريح؛ الفصل هو الوضع الأول.
-    await tester.tap(find.text(S.visualEditorBilingualBoth).first);
+    await tester.ensureVisible(find.text(S.visualEditorBilingualBoth));
+    await tester.tap(find.text(S.visualEditorBilingualBoth));
     await tester.pump();
 
-    expect(find.text(S.visualEditorBilingualArabicLabel), findsOneWidget);
-    expect(find.text(S.visualEditorBilingualEnglishLabel), findsOneWidget);
-    // تسمية الحقل تبقى فوق الحقلين مع تسمية المجموعة.
-    expect(find.text('العنوان'), findsNWidgets(2));
+    expect(find.text(S.visualEditorBilingualArabicLabel), findsNothing);
+    expect(find.text(S.visualEditorBilingualEnglishLabel), findsNothing);
+    expect(find.text(S.visualEditorBilingualSeparate), findsOneWidget);
+    expect(find.text(S.studioGroup('العنوان')), findsOneWidget);
 
     // بعد الدمج: حقل الصورة ثم حقل العنوان الموحّد.
     final textFields = find.byType(TextField);
@@ -510,7 +485,7 @@ void main() {
     );
 
     await tester.tap(find.text(S.visualEditorImageLibrary));
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(changed, contains('imageUrl=https://example.invalid/splash.png'));
     expect(find.text(S.visualEditorSplashCustomImage), findsOneWidget);
     expect(
@@ -519,10 +494,12 @@ void main() {
       reason: 'يجب أن تتغير صورة المعاينة المصغرة فور اختيار الصورة من المكتبة',
     );
 
+    await tester.ensureVisible(find.text(S.visualEditorRestoreOriginalImage));
     await tester.tap(find.text(S.visualEditorRestoreOriginalImage));
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(changed, contains('imageUrl='));
 
+    await tester.ensureVisible(find.text(S.visualEditorHideImage));
     await tester.tap(find.text(S.visualEditorHideImage));
     await tester.pump();
     expect(changed, contains('imageVisible=false'));
@@ -589,14 +566,98 @@ void main() {
 
   testWidgets('reset clears both languages at once', (tester) async {
     final resets = <String>[];
-    await pumpPanel(tester, onKeyChanged: (_) {}, onReset: resets.add);
-    await expandAllGroups(tester);
-
-    // أول زر إعادة يخص حقل الصورة، والثاني زوج العنوان.
-    final resetButtons = find.byTooltip(S.visualEditorResetProperty);
-    await tester.tap(resetButtons.at(1));
+    await pumpPanel(
+      tester,
+      onKeyChanged: (_) {},
+      onReset: resets.add,
+      panelComponent: component.copyWith(
+        properties: {
+          ...component.properties,
+          'title_ar': 'عنوان جديد',
+          'title_en': 'A new title',
+        },
+      ),
+    );
+    await openSection(tester, 'content');
+    final reset = find.byTooltip(S.visualEditorResetProperty);
+    expect(reset, findsOneWidget);
+    await tester.ensureVisible(reset);
+    await tester.tap(reset);
     await tester.pump();
 
     expect(resets, containsAll(['title_ar', 'title_en']));
   });
+
+  testWidgets(
+    'registered element settings fit a narrow Arabic panel with large text',
+    (tester) async {
+      final previous = AppLocale.instance.language;
+      AppLocale.instance.debugSet(AppLanguage.arabic);
+      addTearDown(() => AppLocale.instance.debugSet(previous));
+      await tester.binding.setSurfaceSize(const Size(300, 610));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      for (final entry in ComponentRegistry.all) {
+        final current = component.copyWith(
+          componentId: 'demo-${entry.componentType}',
+          componentType: entry.componentType,
+          properties: entry.defaultValues,
+          defaultValues: entry.defaultValues,
+        );
+        await tester.pumpWidget(
+          MaterialApp(
+            locale: const Locale('ar'),
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
+            supportedLocales: const [Locale('ar')],
+            home: Scaffold(
+              body: MediaQuery(
+                data: const MediaQueryData(
+                  size: Size(300, 610),
+                  textScaler: TextScaler.linear(1.4),
+                ),
+                child: PropertiesInspectorPanel(
+                  component: current,
+                  onPropertyChanged: ({
+                    required componentId,
+                    required propertyKey,
+                    required value,
+                  }) {},
+                  onResetProperty: ({
+                    required componentId,
+                    required propertyKey,
+                  }) {},
+                  onBrowseImages: () async => null,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: entry.componentType);
+        final sections = tester
+            .widgetList<InkWell>(
+              find.byWidgetPredicate(
+                (widget) =>
+                    widget is InkWell &&
+                    widget.key is ValueKey<String> &&
+                    (widget.key! as ValueKey<String>).value.startsWith(
+                      'inspector-toggle-',
+                    ),
+              ),
+            )
+            .map((w) => (w.key! as ValueKey<String>).value)
+            .toList();
+        for (final section in sections.skip(1)) {
+          await openSection(
+            tester,
+            section.substring('inspector-toggle-'.length),
+          );
+          expect(
+            tester.takeException(),
+            isNull,
+            reason: '${entry.componentType} $section',
+          );
+        }
+      }
+    },
+  );
 }

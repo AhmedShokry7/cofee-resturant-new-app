@@ -22,6 +22,7 @@ class LegalDocumentView extends StatelessWidget {
       builder: (context, state) {
         return ContentPageShell(
           title: S.privacyPolicy,
+          page: 'privacy',
           isLoading: state.isLoading,
           loadingView: const PolicyLoadingView(),
           failureMessage: state.hasError ? S.couldNotLoadPolicy : null,

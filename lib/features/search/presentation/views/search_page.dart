@@ -148,14 +148,18 @@ class _SearchView extends StatelessWidget {
                           ),
                         ),
                         SizedBox(height: AppSpacing.lg),
-                        Text(
+                        DesignText(
                           S.searchPromptTitle,
+                          page: 'search',
+                          label: 'searchPromptTitle',
                           textAlign: TextAlign.center,
                           style: Theme.of(context).textTheme.titleMedium,
                         ),
                         SizedBox(height: AppSpacing.xs),
-                        Text(
+                        DesignText(
                           S.searchPromptHint,
+                          page: 'search',
+                          label: 'searchPromptHint',
                           textAlign: TextAlign.center,
                           style: Theme.of(context).textTheme.bodyMedium
                               ?.copyWith(color: AppColor.textSecondary),

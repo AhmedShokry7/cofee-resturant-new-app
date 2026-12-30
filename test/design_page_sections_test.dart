@@ -5,12 +5,106 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:new_coffee/features/design/data/model/published_design.dart';
 import 'package:new_coffee/features/design/presentation/manager/design/design_cubit.dart';
 import 'package:new_coffee/shared/widgets/design_page_sections.dart';
+import 'package:new_coffee/features/home/presentation/views/widgets/design_section_chrome.dart';
+import 'package:new_coffee/features/home/presentation/views/see_all_products_page.dart';
 
 import 'support/fake_design_repository.dart';
 
 /// أقسام أي صفحة من المستند تظهر فوق جسم الصفحة الحقيقي، وغيابها يترك
 /// الشاشة كما هي — نفس قاعدة الرئيسية والتصنيفات، مطبّقة على كل صفحة.
 void main() {
+  testWidgets(
+    'legacy dimensions cannot create invalid constraints or padding',
+    (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Center(
+            child: DesignSectionChrome(
+              section: PublishedSection(
+                id: 'legacy',
+                type: 'section.text',
+                properties: {
+                  'minWidth': 220,
+                  'maxWidth': 100,
+                  'height': -8,
+                  'padLeft': -20,
+                  'marginBottom': -12,
+                  'borderColor': '#888888',
+                  'borderWidth': -1,
+                },
+              ),
+              child: Text('عرض اليوم'),
+            ),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.text('عرض اليوم')).width, 220);
+    },
+  );
+
+  testWidgets(
+    'all products shows published additions and the real product page',
+    (tester) async {
+      final design = PublishedDesign.fromJson({
+        'schema_version': 2,
+        'pages': [
+          {
+            'page': 'see_all_products',
+            'root': {
+              'type': 'page.home',
+              'children': [
+                {
+                  'id': 'custom',
+                  'type': 'section.column',
+                  'children': [
+                    {
+                      'id': 'shown',
+                      'type': 'section.text',
+                      'properties': {'text_ar': 'عرض اليوم', 'size': 22},
+                    },
+                    {
+                      'id': 'hidden',
+                      'type': 'section.text',
+                      'visible': false,
+                      'properties': {'text_ar': 'عرض قديم'},
+                    },
+                  ],
+                },
+                {
+                  'id': 'see_all_products_body',
+                  'type': 'native.body',
+                  'properties': {'padTop': 12},
+                },
+              ],
+            },
+          },
+        ],
+      });
+      final cubit = DesignCubit(repository: FakeDesignRepository(design));
+      addTearDown(cubit.close);
+      await cubit.initialLoad;
+      await tester.pumpWidget(
+        BlocProvider.value(
+          value: cubit,
+          child: const MaterialApp(
+            home: SeeAllProductsPage(
+              args: SeeAllProductsArgs(
+                title: 'منتجاتنا',
+                products: [],
+                subtitle: 'موسم الشتاء',
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(find.text('منتجاتنا'), findsOneWidget);
+      expect(find.text('موسم الشتاء'), findsOneWidget);
+      expect(find.text('عرض قديم'), findsNothing);
+      expect(tester.widget<Text>(find.text('عرض اليوم')).style!.fontSize, 22);
+    },
+  );
+
   Future<void> pump(
     WidgetTester tester, {
     required PublishedDesign? design,

@@ -1,6 +1,8 @@
 import 'package:admin_app/features/visual_editor/data/visual_editor_repository.dart';
 import 'package:admin_app/features/visual_editor/presentation/manager/visual_editor_cubit.dart';
 import 'package:admin_app/features/visual_editor/presentation/widgets/preview_panel.dart';
+import 'package:admin_app/features/visual_editor/presentation/widgets/studio_canvas.dart';
+import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/features/visual_editor/presentation/widgets/studio_single_row_toolbar.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -22,45 +24,52 @@ void main() {
         PreviewDevice? selectedDevice;
         String? selectedPage;
         bool? selectedMode;
+        var assistantOpened = false;
         await tester.pumpWidget(
           MaterialApp(
             home: Directionality(
               textDirection: direction,
               child: Scaffold(
-                body: Align(
-                  alignment: Alignment.topCenter,
-                  child: StudioSingleRowToolbar(
-                    state: cubit.state,
-                    cubit: cubit,
-                    canPublish: false,
-                    device: PreviewDevice.phone,
-                    pageId: 'home',
-                    interactive: false,
-                    onDeviceChanged: (v) => selectedDevice = v,
-                    onPageChanged: (v) => selectedPage = v,
-                    onModeChanged: (v) => selectedMode = v,
-                    onReloadPreview: () {},
-                  ),
+                body: Column(
+                  children: [
+                    StudioSingleRowToolbar(
+                      state: cubit.state,
+                      cubit: cubit,
+                      canPublish: false,
+                      imagePermissions: const {},
+                      saving: false,
+                      saved: false,
+                      onSave: () {},
+                      onOpenAssistant: () => assistantOpened = true,
+                      onPageChanged: (v) => selectedPage = v,
+                    ),
+                    Expanded(
+                      child: StudioCanvas(
+                        state: cubit.state,
+                        cubit: cubit,
+                        device: PreviewDevice.phone,
+                        interactive: false,
+                        reloadToken: 0,
+                        onDevice: (v) => selectedDevice = v,
+                        onInteractive: (v) => selectedMode = v,
+                        onReload: () {},
+                        onSelection: (_) {},
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
           ),
         );
         await tester.pumpAndSettle();
-        const ids = [
-          'title',
-          'device',
-          'pages',
-          'templates',
-          'mode',
-          'undo',
-          'redo',
-          'reload',
-          'save',
-          'history',
-          'identity',
-          'publish',
-        ];
+        const ids = ['pages', 'more', 'save', 'publish'];
+        for (final id in ids) {
+          expect(
+            find.byKey(ValueKey('studio-tool-$id')).hitTestable(),
+            findsOneWidget,
+          );
+        }
         final centers = [
           for (final id in ids)
             tester.getCenter(find.byKey(ValueKey('studio-tool-$id'))),
@@ -74,53 +83,38 @@ void main() {
             isTrue,
           );
         }
-        expect(tester.getSize(find.byType(StudioSingleRowToolbar)).height, 60);
-        expect(
-          find.byKey(const ValueKey('studio-toolbar-row')),
-          findsOneWidget,
-        );
-        expect(tester.takeException(), isNull);
-        final scroll = tester.state<ScrollableState>(
-          find.byType(Scrollable).first,
-        );
-        if (width == 390) {
-          expect(scroll.position.maxScrollExtent, greaterThan(0));
-        }
         final publish = find.descendant(
           of: find.byKey(const ValueKey('studio-tool-publish')),
           matching: find.byType(TextButton),
         );
         expect(tester.widget<TextButton>(publish).onPressed, isNull);
-        await tester.ensureVisible(
-          find.byKey(const ValueKey('studio-tool-device')),
-        );
-        await tester.tap(find.byKey(const ValueKey('studio-tool-device')));
+        await tester.tap(find.byKey(const ValueKey('studio-tool-more')));
         await tester.pumpAndSettle();
-        await tester.tap(find.text(PreviewDevice.phoneSmall.label).last);
+        await tester.tap(find.text(S.adminAssistantOpen));
+        await tester.pumpAndSettle();
+        expect(assistantOpened, isTrue);
+        await tester.tap(find.byTooltip(S.studioDevice));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find
+              .text(
+                S.studioName(
+                  PreviewDevice.phoneSmall.name,
+                  PreviewDevice.phoneSmall.label,
+                ),
+              )
+              .last,
+        );
         await tester.pumpAndSettle();
         expect(selectedDevice, PreviewDevice.phoneSmall);
-        await tester.ensureVisible(
-          find.byKey(const ValueKey('studio-tool-pages')),
-        );
         await tester.tap(find.byKey(const ValueKey('studio-tool-pages')));
         await tester.pumpAndSettle();
         await tester.tap(
-          find.byWidgetPredicate(
-            (w) => w is PopupMenuItem<String> && w.value == 'categories',
-          ),
+          find.byKey(const ValueKey('studio-choice-categories')),
         );
         await tester.pumpAndSettle();
         expect(selectedPage, 'categories');
-        await tester.ensureVisible(
-          find.byKey(const ValueKey('studio-tool-mode')),
-        );
-        await tester.tap(find.byKey(const ValueKey('studio-tool-mode')));
-        await tester.pumpAndSettle();
-        await tester.tap(
-          find.byWidgetPredicate(
-            (w) => w is PopupMenuItem<bool> && w.value == true,
-          ),
-        );
+        await tester.tap(find.byTooltip(S.studioPreview));
         await tester.pumpAndSettle();
         expect(selectedMode, isTrue);
         expect(tester.takeException(), isNull);

@@ -69,16 +69,16 @@ void main() {
           index: 1,
           properties: {'text': 'مرحبًا', 'size': '14'},
         ),
-      ]),
+      ], previewLanguage: PreviewLanguage.arabic),
     );
-    expect(find.text('أهلًا بك في كوفي ☕'), findsOneWidget);
+    expect(find.text('أهلًا بك في كوفي'), findsOneWidget);
     final previewText = tester.widget<Text>(find.text('مرحبًا'));
     expect(previewText.textDirection, isNull);
     expect(previewText.style!.letterSpacing, isNull);
     expect(previewText.overflow, TextOverflow.ellipsis);
     // النص بعد الرأس في العمق، لا قبلها.
     expect(
-      find.text('أهلًا بك في كوفي ☕'),
+      find.text('أهلًا بك في كوفي'),
       findsOneWidget,
       reason: 'الرأس أولًا ثم النص',
     );

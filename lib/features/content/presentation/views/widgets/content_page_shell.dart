@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:new_coffee/features/content/presentation/views/widgets/content_failure_view.dart';
 import 'package:new_coffee/shared/widgets/app_back_button.dart';
+import 'package:new_coffee/shared/widgets/design_text.dart';
 
 /// The frame every content screen shares: app bar, and the choice between the
 /// skeleton, the failure state and the loaded body.
@@ -12,6 +13,7 @@ class ContentPageShell extends StatelessWidget {
   const ContentPageShell({
     super.key,
     required this.title,
+    required this.page,
     required this.isLoading,
     required this.loadingView,
     required this.failureMessage,
@@ -20,6 +22,7 @@ class ContentPageShell extends StatelessWidget {
   });
 
   final String title;
+  final String page;
   final bool isLoading;
 
   /// Shown while [isLoading], and only then.
@@ -37,7 +40,10 @@ class ContentPageShell extends StatelessWidget {
   Widget build(BuildContext context) {
     final String? error = failureMessage;
     return Scaffold(
-      appBar: AppBar(leading: const AppBackButton(), title: Text(title)),
+      appBar: AppBar(
+        leading: const AppBackButton(),
+        title: DesignText(title, page: page, label: 'title'),
+      ),
       body: isLoading
           ? loadingView
           : error != null

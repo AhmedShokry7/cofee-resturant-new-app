@@ -8,7 +8,6 @@ import 'package:admin_app/core/theme/app_color.dart';
 import 'package:admin_app/core/theme/app_icons.dart';
 import 'package:admin_app/core/theme/typography.dart';
 import 'package:admin_app/features/visual_editor/domain/preview_protocol.dart';
-import 'package:admin_app/features/visual_editor/domain/visual_editor_models.dart';
 import 'package:admin_app/features/visual_editor/data/visual_editor_repository.dart';
 import 'package:admin_app/features/visual_editor/presentation/manager/visual_editor_cubit.dart';
 import 'package:admin_app/features/auth/presentation/bloc/auth_bloc.dart';
@@ -16,6 +15,7 @@ import 'package:admin_app/features/auth/presentation/bloc/auth_state.dart';
 import 'package:admin_app/features/visual_editor/presentation/widgets/preview_display_controls.dart';
 import 'package:admin_app/features/visual_editor/presentation/widgets/preview_panel.dart';
 import 'package:admin_app/features/visual_editor/presentation/widgets/templates_dialog.dart';
+import 'package:admin_app/features/visual_editor/presentation/widgets/studio_pickers.dart';
 import 'package:admin_app/features/visual_editor/presentation/widgets/theme_studio_dialog.dart';
 
 /// شريط أدوات المحرر المرئي.
@@ -184,42 +184,47 @@ Future<void> publishVisualEditor(
   );
   if (details == null || !context.mounted) return;
 
-  if (details.scope != PublishScope.wholeDocument && cubit.state.isDirty) {
-    await cubit.saveDraft();
-    if (!context.mounted || cubit.state.isDirty) return;
-  }
-  final publishing = cubit.publish(
-    name: details.name,
-    note: details.note,
-    scope: details.scope,
-  );
-  showDialog<void>(
+  final navigator = Navigator.of(context, rootNavigator: true);
+  final progress = DialogRoute<void>(
     context: context,
     barrierDismissible: false,
-    builder: (_) => const PopScope(
+    builder: (_) => PopScope(
       canPop: false,
       child: AlertDialog(
         content: Row(
-          mainAxisSize: MainAxisSize.min,
           children: [
-            CircularProgressIndicator(),
-            SizedBox(width: 20),
-            Flexible(child: Text('Publishing customer app...')),
+            const CircularProgressIndicator(),
+            const SizedBox(width: AppSpacing.lg),
+            Flexible(child: Text(S.studioPublishing)),
           ],
         ),
       ),
     ),
   );
-
-  final version = await publishing;
-  if (!context.mounted) return;
-  Navigator.of(context, rootNavigator: true).pop();
-
+  navigator.push(progress);
+  PublishedVersionInfo? version;
+  try {
+    if (details.scope != PublishScope.wholeDocument && cubit.state.isDirty) {
+      await cubit.saveDraft();
+      if (!context.mounted || cubit.state.isDirty || cubit.state.hasConflict) {
+        return;
+      }
+    }
+    version = await cubit.publish(
+      name: details.name,
+      note: details.note,
+      scope: details.scope,
+    );
+  } finally {
+    // Conflicts may have opened their own dialog above this progress route.
+    if (progress.isActive) navigator.removeRoute(progress);
+  }
+  if (!context.mounted || cubit.state.hasConflict) return;
   final succeeded = version != null;
   final message = succeeded
       ? '${S.visualEditorPublishSuccess}: ${version.name ?? details.name} '
             '(#${version.versionNumber})'
-      : cubit.state.errorMessage ?? 'Could not publish the customer app.';
+      : cubit.state.errorMessage ?? S.visualEditorPublishFailed;
   await showDialog<void>(
     context: context,
     builder: (ctx) => AlertDialog(
@@ -269,6 +274,16 @@ class _PublishDetailsDialogState extends State<_PublishDetailsDialog> {
       ? PublishScope.wholeDocument
       : PublishScope.currentPage;
 
+  bool get _canPublish => switch (_scope) {
+    PublishScope.wholeDocument => widget.cubit.hasWholePreviewDocument,
+    PublishScope.currentPage =>
+      widget.cubit.currentPageHasDraft ||
+          widget.cubit.currentPageHasUnsavedEdits ||
+          widget.cubit.themeChanged,
+    PublishScope.allPages =>
+      widget.cubit.hasSavedPages || widget.cubit.state.isDirty,
+  };
+
   @override
   void dispose() {
     _name.dispose();
@@ -284,14 +299,17 @@ class _PublishDetailsDialogState extends State<_PublishDetailsDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
+    scrollable: true,
     title: Text(S.visualEditorPublishTitle),
     content: SizedBox(
-      width: 420,
+      width: AppDimensions.dialogFormWidth,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(S.visualEditorPublishConfirm),
+          const SizedBox(height: AppSpacing.sm),
+          Text(S.studioThemeScope, style: AppFonts.regular12(context)),
           const SizedBox(height: AppSpacing.md),
           // نطاق النشر: صفحة واحدة لا تلمس ما ينشر لغيرها، والنشر يعتمد
           // آخر مسودة محفوظة لا الحالة المفتوحة.
@@ -327,8 +345,7 @@ class _PublishDetailsDialogState extends State<_PublishDetailsDialog> {
               padding: const EdgeInsets.only(top: AppSpacing.sm),
               child: Text(
                 S.visualEditorPublishTarget(
-                  EditorPages.findById(widget.cubit.previewPageId)?.label ??
-                      widget.cubit.previewPageId,
+                  studioPageTitle(widget.cubit.previewPageId),
                 ),
                 style: AppFonts.regular12(context),
               ),
@@ -348,9 +365,7 @@ class _PublishDetailsDialogState extends State<_PublishDetailsDialog> {
                 child: Text(
                   S.visualEditorPublishOtherPagesPending(
                     widget.cubit.otherPagesWithUnsavedEdits
-                        .map(
-                          (page) => EditorPages.findById(page)?.label ?? page,
-                        )
+                        .map(studioPageTitle)
                         .join('، '),
                   ),
                   style: AppFonts.regular12(context)
@@ -359,6 +374,8 @@ class _PublishDetailsDialogState extends State<_PublishDetailsDialog> {
               ),
           ],
           const SizedBox(height: AppSpacing.md),
+          if (!_canPublish)
+            Text(S.studioNoDraft, style: AppFonts.medium14(context)),
           TextField(
             controller: _name,
             autofocus: true,
@@ -395,17 +412,23 @@ class _PublishDetailsDialogState extends State<_PublishDetailsDialog> {
         child: Text(S.cancel),
       ),
       FilledButton.icon(
-        onPressed: () {
-          final name = _name.text.trim();
-          if (name.isEmpty) {
-            setState(() => _showNameError = true);
-            return;
-          }
-          Navigator.of(context).pop(
-            _PublishDetails(name: name, note: _note.text.trim(), scope: _scope),
-          );
-        },
-        icon: const Icon(Icons.publish_outlined),
+        onPressed: !_canPublish
+            ? null
+            : () {
+                final name = _name.text.trim();
+                if (name.isEmpty) {
+                  setState(() => _showNameError = true);
+                  return;
+                }
+                Navigator.of(context).pop(
+                  _PublishDetails(
+                    name: name,
+                    note: _note.text.trim(),
+                    scope: _scope,
+                  ),
+                );
+              },
+        icon: const Icon(AppIcons.sent),
         label: Text(S.visualEditorPublish),
       ),
     ],
@@ -417,7 +440,26 @@ Future<void> showVisualEditorVersions(
   VisualEditorCubit cubit, {
   bool canPublish = true,
 }) async {
-  final page = await cubit.loadVersionPage();
+  final PublishedVersionPage page;
+  try {
+    page = await cubit.loadVersionPage();
+  } catch (error) {
+    if (!context.mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: Text(S.visualEditorVersions),
+        content: Text(S.studioVersionsError),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog),
+            child: Text(S.close),
+          ),
+        ],
+      ),
+    );
+    return;
+  }
   if (!context.mounted) return;
   await showDialog<void>(
     context: context,

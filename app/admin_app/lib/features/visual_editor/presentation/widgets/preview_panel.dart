@@ -91,6 +91,9 @@ String buildPreviewUrl(
 /// الرسائل الصادرة تلتقط من الحالة: كل رسالة يُطلقها الـ Cubit تُرسل مرة
 /// واحدة بمعرفّها، والرسائل الواردة تمر عبر منصة المعاينة.
 class PreviewPanel extends StatefulWidget {
+  static bool get liveSupported => preview_platform.supportsLiveWebview;
+  final ValueChanged<bool>? onLocalChanged;
+
   const PreviewPanel({
     super.key,
     required this.pageId,
@@ -113,6 +116,7 @@ class PreviewPanel extends StatefulWidget {
     this.previewLanguage = PreviewLanguage.arabic,
     this.previewThemeMode = PreviewThemeMode.light,
     this.onConnectionChanged,
+    this.onLocalChanged,
     this.isDragSourceActive = false,
     this.isInteractiveMode = false,
   });
@@ -209,7 +213,9 @@ class _PreviewPanelState extends State<PreviewPanel> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _deliverOutbound();
+      if (!mounted) return;
+      widget.onLocalChanged?.call(!preview_platform.supportsLiveWebview);
+      _deliverOutbound();
     });
     _loadPublishedBannerImages();
     if (preview_platform.supportsLiveWebview) {
@@ -269,7 +275,10 @@ class _PreviewPanelState extends State<PreviewPanel> {
           'المعاينة الحية غير متاحة؛ يعرض المحرر معاينة محلية قابلة للتحديث.';
       _connection.value = PreviewConnection.error;
       widget.onConnectionChanged?.call(PreviewConnection.error, _statusMessage);
-      if (mounted) setState(() => _livePreviewUnavailable = true);
+      if (mounted) {
+        setState(() => _livePreviewUnavailable = true);
+        widget.onLocalChanged?.call(true);
+      }
       return;
     }
     _autoReloads++;
@@ -290,21 +299,34 @@ class _PreviewPanelState extends State<PreviewPanel> {
       url: _previewUrl(),
       sessionId: widget.sessionId,
       parentOrigin: _parentOrigin,
-      onElementSelected: widget.onElementSelected,
+      onElementSelected: (data) {
+        if (mounted && !_preferNative && !_livePreviewUnavailable) {
+          widget.onElementSelected(data);
+        }
+      },
       onPreviewReady: (data) {
+        if (!mounted || _preferNative) return;
         widget.onPreviewReady(data);
         _sendInteractiveMode();
       },
-      onPreviewError: widget.onPreviewError,
+      onPreviewError: (data) {
+        if (mounted && !_preferNative && !_livePreviewUnavailable) {
+          widget.onPreviewError(data);
+        }
+      },
       onPropertyUpdated: (data) {
-        if (!_preferNative && !_livePreviewUnavailable) {
+        if (mounted && !_preferNative && !_livePreviewUnavailable) {
           widget.onPropertyUpdated(data);
         }
       },
-      onTreeUpdated: widget.onTreeUpdated,
+      onTreeUpdated: (data) {
+        if (mounted && !_preferNative && !_livePreviewUnavailable) {
+          widget.onTreeUpdated(data);
+        }
+      },
       onConnectionState: (connection, reason) {
         // الغطاء والمؤشر يقرآن نفس الحالة: تحديث موحّد بلا مسارين.
-        if (!mounted) return;
+        if (!mounted || _preferNative) return;
         if (_connection.value != connection) {
           _statusMessage = reason;
           _connection.value = connection;
@@ -318,6 +340,7 @@ class _PreviewPanelState extends State<PreviewPanel> {
           _autoReloads = 0;
           if (_livePreviewUnavailable && mounted) {
             setState(() => _livePreviewUnavailable = false);
+            widget.onLocalChanged?.call(_preferNative);
           }
         }
         widget.onConnectionChanged?.call(connection, reason);
@@ -332,6 +355,9 @@ class _PreviewPanelState extends State<PreviewPanel> {
         preview_platform.supportsLiveWebview) {
       _autoReloads = 0;
       _reloadManually();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) widget.onLocalChanged?.call(false);
+      });
     }
     if (widget.isInteractiveMode != oldWidget.isInteractiveMode) {
       _sendInteractiveMode();
@@ -343,7 +369,10 @@ class _PreviewPanelState extends State<PreviewPanel> {
   }
 
   /// العودة لمحاولة المعاينة الحية بعد تشغيل تطبيق العميل.
-  void _retryLivePreview() => setState(_reloadManually);
+  void _retryLivePreview() {
+    setState(_reloadManually);
+    widget.onLocalChanged?.call(false);
+  }
 
   /// إعادة التحميل بيد الموظف (زر Reload) — الطابور يُحفظ فآخر مستند
   /// يعود أول ما تعلن المعاينة الجديدة جاهزيتها.
@@ -387,7 +416,11 @@ class _PreviewPanelState extends State<PreviewPanel> {
               message: _statusMessage,
               dark: dark,
               onRetry: _retryLivePreview,
-              onSwitchToNative: () => setState(() => _preferNative = true),
+              onSwitchToNative: () {
+                _watchdog?.cancel();
+                setState(() => _preferNative = true);
+                widget.onLocalChanged?.call(true);
+              },
             );
           },
         ),
@@ -417,7 +450,11 @@ class _PreviewPanelState extends State<PreviewPanel> {
     VisualEditorMessageType type,
     Map<String, dynamic> payload,
   ) {
-    if (!preview_platform.supportsLiveWebview) return;
+    if (!preview_platform.supportsLiveWebview ||
+        _preferNative ||
+        _livePreviewUnavailable) {
+      return;
+    }
     preview_platform.sendOutboundMessage(
       viewType: _iframeViewType,
       type: type,
@@ -476,16 +513,21 @@ class _PreviewPanelState extends State<PreviewPanel> {
   /// على غير الويب لا يوجد iframe: يرسم المحرّر مستند التصميم نفسه بمكوّنات
   /// Flutter — نفس التسلسل والخصائص وطبقة الشكل، والنقر يحدد العنصر.
   Widget _buildNativePreview() {
-    return NativeDesignPreview(
-      components: widget.components,
-      theme: widget.theme,
-      screenSize: Size(widget.device.width, widget.device.height),
-      selectedComponentId: widget.selectedComponentId,
-      previewLanguage: widget.previewLanguage,
-      previewThemeMode: widget.previewThemeMode,
-      publishedBannerImages: _publishedBannerImages,
-      onElementSelected: (componentId) =>
-          widget.onElementSelected({'componentId': componentId}),
+    return Directionality(
+      textDirection: widget.previewLanguage.isArabic
+          ? TextDirection.rtl
+          : TextDirection.ltr,
+      child: NativeDesignPreview(
+        components: widget.components,
+        theme: widget.theme,
+        screenSize: Size(widget.device.width, widget.device.height),
+        selectedComponentId: widget.selectedComponentId,
+        previewLanguage: widget.previewLanguage,
+        previewThemeMode: widget.previewThemeMode,
+        publishedBannerImages: _publishedBannerImages,
+        onElementSelected: (componentId) =>
+            widget.onElementSelected({'componentId': componentId}),
+      ),
     );
   }
 }

@@ -1,4 +1,5 @@
 import 'package:new_coffee/core/feedback/app_toastification.dart';
+import 'package:new_coffee/shared/widgets/design_text.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -128,6 +129,7 @@ class _SettingsEntries extends StatelessWidget {
                 SizedBox(height: AppSpacing.lg),
                 _SettingsSection(
                   title: S.settingsSectionMyAccount,
+                  label: 'myAccount',
                   icon: AppIcons.profile,
                   children: [
                     ProfileMenuTile(
@@ -170,6 +172,7 @@ class _SettingsEntries extends StatelessWidget {
                 SizedBox(height: AppSpacing.lg),
                 _SettingsSection(
                   title: S.settingsSectionCoffeeLifestyle,
+                  label: 'coffeeLifestyle',
                   icon: AppIcons.coffee,
                   children: [
                     ProfileMenuTile(
@@ -213,6 +216,7 @@ class _SettingsEntries extends StatelessWidget {
                 SizedBox(height: AppSpacing.lg),
                 _SettingsSection(
                   title: S.settingsSectionPreferencesSupport,
+                  label: 'preferencesSupport',
                   icon: AppIcons.settings,
                   children: [
                     ProfileMenuTile(
@@ -524,12 +528,14 @@ class _SettingsShortcut extends StatelessWidget {
 
 class _SettingsSection extends StatelessWidget {
   const _SettingsSection({
+    required this.label,
     required this.title,
     required this.icon,
     required this.children,
   });
 
   final String title;
+  final String label;
   final IconData icon;
   final List<Widget> children;
 
@@ -561,7 +567,14 @@ class _SettingsSection extends StatelessWidget {
                 ),
               ),
               SizedBox(width: AppSpacing.sm),
-              Expanded(child: Text(title, style: AppFonts.semiBold16(context))),
+              Expanded(
+                child: DesignText(
+                  title,
+                  page: 'settings',
+                  label: label,
+                  style: AppFonts.semiBold16(context),
+                ),
+              ),
             ],
           ),
         ),

@@ -26,6 +26,8 @@ import 'package:new_coffee/features/design/data/model/published_design.dart';
 import 'package:new_coffee/features/design/presentation/manager/design/design_cubit.dart';
 import 'package:new_coffee/shared/utils/optional_provider.dart';
 import 'package:new_coffee/shared/widgets/expandable_transition.dart';
+import 'package:new_coffee/shared/widgets/design_page_sections.dart';
+import 'package:new_coffee/shared/widgets/design_text.dart';
 
 /// Premium collapsing product page.
 ///
@@ -137,11 +139,14 @@ class ProductDetailsBody extends StatelessWidget {
                     child: SizedBox(height: heroHeight - _overlap),
                   ),
                   SliverToBoxAdapter(
-                    child: ProductDetailsSheet(
-                      product: product,
-                      state: state,
-                      groups: state.groups,
-                      surface: surface,
+                    child: DesignPageSectionsInline(
+                      pageId: 'product_details',
+                      child: ProductDetailsSheet(
+                        product: product,
+                        state: state,
+                        groups: state.groups,
+                        surface: surface,
+                      ),
                     ),
                   ),
                 ],
@@ -378,7 +383,12 @@ class ProductDetailsSheet extends StatelessWidget {
           else
             _quantityRow(context, state, placeholder),
           SizedBox(height: AppSpacing.lg),
-          Text(S.productDetails, style: AppFonts.semiBold16(context)),
+          DesignText(
+            S.productDetails,
+            page: 'product_details',
+            label: 'productDetails',
+            style: AppFonts.semiBold16(context),
+          ),
           SizedBox(height: AppSpacing.sm),
           if (modern)
             Container(
@@ -501,8 +511,10 @@ class ProductDetailsSheet extends StatelessWidget {
     mainAxisAlignment: MainAxisAlignment.spaceBetween,
     children: [
       Flexible(
-        child: Text(
+        child: DesignText(
           S.quantity,
+          page: 'product_details',
+          label: 'quantity',
           style: AppFonts.semiBold16(context),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,

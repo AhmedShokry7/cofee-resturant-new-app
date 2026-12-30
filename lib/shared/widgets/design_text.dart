@@ -14,6 +14,8 @@ class DesignText extends StatelessWidget {
     required this.label,
     this.style,
     this.textAlign,
+    this.maxLines,
+    this.overflow,
   });
 
   final String fallback;
@@ -21,6 +23,8 @@ class DesignText extends StatelessWidget {
   final String label;
   final TextStyle? style;
   final TextAlign? textAlign;
+  final int? maxLines;
+  final TextOverflow? overflow;
 
   @override
   Widget build(BuildContext context) {
@@ -31,7 +35,15 @@ class DesignText extends StatelessWidget {
           .where((s) => s.id == id && s.type == 'native.label')
           .firstOrNull,
     );
-    if (node == null) return Text(fallback, style: style, textAlign: textAlign);
+    if (node == null) {
+      return Text(
+        fallback,
+        style: style,
+        textAlign: textAlign,
+        maxLines: maxLines,
+        overflow: overflow,
+      );
+    }
     if (!node.visible) return const SizedBox.shrink();
     final size = node.numberProperty('fontSize');
     final color = node.property('textColor');
@@ -56,6 +68,8 @@ class DesignText extends StatelessWidget {
       child: Text(
         node.localizedText('text') ?? fallback,
         textAlign: alignment,
+        maxLines: maxLines,
+        overflow: overflow,
         style: inherited.copyWith(
           fontWeight: weight,
           height: lineHeight?.clamp(1, 3).toDouble(),

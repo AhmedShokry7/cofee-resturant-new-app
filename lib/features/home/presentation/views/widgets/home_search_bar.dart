@@ -20,7 +20,9 @@ import 'package:new_coffee/shared/widgets/search_text_field.dart';
 /// عند أعلى الكتلة وتنتهي عند أفتح درجاته في أسفلها، فتبدو الكتلة
 /// الخضراء كلها تدرجًا واحدًا متواصلًا بلا خط فاصل بين الكتلتين.
 class HomeSearchBar extends StatelessWidget {
-  const HomeSearchBar({super.key});
+  const HomeSearchBar({super.key, this.hint});
+
+  final String? hint;
 
   void _openSearch(BuildContext context) {
     context.read<SearchCubit>().search('');
@@ -54,9 +56,10 @@ class HomeSearchBar extends StatelessWidget {
         ),
         child: Semantics(
           button: true,
-          label: S.searchHint,
+          label: hint ?? S.searchHint,
           child: ExcludeSemantics(
             child: SearchTextField(
+              hint: hint,
               onChanged: (_) {},
               readOnly: true,
               enableInteractiveSelection: false,

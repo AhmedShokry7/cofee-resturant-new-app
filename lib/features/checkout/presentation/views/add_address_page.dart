@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:new_coffee/shared/widgets/design_text.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
@@ -32,7 +33,11 @@ class AddAddressPage extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         leading: const AppBackButton(),
-        title: Text(existing == null ? S.enterLocation : S.editAddress),
+        title: DesignText(
+          existing == null ? S.enterLocation : S.editAddress,
+          page: 'add_address',
+          label: existing == null ? 'enterLocation' : 'editAddress',
+        ),
       ),
       body: AddressFormBody(
         address: existing,

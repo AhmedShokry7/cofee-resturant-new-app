@@ -156,7 +156,12 @@ class EditorDraft {
     required this.theme,
     required this.savedAt,
     this.pageRevisions = const {},
+    this.savedPageIds,
   });
+
+  /// Only real draft entries can be approved by the page publish RPC.
+  /// Pages inherited from the live app are editable but aren't draft changes.
+  final Set<String>? savedPageIds;
 
   final Map<String, List<EditableComponent>> componentsByPage;
   final DesignTheme theme;
@@ -377,14 +382,22 @@ class SupabaseVisualEditorRepository implements VisualEditorRepository {
 
   @override
   Future<EditorDraft?> loadDraft() async {
-    final document = await loadDraftDocument() ?? await loadPublishedDocument();
-    _loadedTheme = jsonEncode(DesignDocumentCodec.themeOf(document).toJson());
-    if (document == null) return null;
+    final draft = await loadDraftDocument();
+    final published = await loadPublishedDocument();
+    // The server starts a new draft with an empty page list and no theme.
+    // Carry the published theme over when saving the first page.
+    _loadedTheme = jsonEncode(DesignDocumentCodec.themeOf(draft).toJson());
+    if (draft == null && published == null) return null;
+    final saved = DesignDocumentCodec.parseDocument(draft);
+    final revisions = DesignDocumentMeta.pageRevisions(draft);
+    final inherited = DesignDocumentCodec.parseDocument(published)
+      ..removeWhere((key, _) => revisions.containsKey(key));
     return EditorDraft(
-      componentsByPage: DesignDocumentCodec.parseDocument(document),
-      theme: DesignDocumentCodec.themeOf(document),
+      componentsByPage: {...inherited, ...saved},
+      savedPageIds: saved.keys.toSet(),
+      theme: DesignDocumentCodec.themeOf(draft ?? published),
       savedAt: DateTime.now(),
-      pageRevisions: DesignDocumentMeta.pageRevisions(document),
+      pageRevisions: revisions,
     );
   }
 

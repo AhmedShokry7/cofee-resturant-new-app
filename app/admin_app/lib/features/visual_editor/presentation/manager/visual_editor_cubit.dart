@@ -58,14 +58,28 @@ class VisualEditorCubit extends Cubit<VisualEditorState> {
 
   OutboundMessage? get pendingMessage => _pendingMessage;
 
+  void dismissError() => emit(state.copyWith(clearError: true));
+
+  bool _localPreview = false;
+  void setLocalPreview(bool local) {
+    _localPreview = local;
+    if (local) {
+      _previewAckTimeout?.cancel();
+      _unconfirmedPreviewId = null;
+      if (!isClosed) emit(state.copyWith(previewUpdatesPending: 0));
+    }
+  }
+
   /// اختيار صفحة من الـ TreeView وتحديث الحالة.
   void selectPage(String pageId) {
-    _previewPageId = pageId;
-    emit(state.copyWith(previewPageId: pageId));
+    loadPage(pageId);
   }
 
   /// هل توجد تعديلات غير محفوظة على الصفحة المفتوحة.
   bool get currentPageHasUnsavedEdits => _dirtyPages.contains(_previewPageId);
+  bool get currentPageHasDraft => _savedPages.contains(_previewPageId);
+  bool get hasSavedPages => _savedPages.isNotEmpty;
+  bool get themeChanged => _themeDirty;
 
   /// صفحات أخرى تحمل تعديلات لم تُحفظ. النشر بنطاق «الصفحة الحالية» يحفظها
   /// ولا ينشرها، فيُنبَّه الموظف صراحةً بدل أن يظن تعديله وصل للتطبيق.
@@ -136,13 +150,16 @@ class VisualEditorCubit extends Cubit<VisualEditorState> {
       _theme = draft?.theme ?? DesignTheme.none;
       _knownDraftRevisions = draft?.pageRevisions ?? const {};
       _dirtyPages.clear();
+      _conflictedPages.clear();
+      _undoStack.clear();
+      _redoStack.clear();
+      _themePreviewDebounce?.cancel();
       _themeDirty = false;
       _externalPublishDocument = null;
       final saved = draft?.componentsByPage ?? const {};
       _savedPages
         ..clear()
-        ..addAll(saved.keys)
-        ..addAll(_knownDraftRevisions.keys);
+        ..addAll(draft?.savedPageIds ?? saved.keys);
       // الصفحات الغائبة عن المسودة تبدأ من «تصميم اليوم»: شاشات مدمجة
       // بعقدها الأصلية، وبقية الصفحات بشجرة فارغة يبني عليها الموظف. صفحة
       // في المسودة تبقى كما كُتبت — لا يعاد خلق عقد محوّل عليها.
@@ -157,9 +174,17 @@ class VisualEditorCubit extends Cubit<VisualEditorState> {
                 : saved[page.pageId]!,
           ),
       };
+      final selected = _firstContentComponent(
+        components[_previewPageId] ?? const [],
+      );
       emit(
         state.copyWith(
           componentsByPage: components,
+          previewPageId: _previewPageId,
+          selectedComponentId: selected?.componentId,
+          selectedComponent: selected,
+          clearSelectedComponent: selected == null,
+          clearConflict: true,
           status: VisualEditorStatus.ready,
           isDirty: false,
         ),
@@ -215,7 +240,10 @@ class VisualEditorCubit extends Cubit<VisualEditorState> {
     _externalPreviewDocument = document == null
         ? null
         : (jsonDecode(jsonEncode(document)) as Map).cast<String, dynamic>();
-    if (pageId != null) _previewPageId = pageId;
+    if (pageId != null) {
+      _previewPageId = pageId;
+      emit(state.copyWith(previewPageId: pageId));
+    }
     _syncPreview();
     if (pageId != null && state.previewReady) {
       _dispatchToPreview(VisualEditorMessageType.loadPage, {'pageId': pageId});
@@ -280,10 +308,10 @@ class VisualEditorCubit extends Cubit<VisualEditorState> {
   /// المستخدم ضغط على عنصر داخل المعاينة — أبناء الأعمدة تحدد كأبنائها.
   void handleElementSelected(dynamic data) {
     if (data is! Map) return;
-    final componentId = data['componentId'] as String?;
-    if (componentId == null) return;
+    final componentId = data['componentId'];
+    if (componentId is! String) return;
     final component = state.findComponent(componentId);
-    if (component == null) return;
+    if (component == null || component.pageId != _previewPageId) return;
     emit(
       state.copyWith(
         selectedComponentId: componentId,
@@ -359,6 +387,20 @@ class VisualEditorCubit extends Cubit<VisualEditorState> {
   );
 
   void _restore(_EditorSnapshot snapshot) {
+    _themePreviewDebounce?.cancel();
+    // Snapshots reuse immutable components. Undo must not overwrite drafts
+    // for screens untouched by the operation (including other editors' work).
+    for (final page in snapshot.componentsByPage.entries) {
+      final before = state.componentsByPage[page.key];
+      if (before == null ||
+          before.length != page.value.length ||
+          page.value.indexed.any((e) => !identical(before[e.$1], e.$2))) {
+        _dirtyPages.add(page.key);
+      }
+    }
+    if (_theme != snapshot.theme) _themeDirty = true;
+    _externalPublishDocument = null;
+    _editRevision++;
     _theme = snapshot.theme;
     final selected = _selectedIn(snapshot.componentsByPage);
     emit(
@@ -371,7 +413,6 @@ class VisualEditorCubit extends Cubit<VisualEditorState> {
       ),
     );
     _syncPreview();
-    _markEdited();
   }
 
   void undo() {
@@ -390,19 +431,20 @@ class VisualEditorCubit extends Cubit<VisualEditorState> {
 
   /// تحديث طبقة الشكل كاملة — لون أو مقياس. أثر التراجع يسبق التطبيق.
   void updateTheme(DesignTheme theme, {bool recordUndo = true}) {
-    if (recordUndo) _pushUndo();
+    if (jsonEncode(_theme.toJson()) == jsonEncode(theme.toJson())) return;
+    if (recordUndo || !(_themePreviewDebounce?.isActive ?? false)) _pushUndo();
     _theme = theme;
+    // Only rendering is debounced. Save can be pressed in the same frame.
+    _markThemeEdited();
     emit(state.copyWith(isDirty: true));
     if (recordUndo) {
       _themePreviewDebounce?.cancel();
       _syncPreview();
-      _markThemeEdited();
     } else {
       _themePreviewDebounce?.cancel();
       _themePreviewDebounce = Timer(const Duration(milliseconds: 180), () {
         if (isClosed) return;
         _syncPreview();
-        _markThemeEdited();
       });
     }
   }
@@ -442,6 +484,7 @@ class VisualEditorCubit extends Cubit<VisualEditorState> {
 
   /// تحميل صفحة جديدة في المعاينة.
   void loadPage(String pageId) {
+    if (EditorPages.findById(pageId) == null) return;
     _previewPageId = pageId;
     // الاختيار خاص بالصفحة؛ لا نترك المفتش يعرض خصائص عنصر من صفحة أخرى.
     // صفحة الافتتاحية عقدة واحدة، فنحددها فورًا ليظهر محرّر الصورة واللون
@@ -455,6 +498,7 @@ class VisualEditorCubit extends Cubit<VisualEditorState> {
     final autoTarget = onlyComponent ?? _firstContentComponent(pageComponents);
     emit(
       state.copyWith(
+        previewPageId: pageId,
         selectedComponentId: autoTarget?.componentId,
         selectedComponent: autoTarget,
         clearSelectedComponent: autoTarget == null,
@@ -468,23 +512,21 @@ class VisualEditorCubit extends Cubit<VisualEditorState> {
   EditableComponent? _firstContentComponent(
     List<EditableComponent> components,
   ) {
-    if (!DesignDocumentCodec.defaultPageNodes.containsKey(_previewPageId)) {
-      return null;
-    }
     const backgroundTypes = {
+      'nativeBody',
       'welcomeHero',
       'welcomeSpacing',
       'onboardingTransition',
       'splashSettings',
     };
-    final ordered = [...components]..sort((a, b) => a.index.compareTo(b.index));
-    for (final component in ordered) {
+    for (final component in components) {
       if (!backgroundTypes.contains(component.componentType) &&
-          component.classification == ComponentClassification.editable) {
+          component.canEdit &&
+          component.properties['visible'] != false) {
         return component;
       }
     }
-    return ordered.isNotEmpty ? ordered.first : null;
+    return components.firstOrNull;
   }
 
   // ---------- تحديد المكوّنات ----------
@@ -518,6 +560,7 @@ class VisualEditorCubit extends Cubit<VisualEditorState> {
   void addComponent({
     required String pageId,
     required String componentType,
+    String? imageUrl,
     String? parentId,
     int? index,
   }) {
@@ -548,14 +591,17 @@ class VisualEditorCubit extends Cubit<VisualEditorState> {
     final insertAt = (index ?? siblings.length).clamp(0, siblings.length);
     final newComponent = EditableComponent(
       componentId:
-          '${pageId}_${componentType}_${DateTime.now().millisecondsSinceEpoch}',
+          '${pageId}_${componentType}_${DateTime.now().millisecondsSinceEpoch}_$_messageSequence',
       componentType: componentType,
       pageId: pageId,
       parentId: parentId,
       index: insertAt,
       classification: entry.classification,
-      properties: Map<String, dynamic>.from(entry.defaultValues)
-        ..['visible'] = true,
+      properties: {
+        ...entry.defaultValues,
+        if (componentType == 'image' && imageUrl != null) 'imageUrl': imageUrl,
+        'visible': true,
+      },
       defaultValues: entry.defaultValues,
       validationRules: entry.validationRules,
       allowedOperations: entry.allowedOperations,
@@ -705,7 +751,7 @@ class VisualEditorCubit extends Cubit<VisualEditorState> {
     );
     final subtree = _subtreeOf(pageComponents, componentId);
     if (subtree.isEmpty) return;
-    final suffix = DateTime.now().millisecondsSinceEpoch.toString();
+    final suffix = '${DateTime.now().millisecondsSinceEpoch}_$_messageSequence';
     final idMap = <String, String>{};
     for (final node in subtree) {
       idMap[node.componentId] =
@@ -848,6 +894,7 @@ class VisualEditorCubit extends Cubit<VisualEditorState> {
         (entry) => _isValidValue(component, entry.key, entry.value),
       ),
     );
+    validValues.removeWhere((key, value) => component.properties[key] == value);
     if (validValues.isEmpty) return;
     _pushUndo();
     final updatedProps = Map<String, dynamic>.from(component.properties);
@@ -881,7 +928,8 @@ class VisualEditorCubit extends Cubit<VisualEditorState> {
     if (definition == null) {
       return key == 'visible' || component.properties.containsKey(key);
     }
-    final validation = definition.validation;
+    if (value is num && !value.isFinite) return false;
+    final validation = definition.effectiveValidation;
     if (validation == null) return true;
     final min = validation['min'];
     final max = validation['max'];
@@ -1201,8 +1249,14 @@ class VisualEditorCubit extends Cubit<VisualEditorState> {
   Future<Set<String>> saveDraft({bool force = false}) async {
     if (_dirtyPages.isEmpty && !_themeDirty) return const {};
     final revision = _editRevision;
+    // admin_save_app_design_pages requires a non-empty batch even for a
+    // theme-only edit. Use one revision-checked screen, never the entire app.
+    final targets = <String>{
+      ..._dirtyPages,
+      if (_themeDirty && !_dirtyPages.contains(_previewPageId)) _previewPageId,
+    };
     final pages = {
-      for (final pageId in _dirtyPages)
+      for (final pageId in targets)
         pageId: List<EditableComponent>.from(
           state.componentsByPage[pageId] ?? const [],
         ),
@@ -1289,9 +1343,15 @@ class VisualEditorCubit extends Cubit<VisualEditorState> {
       final revisions = DesignDocumentMeta.pageRevisions(document);
       final pages = {...state.componentsByPage};
       for (final pageId in conflicted) {
-        pages[pageId] = parsed.containsKey(pageId)
-            ? parsed[pageId]!
-            : DesignDocumentCodec.defaultComponentsFor(pageId);
+        if (parsed.containsKey(pageId)) {
+          _savedPages.add(pageId);
+        } else {
+          _savedPages.remove(pageId);
+        }
+        pages[pageId] = DesignDocumentCodec.withNativeLabels(
+          pageId,
+          parsed[pageId] ?? DesignDocumentCodec.defaultComponentsFor(pageId),
+        );
         _knownDraftRevisions = {
           ..._knownDraftRevisions,
           pageId: revisions[pageId] ?? 0,
@@ -1593,12 +1653,13 @@ class VisualEditorCubit extends Cubit<VisualEditorState> {
   }
 
   void _replaceComponent(EditableComponent updated) {
-    final updatedPages = <String, List<EditableComponent>>{};
-    state.componentsByPage.forEach((pageId, components) {
-      updatedPages[pageId] = components
-          .map((c) => c.componentId == updated.componentId ? updated : c)
-          .toList();
-    });
+    final updatedPages = {
+      ...state.componentsByPage,
+      updated.pageId: [
+        for (final c in state.getComponentsForPage(updated.pageId))
+          if (c.componentId == updated.componentId) updated else c,
+      ],
+    };
     emit(
       state.copyWith(
         componentsByPage: updatedPages,
@@ -1682,7 +1743,7 @@ class VisualEditorCubit extends Cubit<VisualEditorState> {
       sessionId: state.sessionId,
       messageId: '${state.sessionId}-${++_messageSequence}',
     );
-    if (requiresAck) {
+    if (requiresAck && !_localPreview) {
       _unconfirmedPreviewId = message.messageId;
       _previewAckTimeout?.cancel();
       _previewAckTimeout = Timer(
