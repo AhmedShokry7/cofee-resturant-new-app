@@ -20,6 +20,7 @@ class AdminShellLayoutData {
     required this.searchTextController,
     required this.title,
     required this.searchHint,
+    this.appBarActions,
     this.badges = const <String, int>{},
   });
 
@@ -38,6 +39,9 @@ class AdminShellLayoutData {
   /// Title and search hint of the active destination.
   final String title;
   final String searchHint;
+
+  /// Contextual actions for the active page's app bar.
+  final Widget? appBarActions;
 
   /// Unread work waiting per destination, keyed by the destination id.
   final Map<String, int> badges;

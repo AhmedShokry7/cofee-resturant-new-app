@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:admin_app/core/theme/app_icons.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
+import 'package:admin_app/core/constants/app_dimensions.dart';
 
 import 'package:admin_app/features/catalog/presentation/widgets/product_card_fields.dart';
 import 'package:admin_app/shared/widgets/currency_icon.dart';
@@ -141,6 +142,7 @@ class ProductCardCategoryRow extends StatelessWidget {
           label: S.addCategoryShort,
           onPressed: onAddCategory,
           radiusStart: false,
+          minHeight: AppDimensions.recordFieldHeight,
         ),
       ],
     );

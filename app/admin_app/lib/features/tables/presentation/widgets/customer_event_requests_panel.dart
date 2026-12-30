@@ -7,7 +7,9 @@ import 'package:admin_app/core/models/dining_table.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/core/theme/app_color.dart';
 import 'package:admin_app/core/theme/app_icons.dart';
+import 'package:admin_app/core/utils/localized_digits.dart';
 import 'package:admin_app/shared/widgets/admin_empty_state.dart';
+import 'package:admin_app/shared/widgets/admin_surface.dart';
 import 'package:admin_app/shared/widgets/app_icon.dart';
 import 'package:admin_app/shared/widgets/admin_dialog_chrome.dart';
 
@@ -64,13 +66,15 @@ class CustomerEventRequestsPanel extends StatelessWidget {
     }
     return LayoutBuilder(
       builder: (context, constraints) {
-        const gap = 14.0;
+        const gap = AppSpacing.md;
         const minCardWidth = 320.0;
         // عدد الكروت في الصف يتبع العرض المتاح حتى 4 كروت جنب بعض.
         final columns = ((constraints.maxWidth + gap) / (minCardWidth + gap))
             .floor()
             .clamp(1, 4)
             .toInt();
+        final cardWidth =
+            (constraints.maxWidth - gap * (columns - 1)) / columns;
         // كل صف بارتفاع أطول كارد فيه، فالكارد يأخذ ارتفاع محتواه فقط،
         // والكروت في الصف الواحد متساوية الارتفاع.
         final rows = <Widget>[
@@ -85,7 +89,11 @@ class CustomerEventRequestsPanel extends StatelessWidget {
                       if (i > 0) const SizedBox(width: gap),
                       Expanded(
                         child: start + i < active.length
-                            ? _requestCard(context, active[start + i])
+                            ? _requestCard(
+                                context,
+                                active[start + i],
+                                cardWidth: cardWidth,
+                              )
                             : const SizedBox.shrink(),
                       ),
                     ],
@@ -105,7 +113,11 @@ class CustomerEventRequestsPanel extends StatelessWidget {
     );
   }
 
-  Widget _requestCard(BuildContext context, Map<String, dynamic> row) {
+  Widget _requestCard(
+    BuildContext context,
+    Map<String, dynamic> row, {
+    required double cardWidth,
+  }) {
     final status = '${row['status'] ?? ''}';
     final type = _occasionLabel(row);
     final isConfirmed = status == 'confirmed';
@@ -125,30 +137,41 @@ class CustomerEventRequestsPanel extends StatelessWidget {
     return Material(
       color: colors.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadius.xxl),
-        side: BorderSide(color: colors.outlineVariant),
+        borderRadius: BorderRadius.circular(AppRadius.xl),
+        side: BorderSide(color: colors.outlineVariant.withValues(alpha: .75)),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        borderRadius: BorderRadius.circular(AppRadius.xxl),
+        borderRadius: BorderRadius.circular(AppRadius.xl),
         onTap: () => _showDetails(context, row),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              decoration: BoxDecoration(
+                color: colors.surface,
+                border: Border(
+                  bottom: BorderSide(color: colors.outlineVariant),
+                ),
+              ),
+              child: Row(
                 children: [
                   Container(
-                    width: 44,
-                    height: 44,
+                    width: AppSizes.px44,
+                    height: AppSizes.px44,
+                    alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: colors.primary.withValues(alpha: .10),
                       borderRadius: BorderRadius.circular(AppRadius.xl),
                     ),
-                    child: AppIcon(occasionIcon, color: colors.primary),
+                    child: AppIcon(
+                      occasionIcon,
+                      size: AppSizes.px22,
+                      color: colors.primary,
+                    ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: AppSpacing.md),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -160,132 +183,209 @@ class CustomerEventRequestsPanel extends StatelessWidget {
                           style: Theme.of(context).textTheme.titleMedium
                               ?.copyWith(fontWeight: AppFontWeights.bold),
                         ),
+                        if (eventTime != null) ...[
+                          const SizedBox(height: AppSpacing.xxs),
+                          Text(
+                            _eventWindow(row, eventTime),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(
+                                  color: adminBodyColor(Theme.of(context)),
+                                  fontWeight: AppFontWeights.medium,
+                                ),
+                          ),
+                        ],
                       ],
                     ),
                   ),
+                  const SizedBox(width: AppSpacing.sm),
                   _RequestStatusBadge(status: status),
                 ],
               ),
-              if (spaceImageUrl != null) ...[
-                const SizedBox(height: 12),
-                _spaceThumbnail(context, spaceImageUrl),
-              ],
-              const SizedBox(height: 12),
-              if (isConfirmed &&
-                  eventTime != null &&
-                  eventTime.isAfter(DateTime.now())) ...[
-                _upcomingBanner(context, eventTime),
-                const SizedBox(height: 4),
-              ],
-              _CustomerSummary(
-                name: customerName,
-                phone: customerPhone,
-                branch: branchName,
+            ),
+            if (spaceImageUrl != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.lg,
+                  AppSpacing.md,
+                  AppSpacing.lg,
+                  AppSpacing.none,
+                ),
+                child: _spaceThumbnail(context, spaceImageUrl),
               ),
-              const SizedBox(height: 10),
-              Row(
+            Padding(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(
-                    S.eventDetailsTitle,
-                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      color: colors.onSurfaceVariant,
-                      fontWeight: AppFontWeights.bold,
-                    ),
+                  if (isConfirmed &&
+                      eventTime != null &&
+                      eventTime.isAfter(DateTime.now())) ...[
+                    _upcomingBanner(context, eventTime),
+                    const SizedBox(height: AppSpacing.sm),
+                  ],
+                  _CustomerSummary(
+                    name: customerName,
+                    phone: customerPhone,
+                    branch: branchName,
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(child: Divider(color: colors.outlineVariant)),
-                ],
-              ),
-              const SizedBox(height: 6),
-              if (eventTime != null)
-                _RequestDetailLine(
-                  icon: AppIcons.calendar01,
-                  label: S.eventDateTitle,
-                  value: _eventWindow(row, eventTime),
-                ),
-              _RequestDetailLine(
-                icon: AppIcons.userMultiple,
-                label: S.eventGuestCount,
-                value: '${row['guest_count'] ?? '—'} ${S.eventGuests}',
-              ),
-              if (_text(spacePreview['name']) != null)
-                _RequestDetailLine(
-                  icon: AppIcons.sofa01,
-                  label: S.eventRequestedSpaceType,
-                  value: '${spacePreview['name']}',
-                ),
-              if (_text(row['estimated_budget']) != null)
-                _RequestDetailLine(
-                  icon: AppIcons.wallet01,
-                  label: S.eventBudget,
-                  value: '${row['estimated_budget']} ${S.currency}',
-                ),
-              if (_text(row['requested_services']) != null)
-                _RequestDetailLine(
-                  icon: AppIcons.sparkles,
-                  label: S.eventServices,
-                  value: '${row['requested_services']}',
-                ),
-              if (_text(row['customer_note']) != null)
-                _CustomerNote(note: '${row['customer_note']}'),
-              const SizedBox(height: 6),
-              if (status == 'quoted') ...[
-                const SizedBox(height: 6),
-                _OfferSummary(
-                  amount: '${row['quote_amount'] ?? ''} ${S.currency}',
-                  note: S.eventWaitingCustomer,
-                ),
-              ],
-              if (status == 'confirmed' && row['quote_amount'] != null) ...[
-                const SizedBox(height: 6),
-                _OfferSummary(
-                  amount: '${row['quote_amount']} ${S.currency}',
-                  note: S.eventOfferDetails,
-                ),
-              ],
-              if (status == 'rejected' &&
-                  _text(row['rejection_reason'] ?? row['quote_note']) != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 7),
-                  child: Text(
-                    '${S.eventRejectionReason}: ${row['rejection_reason'] ?? row['quote_note']}',
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodySmall
-                        ?.copyWith(color: colors.error),
+                  const SizedBox(height: AppSpacing.lg),
+                  _eventInfoGrid(
+                    cardWidth: cardWidth,
+                    tiles: [
+                      if (eventTime != null)
+                        _EventInfoTile(
+                          icon: AppIcons.calendar01,
+                          label: S.eventDateTitle,
+                          value: _eventWindow(row, eventTime),
+                        ),
+                      _EventInfoTile(
+                        icon: AppIcons.userMultiple,
+                        label: S.eventGuestCount,
+                        value: '${row['guest_count'] ?? '—'} ${S.eventGuests}',
+                      ),
+                      if (_text(spacePreview['name']) != null)
+                        _EventInfoTile(
+                          icon: AppIcons.sofa01,
+                          label: S.eventRequestedSpaceType,
+                          value: '${spacePreview['name']}',
+                        ),
+                      if (_text(row['estimated_budget']) != null)
+                        _EventInfoTile(
+                          icon: AppIcons.wallet01,
+                          label: S.eventBudget,
+                          value: '${row['estimated_budget']} ${S.currency}',
+                        ),
+                    ],
                   ),
-                ),
-              const Spacer(),
-              if (canHandle)
-                Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  spacing: 8,
-                  children: [
-                    TextButton(
-                      onPressed: () => _reject(context, '${row['id']}'),
-                      child: const Text('رفض الطلب'),
-                    ),
-                    FilledButton.icon(
-                      onPressed: () => _quote(context, row),
-                      icon: const AppIcon(AppIcons.money01),
-                      label: const Text('إرسال عرض'),
+                  if (_text(row['requested_services']) != null) ...[
+                    const SizedBox(height: AppSpacing.md),
+                    _EventTextDetail(
+                      icon: AppIcons.sparkles,
+                      label: S.eventServices,
+                      value: '${row['requested_services']}',
                     ),
                   ],
-                ),
-              if (canManage && onDelete != null)
-                Align(
-                  alignment: AlignmentDirectional.centerEnd,
-                  child: IconButton(
-                    tooltip: 'حذف الطلب',
-                    onPressed: () => _delete(context, '${row['id']}'),
-                    icon: const AppIcon(AppIcons.delete01),
-                    color: colors.error,
-                  ),
-                ),
-            ],
-          ),
+                  if (_text(row['customer_note']) != null) ...[
+                    const SizedBox(height: AppSpacing.sm),
+                    _CustomerNote(note: '${row['customer_note']}'),
+                  ],
+                  if (status == 'quoted') ...[
+                    const SizedBox(height: AppSpacing.sm),
+                    _OfferSummary(
+                      amount: '${row['quote_amount'] ?? ''} ${S.currency}',
+                      note: S.eventWaitingCustomer,
+                    ),
+                  ],
+                  if (status == 'confirmed' && row['quote_amount'] != null) ...[
+                    const SizedBox(height: AppSpacing.sm),
+                    _OfferSummary(
+                      amount: '${row['quote_amount']} ${S.currency}',
+                      note: S.eventOfferDetails,
+                    ),
+                  ],
+                  if (status == 'rejected' &&
+                      _text(row['rejection_reason'] ?? row['quote_note']) !=
+                          null) ...[
+                    const SizedBox(height: AppSpacing.sm),
+                    Text(
+                      '${S.eventRejectionReason}: ${row['rejection_reason'] ?? row['quote_note']}',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall
+                          ?.copyWith(color: colors.error),
+                    ),
+                  ],
+                  if (canHandle || (canManage && onDelete != null)) ...[
+                    const SizedBox(height: AppSpacing.lg),
+                    Divider(
+                      height: AppSpacing.xs,
+                      color: colors.outlineVariant,
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Wrap(
+                      alignment: WrapAlignment.end,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: AppSpacing.sm,
+                      runSpacing: AppSpacing.xs,
+                      children: [
+                        if (canManage && onDelete != null)
+                          IconButton(
+                            tooltip: 'حذف الطلب',
+                            onPressed: () => _delete(context, '${row['id']}'),
+                            icon: const AppIcon(AppIcons.delete01),
+                            color: colors.error,
+                            visualDensity: VisualDensity.compact,
+                          ),
+                        if (canHandle)
+                          OutlinedButton.icon(
+                            onPressed: () => _reject(context, '${row['id']}'),
+                            icon: const AppIcon(
+                              AppIcons.cancel01,
+                              size: AppSizes.px16,
+                            ),
+                            label: const Text('رفض الطلب'),
+                          ),
+                        if (canHandle)
+                          FilledButton.icon(
+                            onPressed: () => _quote(context, row),
+                            icon: const AppIcon(
+                              AppIcons.money01,
+                              size: AppSizes.px16,
+                            ),
+                            label: const Text('إرسال عرض'),
+                          ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
         ),
       ),
+    );
+  }
+
+  Widget _eventInfoGrid({
+    required double cardWidth,
+    required List<Widget> tiles,
+  }) {
+    final contentWidth = cardWidth - AppSpacing.lg * 2;
+    final columns = contentWidth >= AppBreakpoints.eventRequestInfoGridMinWidth
+        ? 2
+        : 1;
+    final cellWidth = columns == 1
+        ? contentWidth
+        : (contentWidth - AppSpacing.sm) / columns;
+    if (columns == 1) {
+      return Column(
+        children: [
+          for (var index = 0; index < tiles.length; index++) ...[
+            if (index > 0) const SizedBox(height: AppSpacing.sm),
+            SizedBox(width: cellWidth, child: tiles[index]),
+          ],
+        ],
+      );
+    }
+    return Column(
+      children: [
+        for (var index = 0; index < tiles.length; index += columns) ...[
+          if (index > 0) const SizedBox(height: AppSpacing.sm),
+          Row(
+            children: [
+              Expanded(child: tiles[index]),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: index + 1 < tiles.length
+                    ? tiles[index + 1]
+                    : SizedBox(width: cellWidth),
+              ),
+            ],
+          ),
+        ],
+      ],
     );
   }
 
@@ -652,11 +752,12 @@ class _RequestStatusBadge extends StatelessWidget {
       'cancelled' => 'ملغي',
       _ => status,
     };
-    final color = status == 'confirmed'
-        ? colors.tertiary
-        : status == 'quote_declined'
-        ? colors.error
-        : colors.primary;
+    final color = switch (status) {
+      'pending' => AppColor.adminWarning,
+      'confirmed' => AppColor.adminStatusSafe,
+      'quote_declined' || 'rejected' || 'cancelled' => colors.error,
+      _ => colors.primary,
+    };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
       decoration: BoxDecoration(
@@ -672,8 +773,8 @@ class _RequestStatusBadge extends StatelessWidget {
   }
 }
 
-class _RequestDetailLine extends StatelessWidget {
-  const _RequestDetailLine({
+class _EventInfoTile extends StatelessWidget {
+  const _EventInfoTile({
     required this.icon,
     required this.label,
     required this.value,
@@ -685,35 +786,100 @@ class _RequestDetailLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      constraints: const BoxConstraints(
+        minHeight: AppDimensions.tableRowMinHeight,
+      ),
+      padding: const EdgeInsets.all(AppSpacing.sm),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerHighest.withValues(alpha: .40),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(color: colors.outlineVariant.withValues(alpha: .6)),
+      ),
       child: Row(
         children: [
-          AppIcon(icon, size: 15, color: theme.colorScheme.primary),
-          const SizedBox(width: 8),
-          Flexible(
-            flex: 2,
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
+          Container(
+            width: AppSizes.px32,
+            height: AppSizes.px32,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: colors.surface,
+              borderRadius: BorderRadius.circular(AppRadius.md),
+            ),
+            child: AppIcon(icon, size: AppSizes.px16, color: colors.primary),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: adminBodyColor(Theme.of(context)),
+                    fontWeight: AppFontWeights.medium,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xxs),
+                Text(
+                  value,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(fontWeight: AppFontWeights.semiBold),
+                ),
+              ],
             ),
           ),
-          const SizedBox(width: 8),
-          Flexible(
-            flex: 3,
+        ],
+      ),
+    );
+  }
+}
+
+class _EventTextDetail extends StatelessWidget {
+  const _EventTextDetail({
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.sm,
+      ),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerHighest.withValues(alpha: .25),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+      ),
+      child: Row(
+        children: [
+          AppIcon(icon, size: AppSizes.px16, color: colors.primary),
+          const SizedBox(width: AppSpacing.sm),
+          Text(
+            '$label: ',
+            style: Theme.of(context).textTheme.labelSmall
+                ?.copyWith(color: colors.onSurfaceVariant),
+          ),
+          Expanded(
             child: Text(
               value,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.end,
-              style: theme.textTheme.bodySmall?.copyWith(
-                fontWeight: AppFontWeights.semiBold,
-              ),
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(fontWeight: AppFontWeights.semiBold),
             ),
           ),
         ],
@@ -736,15 +902,32 @@ class _CustomerSummary extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: .45),
+        color: colors.surfaceContainerHighest.withValues(alpha: .32),
         borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(color: colors.outlineVariant.withValues(alpha: .75)),
       ),
       child: Row(
         children: [
+          Container(
+            width: AppSizes.px38,
+            height: AppSizes.px38,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: colors.primary.withValues(alpha: .10),
+              borderRadius: BorderRadius.circular(AppRadius.lg),
+            ),
+            child: AppIcon(
+              AppIcons.userGroup,
+              size: AppSizes.px18,
+              color: colors.primary,
+            ),
+          ),
+          const SizedBox(width: AppSpacing.md),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -752,10 +935,11 @@ class _CustomerSummary extends StatelessWidget {
                 Text(
                   S.eventCustomerDetails,
                   style: theme.textTheme.labelSmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
+                    color: adminBodyColor(theme),
+                    fontWeight: AppFontWeights.medium,
                   ),
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: AppSpacing.xxs),
                 Text(
                   name,
                   maxLines: 1,
@@ -764,33 +948,54 @@ class _CustomerSummary extends StatelessWidget {
                     fontWeight: AppFontWeights.bold,
                   ),
                 ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          Flexible(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                if (phone != null)
-                  Text(
-                    phone!,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodySmall,
-                  ),
-                if (branch != null)
+                if (branch != null) ...[
+                  const SizedBox(height: AppSpacing.xxs),
                   Text(
                     branch!,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: adminBodyColor(theme),
                     ),
                   ),
+                ],
               ],
             ),
           ),
+          if (phone != null) ...[
+            const SizedBox(width: AppSpacing.sm),
+            Flexible(
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.sm,
+                  vertical: AppSpacing.xs,
+                ),
+                decoration: BoxDecoration(
+                  color: colors.surfaceContainerHighest.withValues(alpha: .35),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    AppIcon(
+                      AppIcons.call02,
+                      size: AppSizes.px14,
+                      color: colors.primary,
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
+                    Flexible(
+                      child: Text(
+                        localizeDigits(phone!),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelSmall,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );

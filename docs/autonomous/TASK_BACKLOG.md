@@ -1,6 +1,201 @@
 # Active task backlog
 
+## AI Agent remaining acceptance · 2026-12-30
+
+- [x] Persist denied Admin delegation as a blocked task under the existing
+  fenced lease; add regression coverage.
+- [x] Keep task completion pending until the server-owned result checkpoint is
+  saved; apply and verify migration `20261230205000` on Zurich.
+- [x] Deploy shared handler v16 and Admin agent v16; verify a keyless Admin
+  order task result and a permission-denied inventory task live.
+- [x] Build, install, and launch updated Customer and Admin debug APKs on the
+  Android 17 emulator.
+- [ ] Verify Customer server memory after the test account owner enables
+  consent. No consent change was made.
+- [ ] Measure answer accuracy, hallucinations, and held-out learning gain;
+  current local language suite measures intent classification only.
+- [ ] Reduce the measured 6.0 s single-sample Admin response and repeat
+  latency measurements; the 1–3 s target is not met.
+- [ ] Force a safe live worker restart/recovery test and verify idempotency.
+- [ ] Finish authenticated UI-level acceptance in both installed apps.
+
+## Customer product subscription audit · 2026-12-30
+
+- [x] Exercise Customer create, list, and due-order review contracts with a
+  synthetic branch/product; related tests passed 12/12 and scoped analysis
+  passed.
+- [x] Add separate Admin paid-package and recurring-order destinations with
+  branch authorization, search, status/date filters, pagination, schedule
+  details, recent occurrences, and lifecycle controls; Admin tests passed
+  13/13 and analysis passed.
+- [x] Show current branch prices, quantity subtotals, estimated tax/delivery/
+  total, and price/availability revalidation copy. Keep normal checkout and
+  explicitly state that no automatic charge occurs.
+- [x] Add branch-authorized schedule lifecycle and unavailable-product
+  notifications; expire unconfirmed occurrences after 24 hours without an
+  order or financial transaction. Add SQL workspace contract coverage and
+  isolate-test option ID parsing with PGlite.
+- [x] Build local installable Customer and Admin debug APKs. Both builds report
+  the existing non-blocking Kotlin Gradle Plugin warning for
+  `flutter_image_compress_common`; neither has been installed or launched.
+- [ ] Apply the scoped migration and verify ledger/recovery safeguards on
+  Zurich. The local Supabase target does not match the authorized project and
+  no approved DB CLI/connection is available; do not deploy until this gate is
+  resolved.
+- [ ] Verify a synthetic live workflow covering visibility, notifications,
+  schedule changes, checkout, duplicate prevention, branch isolation, and no
+  automatic payment. No live schedule or payment was created.
+
+## Customer order number display · 2026-12-30
+
+- [x] Show only the final six digits in customer facing order number labels
+  across order history, tracking, checkout receipt, and subscription
+  preorders. Keep full identifiers for backend operations and QR payloads.
+- [x] Verify order, receipt, and payment-success tests (26/26) and scoped
+  Flutter analysis; update the affected e-receipt goldens.
+
+## Admin reservation navigation badge · 2026-12-30
+
+- [x] Show pending customer table/room reservations in the unified
+  Reservations sidebar count alongside pending event requests, refreshed by
+  Realtime; focused nav and sidebar tests passed 32/32.
+- [ ] Apply and verify the scoped `admin_nav_counts` migration through the
+  approved Zurich migration workflow. No production change was made here.
+
+## On-device learning and response speed · 2026-12-30
+
+- [x] Skip catalogue wait for self-contained local Customer replies and static
+  app destinations while preserving fresh-data waits for product, order,
+  shop-fact, and ambiguous questions.
+- [x] Learn an explicit local intent correction only with memory consent and a
+  clear read-only classification; reject ambiguous and write-action lessons.
+- [x] Remove cart and price topics from automatic intent replay; focused tests
+  passed 43/43 and scoped analysis found no issues.
+- [x] Run the full Customer suite against the final assistant code: 2,152 passed,
+  45 environment-dependent skips.
+- [x] Build Customer and Admin Android debug artifacts. Record their
+  non-blocking `flutter_image_compress_common` Kotlin Gradle Plugin warning;
+  release/deployment remains separate.
+- [x] Publish a capability assessment that distinguishes live Zurich evidence,
+  local-only implementation, measured latency, and unverified acceptance items.
+- [ ] Verify Customer memory retention after the test account owner enables
+  consent; no live setting was changed by this work.
+
+## Keyless speed and regression follow-up · 2026-12-30
+
+- [x] Re-run full Customer suite: 2,146 passed.
+- [x] Re-run full Admin suite: 1,997 passed, 5 skipped; Admin analysis passed.
+- [x] Fix stale POS test fixture composition and update the six-viewport golden
+  set for the existing AppBar control placement; keep the no-scroll checkout
+  assertion and tighten narrow checkout vertical gutters.
+- [x] Verify five live synthetic keyless Admin workflows: 4/4 durable tasks
+  completed with persisted results (including one two-step task), plus one
+  contextual date follow-up answered inline; zero provider calls and writes.
+- [x] Record observed latency separately by available boundary: request p50/
+  p95 3.477/7.665 s and durable HTTP-response-to-result p50/p95 2.229/3.534 s.
+- [x] Add task timing fields from existing timestamps and verify isolated
+  forward/rollback contracts plus live authenticated reads: 16/16 completed
+  tasks had persisted results; dispatch p50/p95 2.042/38.974 s, worker
+  execution 0.606/1.896 s, and total elapsed 3.801/39.124 s across 16 runs.
+- [x] Verify the post-rotation scheduled worker by read-only database evidence:
+  20 cron successes and 20 HTTP 200 `idle` worker responses in 20 minutes.
+- [ ] Reduce simple-query response latency to the 1–3 s target consistently;
+  current response cold-tail sample is 7.665 s. Worker runtime is within target
+  in this small live sample, while the dispatch tail remains 38.974 s.
+- [ ] Obtain explicit memory consent through the synthetic Customer account's
+  own settings before testing long-term recall. Consent remains off.
+- [ ] Measure correction learning on an independent held-out live set. Current
+  local 320-case evidence covers intent classification only; verified learning
+  retrieval is advisory and model-path dependent.
+- [x] Rotate the worker dispatch secret after its value appeared in a local
+  diagnostic terminal result; update and verify the Edge/Vault copies. No value
+  is recorded in the repo.
+
+## Live acceptance recheck · 2026-12-30
+
+- [x] Re-run 320 independent local multilingual intent classifications; 160/160
+  Customer and 160/160 Admin across Arabic, Egyptian, Saudi, and English.
+- [x] Re-run assistant/worker Deno tests (251/251) and touched-file Deno check.
+- [x] Verify actual authenticated Customer catalog/recommendation and Admin
+  sales/conversation smoke paths already deployed on Zurich; no provider use.
+- [x] Resolve deployment identity mismatch: Supabase CLI account deployment
+  was denied with 403, while the existing private Zurich Management API token
+  passed project and function reads, `bundleOnly`, and deploy permissions.
+- [x] Deploy and verify `ai-assistant` and `admin-ai-agent` version 11 through
+  the prior Management API route.
+- [x] Verify authenticated keyless Admin order, product-performance, and
+  payment-metrics tasks are durably created, delegated to one allowed read
+  tool and one currently managed branch, claimed by the scheduled worker
+  (lease generation 2, attempt 2), and persisted.
+- [x] Verify authenticated cancellation revokes its delegation and leaves no
+  result or completed step.
+- [ ] Force a live worker-crash/restart recovery on a controlled task. Local
+  lease recovery/security contracts pass; no failure was injected in Zurich.
+- [ ] Keep unrelated full Flutter suite failures (8 Customer, 6 Admin) tracked;
+  they do not block this keyless server acceptance and were not modified here.
+- [ ] Measure answer factual accuracy, hallucination rate, durable task
+  completion/latency, memory retention, and correction-learning effect across
+  larger independent scenarios. The 320-case suite measures intent labels
+  only; provider-dependent reasoning and learning remain unverified.
+
+## Prior AI Agent deployment state · 2026-12-30
+
+Superseded by the live acceptance recheck above.
+
+- [x] Owner-approved waiver of the database backup/restore rehearsal gate;
+  backup investigations stopped.
+- [x] Apply the allowlisted AI migrations after exact Zurich ledger checks;
+  keep HR migrations 313/314 unapplied.
+- [x] Deploy the shared assistant functions, protected Admin worker, and
+  one-minute worker schedule. Verify the worker endpoint returns `idle`.
+- [x] Verify authenticated keyless Admin response and Customer local greeting
+  fallback; verify live rollback-only delegated SQL contract.
+- [ ] Complete actual provider-backed Customer/Admin model workflows and run
+  an eligible synthetic durable task. This needs a valid approved free provider
+  configuration and controlled authorized task data; current Edge requests
+  fail closed with provider-unavailable/policy errors.
+
 ## Shared Agent Runtime priority · 2026-12-29
+
+- [x] Record the owner-approved exception waiving Zurich database backup and
+  restore rehearsal for this AI Agent goal. Stop backup investigations; retain
+  exact ledger/schema, migration, permission, and synthetic-verification gates.
+
+- [x] Validate Zurich private configuration and read-only access against the
+  exact project reference, region, TLS pooler identity, and PostgreSQL version.
+- [x] Capture and verify encrypted backups of the four active AI Edge Function
+  bodies outside Git.
+- [x] Database backup requirement waived by explicit owner authorization for
+  this goal. No further backup investigation is permitted or needed here.
+- [x] Resolve the AI migration order against Zurich's actual ledger; apply only
+  the allowlisted AI migrations and keep HR migrations 313/314 unapplied.
+- [x] Extend the isolated minimal PGlite contract to apply the Admin result
+  checkpoint migration and verify service-only write authority, staff
+  ownership, generation fencing, same-generation immutability, and owner readback.
+- [ ] Run real model workflows only after the free-provider configuration and
+  its data-use acknowledgements are valid. Existing OpenRouter/Gemini
+  keys/model IDs are unset or placeholders and acknowledgements are false, so
+  no external prompt was sent.
+- [x] Implement and deploy the durable Admin Agent worker with three static
+  read adapters, current delegation checks, lease fencing, result checkpoint,
+  secret-protected endpoint, and one-minute schedule. No eligible real task
+  has executed yet.
+- [ ] Reconcile HR migration 314 before considering it for application: its
+  current exact-text guard does not match Zurich's function definition, which
+  already contains the missing-employment branch. Migration 313 also replaces
+  functions that already exist on Zurich. Keep both unapplied and obtain
+  explicit approval after a complete isolation/rollback rehearsal.
+- [x] Recovery-key custody and database backup are outside this goal by owner
+  exception; do not continue investigating either item.
+- [ ] Rehearse HR migrations 313/314 on a complete isolated HR schema, prepare
+  exact function/permission rollback scripts, and obtain explicit owner
+  approval before any eventual production application. The local PG instance
+  is blank; no isolated HR replay is claimed.
+- [ ] Obtain a usable zero-cost provider credential/model configuration and
+  complete the synthetic evaluation only under reviewed provider data terms.
+  Current private provider values are placeholders; Gemini free terms permit
+  product improvement and human review and constrain EEA customer-facing API
+  clients. Do not enable billing or use real data.
 
 - [x] Reuse the existing Admin orchestration loop rather than duplicate it.
   Extract bounded batch execution and serialize consequence previews; focused
@@ -2066,6 +2261,16 @@ by `docs/ai-agent/AI_LEARNING_CENTER_STATUS.md`.
 
 - [x] Add an explicit online-payment or saved-card choice to Customer plan subscription, renewal, and pending-payment entry points. Keep normal product checkout's existing choice flow, and keep scheduled product subscriptions free of a fictitious upfront charge. Focused analysis passed; 47 subscription/payment tests passed. No backend writes or APK build.
 
-- [ ] Publish the Admin preview by allowing `codex/admin-preview-pages` in the GitHub `github-pages` environment branch policy and rerunning `admin-preview-pages.yml`. Build and upload already passed; deployment was rejected by the environment protection rule. Preserve the existing `/admin/` path. See `docs/autonomous/RESUME.md`.
+- [x] Publish the Admin app at the existing `/admin/` path against `rvmrcmxktkfjaknohopv`. GitHub Actions run `52583913457` passed both builds and Pages deployment; the public bundle host was verified. No sign-in test or Supabase data operation was performed. See `docs/autonomous/RESUME.md`.
 
 - [x] Set selected Customer pickup-time chip text and checkmark to white on the green surface; preserve unselected colors. Focused analysis passed; widget tests not run.
+
+- [x] Open the electronic receipt directly after successful non-demo order checkout, pass through the verified payment state, and add a home-return action. Keep the no-order demo completion separate. Update receipt goldens and checkout routing coverage; 18 focused tests and analysis passed.
+
+- [x] Resolve Admin Pages source mismatch: published `/admin/` now targets `rvmrcmxktkfjaknohopv`, and its public bundle was verified after deployment. Staff sign-in still needs a separate check with an authorized active account; no credentials were used during diagnosis.
+- [ ] Diagnose the public-schema pg_dump timeout using safe per-object/schema progress evidence, then produce and rehearse a complete encrypted Zurich database export. Small `supabase_migrations` and `auth` schema archives pass; public schema exceeds 60 seconds. No database backup accepted.
+- [x] Add local scoped Admin Agent delegation records, short-lived task expiry, a service-only expired-run claim, and per-step current owner/permission/branch/cancellation/lease checks. No user JWT is stored or synthesized; worker lease tokens are hash-only in the database.
+- [x] Add a static `get_order_metrics` delegated read adapter, same-transaction SQL reauthorization, a POST-only Edge worker endpoint with a dedicated scheduler secret, and no raw request text in worker claims. Eight isolated Deno tests and the rollback-only PGlite SQL contract pass.
+- [ ] Configure the random dispatch secret and scheduler through the approved Zurich Vault/cron path, then run authenticated synthetic task recovery tests. No secret is configured and Zurich remains untouched; deployment and live execution are not verified.
+- [x] Reconcile the live Customer push preference schema and remove the ambiguous PostgREST overload in migrations `20261230065100` and `20261230175000`. The live RPC no longer returns `PGRST203`; `send-push` and its Firebase service-account secret are configured.
+- [ ] Confirm a successful FCM delivery on an authorized signed-in Android device, then register and verify an iPhone with APNs configured. The live delivery log currently has no successful sends, and production has no iOS device token.

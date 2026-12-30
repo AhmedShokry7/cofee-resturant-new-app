@@ -7,6 +7,7 @@ class AdminNavCounts {
     this.unreadKitchen = 0,
     this.unreadNotifications = 0,
     this.eventRequests = 0,
+    this.customerReservations = 0,
   });
 
   static const AdminNavCounts empty = AdminNavCounts();
@@ -23,11 +24,18 @@ class AdminNavCounts {
   /// Event requests waiting for a quote or a revised quote from the branch.
   final int eventRequests;
 
+  /// Customer table or room reservations waiting for staff review.
+  final int customerReservations;
+
+  /// Both customer table bookings and event requests shown in Reservations.
+  int get reservationRequests => eventRequests + customerReservations;
+
   bool get isEmpty =>
       unreadOrders == 0 &&
       unreadKitchen == 0 &&
       unreadNotifications == 0 &&
-      eventRequests == 0;
+      eventRequests == 0 &&
+      customerReservations == 0;
 
   factory AdminNavCounts.fromJson(Map<String, dynamic> json) {
     return AdminNavCounts(
@@ -35,6 +43,7 @@ class AdminNavCounts {
       unreadKitchen: _toInt(json['unread_kitchen']),
       unreadNotifications: _toInt(json['unread_notifications']),
       eventRequests: _toInt(json['event_requests']),
+      customerReservations: _toInt(json['customer_reservations']),
     );
   }
 
@@ -44,6 +53,7 @@ class AdminNavCounts {
     unreadKitchen: unreadKitchen,
     unreadNotifications: value,
     eventRequests: eventRequests,
+    customerReservations: customerReservations,
   );
 
   static int _toInt(Object? value) {
@@ -57,7 +67,8 @@ class AdminNavCounts {
       other.unreadOrders == unreadOrders &&
       other.unreadKitchen == unreadKitchen &&
       other.unreadNotifications == unreadNotifications &&
-      other.eventRequests == eventRequests;
+      other.eventRequests == eventRequests &&
+      other.customerReservations == customerReservations;
 
   @override
   int get hashCode => Object.hash(
@@ -65,5 +76,6 @@ class AdminNavCounts {
     unreadKitchen,
     unreadNotifications,
     eventRequests,
+    customerReservations,
   );
 }

@@ -10,13 +10,12 @@ import 'package:admin_app/core/theme/app_icons.dart';
 import 'package:admin_app/core/theme/typography.dart';
 import 'package:admin_app/core/utils/localized_digits.dart';
 import 'package:admin_app/features/pos/domain/entities/pos_catalog.dart';
+import 'package:admin_app/shared/widgets/admin_network_thumb.dart';
 import 'package:admin_app/shared/widgets/admin_surface.dart';
 
 class PosMenuToolbar extends StatelessWidget {
   const PosMenuToolbar({
     super.key,
-    required this.branchPicker,
-    required this.shiftStatus,
     required this.onRefresh,
     required this.isRefreshing,
     required this.searchController,
@@ -27,8 +26,6 @@ class PosMenuToolbar extends StatelessWidget {
     required this.totalProducts,
   });
 
-  final Widget branchPicker;
-  final Widget shiftStatus;
   final VoidCallback onRefresh;
   final bool isRefreshing;
   final TextEditingController searchController;
@@ -40,57 +37,31 @@ class PosMenuToolbar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final inlineSearch =
-            constraints.maxWidth >= AppDimensions.posToolbarInlineSearch;
-        final search = _PosSearchField(
-          controller: searchController,
-          onChanged: onSearchChanged,
-        );
-        final actions = <Widget>[
-          branchPicker,
-          shiftStatus,
-          _RefreshAction(busy: isRefreshing, onPressed: onRefresh),
-        ];
+    final search = _PosSearchField(
+      controller: searchController,
+      onChanged: onSearchChanged,
+    );
 
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
           children: [
-            if (inlineSearch)
-              Row(
-                children: [
-                  actions.first,
-                  const SizedBox(width: AppSpacing.sm),
-                  actions[1],
-                  const SizedBox(width: AppSpacing.sm),
-                  Expanded(child: search),
-                  const SizedBox(width: AppSpacing.sm),
-                  actions.last,
-                ],
-              )
-            else ...[
-              Wrap(
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: AppSpacing.sm,
-                runSpacing: AppSpacing.xs,
-                children: [...actions],
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              search,
-            ],
-            if (categories.isNotEmpty) ...[
-              const SizedBox(height: AppSpacing.sm),
-              _CategoryRail(
-                categories: categories,
-                categoryId: categoryId,
-                totalProducts: totalProducts,
-                onCategoryChanged: onCategoryChanged,
-              ),
-            ],
+            Expanded(child: search),
+            const SizedBox(width: AppSpacing.sm),
+            _RefreshAction(busy: isRefreshing, onPressed: onRefresh),
           ],
-        );
-      },
+        ),
+        if (categories.isNotEmpty) ...[
+          const SizedBox(height: AppSpacing.sm),
+          _CategoryRail(
+            categories: categories,
+            categoryId: categoryId,
+            totalProducts: totalProducts,
+            onCategoryChanged: onCategoryChanged,
+          ),
+        ],
+      ],
     );
   }
 }
@@ -284,6 +255,8 @@ class _CategoryRailState extends State<_CategoryRail> {
                 label: category.nameFor(language),
                 count: category.productCount,
                 selected: category.id == widget.categoryId,
+                imageUrl: category.imageUrl,
+                showImage: true,
                 onTap: () => widget.onCategoryChanged(category.id),
               );
             },
@@ -300,12 +273,16 @@ class _CategoryButton extends StatelessWidget {
     required this.count,
     required this.selected,
     required this.onTap,
+    this.imageUrl,
+    this.showImage = false,
   });
 
   final String label;
   final int count;
   final bool selected;
   final VoidCallback onTap;
+  final String? imageUrl;
+  final bool showImage;
 
   @override
   Widget build(BuildContext context) {
@@ -345,6 +322,15 @@ class _CategoryButton extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
+                if (showImage) ...[
+                  AdminNetworkThumb(
+                    imageUrl: imageUrl,
+                    size: AppSizes.px32,
+                    icon: AppIcons.package,
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
+                  ),
+                  const SizedBox(width: AppSizes.px8),
+                ],
                 Text(
                   label,
                   maxLines: 1,

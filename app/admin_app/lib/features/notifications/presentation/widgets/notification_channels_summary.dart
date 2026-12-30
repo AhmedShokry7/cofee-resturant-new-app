@@ -91,13 +91,15 @@ class NotificationChannelsSummary extends StatelessWidget {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 920, maxHeight: 760),
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
             AdminDialogHeader(
               title: S.notificationsChannelsTitle,
               subtitle: S.notificationsChannelsSubtitle,
               onClose: () => Navigator.of(context).pop(),
             ),
-            Expanded(
+            Flexible(
+              fit: FlexFit.loose,
               child: SingleChildScrollView(
                 padding: const EdgeInsets.all(AppSpacing.lg),
                 child: Column(

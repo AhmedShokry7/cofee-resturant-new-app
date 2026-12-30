@@ -134,12 +134,12 @@ class PushService {
         return false;
       }
 
-      // ignore: deprecated_member_use
-      final token = await FirebaseMessaging.instance.getToken();
-      if (token == null || token.isEmpty) return false;
-      _token = token;
-      if (!await _registerToken(token, pushRepository)) return false;
-      return await pushRepository.setPushEnabled(true);
+      // Save the customer's consent independently from FCM token readiness.
+      // iOS can grant notification permission before APNs provides its token.
+      final saved = await pushRepository.setPushEnabled(true);
+      if (!saved) return false;
+      await _registerGrantedDevice(pushRepository);
+      return true;
     } catch (error) {
       if (kDebugMode) {
         SafeDiagnostics.recordFailure(
@@ -301,10 +301,34 @@ class PushService {
   }
 
   /// Registers an already-authorized device without prompting on sign-in.
-  /// The customer explicitly grants notification permission from the settings
-  /// screen; logging in must never unexpectedly open an OS permission dialog.
+  /// The customer granted notification permission during first launch or in
+  /// settings; logging in must never unexpectedly open another OS dialog.
   static Future<void> _enable(PushRepository repository) async {
     await syncGrantedPermission(repository);
+  }
+
+  /// Registers the device when its platform token is ready. Consent is saved
+  /// separately, so a temporary APNs/FCM delay cannot leave the app switch off.
+  static Future<void> _registerGrantedDevice(PushRepository repository) async {
+    try {
+      if (defaultTargetPlatform == TargetPlatform.iOS) {
+        final apnsToken = await FirebaseMessaging.instance.getAPNSToken();
+        if (apnsToken == null || apnsToken.isEmpty) return;
+      }
+
+      // ignore: deprecated_member_use
+      final token = await FirebaseMessaging.instance.getToken();
+      if (token == null || token.isEmpty) return;
+      _token = token;
+      await _registerToken(token, repository);
+    } catch (error) {
+      if (kDebugMode) {
+        SafeDiagnostics.recordFailure(
+          operation: 'push.register_granted_device',
+          error: error,
+        );
+      }
+    }
   }
 
   /// Reconciles the in-app switch with a permission the customer has already
@@ -333,12 +357,11 @@ class PushService {
         return;
       }
 
-      // ignore: deprecated_member_use
-      final token = await FirebaseMessaging.instance.getToken();
-      if (token == null || token.isEmpty) return;
-      _token = token;
-      if (!await _registerToken(token, repository)) return;
+      // The OS permission is the customer's explicit consent. Save the
+      // account-level choice before token setup: on iOS the APNs token may not
+      // be ready yet, and waiting for it here used to leave the app switch off.
       await adoptGrantedPush(repository);
+      await _registerGrantedDevice(repository);
     } catch (error) {
       if (kDebugMode) {
         SafeDiagnostics.recordFailure(operation: 'push.enable', error: error);
@@ -347,15 +370,16 @@ class PushService {
   }
 
   /// Opens the server switch of a customer who already allowed notifications on
-  /// the phone and has never been asked.
+  /// the phone and has never chosen the account-level push switch.
   ///
   /// The database stops every message of a customer whose preferences row is
   /// missing, and this app only wrote that row when the customer pressed the
   /// switch in the app. A device that granted the system permission and never
-  /// reached the switch therefore received nothing. `updated_at` comes back null
-  /// only in the answer the server synthesises for a customer who has never
-  /// chosen, so a switch the customer turned off is respected and never opened
-  /// again from here.
+  /// reached the switch therefore received nothing. The explicit
+  /// `push_choice_set` server value keeps a previous in-app opt-out intact even
+  /// when email or type preferences changed more recently. This runs before
+  /// device-token registration, because a granted OS permission must not depend
+  /// on APNs/FCM being ready yet.
   @visibleForTesting
   static Future<void> adoptGrantedPush(PushRepository repository) async {
     try {

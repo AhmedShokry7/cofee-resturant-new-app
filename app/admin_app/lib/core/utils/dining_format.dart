@@ -56,6 +56,9 @@ IconData diningTableStatusIcon(DiningTableStatus status) => switch (status) {
 
 String diningReservationStatusLabel(DiningReservationStatus status) =>
     switch (status) {
+      DiningReservationStatus.pending => S.reservationStatusPending,
+      DiningReservationStatus.approved => S.reservationStatusApproved,
+      DiningReservationStatus.rejected => S.reservationStatusRejected,
       DiningReservationStatus.confirmed => S.reservationStatusConfirmed,
       DiningReservationStatus.seated => S.reservationStatusSeated,
       DiningReservationStatus.completed => S.reservationStatusCompleted,
@@ -65,6 +68,9 @@ String diningReservationStatusLabel(DiningReservationStatus status) =>
 
 Color diningReservationStatusColor(DiningReservationStatus status) =>
     switch (status) {
+      DiningReservationStatus.pending => AppColor.adminWarning,
+      DiningReservationStatus.approved => AppColor.adminAccent,
+      DiningReservationStatus.rejected => AppColor.errorColor,
       DiningReservationStatus.confirmed => AppColor.adminWarning,
       DiningReservationStatus.seated => AppColor.adminAccent,
       DiningReservationStatus.completed => AppColor.trendPositive,
@@ -74,6 +80,11 @@ Color diningReservationStatusColor(DiningReservationStatus status) =>
 
 Color diningReservationStatusSurface(DiningReservationStatus status) =>
     switch (status) {
+      DiningReservationStatus.pending => AppColor.adminWarningSurface,
+      DiningReservationStatus.approved => AppColor.adminAccentSurface,
+      DiningReservationStatus.rejected => AppColor.errorColor.withValues(
+        alpha: .12,
+      ),
       DiningReservationStatus.confirmed => AppColor.adminWarningSurface,
       DiningReservationStatus.seated => AppColor.adminAccentSurface,
       DiningReservationStatus.completed => AppColor.trendPositiveSurface,

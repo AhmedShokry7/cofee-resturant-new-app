@@ -20,7 +20,7 @@ const _primaryDestinationIds = <String>{
   'payments',
   'visualEditor',
   'notifications',
-  'eventRequests',
+  'reservations',
 };
 
 /// صفحة «المزيد»: كل الصفحات التي خرجت من الشريط الجانبي، مقسّمة

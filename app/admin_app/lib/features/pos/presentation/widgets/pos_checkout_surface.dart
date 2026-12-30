@@ -134,8 +134,9 @@ class PosCheckoutSurface extends StatelessWidget {
                   fit: FlexFit.loose,
                   child: SingleChildScrollView(
                     key: const Key('pos-checkout-content-scroll'),
-                    padding: EdgeInsets.all(
-                      wide ? AppSpacing.lg : AppSpacing.sm,
+                    padding: EdgeInsets.symmetric(
+                      horizontal: wide ? AppSpacing.lg : AppSpacing.sm,
+                      vertical: wide ? AppSpacing.lg : AppSpacing.xs,
                     ),
                     child: content,
                   ),
@@ -451,11 +452,19 @@ class _TenderAmountPanel extends StatelessWidget {
         : change > 0
         ? change
         : outstanding;
-    final remainderColor = split || (change == 0 && outstanding == 0)
-        ? adminHeadingColor(theme)
+    final remainderAccent = split
+        ? null
         : change > 0
         ? AppColor.trendPositive
-        : AppColor.adminWarning;
+        : outstanding > 0
+        ? AppColor.adminWarning
+        : null;
+    final remainderColor = remainderAccent == null
+        ? adminHeadingColor(theme)
+        : adminFlagForeground(theme, remainderAccent);
+    final remainderSurface = change > 0
+        ? AppColor.trendPositiveSurface
+        : AppColor.adminWarningSurface;
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
@@ -470,7 +479,7 @@ class _TenderAmountPanel extends StatelessWidget {
               label: receivedLabel,
               value: amountText.isEmpty ? localizeDigits('0') : amountText,
               valueColor: adminHeadingColor(theme),
-              prominent: true,
+              prominent: false,
             ),
           ),
           Container(
@@ -479,11 +488,28 @@ class _TenderAmountPanel extends StatelessWidget {
             color: adminRowBorderColor(theme),
           ),
           Expanded(
-            child: _TenderMetric(
-              label: remainderLabel,
-              value: posAmount(remainder),
-              valueColor: remainderColor,
-              prominent: true,
+            child: Container(
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+              decoration: BoxDecoration(
+                color: remainderAccent == null
+                    ? null
+                    : adminFlagBackground(
+                        theme,
+                        remainderAccent,
+                        remainderSurface,
+                      ),
+                borderRadius: BorderRadius.circular(AppRadius.md),
+                border: remainderAccent == null
+                    ? null
+                    : Border.all(color: remainderColor.withValues(alpha: .24)),
+              ),
+              child: _TenderMetric(
+                label: remainderLabel,
+                value: posAmount(remainder),
+                valueColor: remainderColor,
+                labelColor: remainderAccent,
+                prominent: true,
+              ),
             ),
           ),
         ],
@@ -497,12 +523,14 @@ class _TenderMetric extends StatelessWidget {
     required this.label,
     required this.value,
     required this.valueColor,
+    this.labelColor,
     required this.prominent,
   });
 
   final String label;
   final String value;
   final Color valueColor;
+  final Color? labelColor;
   final bool prominent;
 
   @override
@@ -518,7 +546,7 @@ class _TenderMetric extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              color: adminMutedColor(Theme.of(context)),
+              color: labelColor ?? adminMutedColor(Theme.of(context)),
               fontSize: AppFontSizes.size11_5,
               fontWeight: AppFontWeights.semiBold,
             ),

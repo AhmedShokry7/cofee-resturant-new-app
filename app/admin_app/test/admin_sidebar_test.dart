@@ -175,7 +175,7 @@ void main() {
             session: _session(),
             destinations: adminDestinations,
             selectedId: 'dashboard',
-            badges: const <String, int>{'eventRequests': 3},
+            badges: const <String, int>{'reservations': 3},
             onSelected: (id) => selected = id,
             onSignOut: () {},
           ),
@@ -193,13 +193,13 @@ void main() {
       );
       expect(row, findsOneWidget);
       expect(
-        find.descendant(of: row, matching: find.text(S.eventRequests)),
+        find.descendant(of: row, matching: find.text(S.reservations)),
         findsOneWidget,
       );
 
       await tester.tap(row);
       await tester.pump();
-      expect(selected, 'eventRequests');
+      expect(selected, 'reservations');
     },
   );
 
@@ -215,7 +215,7 @@ void main() {
         'kitchen',
         'delivery',
         'tables',
-        'eventRequests',
+        'reservations',
         'products',
         'categories',
         'bundles',

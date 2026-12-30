@@ -113,7 +113,7 @@ void main() {
             _line(
               id: 'l1',
               orderId: 'o1',
-              orderNumber: 'ORD-1',
+              orderNumber: 'ORD-2026-1234567890',
               status: OrderStatus.active,
               quantity: 2,
               unitPrice: 25,
@@ -122,7 +122,7 @@ void main() {
             _line(
               id: 'l2',
               orderId: 'o1',
-              orderNumber: 'ORD-1',
+              orderNumber: 'ORD-2026-1234567890',
               status: OrderStatus.active,
               quantity: 1,
               unitPrice: 10,
@@ -138,7 +138,7 @@ void main() {
         final groups = cubit.state.grouped;
         expect(groups, hasLength(1));
         expect(groups.single.itemCount, 3);
-        expect(groups.single.displayNumber, 'ORD-1');
+        expect(groups.single.displayNumber, '567890');
         expect(groups.single.grandTotal, 56);
       },
     );

@@ -118,7 +118,7 @@ class _SubscriptionPlansView extends StatelessWidget {
             itemBuilder: (context, index) {
               final plan = state.plans[index];
               return SizedBox(
-                height: AppSizes.px320,
+                height: AppSizes.px200,
                 child: SubscriptionPlanCard(
                   plan: plan,
                   onTap: () => Navigator.of(context).pushNamed(

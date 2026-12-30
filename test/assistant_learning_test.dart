@@ -335,6 +335,108 @@ void main() {
   });
 
   test(
+    'an explicit correction teaches a clear read-only local intent',
+    () async {
+      final lessons = AssistantLearnedIntents.scoped(
+        const AssistantStorageScope.guest(),
+      );
+
+      expect(
+        await lessons.learnCorrection(
+          'qvx original wording from a held out case',
+          'I meant recommend a cold drink',
+        ),
+        isTrue,
+      );
+      expect(
+        lessons.lookup('qvx original wording from a held out case'),
+        AssistantIntent.suggestDrink,
+      );
+      expect(
+        lessons.lookup('qvx original wording from a held out caxe'),
+        AssistantIntent.suggestDrink,
+        reason: 'a clear correction should also survive a small typo',
+      );
+    },
+  );
+
+  test(
+    'correction learning rejects ambiguous and business-write intents',
+    () async {
+      final lessons = AssistantLearnedIntents.scoped(
+        const AssistantStorageScope.guest(),
+      );
+
+      expect(
+        await lessons.learnCorrection(
+          'held out ambiguous wording 815',
+          'I meant something else',
+        ),
+        isFalse,
+      );
+      expect(
+        await lessons.learnCorrection(
+          'held out action wording 816',
+          'Please place an order for an iced latte',
+        ),
+        isFalse,
+      );
+      expect(lessons.lookup('held out ambiguous wording 815'), isNull);
+      expect(lessons.lookup('held out action wording 816'), isNull);
+    },
+  );
+
+  test('a correction is learned on device only with memory consent', () async {
+    final memoryStore = _RecordingMemoryStore()..memoryEnabled = true;
+    final cubit = AssistantCubit(
+      catalog: const MockProductRepository(),
+      orders: _NoOrders(),
+      memoryStore: memoryStore,
+    );
+    addTearDown(cubit.close);
+    await cubit.start();
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    const question = 'qvx locally corrected phrase 731';
+    await cubit.sendMessage(question);
+    final reply = cubit.state.messages.last;
+    await cubit.giveFeedback(
+      reply.id,
+      false,
+      correction: 'I meant recommend a cold drink',
+    );
+
+    expect(
+      (await AssistantLearnedIntents.load()).lookup(question),
+      AssistantIntent.suggestDrink,
+    );
+  });
+
+  test(
+    'a correction is not stored locally when memory consent is off',
+    () async {
+      final memoryStore = _RecordingMemoryStore()..memoryEnabled = false;
+      final cubit = AssistantCubit(
+        catalog: const MockProductRepository(),
+        orders: _NoOrders(),
+        memoryStore: memoryStore,
+      );
+      addTearDown(cubit.close);
+      await cubit.start();
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      const question = 'qvx correction without consent 732';
+      await cubit.sendMessage(question);
+      final reply = cubit.state.messages.last;
+      await cubit.giveFeedback(
+        reply.id,
+        false,
+        correction: 'I meant recommend a cold drink',
+      );
+
+      expect((await AssistantLearnedIntents.load()).lookup(question), isNull);
+    },
+  );
+
+  test(
     'repeated successful lessons refresh recency before bounded eviction',
     () async {
       const scope = AssistantStorageScope.guest();

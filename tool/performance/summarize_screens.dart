@@ -3,8 +3,9 @@ import 'dart:io';
 import 'dart:math';
 
 void main(List<String> args) {
-  if (args.length != 3)
+  if (args.length != 3) {
     throw ArgumentError('log path, app label, output prefix required');
+  }
   final chunks = <int, Map<int, String>>{}, counts = <int, int>{};
   final pattern = RegExp(r'SCREEN_PERF_CHUNK (\d+) (\d+) (\d+) (.*)$');
   for (final line in File(args[0]).readAsLinesSync()) {

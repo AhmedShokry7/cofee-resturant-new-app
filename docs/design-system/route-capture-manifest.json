@@ -146,10 +146,10 @@
         "test/screenshots/customer-routes/signuproute-en-wide.png"
       ],
       "errors": [
-        "ar/phone golden: Golden \"screenshots/customer-routes/signuproute-ar.png\": Pixel test failed, 3.31%, 10882px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "en/phone golden: Golden \"screenshots/customer-routes/signuproute-en.png\": Pixel test failed, 3.77%, 12404px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "ar/wide golden: Golden \"screenshots/customer-routes/signuproute-ar-wide.png\": Pixel test failed, 1.08%, 11079px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "en/wide golden: Golden \"screenshots/customer-routes/signuproute-en-wide.png\": Pixel test failed, 1.23%, 12598px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
+        "ar/phone golden: Golden \"screenshots/customer-routes/signuproute-ar.png\": Pixel test failed, 3.20%, 10549px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/phone golden: Golden \"screenshots/customer-routes/signuproute-en.png\": Pixel test failed, 3.70%, 12168px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "ar/wide golden: Golden \"screenshots/customer-routes/signuproute-ar-wide.png\": Pixel test failed, 1.05%, 10746px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/wide golden: Golden \"screenshots/customer-routes/signuproute-en-wide.png\": Pixel test failed, 1.21%, 12360px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
       ],
       "status": "captured Arabic and English at phone and wide viewports; one or more baselines differ"
     },
@@ -323,10 +323,10 @@
         "test/screenshots/customer-routes/addcardroute-en-wide.png"
       ],
       "errors": [
-        "ar/phone golden: Golden \"screenshots/customer-routes/addcardroute-ar.png\": Pixel test failed, 51.28%, 168799px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "en/phone golden: Golden \"screenshots/customer-routes/addcardroute-en.png\": Pixel test failed, 51.31%, 168878px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "ar/wide golden: Golden \"screenshots/customer-routes/addcardroute-ar-wide.png\": Pixel test failed, 85.40%, 874521px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "en/wide golden: Golden \"screenshots/customer-routes/addcardroute-en-wide.png\": Pixel test failed, 85.39%, 874401px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
+        "ar/phone golden: Golden \"screenshots/customer-routes/addcardroute-ar.png\": Pixel test failed, 49.72%, 163668px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/phone golden: Golden \"screenshots/customer-routes/addcardroute-en.png\": Pixel test failed, 49.62%, 163323px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "ar/wide golden: Golden \"screenshots/customer-routes/addcardroute-ar-wide.png\": Pixel test failed, 85.40%, 874530px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/wide golden: Golden \"screenshots/customer-routes/addcardroute-en-wide.png\": Pixel test failed, 85.39%, 874410px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
       ],
       "status": "captured Arabic and English at phone and wide viewports; one or more baselines differ"
     },
@@ -339,10 +339,10 @@
         "test/screenshots/customer-routes/paymentsuccessroute-en-wide.png"
       ],
       "errors": [
-        "ar/phone golden: Golden \"screenshots/customer-routes/paymentsuccessroute-ar.png\": Pixel test failed, 1.53%, 5032px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "en/phone golden: Golden \"screenshots/customer-routes/paymentsuccessroute-en.png\": Pixel test failed, 2.04%, 6730px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "ar/wide golden: Golden \"screenshots/customer-routes/paymentsuccessroute-ar-wide.png\": Pixel test failed, 0.49%, 5064px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "en/wide golden: Golden \"screenshots/customer-routes/paymentsuccessroute-en-wide.png\": Pixel test failed, 0.65%, 6688px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
+        "ar/phone golden: Golden \"screenshots/customer-routes/paymentsuccessroute-ar.png\": Pixel test failed, 11.09%, 36497px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/phone golden: Golden \"screenshots/customer-routes/paymentsuccessroute-en.png\": Pixel test failed, 12.02%, 39569px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "ar/wide golden: Golden \"screenshots/customer-routes/paymentsuccessroute-ar-wide.png\": Pixel test failed, 5.82%, 59641px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/wide golden: Golden \"screenshots/customer-routes/paymentsuccessroute-en-wide.png\": Pixel test failed, 6.13%, 62745px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
       ],
       "status": "captured Arabic and English at phone and wide viewports; one or more baselines differ"
     },
@@ -355,10 +355,10 @@
         "test/screenshots/customer-routes/ereceiptroute-en-wide.png"
       ],
       "errors": [
-        "ar/phone golden: Golden \"screenshots/customer-routes/ereceiptroute-ar.png\": Pixel test failed, 0.73%, 2405px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "en/phone golden: Golden \"screenshots/customer-routes/ereceiptroute-en.png\": Pixel test failed, 0.92%, 3034px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "ar/wide golden: Golden \"screenshots/customer-routes/ereceiptroute-ar-wide.png\": Pixel test failed, 0.23%, 2403px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "en/wide golden: Golden \"screenshots/customer-routes/ereceiptroute-en-wide.png\": Pixel test failed, 0.30%, 3034px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
+        "ar/phone golden: Golden \"screenshots/customer-routes/ereceiptroute-ar.png\": Pixel test failed, 6.97%, 22957px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/phone golden: Golden \"screenshots/customer-routes/ereceiptroute-en.png\": Pixel test failed, 7.27%, 23916px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "ar/wide golden: Golden \"screenshots/customer-routes/ereceiptroute-ar-wide.png\": Pixel test failed, 6.76%, 69239px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/wide golden: Golden \"screenshots/customer-routes/ereceiptroute-en-wide.png\": Pixel test failed, 6.86%, 70196px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
       ],
       "status": "captured Arabic and English at phone and wide viewports; one or more baselines differ"
     },
@@ -419,10 +419,10 @@
         "test/screenshots/customer-routes/editprofileroute-en-wide.png"
       ],
       "errors": [
-        "ar/phone golden: Golden \"screenshots/customer-routes/editprofileroute-ar.png\": Pixel test failed, 13.05%, 42967px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "en/phone golden: Golden \"screenshots/customer-routes/editprofileroute-en.png\": Pixel test failed, 13.06%, 42973px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "ar/wide golden: Golden \"screenshots/customer-routes/editprofileroute-ar-wide.png\": Pixel test failed, 9.70%, 99281px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "en/wide golden: Golden \"screenshots/customer-routes/editprofileroute-en-wide.png\": Pixel test failed, 9.67%, 99066px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
+        "ar/phone golden: Golden \"screenshots/customer-routes/editprofileroute-ar.png\": Pixel test failed, 13.05%, 42962px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/phone golden: Golden \"screenshots/customer-routes/editprofileroute-en.png\": Pixel test failed, 13.04%, 42932px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "ar/wide golden: Golden \"screenshots/customer-routes/editprofileroute-ar-wide.png\": Pixel test failed, 9.68%, 99100px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/wide golden: Golden \"screenshots/customer-routes/editprofileroute-en-wide.png\": Pixel test failed, 9.67%, 99025px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
       ],
       "status": "captured Arabic and English at phone and wide viewports; one or more baselines differ"
     },
@@ -675,10 +675,10 @@
         "test/screenshots/customer-routes/my-product-subscriptions-en-wide.png"
       ],
       "errors": [
-        "ar/phone golden: Golden \"screenshots/customer-routes/my-product-subscriptions-ar.png\": Pixel test failed, 6.48%, 21314px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "en/phone golden: Golden \"screenshots/customer-routes/my-product-subscriptions-en.png\": Pixel test failed, 7.92%, 26061px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "ar/wide golden: Golden \"screenshots/customer-routes/my-product-subscriptions-ar-wide.png\": Pixel test failed, 2.08%, 21315px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "en/wide golden: Golden \"screenshots/customer-routes/my-product-subscriptions-en-wide.png\": Pixel test failed, 2.55%, 26063px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
+        "ar/phone golden: Golden \"screenshots/customer-routes/my-product-subscriptions-ar.png\": Pixel test failed, 6.55%, 21554px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/phone golden: Golden \"screenshots/customer-routes/my-product-subscriptions-en.png\": Pixel test failed, 8.09%, 26618px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "ar/wide golden: Golden \"screenshots/customer-routes/my-product-subscriptions-ar-wide.png\": Pixel test failed, 2.10%, 21555px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/wide golden: Golden \"screenshots/customer-routes/my-product-subscriptions-en-wide.png\": Pixel test failed, 2.60%, 26620px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
       ],
       "status": "captured Arabic and English at phone and wide viewports; one or more baselines differ"
     },
@@ -691,10 +691,10 @@
         "test/screenshots/customer-routes/product-subscription-form-en-wide.png"
       ],
       "errors": [
-        "ar/phone golden: Golden \"screenshots/customer-routes/product-subscription-form-ar.png\": Pixel test failed, 4.20%, 13839px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "en/phone golden: Golden \"screenshots/customer-routes/product-subscription-form-en.png\": Pixel test failed, 3.52%, 11585px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "ar/wide golden: Golden \"screenshots/customer-routes/product-subscription-form-ar-wide.png\": Pixel test failed, 1.35%, 13840px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "en/wide golden: Golden \"screenshots/customer-routes/product-subscription-form-en-wide.png\": Pixel test failed, 1.13%, 11586px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
+        "ar/phone golden: Golden \"screenshots/customer-routes/product-subscription-form-ar.png\": Pixel test failed, 4.20%, 13822px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/phone golden: Golden \"screenshots/customer-routes/product-subscription-form-en.png\": Pixel test failed, 3.51%, 11561px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "ar/wide golden: Golden \"screenshots/customer-routes/product-subscription-form-ar-wide.png\": Pixel test failed, 1.35%, 13823px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/wide golden: Golden \"screenshots/customer-routes/product-subscription-form-en-wide.png\": Pixel test failed, 1.13%, 11574px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
       ],
       "status": "captured Arabic and English at phone and wide viewports; one or more baselines differ"
     },

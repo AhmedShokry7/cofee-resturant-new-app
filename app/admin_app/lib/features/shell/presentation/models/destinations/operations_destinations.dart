@@ -53,14 +53,14 @@ List<AdminDestination> get operationsDestinations => <AdminDestination>[
     tables: <String>['floor.tables', 'floor.reservations'],
   ),
   AdminDestination(
-    id: 'eventRequests',
-    label: S.eventRequests,
-    icon: AppIcons.gift,
-    // This page has no search, so an empty hint hides the search field.
+    id: 'reservations',
+    label: S.reservations,
+    icon: AppIcons.calendar01,
+    // The unified reservation center has its own filters, so hide global search.
     searchHint: '',
     anyPermissions: <String>['tables.read', 'tables.manage'],
     section: S.sectionOperations,
-    tables: <String>['floor.customer_event_requests'],
+    tables: <String>['floor.reservations', 'floor.customer_event_requests'],
   ),
   AdminDestination(
     id: 'inventory',

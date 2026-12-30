@@ -48,6 +48,11 @@ class _FakeFloorRepository implements DiningTableRepository {
   }
 
   @override
+  Future<List<Map<String, dynamic>>> loadEventRequests({
+    String? branchId,
+  }) async => const [];
+
+  @override
   Future<DiningReservationSaveOutcome> saveReservation(
     DiningReservationDraft draft,
   ) async {
@@ -63,6 +68,13 @@ class _FakeFloorRepository implements DiningTableRepository {
     statusCall = DiningReservationStatus.fromValue(status);
     return statusOutcome;
   }
+
+  @override
+  Future<CustomerReservationReviewOutcome> reviewCustomerReservation({
+    required String reservationId,
+    required bool accept,
+    String? tableId,
+  }) async => CustomerReservationReviewOutcome.success;
 
   @override
   Future<DiningTableSaveOutcome> saveTable(DiningTableDraft draft) async {

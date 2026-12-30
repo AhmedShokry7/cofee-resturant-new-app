@@ -32,14 +32,24 @@ class DiningTablesRepository implements DiningTableRepository {
         if (overview.branchId == null) {
           throw const DiningLoadException(DiningLoadFailure.noBranch);
         }
-        final imageRows = await _supabase.rpc(
-          'admin_list_dining_table_images',
-          params: {'p_branch_id': overview.branchId},
-        );
-        final layoutRows = await _supabase.rpc(
-          'admin_list_dining_table_layout',
-          params: {'p_branch_id': overview.branchId},
-        );
+        Object? imageRows;
+        try {
+          imageRows = await _supabase.rpc(
+            'admin_list_dining_table_images',
+            params: {'p_branch_id': overview.branchId},
+          );
+        } catch (_) {
+          // Images decorate the floor but are not required to open it.
+        }
+        Object? layoutRows;
+        try {
+          layoutRows = await _supabase.rpc(
+            'admin_list_dining_table_layout',
+            params: {'p_branch_id': overview.branchId},
+          );
+        } catch (_) {
+          // Keep tables usable when the optional saved layout is unavailable.
+        }
         final floorElementPositions = <String, DiningFloorElementPosition>{};
         try {
           final floorElementsResponse = await _supabase.rpc(
@@ -78,7 +88,33 @@ class DiningTablesRepository implements DiningTableRepository {
               ),
         };
         final reservations = <DiningReservation>[...overview.reservations];
-        final reservationIds = reservations.map((row) => row.id).toSet();
+        final reservationById = <String, DiningReservation>{
+          for (final reservation in reservations) reservation.id: reservation,
+        };
+        var customerReservationsLoadFailed = false;
+        try {
+          final customerRows = await _supabase.rpc(
+            'admin_list_customer_reservations',
+            params: {
+              'p_branch_id': overview.branchId,
+              'p_status': 'pending',
+              'p_limit': 200,
+              'p_offset': 0,
+            },
+          );
+          for (final row
+              in (customerRows as List? ?? const []).whereType<Map>()) {
+            final reservation = DiningReservation.fromJson(
+              Map<String, dynamic>.from(row),
+            );
+            reservationById[reservation.id] = reservation;
+          }
+        } catch (_) {
+          // A missing or temporarily unavailable customer-inbox RPC must not
+          // prevent the dining floor itself from opening. The base overview
+          // still supplies its table and reservation data.
+          customerReservationsLoadFailed = true;
+        }
         // The overview returns a table's current seated booking even when its
         // original reservation time is outside the 30-day list window. Keep
         // that booking visible in the reservations panel as long as it is open.
@@ -86,8 +122,8 @@ class DiningTablesRepository implements DiningTableRepository {
           final current = table.reservation;
           if (current != null &&
               current.isOpen &&
-              reservationIds.add(current.id)) {
-            reservations.add(current);
+              !reservationById.containsKey(current.id)) {
+            reservationById[current.id] = current;
           }
         }
         return DiningOverview(
@@ -103,9 +139,10 @@ class DiningTablesRepository implements DiningTableRepository {
                 ),
               )
               .toList(growable: false),
-          reservations: reservations,
+          reservations: reservationById.values.toList(growable: false),
           metrics: overview.metrics,
           floorElementPositions: floorElementPositions,
+          customerReservationsLoadFailed: customerReservationsLoadFailed,
         );
       }
       throw const DiningLoadException(DiningLoadFailure.failed);
@@ -116,6 +153,24 @@ class DiningTablesRepository implements DiningTableRepository {
     } catch (error) {
       throw DiningLoadException(DiningLoadFailure.failed, '$error');
     }
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> loadEventRequests({
+    String? branchId,
+  }) async {
+    final targetBranchId = _blankToNull(branchId);
+    if (targetBranchId == null) {
+      throw const DiningLoadException(DiningLoadFailure.noBranch);
+    }
+    final response = await _supabase.rpc(
+      'admin_list_customer_event_requests',
+      params: {'p_branch_id': targetBranchId},
+    );
+    return (response as List? ?? const [])
+        .whereType<Map>()
+        .map((row) => Map<String, dynamic>.from(row))
+        .toList(growable: false);
   }
 
   @override
@@ -324,6 +379,42 @@ class DiningTablesRepository implements DiningTableRepository {
           : DiningReservationStatusOutcome.failed;
     } catch (_) {
       return DiningReservationStatusOutcome.failed;
+    }
+  }
+
+  @override
+  Future<CustomerReservationReviewOutcome> reviewCustomerReservation({
+    required String reservationId,
+    required bool accept,
+    String? tableId,
+  }) async {
+    try {
+      final response = await _supabase.rpc(
+        'admin_review_customer_reservation',
+        params: {
+          'p_id': reservationId,
+          'p_accept': accept,
+          'p_table_id': _blankToNull(tableId),
+          'p_admin_note': null,
+        },
+      );
+      if (_isOk(response)) return CustomerReservationReviewOutcome.success;
+      return switch (_reason(response)) {
+        'not_pending' ||
+        'not_found' => CustomerReservationReviewOutcome.noLongerPending,
+        'space_required' => CustomerReservationReviewOutcome.spaceRequired,
+        'invalid_space' => CustomerReservationReviewOutcome.invalidSpace,
+        'party_too_large' => CustomerReservationReviewOutcome.partyTooLarge,
+        'table_busy' => CustomerReservationReviewOutcome.tableBusy,
+        'overlap' => CustomerReservationReviewOutcome.overlap,
+        _ => CustomerReservationReviewOutcome.failed,
+      };
+    } on PostgrestException catch (error) {
+      return error.code == '42501'
+          ? CustomerReservationReviewOutcome.permissionDenied
+          : CustomerReservationReviewOutcome.failed;
+    } catch (_) {
+      return CustomerReservationReviewOutcome.failed;
     }
   }
 

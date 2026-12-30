@@ -56,7 +56,11 @@ import 'package:admin_app/features/option_groups/presentation/pages/option_group
 import 'package:admin_app/features/option_groups/presentation/widgets/product_option_dialog.dart';
 import 'package:admin_app/features/orders/presentation/pages/order_page.dart';
 import 'package:admin_app/features/payments/presentation/pages/payment_page.dart';
+import 'package:admin_app/features/pos/presentation/manager/pos_cubit.dart';
+import 'package:admin_app/features/pos/presentation/manager/pos_state.dart';
 import 'package:admin_app/features/pos/presentation/pages/pos_page.dart';
+import 'package:admin_app/features/pos/presentation/widgets/pos_page_body.dart';
+import 'package:admin_app/features/pos/presentation/widgets/pos_shift_dialog.dart';
 import 'package:admin_app/features/reviews/presentation/pages/reviews_page.dart';
 import 'package:admin_app/features/roles/presentation/pages/role_page.dart';
 import 'package:admin_app/features/shell/data/models/admin_nav_counts.dart';
@@ -71,7 +75,7 @@ import 'package:admin_app/features/staff/presentation/pages/staff_page.dart';
 import 'package:admin_app/features/subscription_plans_admin/presentation/pages/subscription_plan_page.dart';
 import 'package:admin_app/features/subscriptions_admin/presentation/pages/subscription_admin_page.dart';
 import 'package:admin_app/features/tables/presentation/pages/tables_page.dart';
-import 'package:admin_app/features/tables/presentation/pages/event_requests_page.dart';
+import 'package:admin_app/features/tables/presentation/pages/reservations_page.dart';
 import 'package:admin_app/shared/widgets/admin_empty_state.dart';
 import 'package:admin_app/shared/widgets/admin_feature_placeholder.dart';
 import 'package:admin_app/shared/widgets/admin_page_frame.dart';
@@ -102,6 +106,7 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
   final AdminSearchController _searchController = AdminSearchController();
   late AdminNavCubit _navCubit;
   late AdminAssistantCubit _assistantCubit;
+  PosCubit? _posCubit;
 
   /// The destinations a visit built already, in the order they were opened.
   ///
@@ -131,6 +136,7 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
       _selectedId = availableDestinations.first.id;
     }
     _startSessionServices();
+    if (_selectedId == 'pos') _ensurePosCubit();
     WidgetsBinding.instance.addObserver(this);
   }
 
@@ -142,11 +148,31 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
       watchOrders: widget.session.hasPermission('orders.read'),
       watchKitchen: widget.session.hasPermission('kitchen.read'),
       watchNotifications: widget.session.hasPermission('notifications.read'),
+      watchCustomerReservations:
+          widget.session.hasPermission('tables.read') ||
+          widget.session.hasPermission('tables.manage') ||
+          widget.session.isOwner,
       watchEventRequests:
           widget.session.hasPermission('tables.read') ||
           widget.session.hasPermission('tables.manage') ||
           widget.session.isOwner,
     );
+  }
+
+  PosCubit _ensurePosCubit() {
+    final existing = _posCubit;
+    if (existing != null) return existing;
+
+    final cubit = PosCubit();
+    _posCubit = cubit;
+    unawaited(cubit.load());
+    return cubit;
+  }
+
+  Future<void> _openPosShift() async {
+    final cubit = _posCubit;
+    if (cubit == null) return;
+    await showPosShiftDialog(context, cubit: cubit);
   }
 
   @override
@@ -156,6 +182,9 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
 
     unawaited(_navCubit.close());
     unawaited(_assistantCubit.close());
+    final posCubit = _posCubit;
+    _posCubit = null;
+    if (posCubit != null) unawaited(posCubit.close());
     _searchController.bind(null);
     _searchController.clear();
     _searchTextController.clear();
@@ -180,6 +209,7 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     _navCubit.close();
     _assistantCubit.close();
+    _posCubit?.close();
     _searchTextController.dispose();
     _searchController.dispose();
     super.dispose();
@@ -228,6 +258,7 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
 
   void _select(String id) {
     if (!_canSelect(id)) return;
+    if (id == 'pos') _ensurePosCubit();
     setState(() {
       if (id != _selectedId) {
         // The page that is leaving is rebuilt too, so it learns it is hidden.
@@ -444,7 +475,10 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
           canConfigureTax: widget.session.hasPermission('settings.write'),
         );
       case 'pos':
-        return PosPage(searchController: _searchController);
+        return PosPage(
+          searchController: _searchController,
+          cubit: _ensurePosCubit(),
+        );
       case 'orders':
         return OrderPage(
           searchController: _searchController,
@@ -483,8 +517,8 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
               widget.session.hasPermission('tables.manage') ||
               widget.session.isOwner,
         );
-      case 'eventRequests':
-        return EventRequestsPage(
+      case 'reservations':
+        return ReservationsPage(
           canManage:
               widget.session.hasPermission('tables.manage') ||
               widget.session.isOwner,
@@ -635,9 +669,13 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
     }
   }
 
-  AdminShellLayoutData _buildLayoutData(AdminNavCounts counts) {
+  AdminShellLayoutData _buildLayoutData(
+    BuildContext context,
+    AdminNavCounts counts,
+  ) {
     final destination = _selected;
     final isPos = destination?.id == 'pos';
+    final posCubit = isPos ? _posCubit : null;
     return AdminShellLayoutData(
       session: widget.session,
       destinations: _destinations,
@@ -657,12 +695,23 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
       searchHint: isPos || destination?.section == null
           ? ''
           : destination!.searchHint,
+      appBarActions: posCubit == null
+          ? null
+          : BlocBuilder<PosCubit, PosState>(
+              bloc: posCubit,
+              builder: (context, state) => PosAppBarControls(
+                state: state,
+                onBranchChanged: posCubit.setBranch,
+                onShiftPressed: _openPosShift,
+              ),
+            ),
       badges: <String, int>{
         if (counts.unreadOrders > 0) 'orders': counts.unreadOrders,
         if (counts.unreadKitchen > 0) 'kitchen': counts.unreadKitchen,
         if (counts.unreadNotifications > 0)
           'notifications': counts.unreadNotifications,
-        if (counts.eventRequests > 0) 'eventRequests': counts.eventRequests,
+        if (counts.reservationRequests > 0)
+          'reservations': counts.reservationRequests,
       },
     );
   }
@@ -686,7 +735,7 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
   Widget _buildShell(BuildContext context, AdminNavCounts counts) {
     final width = MediaQuery.sizeOf(context).width;
     final isWide = width >= AppBreakpoints.adminDesktopShell;
-    final data = _buildLayoutData(counts);
+    final data = _buildLayoutData(context, counts);
     // الصفحات تُبنى تحت اليد نفسها: رابط «كل الطلبات» داخل بطاقة ينادي
     // `_select` هنا، فلا صفحة تملك قرارًا هو للقشرة.
     //

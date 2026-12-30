@@ -43,6 +43,7 @@ import {
   type AgentTool,
   buildExplicitCatalogSearchPlan,
   buildExplicitProductCreationPlan,
+  buildKeylessAdminReadPlan,
   buildSalesInventoryRecoveryPlan,
   canonicalizeOpenRouterModel,
   createCallerRpc,
@@ -1845,6 +1846,14 @@ export type AssistantDeps = {
       | "admin_ai_agent_task_lease_release",
     params: Record<string, unknown>,
   ) => Promise<RpcOutcome>;
+  /** Issues scoped background authority from the live caller session. */
+  issueAdminAgentReadDelegation?: (
+    request: Request,
+    taskRunId: string,
+    tools: string[],
+  ) => Promise<boolean>;
+  /** Starts a durable worker sweep without exposing worker credentials to callers. */
+  dispatchAdminAgentWorker?: () => Promise<boolean>;
   recall: RecallCall;
   remember: RememberCall;
   searchWeb: WebSearchCall;
@@ -1946,6 +1955,56 @@ function defaultDeps(): AssistantDeps {
       });
       const { data, error } = await supabase.rpc(functionName, params);
       return { data, error: error as any };
+    },
+    issueAdminAgentReadDelegation: async (request, taskRunId, tools) => {
+      const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
+      const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ??
+        Deno.env.get("SUPABASE_PUBLISHABLE_KEY") ?? "";
+      const token = readUserToken(request);
+      if (!supabaseUrl || !anonKey || !token) return false;
+      try {
+        const supabase = createClient(supabaseUrl, anonKey, {
+          global: { headers: { Authorization: `Bearer ${token}` } },
+          auth: { persistSession: false },
+        });
+        const { data, error } = await supabase.rpc(
+          "admin_ai_agent_task_delegate_issue_current_scope",
+          {
+            p_task_run_id: taskRunId,
+            p_allowed_tools: tools,
+            p_ttl_seconds: 900,
+          },
+        );
+        return !error && data !== null && typeof data === "object" &&
+          (data as Record<string, unknown>).task_run_id === taskRunId &&
+          (data as Record<string, unknown>).provenance ===
+            "staff_scoped_agent_delegation";
+      } catch {
+        return false;
+      }
+    },
+    dispatchAdminAgentWorker: async () => {
+      const supabaseUrl = Deno.env.get("SUPABASE_URL")?.replace(/\/+$/, "");
+      const dispatchSecret = Deno.env.get("ADMIN_AI_AGENT_DISPATCH_SECRET") ??
+        "";
+      if (!supabaseUrl || !/^[a-f0-9]{64}$/.test(dispatchSecret)) return false;
+      try {
+        const response = await fetch(
+          `${supabaseUrl}/functions/v1/admin-ai-agent-worker`,
+          {
+            method: "POST",
+            headers: {
+              "content-type": "application/json",
+              "x-admin-ai-agent-dispatch-secret": dispatchSecret,
+            },
+            body: "{}",
+            signal: AbortSignal.timeout(75_000),
+          },
+        );
+        return response.ok;
+      } catch {
+        return false;
+      }
     },
     providers: () => resolveProviders((name) => Deno.env.get(name)),
     loadRuntimeConfig: async () => {
@@ -2867,6 +2926,8 @@ async function handleRequestInternal(
     ? resumeTaskId
     : null;
   let agentLeaseGeneration: number | null = null;
+  let delegationDeniedTaskRunId: string | null = null;
+  let delegationDeniedTaskText: string | null = null;
   let agentLeaseLost = false;
   let agentLeaseHeartbeatTimer: ReturnType<typeof setInterval> | null = null;
   let agentLeaseHeartbeatInFlight: Promise<boolean> | null = null;
@@ -3151,7 +3212,15 @@ async function handleRequestInternal(
   // not establish provenance, so it must never seed verified tool evidence.
   // Each request starts with an empty context and must re-run authorized tools.
   const agentContext = {};
-  const runtimeConfig = await deps.loadRuntimeConfig?.() ?? null;
+  // The Admin Agent never reads legacy provider settings from the database.
+  // Its keyless, free-only path can also skip the unrelated runtime-config
+  // round trip; staff authorization and all business reads remain live.
+  const adminAgentProviders = adminAgent ? deps.providers() : null;
+  const keylessAdminAgent = adminAgent && freeOnly &&
+    freeInferenceProviders(adminAgentProviders ?? [], deps.env).length === 0;
+  const runtimeConfig = keylessAdminAgent
+    ? null
+    : await deps.loadRuntimeConfig?.() ?? null;
 
   // Who is asking. A signed-in customer is counted under their verified id;
   // a guest under a hash of the address the platform reported.
@@ -3340,7 +3409,9 @@ async function handleRequestInternal(
   // The tool-using admin agent accepts credentials only from Edge Function
   // secrets. Legacy per-channel DB credentials remain confined to the older
   // chat path and can never create an admin-agent inference route.
-  const configuredProviders = adminAgent || customerAgent
+  const configuredProviders = adminAgent
+    ? adminAgentProviders ?? []
+    : customerAgent
     ? deps.providers()
     : runtimeConfig && !runtimeConfig.enabled
     ? []
@@ -3352,7 +3423,9 @@ async function handleRequestInternal(
       ? freeInferenceProviders(configuredProviders, deps.env)
       : freeInferenceProviders(deps.providers(), deps.env)
     : configuredProviders;
-  if (providers.length === 0) {
+  const keylessAdminDeterministic = adminAgent && freeOnly &&
+    providers.length === 0 && !diagnosticMode;
+  if (providers.length === 0 && !keylessAdminDeterministic) {
     if (!adminChat && runtimeConfig?.fallback_reply?.trim()) {
       return jsonResponse(
         {
@@ -3848,7 +3921,9 @@ async function handleRequestInternal(
       routes.filter((provider): provider is Provider => provider !== null)
     );
     const agentProvider = agentProviders[0] ?? null;
-    if (!freeOnly || !agentProvider || !token) {
+    const keylessDeterministicOnly = freeOnly && !syntheticMode &&
+      !diagnosticMode && agentProviders.length === 0;
+    if (!freeOnly || (!agentProvider && !keylessDeterministicOnly) || !token) {
       const providerFailure = !token
         ? "authentication_failed"
         : !freeOnly
@@ -3934,7 +4009,13 @@ async function handleRequestInternal(
       ];
     const correlationId = diagnosticCorrelationId;
     const inferenceDiagnostics: Diagnostic[] = [];
-    let lastUsedProvider = agentProvider;
+    const keylessProvider: Provider = {
+      name: "keyless_local",
+      baseUrl: "",
+      apiKey: "",
+      model: "deterministic_read_only",
+    };
+    let lastUsedProvider = agentProvider ?? keylessProvider;
     const askWithProviderFailover = async (
       messages: AgentMessage[],
       tools: Pick<AgentTool, "name" | "description" | "parameters">[],
@@ -4021,12 +4102,14 @@ async function handleRequestInternal(
         value: {
           taskId: string;
           readOnly: boolean;
+          durableWorkerEligible: boolean;
         } | null,
       ) => void;
       const firstAdminPlan = new Promise<
         {
           taskId: string;
           readOnly: boolean;
+          durableWorkerEligible: boolean;
         } | null
       >((resolve) => {
         resolveFirstAdminPlan = resolve;
@@ -4127,7 +4210,8 @@ async function handleRequestInternal(
         deterministicPlan: (messages, tools, context) =>
           buildExplicitProductCreationPlan(messages, tools, context) ??
             buildExplicitCatalogSearchPlan(messages, tools) ??
-            buildSalesInventoryRecoveryPlan(messages, tools, context),
+            buildSalesInventoryRecoveryPlan(messages, tools, context) ??
+            buildKeylessAdminReadPlan(messages, tools),
         execute: syntheticDiagnostic
           ? executeSyntheticDiagnosticTool
           : createCallerRpc(callerClient!),
@@ -4176,7 +4260,9 @@ async function handleRequestInternal(
           : syntheticDiagnostic
           ? { registry: createSyntheticDiagnosticRegistry() }
           : {}),
+        deferReadOnlyToDurableWorker: !agentProvider,
         onUsage: async (usage, latencyMs) => {
+          if (!agentProvider) return;
           const normalized = usage && typeof usage === "object"
             ? usage as ProviderUsage
             : undefined;
@@ -4211,9 +4297,11 @@ async function handleRequestInternal(
         ...(!syntheticMode
           ? {
             onTaskPlan: async (entry: {
+              durableWorkerEligible: boolean;
               steps: Array<{
                 stepKey: string;
                 tool: string;
+                arguments: string;
                 risk: "read_only" | "write_preview";
                 dependsOn: string[];
               }>;
@@ -4293,13 +4381,92 @@ async function handleRequestInternal(
               }
               agentTaskRunId = nextTaskRunId;
               agentLeaseGeneration = nextLeaseGeneration;
+              const readOnlyPlan = entry.steps.length > 0 &&
+                entry.steps.every((step) => step.risk === "read_only");
+              if (readOnlyPlan && entry.durableWorkerEligible) {
+                const delegated = await deps.issueAdminAgentReadDelegation?.(
+                  req,
+                  nextTaskRunId,
+                  [...new Set(entry.steps.map((step) => step.tool))],
+                ) ?? false;
+                if (!delegated) {
+                  deps.log({
+                    event: "assistant_agent_delegation_unavailable",
+                    category: "agent_task",
+                    status: 409,
+                  });
+                  const blockedText = /[\u0600-\u06ff]/.test(
+                      [...conversation].reverse().find((message) =>
+                        message.role === "user"
+                      )?.content ?? "",
+                    )
+                    ? "تم إيقاف المهمة لأن صلاحياتك أو نطاق الفروع الحالي لا يسمحان بقراءة البيانات المطلوبة."
+                    : "This task is blocked because your current permissions or branch scope do not authorize the requested read.";
+                  for (const step of entry.steps) {
+                    requireAgentTaskLease();
+                    const { data: stepData, error: stepError } = await deps
+                      .checkpointAgentTask(
+                        "admin_ai_agent_task_step_checkpoint",
+                        {
+                          p_task_run_id: nextTaskRunId,
+                          p_step_key: step.stepKey,
+                          p_state: "blocked",
+                          p_outcome_code: "delegation_unavailable",
+                          p_result_hash: null,
+                          p_action_task_id: null,
+                          p_lease_owner_id: agentLeaseOwnerId,
+                          p_lease_token: agentLeaseToken,
+                          p_lease_generation: nextLeaseGeneration,
+                        },
+                      );
+                    if (
+                      stepError || !stepData || typeof stepData !== "object" ||
+                      (stepData as Record<string, unknown>).provenance !==
+                        "server_agent_task_execution"
+                    ) {
+                      throw new Error(
+                        "authoritative_agent_step_checkpoint_failed",
+                      );
+                    }
+                  }
+                  requireAgentTaskLease();
+                  const { data: resultData, error: resultError } = await deps
+                    .checkpointAgentTask(
+                      "admin_ai_agent_task_result_checkpoint",
+                      {
+                        p_task_run_id: nextTaskRunId,
+                        p_staff_user_id: userId,
+                        p_lease_generation: nextLeaseGeneration,
+                        p_state: "blocked",
+                        p_text: blockedText,
+                        p_result_cards: [],
+                      },
+                    );
+                  if (
+                    resultError || !resultData ||
+                    typeof resultData !== "object" ||
+                    (resultData as Record<string, unknown>).task_id !==
+                      nextTaskRunId ||
+                    (resultData as Record<string, unknown>).state !==
+                      "blocked" ||
+                    (resultData as Record<string, unknown>).provenance !==
+                      "server_agent_task_execution"
+                  ) {
+                    throw new Error(
+                      "authoritative_agent_result_checkpoint_failed",
+                    );
+                  }
+                  delegationDeniedTaskRunId = nextTaskRunId;
+                  delegationDeniedTaskText = blockedText;
+                  throw new Error("authoritative_agent_delegation_failed");
+                }
+              }
               if (!firstAdminPlanResolved) {
                 firstAdminPlanResolved = true;
                 resolveFirstAdminPlan({
                   taskId: nextTaskRunId,
-                  readOnly: entry.steps.every((step) =>
-                    step.risk === "read_only"
-                  ),
+                  readOnly: readOnlyPlan,
+                  durableWorkerEligible: entry.durableWorkerEligible,
                 });
               }
               startAgentTaskLeaseHeartbeat();
@@ -4372,6 +4539,7 @@ async function handleRequestInternal(
       const resultPromise = agentRun.then(async (runResult) => {
         if (
           agentTaskRunId && agentLeaseGeneration !== null &&
+          runResult.state !== "worker_queued" &&
           runResult.state !== "pending_confirmation" &&
           deps.checkpointAgentTask
         ) {
@@ -4402,7 +4570,32 @@ async function handleRequestInternal(
         firstAdminPlan,
         resultPromise.then(() => null),
       ]);
-      if (firstTaskOrFinished?.readOnly && deps.waitUntil) {
+      if (firstTaskOrFinished?.durableWorkerEligible && !agentProvider) {
+        const dispatch = deps.dispatchAdminAgentWorker?.() ??
+          Promise.resolve(false);
+        let dispatchScheduled = false;
+        try {
+          dispatchScheduled = deps.waitUntil?.(dispatch.catch(() => false)) ??
+            false;
+        } catch {
+          dispatchScheduled = false;
+        }
+        if (!dispatchScheduled) await dispatch.catch(() => false);
+        const latestUserText = [...conversation].reverse().find((message) =>
+          message.role === "user"
+        )?.content ?? "";
+        const arabic = /[\u0600-\u06ff]/.test(latestUserText);
+        return jsonResponse({
+          text: arabic
+            ? "تم حفظ المهمة للتحقق والتنفيذ بالخلفية."
+            : "The task was saved for verified background execution.",
+          topic: "admin_agent",
+          provider: lastUsedProvider.name,
+          model: lastUsedProvider.model,
+          task: { id: firstTaskOrFinished.taskId, state: "running" },
+        }, 202);
+      }
+      if (firstTaskOrFinished?.readOnly && agentProvider && deps.waitUntil) {
         const backgroundWork = resultPromise.then(() => {}).catch(() => {});
         let scheduled = false;
         try {
@@ -4427,6 +4620,12 @@ async function handleRequestInternal(
         }
       }
       const result = await resultPromise;
+      if (
+        !agentProvider &&
+        !result.planningSources.includes("deterministic_recovery")
+      ) {
+        return jsonResponse({ error: "free_provider_unavailable" }, 503);
+      }
       const recoveryReason = classifyAgentRecoveryReason(
         result.planningSources,
         inferenceDiagnostics,
@@ -4604,6 +4803,34 @@ async function handleRequestInternal(
       }, 200);
     } catch (error) {
       const code = error instanceof Error ? error.message : "agent_failed";
+      if (
+        code === "authoritative_agent_delegation_failed" &&
+        delegationDeniedTaskRunId !== null
+      ) {
+        deps.log({
+          event: "assistant_agent_task_blocked",
+          category: "agent_task",
+          ...(correlationId ? { correlationId } : {}),
+          status: 200,
+        });
+        await Promise.allSettled(providerStatusWrites);
+        return jsonResponse({
+          text: delegationDeniedTaskText ??
+            "This task is blocked because current staff permissions or branch scope do not authorize the requested read.",
+          topic: "admin_agent",
+          provider: lastUsedProvider.name,
+          model: lastUsedProvider.model,
+          task: {
+            id: delegationDeniedTaskRunId,
+            state: "blocked",
+            iterations: 0,
+            executions: [],
+            planningSources: [],
+            results: [],
+          },
+          results: [],
+        }, 200);
+      }
       const knownFailures = new Set([
         "all_zero_cost_provider_routes_temporarily_unavailable",
         "agent_failed",

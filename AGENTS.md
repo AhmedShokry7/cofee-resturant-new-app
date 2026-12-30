@@ -17,11 +17,20 @@ This project has Momentic agent skills installed in `.agents\skills/`. Before yo
 - Never print or commit secrets. Read environment variable names and redacted
   configuration only; provider and privileged credentials stay server-side.
 - The primary and authorized Supabase project is `rvmrcmxktkfjaknohopv`. Treat
-  its database as production. Do not apply migrations or deploy functions until
-  target, current ledger, operation scope, backup, and recovery safeguards are
-  verified.
-  When recovery is unverified, prepare and test the change in an isolated
-  environment; do not use production as a test target.
+  its database as production. Before applying migrations or deploying
+  functions, verify target identity, current ledger, operation scope, and
+  authorization. Normally, recovery safeguards are also required.
+- Owner-approved exception for the AI Agent delivery goal (2026-12-30): the
+  owner explicitly authorized AI Agent development, scoped database migrations,
+  deployment, and controlled live verification on `rvmrcmxktkfjaknohopv`
+  without a complete database backup or restore rehearsal, and directed that
+  backup investigations stop. Do not treat a database backup as a blocker for
+  this goal. This exception does not authorize resetting the database, deleting
+  existing business data, bypassing migration history, applying unreconciled
+  unrelated HR changes, weakening access control, or enabling paid providers.
+  Keep every production change narrowly scoped, preserve existing policies and
+  permissions, verify the ledger and live schema first, and use synthetic test
+  data for live verification.
 - Do not report tests, builds, remote CI, live integrations, or deployments as
   passing unless the exact run was observed. Record skips and blockers.
 - When working on a Flutter screen, read the relevant feature/state/navigation,

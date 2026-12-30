@@ -22,6 +22,7 @@ class AdminAppBar extends StatelessWidget implements PreferredSizeWidget {
     required this.searchController,
     required this.searchTextController,
     required this.isCompact,
+    this.appBarActions,
     this.leading,
   });
 
@@ -30,6 +31,7 @@ class AdminAppBar extends StatelessWidget implements PreferredSizeWidget {
   final AdminSearchController searchController;
   final TextEditingController searchTextController;
   final bool isCompact;
+  final Widget? appBarActions;
   final Widget? leading;
 
   static const double _toolbarHeight = 64;
@@ -37,8 +39,10 @@ class AdminAppBar extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Size get preferredSize => Size.fromHeight(
-    isCompact && searchHint.isNotEmpty
-        ? _toolbarHeight + _compactSearchHeight
+    isCompact && (searchHint.isNotEmpty || appBarActions != null)
+        ? _toolbarHeight +
+              (searchHint.isNotEmpty ? _compactSearchHeight : 0) +
+              (appBarActions != null ? _compactSearchHeight : 0)
         : _toolbarHeight,
   );
 
@@ -78,6 +82,11 @@ class AdminAppBar extends StatelessWidget implements PreferredSizeWidget {
                       ),
                     ),
                   ),
+                  if (!isCompact && appBarActions != null) ...[
+                    const SizedBox(width: AppSpacing.sm),
+                    appBarActions!,
+                    const SizedBox(width: AppSpacing.md),
+                  ],
                   if (!isCompact && hasSearch) ...[
                     const SizedBox(width: AppSpacing.lg),
                     ConstrainedBox(
@@ -99,6 +108,20 @@ class AdminAppBar extends StatelessWidget implements PreferredSizeWidget {
                 ],
               ),
             ),
+            if (isCompact && appBarActions != null)
+              PreferredSize(
+                preferredSize: const Size.fromHeight(_compactSearchHeight),
+                child: SizedBox(
+                  height: _compactSearchHeight,
+                  width: double.infinity,
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.symmetric(
+                      horizontal: AppSpacing.md,
+                    ),
+                    child: appBarActions!,
+                  ),
+                ),
+              ),
             if (isCompact && hasSearch)
               PreferredSize(
                 preferredSize: const Size.fromHeight(_compactSearchHeight),

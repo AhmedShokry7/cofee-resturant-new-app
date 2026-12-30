@@ -31,6 +31,7 @@ class DiningDirectory extends StatefulWidget {
     super.key,
     required this.tables,
     required this.allTables,
+    required this.pendingCustomerRequests,
     required this.openReservations,
     required this.closedReservations,
     required this.branches,
@@ -61,10 +62,13 @@ class DiningDirectory extends StatefulWidget {
     required this.onCompleteReservation,
     required this.onCancelReservation,
     required this.onNoShowReservation,
+    required this.onConfirmCustomerReservation,
+    required this.onRejectCustomerReservation,
   });
 
   final List<DiningTable> tables;
   final List<DiningTable> allTables;
+  final List<DiningReservation> pendingCustomerRequests;
   final List<DiningReservation> openReservations;
   final List<DiningReservation> closedReservations;
   final List<DiningBranch> branches;
@@ -99,6 +103,8 @@ class DiningDirectory extends StatefulWidget {
   final ValueChanged<DiningReservation> onCompleteReservation;
   final ValueChanged<DiningReservation> onCancelReservation;
   final ValueChanged<DiningReservation> onNoShowReservation;
+  final ValueChanged<DiningReservation> onConfirmCustomerReservation;
+  final ValueChanged<DiningReservation> onRejectCustomerReservation;
 
   @override
   State<DiningDirectory> createState() => _DiningDirectoryState();
@@ -220,7 +226,8 @@ class _DiningDirectoryState extends State<DiningDirectory> {
                 value: widget.view,
                 counts: [
                   widget.allTables.length,
-                  widget.openReservations.length,
+                  widget.openReservations.length +
+                      widget.pendingCustomerRequests.length,
                 ],
                 onChanged: _changeDiningView,
               ),
@@ -431,6 +438,7 @@ class _DiningDirectoryState extends State<DiningDirectory> {
   Widget _reservationPane() {
     final hasTables = widget.allTables.isNotEmpty;
     return DiningReservationPanel(
+      pendingCustomerRequests: widget.pendingCustomerRequests,
       open: widget.openReservations,
       closed: widget.closedReservations,
       canManage: widget.canManage,
@@ -440,6 +448,8 @@ class _DiningDirectoryState extends State<DiningDirectory> {
       onComplete: widget.onCompleteReservation,
       onCancel: widget.onCancelReservation,
       onNoShow: widget.onNoShowReservation,
+      onConfirmCustomerRequest: widget.onConfirmCustomerReservation,
+      onRejectCustomerRequest: widget.onRejectCustomerReservation,
       emptyMessage: widget.hasActiveFilters
           ? S.tablesReservationsNoMatches
           : S.tablesReservationsEmpty,

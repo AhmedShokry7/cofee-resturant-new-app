@@ -214,7 +214,6 @@ Future<void> _showPage(WidgetTester tester) async {
     onCategoryChanged: (_) {},
     onClearFilters: () {},
     onRefresh: () {},
-    onBranchChanged: (_) {},
     onAddProduct: (_) {},
     onIncrement: (_) {},
     onDecrement: (_) {},
@@ -228,7 +227,6 @@ Future<void> _showPage(WidgetTester tester) async {
     onNoteChanged: (_) {},
     onCheckout: () {},
     onOpenCart: () {},
-    onShiftPressed: () {},
   );
   final session = AdminSession(
     staffId: 'visual-test',
@@ -251,6 +249,11 @@ Future<void> _showPage(WidgetTester tester) async {
     searchTextController: shellSearchText,
     title: S.pos,
     searchHint: '',
+    appBarActions: PosAppBarControls(
+      state: _fixture(),
+      onBranchChanged: (_) {},
+      onShiftPressed: () {},
+    ),
   );
   await tester.pumpWidget(
     MaterialApp(

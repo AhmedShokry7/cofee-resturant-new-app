@@ -55,7 +55,7 @@ class AdminSidebar extends StatelessWidget {
       'payments',
       'visualEditor',
       'notifications',
-      'eventRequests',
+      'reservations',
       'more',
       'hrOverviewWorkspace',
       'hrEmployeesWorkspace',

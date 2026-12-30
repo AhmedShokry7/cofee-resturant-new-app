@@ -8,6 +8,8 @@ class DiningReservation {
     this.tableId = '',
     this.tableName = '',
     this.area = DiningArea.hall,
+    this.source = 'admin',
+    this.reservationType = 'table',
     required this.customerName,
     this.customerPhone = '',
     this.partySize = 1,
@@ -24,6 +26,8 @@ class DiningReservation {
   final String tableId;
   final String tableName;
   final DiningArea area;
+  final String source;
+  final String reservationType;
   final String customerName;
   final String customerPhone;
   final int partySize;
@@ -38,6 +42,9 @@ class DiningReservation {
 
   bool get isClosed => status.isClosed;
 
+  bool get isPendingCustomerRequest =>
+      source == 'customer' && status == DiningReservationStatus.pending;
+
   bool get hasOrder => (orderId ?? '').isNotEmpty;
 
   DateTime? get endsAt {
@@ -51,7 +58,9 @@ class DiningReservation {
   bool isCurrentAt(DateTime now) {
     if (status == DiningReservationStatus.seated) return true;
     final start = reservedFor;
-    if (start == null || status != DiningReservationStatus.confirmed) {
+    if (start == null ||
+        (status != DiningReservationStatus.confirmed &&
+            status != DiningReservationStatus.approved)) {
       return false;
     }
     final end = start.add(Duration(minutes: durationMinutes));
@@ -76,7 +85,15 @@ class DiningReservation {
       tableName: _text(json['table_name']).isEmpty
           ? tableName
           : _text(json['table_name']),
-      area: DiningArea.fromValue(json['area']),
+      area: DiningArea.fromValue(
+        json['area'] ??
+            json['table_area'] ??
+            (_text(json['reservation_type']) == 'room' ? 'private_room' : null),
+      ),
+      source: _text(json['source']).isEmpty ? 'admin' : _text(json['source']),
+      reservationType: _text(json['reservation_type']).isEmpty
+          ? 'table'
+          : _text(json['reservation_type']),
       customerName: _text(json['customer_name']),
       customerPhone: _text(json['customer_phone']),
       partySize: _integer(json['party_size'], fallback: 1),

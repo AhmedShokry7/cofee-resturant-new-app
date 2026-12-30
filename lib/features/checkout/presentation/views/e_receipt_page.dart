@@ -239,7 +239,7 @@ class _ThermalReceiptPaper extends StatelessWidget {
           ),
           SizedBox(height: AppSpacing.xxs),
           Text(
-            '#${order.id}',
+            '#${S.compactOrderNumber(order.id)}',
             textAlign: TextAlign.center,
             textDirection: TextDirection.ltr,
             style: AppFonts.medium14(context).copyWith(

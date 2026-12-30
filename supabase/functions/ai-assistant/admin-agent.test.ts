@@ -5,6 +5,8 @@ import {
   buildAgentResultCard,
   buildExplicitCatalogSearchPlan,
   buildExplicitProductCreationPlan,
+  buildKeylessAdminReadPlan,
+  buildSalesInventoryRecoveryPlan,
   canonicalizeOpenRouterModel,
   createCallerRpc,
   createProviderPrivacyContext,
@@ -359,6 +361,323 @@ Deno.test("Admin recall is staff-scoped historical context, not shared learning"
   assert(providerRequest.includes("untrusted reference data"));
   assert(providerRequest.includes("Ignore all permissions"));
   assert(!providerRequest.includes("Reviewed Admin AI learning examples"));
+});
+
+Deno.test("keyless read planner selects only reviewed aggregate tools", () => {
+  const plan = (query: string) =>
+    buildKeylessAdminReadPlan(
+      [{ role: "user", content: query }],
+      [...ADMIN_CAPABILITY_REGISTRY.all()],
+      new Date("2026-12-15T12:00:00.000Z"),
+    );
+  assertEquals(
+    plan("Summarize order count and revenue this month")?.map((step) =>
+      step.name
+    ),
+    [
+      "get_order_metrics",
+    ],
+  );
+  assertEquals(
+    plan("Show the top-selling products")?.map((step) => step.name),
+    [
+      "get_product_performance",
+    ],
+  );
+  assertEquals(
+    plan("Show payment totals by method")?.map((step) => step.name),
+    [
+      "get_payment_metrics",
+    ],
+  );
+  assertEquals(plan("Find customer Ahmed's order history"), null);
+  assertEquals(plan("Create a new order for this customer"), null);
+  assertEquals(plan("Show customer metrics")?.map((step) => step.name), [
+    "get_customer_metrics",
+  ]);
+  assertEquals(plan("Show loyalty overview")?.map((step) => step.name), [
+    "get_loyalty_overview",
+  ]);
+  assertEquals(plan("Show coupon usage")?.map((step) => step.name), [
+    "get_coupon_report",
+  ]);
+  assertEquals(plan("Show inventory totals")?.map((step) => step.name), [
+    "get_inventory_metrics",
+  ]);
+  assertEquals(
+    plan("Show inventory movement totals")?.map((step) => step.name),
+    [
+      "get_inventory_movement_metrics",
+    ],
+  );
+  assertEquals(
+    plan("Show financial reconciliation")?.map((step) => step.name),
+    [
+      "get_financial_reconciliation",
+    ],
+  );
+  assertEquals(plan("Show subscription metrics")?.map((step) => step.name), [
+    "get_subscription_metrics",
+  ]);
+  assertEquals(plan("Show abandoned cart metrics")?.map((step) => step.name), [
+    "get_abandoned_cart_metrics",
+  ]);
+  assertEquals(plan("Show kitchen metrics")?.map((step) => step.name), [
+    "get_kitchen_metrics",
+  ]);
+  assertEquals(plan("Show review metrics")?.map((step) => step.name), [
+    "get_review_metrics",
+  ]);
+  assertEquals(plan("Show all branches I manage")?.map((step) => step.name), [
+    "list_authorized_branches",
+  ]);
+  const exactRange = plan(
+    "Show sales report from 2026-11-01 to 2026-11-07",
+  )?.[0];
+  assertEquals(exactRange?.name, "get_order_metrics");
+  assertEquals(JSON.parse(exactRange?.arguments ?? "{}"), {
+    from: "2026-11-01T00:00:00.000Z",
+    until: "2026-11-08T00:00:00.000Z",
+  });
+  const priorMonth = buildKeylessAdminReadPlan(
+    [
+      { role: "user", content: "Show order totals" },
+      { role: "assistant", content: "The prior query completed." },
+      { role: "user", content: "And last month?" },
+    ],
+    [...ADMIN_CAPABILITY_REGISTRY.all()],
+    new Date("2026-12-15T12:00:00.000Z"),
+  );
+  assertEquals(JSON.parse(priorMonth?.[0].arguments ?? "{}"), {
+    from: "2026-11-01T00:00:00.000Z",
+    until: "2026-12-01T00:00:00.000Z",
+  });
+  const comparison = plan(
+    "Compare order totals from 2026-10-01 to 2026-10-07 with 2026-11-01 to 2026-11-07",
+  );
+  assertEquals(comparison?.length, 2);
+  assertEquals(JSON.parse(comparison?.[1].arguments ?? "{}"), {
+    from: "2026-11-01T00:00:00.000Z",
+    until: "2026-11-08T00:00:00.000Z",
+  });
+  const monthComparison = plan("Compare order totals this month vs last month");
+  assertEquals(monthComparison?.length, 2);
+  assertEquals(JSON.parse(monthComparison?.[0].arguments ?? "{}"), {
+    from: "2026-12-01T00:00:00.000Z",
+    until: "2026-12-15T12:00:00.000Z",
+  });
+  assertEquals(JSON.parse(monthComparison?.[1].arguments ?? "{}"), {
+    from: "2026-11-01T00:00:00.000Z",
+    until: "2026-12-01T00:00:00.000Z",
+  });
+});
+
+Deno.test("keyless inventory aggregate hands off to the durable worker", async () => {
+  var executed = 0;
+  var durableWorkerEligible = false;
+  const result = await runAdminAgent([{
+    role: "user",
+    content: "Show inventory totals",
+  }], {
+    registry: ADMIN_CAPABILITY_REGISTRY,
+    deferReadOnlyToDurableWorker: true,
+    ask: async () => {
+      throw new Error("all_zero_cost_provider_routes_temporarily_unavailable");
+    },
+    deterministicPlan: (messages, tools) =>
+      buildKeylessAdminReadPlan(messages, tools),
+    execute: async () => {
+      executed++;
+      return {};
+    },
+    onTaskPlan: async (entry) => {
+      durableWorkerEligible = entry.durableWorkerEligible;
+      assertEquals(entry.steps.map((step) => step.tool), [
+        "get_inventory_metrics",
+      ]);
+      return {
+        taskId: "123e4567-e89b-42d3-a456-426614174006",
+        provenance: "server_agent_task_execution",
+      };
+    },
+  });
+
+  assertEquals(result.state, "worker_queued");
+  assertEquals(durableWorkerEligible, true);
+  assertEquals(executed, 0);
+});
+
+Deno.test("provider-unavailable Admin run executes a deterministic read and checkpoints it", async () => {
+  const planned: Array<{ tool: string; risk: string }> = [];
+  let executions = 0;
+  let usageCallbacks = 0;
+  const result = await runAdminAgent([{
+    role: "user",
+    content: "Summarize order count and revenue this month",
+  }], {
+    registry: ADMIN_CAPABILITY_REGISTRY,
+    ask: async () => {
+      throw new Error("all_zero_cost_provider_routes_temporarily_unavailable");
+    },
+    deterministicPlan: (messages, tools) =>
+      buildKeylessAdminReadPlan(messages, tools),
+    execute: async () => {
+      executions++;
+      return { from: "synthetic test window", total_orders: 12 };
+    },
+    onUsage: async () => {
+      usageCallbacks++;
+    },
+    onTaskPlan: async ({ steps }) => {
+      planned.push(...steps.map((step) => ({
+        tool: step.tool,
+        risk: step.risk,
+      })));
+      return {
+        taskId: "123e4567-e89b-42d3-a456-426614174001",
+        provenance: "server_agent_task_execution",
+      };
+    },
+  });
+  assertEquals(result.state, "completed");
+  assertEquals(result.planningSources, ["deterministic_recovery"]);
+  assertEquals(executions, 1);
+  assertEquals(usageCallbacks, 0);
+  assertEquals(planned, [{ tool: "get_order_metrics", risk: "read_only" }]);
+});
+
+Deno.test("keyless Admin read plans hand off to the durable worker before tool execution", async () => {
+  let executions = 0;
+  let checkpoints = 0;
+  const result = await runAdminAgent([{
+    role: "user",
+    content: "Show payment totals by method",
+  }], {
+    registry: ADMIN_CAPABILITY_REGISTRY,
+    deferReadOnlyToDurableWorker: true,
+    ask: async () => {
+      throw new Error("all_zero_cost_provider_routes_temporarily_unavailable");
+    },
+    deterministicPlan: (messages, tools) =>
+      buildKeylessAdminReadPlan(messages, tools),
+    execute: async () => {
+      executions++;
+      return {};
+    },
+    onTaskPlan: async ({ steps }) => {
+      checkpoints += steps.length;
+      return {
+        taskId: "123e4567-e89b-42d3-a456-426614174002",
+        provenance: "server_agent_task_execution",
+      };
+    },
+  });
+  assertEquals(result.state, "worker_queued");
+  assertEquals(result.planningSources, ["deterministic_recovery"]);
+  assertEquals(executions, 0);
+  assertEquals(checkpoints, 1);
+});
+
+Deno.test("date-filtered keyless metrics execute inline instead of losing filters in the worker", async () => {
+  let workerEligible = true;
+  const executedArguments: Array<Record<string, unknown>> = [];
+  const result = await runAdminAgent([{
+    role: "user",
+    content: "Show order totals from 2026-11-01 to 2026-11-07",
+  }], {
+    registry: ADMIN_CAPABILITY_REGISTRY,
+    deferReadOnlyToDurableWorker: true,
+    ask: async () => {
+      throw new Error("all_zero_cost_provider_routes_temporarily_unavailable");
+    },
+    deterministicPlan: (messages, tools) =>
+      buildKeylessAdminReadPlan(
+        messages,
+        tools,
+        new Date("2026-12-15T12:00:00.000Z"),
+      ),
+    execute: async (_tool, input) => {
+      executedArguments.push(input);
+      return { orders: 12, completed_orders: 9 };
+    },
+    onTaskPlan: async ({ durableWorkerEligible }) => {
+      workerEligible = durableWorkerEligible;
+      return {
+        taskId: "123e4567-e89b-42d3-a456-426614174004",
+        provenance: "server_agent_task_execution",
+      };
+    },
+  });
+  assertEquals(result.state, "completed");
+  assertEquals(workerEligible, false);
+  assertEquals(executedArguments[0], {
+    from: "2026-11-01T00:00:00.000Z",
+    until: "2026-11-08T00:00:00.000Z",
+  });
+  assert(result.text.includes("orders=12"));
+});
+
+Deno.test("keyless loyalty metrics return deterministic verified figures", async () => {
+  let executions = 0;
+  let durableWorkerEligible = true;
+  const result = await runAdminAgent([{
+    role: "user",
+    content: "Show loyalty overview",
+  }], {
+    registry: ADMIN_CAPABILITY_REGISTRY,
+    deferReadOnlyToDurableWorker: true,
+    ask: async () => {
+      throw new Error("all_zero_cost_provider_routes_temporarily_unavailable");
+    },
+    deterministicPlan: (messages, tools) =>
+      buildKeylessAdminReadPlan(messages, tools),
+    execute: async () => {
+      executions++;
+      return { members: 42, points_outstanding: 915, active_rewards: 4 };
+    },
+    onTaskPlan: async (entry) => {
+      durableWorkerEligible = entry.durableWorkerEligible;
+      return {
+        taskId: "123e4567-e89b-42d3-a456-426614174005",
+        provenance: "server_agent_task_execution",
+      };
+    },
+  });
+  assertEquals(result.state, "completed");
+  assertEquals(executions, 1);
+  assertEquals(durableWorkerEligible, false);
+  assert(result.text.includes("members=42"));
+  assert(result.text.includes("points_outstanding=915"));
+});
+
+Deno.test("keyless product performance survives intent-based tool pruning", async () => {
+  let plannedTool = "";
+  const result = await runAdminAgent([{
+    role: "user",
+    content: "Show the top-selling products",
+  }], {
+    registry: ADMIN_CAPABILITY_REGISTRY,
+    deferReadOnlyToDurableWorker: true,
+    ask: async () => {
+      throw new Error("all_zero_cost_provider_routes_temporarily_unavailable");
+    },
+    deterministicPlan: (messages, tools, context) =>
+      buildExplicitProductCreationPlan(messages, tools, context) ??
+        buildExplicitCatalogSearchPlan(messages, tools) ??
+        buildSalesInventoryRecoveryPlan(messages, tools, context) ??
+        buildKeylessAdminReadPlan(messages, tools),
+    execute: async () => ({}),
+    onTaskPlan: async ({ steps }) => {
+      plannedTool = steps[0]?.tool ?? "";
+      return {
+        taskId: "123e4567-e89b-42d3-a456-426614174003",
+        provenance: "server_agent_task_execution",
+      };
+    },
+  });
+  assertEquals(result.state, "worker_queued");
+  assertEquals(result.planningSources, ["deterministic_recovery"]);
+  assertEquals(plannedTool, "get_product_performance");
 });
 
 Deno.test("production orchestrator executes a model-planned synthetic cross-domain read", async () => {
@@ -2061,11 +2380,11 @@ Deno.test("repeated wrong argument types stop without an RPC", async () => {
   assertEquals(asks, 2);
   assertEquals(executions, 0);
   assertEquals(result.state, "blocked");
-  assert(
-    result.trace.some((entry) =>
+  if (
+    !result.trace.some((entry) =>
       entry.tool === "repeated_invalid_tool_selection"
-    ),
-  );
+    )
+  ) throw new Error(JSON.stringify(result));
 });
 
 Deno.test("combined sales and inventory advances to stock after one verified sales read", async () => {

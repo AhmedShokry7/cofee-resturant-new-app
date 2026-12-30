@@ -151,7 +151,8 @@ class OrderItemModel {
 
   /// Display identifier: customers recognize the sequential order number, not
   /// the internal UUID.
-  String get displayNumber => orderNumber.isNotEmpty ? orderNumber : id;
+  String get displayNumber =>
+      S.compactOrderNumber(orderNumber.isNotEmpty ? orderNumber : id);
 
   factory OrderItemModel.fromDatabase({
     required Map<String, dynamic> order,

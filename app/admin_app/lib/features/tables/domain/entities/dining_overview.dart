@@ -76,6 +76,7 @@ class DiningOverview {
     this.reservations = const <DiningReservation>[],
     this.metrics = const DiningMetrics(),
     this.floorElementPositions = const <String, DiningFloorElementPosition>{},
+    this.customerReservationsLoadFailed = false,
   });
 
   final String? branchId;
@@ -84,6 +85,7 @@ class DiningOverview {
   final List<DiningReservation> reservations;
   final DiningMetrics metrics;
   final Map<String, DiningFloorElementPosition> floorElementPositions;
+  final bool customerReservationsLoadFailed;
 
   bool get hasBranches => branches.isNotEmpty;
 
@@ -102,6 +104,8 @@ class DiningOverview {
               Map<String, dynamic>.from(json['metrics'] as Map),
             )
           : const DiningMetrics(),
+      customerReservationsLoadFailed:
+          json['customer_reservations_load_failed'] == true,
     );
   }
 }

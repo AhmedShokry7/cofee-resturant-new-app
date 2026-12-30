@@ -442,6 +442,13 @@ abstract final class AppBreakpoints {
   /// شبكة لوحة صحة الدفع تصير عمودًا واحدًا.
   static const double cardGrid = 520.0;
 
+  /// Minimum card content width for the event request detail cells to use two columns.
+  static const double eventRequestInfoGridMinWidth = 340.0;
+
+  /// Keeps customer booking review cards readable on wide reservation pages.
+  static const double customerReservationRequestMaxWidth = 760.0;
+  static const double customerReservationInfoCellWidth = 220.0;
+
   /// الديالوجات تأخذ حشوها الضيق.
   static const double dialogPadding = 600.0;
 

@@ -49,6 +49,22 @@ class DiningTablesCubit extends Cubit<DiningTablesState> {
     await _fetch();
   }
 
+  /// Loads the event inbox with only the RPCs that page needs. The full floor
+  /// loader also requests table images, layout, and reservation inbox data;
+  /// any one of those optional floor features must not hide event requests.
+  Future<void> loadEventRequests() async {
+    await _fetchEventRequests(first: true);
+  }
+
+  Future<void> refreshEventRequests() async {
+    if (state.isLoading) return;
+    await _fetchEventRequests(
+      first:
+          state.status == DiningStatus.initial ||
+          (state.isFailure && !state.hasData),
+    );
+  }
+
   Future<void> setBranch(String branchId) async {
     if (branchId == state.branchId) return;
     if (!state.branches.any((branch) => branch.id == branchId)) return;
@@ -158,6 +174,20 @@ class DiningTablesCubit extends Cubit<DiningTablesState> {
     return outcome;
   }
 
+  Future<CustomerReservationReviewOutcome> reviewCustomerReservation({
+    required String reservationId,
+    required bool accept,
+    String? tableId,
+  }) async {
+    final outcome = await _repository.reviewCustomerReservation(
+      reservationId: reservationId,
+      accept: accept,
+      tableId: tableId,
+    );
+    if (outcome == CustomerReservationReviewOutcome.success) await _fetch();
+    return outcome;
+  }
+
   Future<void> _fetch({bool first = false}) async {
     final request = ++_requestId;
     if (first) {
@@ -175,7 +205,8 @@ class DiningTablesCubit extends Cubit<DiningTablesState> {
     try {
       final overview = await _loadOverview(branchId: state.branchId);
       if (isClosed || request != _requestId) return;
-      List<Map<String, dynamic>> eventRequests = const [];
+      var eventRequests = state.eventRequests;
+      var eventRequestsLoadFailed = false;
       try {
         final rows = await SupabaseService.client.rpc(
           'admin_list_customer_event_requests',
@@ -189,7 +220,9 @@ class DiningTablesCubit extends Cubit<DiningTablesState> {
             .map((row) => Map<String, dynamic>.from(row))
             .toList();
       } catch (_) {
-        // The floor stays usable when event-request permission is not granted.
+        // Keep the floor usable, but let the event-request screen distinguish
+        // a failed RPC from a genuinely empty inbox.
+        eventRequestsLoadFailed = true;
       }
       if (isClosed || request != _requestId) return;
 
@@ -199,10 +232,74 @@ class DiningTablesCubit extends Cubit<DiningTablesState> {
           tables: overview.tables,
           reservations: overview.reservations,
           eventRequests: eventRequests,
+          eventRequestsLoadFailed: eventRequestsLoadFailed,
+          customerReservationsLoadFailed:
+              overview.customerReservationsLoadFailed,
           floorElementPositions: overview.floorElementPositions,
           branches: overview.branches,
           metrics: overview.metrics,
           branchId: overview.branchId,
+          isRefreshing: false,
+          clearLoadFailure: true,
+        ),
+      );
+    } on DiningLoadException catch (error) {
+      _failFetch(request, error.failure);
+    } catch (_) {
+      _failFetch(request, DiningLoadFailure.failed);
+    }
+  }
+
+  Future<void> _fetchEventRequests({bool first = false}) async {
+    final request = ++_requestId;
+    if (first) {
+      emit(
+        state.copyWith(
+          status: DiningStatus.loading,
+          isRefreshing: false,
+          clearLoadFailure: true,
+          eventRequestsLoadFailed: false,
+        ),
+      );
+    } else {
+      emit(
+        state.copyWith(
+          isRefreshing: true,
+          clearLoadFailure: true,
+          eventRequestsLoadFailed: false,
+        ),
+      );
+    }
+
+    try {
+      final overview = await _repository.loadOverview(branchId: state.branchId);
+      if (overview.branchId == null) {
+        throw const DiningLoadException(DiningLoadFailure.noBranch);
+      }
+
+      var eventRequests = state.eventRequests;
+      var eventRequestsLoadFailed = false;
+      try {
+        eventRequests = await _repository.loadEventRequests(
+          branchId: overview.branchId,
+        );
+      } catch (_) {
+        eventRequestsLoadFailed = true;
+      }
+      if (isClosed || request != _requestId) return;
+      emit(
+        state.copyWith(
+          status: DiningStatus.ready,
+          tables: overview.tables,
+          reservations: overview.reservations,
+          branches: overview.branches,
+          metrics: overview.metrics,
+          branchId: overview.branchId,
+          floorElementPositions: overview.floorElementPositions,
+          customerReservationsLoadFailed:
+              overview.customerReservationsLoadFailed,
+          eventRequests: eventRequests,
+          eventRequestsLoadFailed: eventRequestsLoadFailed,
           isRefreshing: false,
           clearLoadFailure: true,
         ),
@@ -235,7 +332,7 @@ class DiningTablesCubit extends Cubit<DiningTablesState> {
         },
       );
       if (result is Map && result['ok'] == true) {
-        await _fetch();
+        await _fetchEventRequests();
         return true;
       }
       return false;
@@ -251,7 +348,7 @@ class DiningTablesCubit extends Cubit<DiningTablesState> {
         params: {'p_id': id, 'p_note': reason},
       );
       if (result is Map && result['ok'] == true) {
-        await _fetch();
+        await _fetchEventRequests();
         return true;
       }
       return false;
@@ -267,7 +364,7 @@ class DiningTablesCubit extends Cubit<DiningTablesState> {
         params: {'p_id': id},
       );
       if (result is Map && result['ok'] == true) {
-        await _fetch();
+        await _fetchEventRequests();
         return true;
       }
       return false;

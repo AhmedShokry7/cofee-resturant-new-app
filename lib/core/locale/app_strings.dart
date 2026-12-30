@@ -748,8 +748,21 @@ class S {
   static String reorderAdded(int added, int unavailable) => _ar
       ? 'أُضيف $added صنف إلى السلة، وتعذر إضافة $unavailable صنف غير متاح.'
       : 'Added $added items to your cart; $unavailable unavailable items were skipped.';
-  static String orderNumber(String number) =>
-      _ar ? 'طلب رقم $number' : 'Order #$number';
+
+  /// The customer facing suffix of an order number. Database identifiers and
+  /// payment references remain unchanged; only the label shown to the customer
+  /// drops prefixes such as `ORD-2026-`.
+  static String compactOrderNumber(String number) {
+    final digits = number.replaceAll(RegExp(r'[^0-9]'), '');
+    if (digits.isEmpty) return number.trim();
+    return digits.length > 6 ? digits.substring(digits.length - 6) : digits;
+  }
+
+  static String orderNumber(String number) {
+    final displayNumber = compactOrderNumber(number);
+    return _ar ? 'طلب رقم $displayNumber' : 'Order #$displayNumber';
+  }
+
   static String get placed => _ar ? 'تم الطلب' : 'Placed';
   static String get itemsCount => _ar ? 'عدد الأصناف' : 'Items count';
   static String get trackOrder => _ar ? 'تتبع الطلب' : 'Track Order';
@@ -957,11 +970,11 @@ class S {
       _ar ? 'بانتظار الدفع' : 'Awaiting payment';
   static String get shareReceipt => _ar ? 'مشاركة الإيصال' : 'Share receipt';
   static String get receiptPdfSaved =>
-      _ar ? 'تم حفظ نسخة الإيصال PDF' : 'Receipt PDF copy saved';
+      _ar ? 'تم حفظ نسخة الإيصال الإلكترونية' : 'Receipt PDF copy saved';
   static String get invoicePdfSaved =>
-      _ar ? 'تم حفظ نسخة الفاتورة PDF' : 'Invoice PDF copy saved';
+      _ar ? 'تم حفظ نسخة الفاتورة الإلكترونية' : 'Invoice PDF copy saved';
   static String get receiptPdfSaveFailed =>
-      _ar ? 'تعذر حفظ نسخة PDF' : 'Could not save the PDF copy';
+      _ar ? 'تعذر حفظ النسخة الإلكترونية' : 'Could not save the PDF copy';
   static String get receiptPdfShareFailed =>
       _ar ? 'تعذرت مشاركة نسخة الإيصال' : 'Could not share the receipt copy';
   static String get receiptQrCode =>
@@ -2020,7 +2033,7 @@ class S {
       : 'Added "$name" to your cart.';
   static String get myReservations => _ar ? 'حجوزاتي' : 'My Reservations';
   static String get productSubscriptions =>
-      _ar ? 'اشتراكات المنتجات' : 'Product subscriptions';
+      _ar ? 'طلبات المنتجات المتكررة' : 'Recurring product orders';
 
   // ---------- Customer bundles ----------
   static String get bundleName => _ar ? 'اسم الباقة' : 'Bundle name';
@@ -2229,25 +2242,25 @@ class S {
 
   // ---------- Product subscriptions ----------
   static String get newProductSubscription =>
-      _ar ? 'اشتراك منتج جديد' : 'New product subscription';
+      _ar ? 'جدولة طلب متكرر' : 'Schedule a recurring order';
   static String get productSubscriptionsHint => _ar
-      ? 'رتّب طلبات منتجاتك المفضلة حسب جدول يناسبك.'
-      : 'Schedule your favorite products on a routine that works for you.';
+      ? 'اختر المنتجات والموعد، وراجع كل طلب قبل إتمامه.'
+      : 'Choose products and timing, then review each occurrence before checkout.';
   static String get productSubscriptionSetupHint => _ar
-      ? 'اختر المنتجات والفرع وموعد أول طلب. ستراجع كل طلب وتؤكده بنفسك.'
-      : 'Choose products, a branch, and the first delivery date. You review and confirm every order.';
+      ? 'هذا جدول لطلبات متكررة، وليس باقة مدفوعة مسبقًا. لن يتم إنشاء طلب أو خصم مبلغ تلقائيًا.'
+      : 'This schedules recurring orders; it is not a prepaid package. No order or charge is created automatically.';
   static String get chooseProductsHint =>
       _ar ? 'اختر منتجًا واحدًا على الأقل' : 'Choose at least one product';
   static String get searchProducts => _ar ? 'ابحث عن منتج' : 'Search products';
   static String get productSubscriptionsDescription => _ar
-      ? 'طلبات متكررة بجدول من اختيارك، مع تأكيدك قبل كل طلب.'
-      : 'Recurring orders on your schedule, with your confirmation each time.';
+      ? 'طلبات بجدول من اختيارك. راجع السعر والتوفر وأكّد كل مرة.'
+      : 'Orders on your schedule. Review current prices and availability, then confirm each time.';
   static String get productSubscriptionsShortIntro => _ar
       ? 'طلباتك المتكررة، جاهزة للمراجعة عند موعدها.'
       : 'Your recurring orders, ready to review when due.';
   static String get productSubscriptionWaitingShort => _ar
-      ? 'عند حلول الموعد، راجع المنتجات وأكّد الطلب من هنا. الدفع عند التأكيد.'
-      : 'When due, review and confirm your order here. Payment is due at confirmation.';
+      ? 'عند حلول الموعد، راجع المنتجات والسعر ثم أكّد الطلب. وأكمل الدفع بالطريقة المعتادة.'
+      : 'When due, review the products and price, then confirm through the regular checkout.';
   static String get productSubscriptionReadyLabel =>
       _ar ? 'طلب مستحق للمراجعة الآن' : 'Order ready to review now';
   static String get planSubscriptionsTitle =>
@@ -2257,12 +2270,11 @@ class S {
   static String get subscriptionHistoryTab => _ar ? 'السابقة' : 'Previous';
   static String get noPreviousSubscriptions =>
       _ar ? 'لا توجد اشتراكات سابقة' : 'No previous subscriptions';
-  static String get subscriptionDetailsAction => _ar
-      ? 'عرض التفاصيل واستخدام الاشتراك'
-      : 'View details and use subscription';
+  static String get subscriptionDetailsAction =>
+      _ar ? 'إدارة الجدول' : 'Manage schedule';
   static String get productSubscriptionUse => _ar
-      ? 'هذا اشتراك لجدولة طلباتك المتكررة. عند حلول الموعد، اضغط «مراجعة وتأكيد الطلب» لإرسال المنتجات للسلة واختيار الاستلام أو التوصيل وإتمام الدفع. لن يبدأ التحضير قبل تأكيد الطلب.'
-      : 'This subscription schedules recurring orders. When an order is due, review and confirm it to add the products to checkout and complete payment. Preparation starts after confirmation.';
+      ? 'هذا جدول طلبات متكررة وليس اشتراكًا مدفوعًا مسبقًا. عند الموعد راجع المنتجات والسعر الحالي، ثم أكمل الدفع بالطريقة المعتادة. لن يبدأ التحضير قبل تأكيدك.'
+      : 'This is a recurring order schedule, not a prepaid subscription. At the scheduled time, review current products and prices, then pay through checkout. Preparation starts only after you confirm.';
   static String get productSubscriptionWaiting => _ar
       ? 'لا يوجد طلب مستحق للتأكيد الآن. عند الموعد القادم سيظهر هنا زر مراجعة وتأكيد الطلب.'
       : 'No order is due for confirmation yet. The review and confirm button appears here when the next order is due.';
@@ -2363,11 +2375,11 @@ class S {
       ? 'المحدد: $selected · المتبقي بعد الطلب: $remaining'
       : 'Selected: $selected · Remaining after request: $remaining';
   static String get noProductSubscriptionsYet =>
-      _ar ? 'لا توجد اشتراكات بعد' : 'No subscriptions yet';
+      _ar ? 'لا توجد جداول طلبات بعد' : 'No recurring schedules yet';
   static String get couldNotLoadProductSubscriptions =>
       _ar ? 'تعذر تحميل الاشتراكات' : 'Could not load subscriptions';
   static String get couldNotCreateProductSubscription =>
-      _ar ? 'تعذر إنشاء الاشتراك' : 'Could not create subscription';
+      _ar ? 'تعذر حفظ جدول الطلبات' : 'Could not save the order schedule';
   static String get productSubscriptionUpdateFailed => _ar
       ? 'تعذر تحديث الاشتراك. حاول مرة أخرى.'
       : 'Could not update subscription. Please try again.';
@@ -2376,10 +2388,9 @@ class S {
       : 'Choose products for your recurring order';
   static String get selectBranchFirst =>
       _ar ? 'اختر الفرع أولًا' : 'Choose a branch first';
-  static String get subscriptionName =>
-      _ar ? 'اسم الاشتراك' : 'Subscription name';
+  static String get subscriptionName => _ar ? 'اسم الجدول' : 'Schedule name';
   static String get subscriptionSetup =>
-      _ar ? 'تفاصيل الاشتراك' : 'Subscription details';
+      _ar ? 'تفاصيل الجدول' : 'Schedule details';
   static String get frequency => _ar ? 'التكرار' : 'Frequency';
   static String get repeatEvery => _ar ? 'التكرار كل' : 'Repeat every';
   static String repeatInterval(int count, String frequency) {
@@ -2402,8 +2413,35 @@ class S {
   static String get firstRunDate => _ar ? 'تاريخ أول طلب' : 'First order date';
   static String get firstRunTime => _ar ? 'وقت أول طلب' : 'First order time';
   static String get subscriptionManualConfirmation => _ar
-      ? 'لن يُنشأ الطلب أو يُخصم المبلغ تلقائيًا. عند حلول الموعد راجع المنتجات وأكّد الطلب بنفسك.'
-      : 'Orders are never created or charged automatically. When due, review the items and confirm the order yourself.';
+      ? 'لن يُنشأ طلب أو يُخصم مبلغ تلقائيًا. السعر والتوفر تقدير حالي وسيُعاد التحقق منهما قبل إتمام الدفع.'
+      : 'No order is created and no charge is made automatically. Prices and availability are estimates and are checked again before checkout.';
+  static String get recurringEstimate =>
+      _ar ? 'التقدير لكل مرة' : 'Estimate per occurrence';
+  static String get recurringSubtotal => _ar ? 'المجموع الفرعي' : 'Subtotal';
+  static String get recurringTax => _ar ? 'الضريبة' : 'Tax';
+  static String get recurringEstimatedTotal =>
+      _ar ? 'الإجمالي التقديري' : 'Estimated total';
+  static String get recurringPriceUnavailable => _ar
+      ? 'تعذر تحديث التقدير. تحقّق من اختيار المنتجات والفرع.'
+      : 'Could not refresh the estimate. Check the selected products and branch.';
+  static String get recurringProductUnavailable => _ar
+      ? 'هذا المنتج غير متاح حاليًا في الفرع المحدد.'
+      : 'This product is currently unavailable at the selected branch.';
+  static String get recurringEstimateNote => _ar
+      ? 'السعر والضريبة والتوصيل تقديرية، وقد تتغير قبل تأكيد الطلب.'
+      : 'Price, tax, and delivery are estimates and may change before you confirm.';
+  static String get editRecurringSchedule =>
+      _ar ? 'تعديل الجدول' : 'Edit schedule';
+  static String get saveRecurringSchedule =>
+      _ar ? 'حفظ الجدول' : 'Save schedule';
+  static String get recurringHistory =>
+      _ar ? 'سجل المواعيد' : 'Occurrence history';
+  static String get recurringConfirmed =>
+      _ar ? 'تم تأكيد الطلب' : 'Order confirmed';
+  static String get recurringSkipped => _ar ? 'تم التخطي' : 'Skipped';
+  static String get recurringAwaitingConfirmation =>
+      _ar ? 'بانتظار تأكيدك' : 'Awaiting your confirmation';
+  static String get riyadhTimeZone => _ar ? 'بتوقيت السعودية' : 'Saudi time';
   static String get productSubscriptionOrderDue =>
       _ar ? 'موعد الطلب المتكرر' : 'Recurring order due';
   static String get reviewAndConfirmOrder =>
@@ -2438,7 +2476,7 @@ class S {
   static String get delivery => _ar ? 'توصيل' : 'Delivery';
   static String get product => _ar ? 'المنتج' : 'Product';
   static String get createSubscription =>
-      _ar ? 'إنشاء اشتراك' : 'Create subscription';
+      _ar ? 'حفظ جدول الطلبات' : 'Save order schedule';
   static String get pause => _ar ? 'إيقاف' : 'Pause';
   static String get resume => _ar ? 'استئناف' : 'Resume';
   static String get paused => _ar ? 'متوقف' : 'Paused';
@@ -2446,7 +2484,7 @@ class S {
   static String get cancelledStatus => _ar ? 'ملغى' : 'Cancelled';
   static String get nextRun => _ar ? 'موعد الطلب القادم' : 'Next order date';
   static String get cancelSubscription =>
-      _ar ? 'إلغاء الاشتراك؟' : 'Cancel subscription?';
+      _ar ? 'إلغاء جدول الطلبات؟' : 'Cancel recurring schedule?';
 
   static String get noPlansAvailable =>
       _ar ? 'لا توجد باقات متاحة حالياً' : 'No plans available';
@@ -2528,8 +2566,11 @@ class S {
       : 'Could not place the order. Check the balance and pickup time, then retry.';
   static String get subscriptionPreorderSuccess =>
       _ar ? 'تم تأكيد طلبك المسبق' : 'Your preorder is confirmed';
-  static String subscriptionPreorderNumber(String number) =>
-      _ar ? 'رقم الطلب: $number' : 'Order number: $number';
+  static String subscriptionPreorderNumber(String number) {
+    final displayNumber = compactOrderNumber(number);
+    return _ar ? 'رقم الطلب: $displayNumber' : 'Order number: $displayNumber';
+  }
+
   static String get subscriptionPreorderHistory =>
       _ar ? 'طلبات الاشتراك المسبقة' : 'Subscription preorders';
   static String get couldNotLoadSubscriptionPreorders => _ar

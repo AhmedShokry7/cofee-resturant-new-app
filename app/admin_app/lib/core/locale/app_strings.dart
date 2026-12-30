@@ -2493,10 +2493,107 @@ class S {
 
   // ---------- Subscriptions ----------
   static String get subscriptionsDescription => _ar
-      ? 'تابع اشتراكات العملاء والباقات والتجديدات وسجل الاستخدام من مكان واحد.'
-      : 'Track customer subscriptions, plans, renewals and usage in one place.';
+      ? 'تابع الباقات المدفوعة وسجل استخدامها من مكان واحد.'
+      : 'Track paid customer packages and usage in one place.';
   static String get subscriptionsCreateAction =>
       _ar ? 'اشتراك جديد' : 'New subscription';
+  static String get paidSubscriptionPackages =>
+      _ar ? 'باقات الاشتراك المدفوعة' : 'Paid subscription packages';
+  static String get recurringProductOrders =>
+      _ar ? 'طلبات المنتجات المتكررة' : 'Recurring product orders';
+  static String get recurringProductOrdersDescription => _ar
+      ? 'تابع جداول طلبات العملاء ومواعيد تأكيدها؛ القيم المعروضة تقديرية وليست إيرادًا.'
+      : 'Manage customer order schedules and confirmation windows. Displayed values are estimates, not revenue.';
+  static String get recurringSearchHint => _ar
+      ? 'ابحث بالعميل أو الهاتف أو الفرع أو المنتج أو الجدول...'
+      : 'Search customer, phone, branch, product, or schedule...';
+  static String get recurringAllBranches =>
+      _ar ? 'كل الفروع المصرح بها' : 'All authorized branches';
+  static String get recurringAllStatuses => _ar ? 'كل الحالات' : 'All statuses';
+  static String get recurringActive => _ar ? 'نشط' : 'Active';
+  static String get recurringPaused => _ar ? 'متوقف مؤقتًا' : 'Paused';
+  static String get recurringCancelled => _ar ? 'ملغى' : 'Cancelled';
+  static String get recurringExpired => _ar ? 'منتهي' : 'Expired';
+  static String get recurringNew =>
+      _ar ? 'جديد خلال 7 أيام' : 'Created in 7 days';
+  static String get recurringUpcoming => _ar ? 'الموعد القادم' : 'Upcoming';
+  static String get recurringAwaitingConfirmation =>
+      _ar ? 'بانتظار تأكيد العميل' : 'Awaiting customer confirmation';
+  static String get recurringConfirmed =>
+      _ar ? 'طلبات مؤكدة' : 'Confirmed orders';
+  static String get recurringSkipped =>
+      _ar ? 'مواعيد متخطاة' : 'Skipped occurrences';
+  static String get recurringCustomer => _ar ? 'العميل' : 'Customer';
+  static String get recurringBranch => _ar ? 'الفرع' : 'Branch';
+  static String get recurringProducts =>
+      _ar ? 'المنتجات والكميات' : 'Products and quantities';
+  static String get recurringEstimatedOrderValue =>
+      _ar ? 'القيمة التقديرية للطلب' : 'Estimated order value';
+  static String get recurringSubtotal => _ar ? 'المجموع الفرعي' : 'Subtotal';
+  static String get recurringTax => _ar ? 'الضريبة' : 'Tax';
+  static String get recurringEstimatedNotRevenue => _ar
+      ? 'تقدير لكل مرة فقط؛ لا يُحتسب إيرادًا قبل checkout والدفع.'
+      : 'Per occurrence estimate only; it is not revenue before checkout and payment.';
+  static String get recurringFrequency => _ar ? 'التكرار' : 'Recurrence';
+  static String get recurringNextOccurrence =>
+      _ar ? 'الموعد القادم' : 'Next occurrence';
+  static String get recurringCreatedAt => _ar ? 'تاريخ الإنشاء' : 'Created';
+  static String get recurringOccurrences => _ar ? 'المواعيد' : 'Occurrences';
+  static String get recurringNoSchedules =>
+      _ar ? 'لا توجد جداول طلبات' : 'No recurring schedules';
+  static String get recurringLoadFailed =>
+      _ar ? 'تعذر تحميل جداول الطلبات' : 'Could not load recurring schedules';
+  static String get recurringDateCreatedFilter =>
+      _ar ? 'تاريخ إنشاء الجداول' : 'Schedule creation date';
+  static String get recurringChooseDates =>
+      _ar ? 'اختيار فترة' : 'Choose date range';
+  static String recurringRowsLabel(int first, int last, int total) => _ar
+      ? 'عرض $first–$last من $total جدولًا'
+      : 'Showing $first–$last of $total schedules';
+  static String get recurringPreviousPage => _ar ? 'السابق' : 'Previous';
+  static String get recurringNextPage => _ar ? 'التالي' : 'Next';
+  static String get recurringDetails =>
+      _ar ? 'تفاصيل جدول الطلب' : 'Schedule details';
+  static String get recurringPause => _ar ? 'إيقاف مؤقت' : 'Pause';
+  static String get recurringResume => _ar ? 'استئناف' : 'Resume';
+  static String get recurringCancel => _ar ? 'إلغاء الجدول' : 'Cancel schedule';
+  static String get recurringConfirmCancel => _ar
+      ? 'هل تريد إلغاء هذا الجدول؟ لن تُنشأ مواعيد جديدة.'
+      : 'Cancel this schedule? No new occurrences will be created.';
+  static String get recurringStatusUpdated =>
+      _ar ? 'تم تحديث حالة الجدول' : 'Schedule status updated';
+  static String get recurringStatusUpdateFailed =>
+      _ar ? 'تعذر تحديث حالة الجدول' : 'Could not update schedule status';
+  static String get recurringAwaiting =>
+      _ar ? 'بانتظار التأكيد' : 'Awaiting confirmation';
+  static String get recurringOrderNumber => _ar ? 'رقم الطلب' : 'Order';
+  static String get recurringUnknown => _ar ? 'غير متاح' : 'Unavailable';
+  static String get recurringPhone => _ar ? 'الهاتف' : 'Phone';
+  static String get recurringDelivery => _ar ? 'توصيل' : 'Delivery';
+  static String get recurringPickup => _ar ? 'استلام' : 'Pickup';
+  static String get recurringFailed => _ar ? 'تعذر إتمامها' : 'Failed';
+  static String get recurringPriceCurrent =>
+      _ar ? 'السعر الحالي للفرع' : 'Current branch price';
+  static String get recurringProductUnavailable => _ar
+      ? 'المنتج غير متاح حاليًا لهذا الفرع'
+      : 'Product is currently unavailable at this branch';
+  static String recurringInterval(int count, String recurrence) {
+    if (_ar) {
+      final unit = switch (recurrence) {
+        'daily' => 'يوم',
+        'monthly' => 'شهر',
+        _ => 'أسبوع',
+      };
+      return 'كل $count $unit';
+    }
+    final unit = switch (recurrence) {
+      'daily' => count == 1 ? 'day' : 'days',
+      'monthly' => count == 1 ? 'month' : 'months',
+      _ => count == 1 ? 'week' : 'weeks',
+    };
+    return 'Every $count $unit';
+  }
+
   static String get subscriptionsCreateTitle =>
       _ar ? 'إنشاء اشتراك للعميل' : 'Create a customer subscription';
   static String get subscriptionsCreateSubtitle => _ar
@@ -5743,12 +5840,39 @@ class S {
       ? 'رتّب الطاولات والغرف الخاصة، وسجّل حجوزات الضيوف، وتابع الإشغال لحظة بلحظة.'
       : 'Arrange tables and private rooms, book guests and follow occupancy live.';
   static String get eventRequests => _ar ? 'طلبات المناسبات' : 'Event requests';
+  static String get reservations => _ar ? 'الحجوزات' : 'Reservations';
+  static String get reservationsSubtitle => _ar
+      ? 'تابع حجوزات الطاولات والغرف وطلبات المناسبات من مكان واحد.'
+      : 'Review table, room and event bookings in one place.';
+  static String get reservationsSpaces =>
+      _ar ? 'الطاولات والغرف' : 'Tables & rooms';
+  static String get reservationsEvents => _ar ? 'المناسبات' : 'Events';
+  static String get reservationsNewRequests =>
+      _ar ? 'طلبات حجوزات جديدة' : 'New table requests';
+  static String get reservationsApproved =>
+      _ar ? 'حجوزات الطاولات والغرف' : 'Approved bookings';
+  static String get reservationsHistory => _ar ? 'الأرشيف' : 'History';
+  static String get reservationsNoNewRequests => _ar
+      ? 'لا توجد طلبات حجوزات جديدة بانتظار المراجعة.'
+      : 'No new table or room requests need review.';
+  static String get reservationsNoApproved => _ar
+      ? 'لا توجد حجوزات طاولات أو غرف موافق عليها.'
+      : 'No approved table or room bookings.';
+  static String get reservationsNoHistory => _ar
+      ? 'لا توجد حجوزات سابقة في الأرشيف.'
+      : 'No previous bookings in the archive.';
   static String get eventRequestsSubtitle => _ar
       ? 'راجع طلبات الحجز للمناسبات، وأرسل عرض السعر والموعد المقترح للعميل.'
       : 'Review event booking requests and send the price and time to the customer.';
   static String get eventRequestsEmpty => _ar
       ? 'لا توجد طلبات مناسبات بانتظار المراجعة.'
       : 'No event requests are waiting for review.';
+  static String get eventRequestsLoadFailed => _ar
+      ? 'تعذر تحميل طلبات المناسبات. تحقق من الاتصال وصلاحية الحساب ثم أعد المحاولة.'
+      : 'Event requests could not be loaded. Check the connection and account access, then try again.';
+  static String get customerReservationsLoadFailed => _ar
+      ? 'تعذر تحميل حجوزات العملاء. تحقق من اتصال قاعدة البيانات وصلاحية الحساب ثم أعد المحاولة.'
+      : 'Customer bookings could not be loaded. Check the database connection and account access, then try again.';
   static String get eventRequestsReview =>
       _ar ? 'طلبات المراجعة' : 'Review requests';
   static String get eventRequestsUpcoming =>
@@ -6095,10 +6219,54 @@ class S {
       ? 'لا يمكن تسجيل الجلوس قبل موعد الحجز بأكثر من ساعتين.'
       : 'A guest cannot be seated more than two hours before the booking.';
   static String get reservationStatusConfirmed => _ar ? 'مؤكد' : 'Confirmed';
+  static String get reservationStatusPending =>
+      _ar ? 'بانتظار المراجعة' : 'Needs review';
+  static String get reservationStatusApproved => _ar ? 'مقبول' : 'Approved';
+  static String get reservationStatusRejected => _ar ? 'مرفوض' : 'Rejected';
   static String get reservationStatusSeated => _ar ? 'جالس' : 'Seated';
   static String get reservationStatusCompleted => _ar ? 'مكتمل' : 'Completed';
   static String get reservationStatusCancelled => _ar ? 'ملغي' : 'Cancelled';
   static String get reservationStatusNoShow => _ar ? 'لم يحضر' : 'No-show';
+  static String get customerReservationRequests =>
+      _ar ? 'طلبات حجز العملاء' : 'Customer booking requests';
+  static String get customerReservationNoPending => _ar
+      ? 'لا توجد طلبات حجز بانتظار المراجعة.'
+      : 'No customer bookings need review.';
+  static String get customerReservationConfirm =>
+      _ar ? 'تأكيد الحجز' : 'Confirm booking';
+  static String get customerReservationConfirmQuestion => _ar
+      ? 'سيتم حجز المكان التالي للعميل:'
+      : 'This space will be reserved for the customer:';
+  static String get customerReservationReject =>
+      _ar ? 'رفض الطلب' : 'Reject request';
+  static String get customerReservationRejectConfirm =>
+      _ar ? 'هل تريد رفض طلب الحجز ده؟' : 'Reject this booking request?';
+  static String get customerReservationUnassigned =>
+      _ar ? 'لم يتم اختيار طاولة أو غرفة' : 'No table or room selected';
+  static String get customerReservationChooseSpace => _ar
+      ? 'اختر طاولة أو غرفة لتأكيد الحجز.'
+      : 'Choose a table or room to confirm this booking.';
+  static String get customerReservationNoSpaceAvailable => _ar
+      ? 'لا توجد طاولة أو غرفة مناسبة لهذا الطلب.'
+      : 'No suitable table or room is available for this request.';
+  static String get customerReservationConfirmSpace =>
+      _ar ? 'المكان الذي سيُحجز' : 'Space to reserve';
+  static String get customerReservationTypeTable =>
+      _ar ? 'حجز طاولة' : 'Table booking';
+  static String get customerReservationTypeRoom =>
+      _ar ? 'حجز غرفة' : 'Room booking';
+  static String get customerReservationWhen =>
+      _ar ? 'موعد الحجز' : 'Booking time';
+  static String get customerReservationKind =>
+      _ar ? 'نوع الحجز' : 'Booking type';
+  static String get customerReservationSpace => _ar ? 'المكان' : 'Space';
+  static String get customerReservationConfirmed =>
+      _ar ? 'تم تأكيد حجز العميل.' : 'Customer booking confirmed.';
+  static String get customerReservationRejected =>
+      _ar ? 'تم رفض طلب الحجز.' : 'Booking request rejected.';
+  static String get customerReservationReviewFailed => _ar
+      ? 'تعذر تحديث طلب الحجز. حدّث القائمة وحاول مرة أخرى.'
+      : 'Could not update the booking request. Refresh and try again.';
   static String tableReservationFor(String table) =>
       _ar ? 'طاولة $table' : 'Table $table';
   static String reservationTimeRange(String start, String end) =>

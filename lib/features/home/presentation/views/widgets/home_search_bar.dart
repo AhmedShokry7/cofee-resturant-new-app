@@ -43,14 +43,14 @@ class HomeSearchBar extends StatelessWidget {
           bottomRight: Radius.circular(AppRadius.r24),
         ),
       ),
-      // امتداد سفلي أعمق للخلفية الخضراء؛ مربع البحث ومكانه ثابتان،
-      // والمنحنى السفلي يبقى عند آخر الامتداد الجديد.
+      // الحشو السفلي `md` هو نفسه حشو ما فوق المربع في الترويسة:
+      // المسافة فوق المربع وتحته واحدة ومن توكن واحد.
       child: Padding(
         padding: EdgeInsets.fromLTRB(
           AppSpacing.lg,
           AppSpacing.none,
           AppSpacing.lg,
-          AppSpacing.xxxl,
+          AppSpacing.md,
         ),
         child: Semantics(
           button: true,

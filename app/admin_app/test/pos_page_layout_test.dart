@@ -181,6 +181,17 @@ Future<void> _pump(
       builder: (context, child) =>
           Directionality(textDirection: direction, child: child!),
       home: Scaffold(
+        appBar: onShiftPressed == null
+            ? null
+            : AppBar(
+                actions: [
+                  PosAppBarControls(
+                    state: state,
+                    onBranchChanged: (_) {},
+                    onShiftPressed: onShiftPressed,
+                  ),
+                ],
+              ),
         body: PosPageBody(
           state: state,
           searchController: search,
@@ -188,7 +199,6 @@ Future<void> _pump(
           onCategoryChanged: (_) {},
           onClearFilters: () {},
           onRefresh: () {},
-          onBranchChanged: (_) {},
           onAddProduct: onAddProduct ?? (_) {},
           onIncrement: (_) {},
           onDecrement: (_) {},
@@ -202,7 +212,6 @@ Future<void> _pump(
           onNoteChanged: onNoteChanged ?? (_) {},
           onCheckout: onCheckout ?? () {},
           onOpenCart: onOpenCart ?? () {},
-          onShiftPressed: onShiftPressed ?? () {},
         ),
       ),
     ),
@@ -238,6 +247,7 @@ void main() {
       ),
       dark: true,
       direction: TextDirection.rtl,
+      onShiftPressed: () {},
     );
 
     _expectNoException(tester);
@@ -586,7 +596,7 @@ void main() {
       of: orderList,
       matching: find.byTooltip(S.posIncreaseQuantity),
     );
-    expect(tester.getSize(increment.first), const Size(48, 48));
+    expect(tester.getSize(increment.first), const Size(40, 40));
   });
 
   testWidgets('wide basket keeps header actions in its compact header', (

@@ -20,7 +20,6 @@ import 'package:admin_app/features/pos/presentation/widgets/pos_customer_dialog.
 import 'package:admin_app/features/pos/presentation/widgets/pos_options_dialog.dart';
 import 'package:admin_app/features/pos/presentation/widgets/pos_page_body.dart';
 import 'package:admin_app/features/pos/presentation/widgets/pos_receipt_dialog.dart';
-import 'package:admin_app/features/pos/presentation/widgets/pos_shift_dialog.dart';
 import 'package:admin_app/features/pos/presentation/widgets/pos_table_dialog.dart';
 import 'package:admin_app/shared/widgets/admin_empty_state.dart';
 import 'package:admin_app/shared/widgets/admin_page_frame.dart';
@@ -305,10 +304,6 @@ class _PosPageState extends State<PosPage> {
     _cubit.dismissReceipt();
   }
 
-  Future<void> _openShiftPanel() async {
-    await showPosShiftDialog(context, cubit: _cubit);
-  }
-
   void _showMessage(String message, {bool error = false}) {
     final messenger = ScaffoldMessenger.of(context);
     messenger
@@ -365,7 +360,6 @@ class _PosPageState extends State<PosPage> {
             onCategoryChanged: _cubit.setCategory,
             onClearFilters: _clearFilters,
             onRefresh: _cubit.refresh,
-            onBranchChanged: _cubit.setBranch,
             onAddProduct: _addProduct,
             onIncrement: _increment,
             onDecrement: _decrement,
@@ -382,7 +376,6 @@ class _PosPageState extends State<PosPage> {
             onDiscardHeldOrder: _discardHeldOrder,
             onCheckout: _openCheckout,
             onOpenCart: _openCart,
-            onShiftPressed: _openShiftPanel,
             inlineError: state.errorMessage == null
                 ? null
                 : _catalogFailureMessage(state.failure),

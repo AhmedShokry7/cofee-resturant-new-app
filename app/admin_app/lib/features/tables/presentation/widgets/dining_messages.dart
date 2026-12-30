@@ -65,3 +65,20 @@ String diningReservationStatusErrorMessage(
   DiningReservationStatusOutcome.permissionDenied => S.tablePermissionDenied,
   DiningReservationStatusOutcome.failed => S.reservationActionFailed,
 };
+
+String customerReservationReviewErrorMessage(
+  CustomerReservationReviewOutcome outcome,
+) => switch (outcome) {
+  CustomerReservationReviewOutcome.success => '',
+  CustomerReservationReviewOutcome.noLongerPending =>
+    S.reservationStatusInvalid,
+  CustomerReservationReviewOutcome.spaceRequired =>
+    S.customerReservationChooseSpace,
+  CustomerReservationReviewOutcome.invalidSpace =>
+    S.reservationTableUnavailable,
+  CustomerReservationReviewOutcome.partyTooLarge => S.reservationPartyTooLarge,
+  CustomerReservationReviewOutcome.tableBusy => S.reservationTableBusy,
+  CustomerReservationReviewOutcome.overlap => S.reservationOverlap,
+  CustomerReservationReviewOutcome.permissionDenied => S.tablePermissionDenied,
+  CustomerReservationReviewOutcome.failed => S.customerReservationReviewFailed,
+};

@@ -43,6 +43,9 @@ enum DiningTableStatus {
 }
 
 enum DiningReservationStatus {
+  pending('pending'),
+  approved('approved'),
+  rejected('rejected'),
   confirmed('confirmed'),
   seated('seated'),
   completed('completed'),
@@ -54,13 +57,19 @@ enum DiningReservationStatus {
   final String value;
 
   bool get isOpen =>
+      this == DiningReservationStatus.approved ||
       this == DiningReservationStatus.confirmed ||
       this == DiningReservationStatus.seated;
 
-  bool get isClosed => !isOpen;
+  bool get isCustomerRequest => this == DiningReservationStatus.pending;
+
+  bool get isClosed => !isOpen && !isCustomerRequest;
 
   static DiningReservationStatus fromValue(Object? value) {
     return switch ('$value') {
+      'pending' => DiningReservationStatus.pending,
+      'approved' => DiningReservationStatus.approved,
+      'rejected' => DiningReservationStatus.rejected,
       'seated' => DiningReservationStatus.seated,
       'completed' => DiningReservationStatus.completed,
       'cancelled' => DiningReservationStatus.cancelled,

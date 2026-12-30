@@ -55,7 +55,7 @@ void main() {
       );
 
       expect(tester.takeException(), isNull);
-      expect(find.text(S.subscriptions), findsOneWidget);
+      expect(find.text(S.paidSubscriptionPackages), findsNWidgets(2));
       expect(find.text(S.noSubscriptions), findsOneWidget);
     },
   );

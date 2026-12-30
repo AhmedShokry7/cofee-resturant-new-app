@@ -247,6 +247,49 @@ void main() {
     });
 
     test(
+      'a self-contained local reply does not wait for the catalogue',
+      () async {
+        final catalog = _SlowCatalog(const MockProductRepository());
+        final cubit = AssistantCubit(catalog: catalog, orders: _NoOrders());
+        addTearDown(cubit.close);
+        await cubit.start();
+
+        final stopwatch = Stopwatch()..start();
+        await cubit.sendMessage('شكرا');
+        stopwatch.stop();
+
+        expect(cubit.state.messages.last.role, MessageRole.assistant);
+        expect(cubit.state.messages.last.text, isNotEmpty);
+        expect(
+          stopwatch.elapsed,
+          lessThan(const Duration(seconds: 1)),
+          reason:
+              'self-contained local replies should not queue behind menu I/O',
+        );
+        expect(catalog.productReads, greaterThan(0));
+      },
+    );
+
+    test('a local app destination does not wait for the catalogue', () async {
+      final catalog = _SlowCatalog(const MockProductRepository());
+      final cubit = AssistantCubit(catalog: catalog, orders: _NoOrders());
+      addTearDown(cubit.close);
+      await cubit.start();
+
+      final stopwatch = Stopwatch()..start();
+      await cubit.sendMessage('افتح صفحة العروض');
+      stopwatch.stop();
+
+      expect(cubit.state.messages.last.role, MessageRole.assistant);
+      expect(cubit.state.navigateRoute, isNotNull);
+      expect(
+        stopwatch.elapsed,
+        lessThan(const Duration(seconds: 1)),
+        reason: 'a local page route should not queue behind menu I/O',
+      );
+    });
+
+    test(
       'the catalogue is still ready when the first question arrives',
       () async {
         final catalog = _SlowCatalog(

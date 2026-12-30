@@ -205,9 +205,9 @@ class AdminAssistantOfflineResponder {
       }
     }
 
-    final intent = _isGreeting(tokens)
+    final intent = _isGreeting(tokens, text)
         ? AdminAssistantOfflineIntent.greeting
-        : _isThanks(tokens)
+        : _isThanks(tokens, text)
         ? AdminAssistantOfflineIntent.thanks
         : entities.length >= 2 && _isComparison(text)
         ? AdminAssistantOfflineIntent.compareDrinks
@@ -757,6 +757,10 @@ class AdminAssistantOfflineResponder {
     'which is better',
     'which tastes stronger',
     'which is stronger',
+    'ايهم اقوى',
+    'ايهم افضل',
+    'وش اقوى',
+    'وش افضل',
     'stronger',
     'انهي احسن',
     'مين احسن',
@@ -797,6 +801,10 @@ class AdminAssistantOfflineResponder {
     'suggest a drink',
     'what should i drink',
     'something strong',
+    'suggest',
+    'recommend',
+    'what do you suggest',
+    'what do you recommend',
   ]);
 
   static bool _asksForLiveData(String text) => _containsAny(text, const [
@@ -1231,31 +1239,51 @@ class AdminAssistantOfflineResponder {
     return 'unsupported';
   }
 
-  static bool _isGreeting(Set<String> tokens) => tokens.any(
-    const {
-      'hello',
-      'hi',
-      'hey',
-      'مرحبا',
-      'اهلا',
-      'ازيك',
-      'السلام',
-      'صباح',
-      'مساء',
-    }.contains,
-  );
+  static bool _isGreeting(Set<String> tokens, String text) =>
+      tokens.any(
+        const {
+          'hello',
+          'hi',
+          'hey',
+          'مرحبا',
+          'اهلا',
+          'ازيك',
+          'هلا',
+          'ياهلا',
+          'هلاوالله',
+          'شلونك',
+          'شحالك',
+          'السلام',
+          'صباح',
+          'مساء',
+        }.contains,
+      ) ||
+      _containsAny(text, const [
+        'good morning',
+        'good evening',
+        'good afternoon',
+        'how are you',
+      ]);
 
-  static bool _isThanks(Set<String> tokens) => tokens.any(
-    const {
-      'thanks',
-      'thank',
-      'شكرا',
-      'متشكر',
-      'متشكره',
-      'تسلم',
-      'مشكور',
-    }.contains,
-  );
+  static bool _isThanks(Set<String> tokens, String text) =>
+      tokens.any(
+        const {
+          'thanks',
+          'thank',
+          'شكرا',
+          'متشكر',
+          'متشكره',
+          'تسلم',
+          'مشكور',
+          'يعطيك',
+          'ماقصرت',
+        }.contains,
+      ) ||
+      _containsAny(text, const [
+        'يعطيك العافية',
+        'الله يعطيك العافية',
+        'ما قصرت',
+      ]);
 
   static bool _hasTerm(String text, String phrase) => phrase.contains(' ')
       ? phrase.split(' ').every((word) => _hasTerm(text, word))

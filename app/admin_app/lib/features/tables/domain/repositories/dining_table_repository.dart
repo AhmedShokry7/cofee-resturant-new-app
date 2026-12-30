@@ -66,6 +66,18 @@ enum DiningReservationStatusOutcome {
   failed,
 }
 
+enum CustomerReservationReviewOutcome {
+  success,
+  noLongerPending,
+  spaceRequired,
+  invalidSpace,
+  partyTooLarge,
+  tableBusy,
+  overlap,
+  permissionDenied,
+  failed,
+}
+
 /// عقد قراءة طاولات الصالة وحجوزاتها وكتابة تعديلاتها.
 ///
 /// التنفيذ الفعلي (Supabase) في `data/repositories`، فلا يعرف المجال شيئًا عن
@@ -73,6 +85,9 @@ enum DiningReservationStatusOutcome {
 abstract interface class DiningTableRepository {
   /// يقرأ نظرة الفرع: الطاولات والحجوزات والمؤشرات والفروع.
   Future<DiningOverview> loadOverview({String? branchId});
+
+  /// Reads the branch's customer event inbox independently from table writes.
+  Future<List<Map<String, dynamic>>> loadEventRequests({String? branchId});
 
   /// ينشئ طاولة أو يحدّثها ويعيد نتيجة الحفظ.
   Future<DiningTableSaveOutcome> saveTable(DiningTableDraft draft);
@@ -108,4 +123,12 @@ abstract interface class DiningTableRepository {
     String reservationId,
     String status,
   );
+
+  /// Confirms a pending customer request after assigning a compatible space,
+  /// or rejects it. Validation and the transition happen in one database call.
+  Future<CustomerReservationReviewOutcome> reviewCustomerReservation({
+    required String reservationId,
+    required bool accept,
+    String? tableId,
+  });
 }

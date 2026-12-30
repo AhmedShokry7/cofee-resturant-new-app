@@ -23,6 +23,8 @@ class DiningTablesState {
     this.isRefreshing = false,
     this.loadFailure,
     this.eventRequests = const <Map<String, dynamic>>[],
+    this.eventRequestsLoadFailed = false,
+    this.customerReservationsLoadFailed = false,
     this.floorElementPositions = const <String, DiningFloorElementPosition>{},
   });
 
@@ -42,6 +44,8 @@ class DiningTablesState {
   /// Why the last load failed; the page turns it into localized copy.
   final DiningLoadFailure? loadFailure;
   final List<Map<String, dynamic>> eventRequests;
+  final bool eventRequestsLoadFailed;
+  final bool customerReservationsLoadFailed;
   final Map<String, DiningFloorElementPosition> floorElementPositions;
 
   bool get isLoading => status == DiningStatus.loading;
@@ -107,6 +111,14 @@ class DiningTablesState {
     return rows;
   }
 
+  List<DiningReservation> get pendingCustomerReservations {
+    final rows = filteredReservations
+        .where((reservation) => reservation.isPendingCustomerRequest)
+        .toList(growable: false);
+    rows.sort(_byReservedFor);
+    return rows;
+  }
+
   /// The visible history of finished bookings, newest first.
   List<DiningReservation> get closedReservations {
     final rows = filteredReservations
@@ -161,6 +173,8 @@ class DiningTablesState {
     DiningLoadFailure? loadFailure,
     bool clearLoadFailure = false,
     List<Map<String, dynamic>>? eventRequests,
+    bool? eventRequestsLoadFailed,
+    bool? customerReservationsLoadFailed,
     Map<String, DiningFloorElementPosition>? floorElementPositions,
   }) {
     return DiningTablesState(
@@ -176,6 +190,10 @@ class DiningTablesState {
       isRefreshing: isRefreshing ?? this.isRefreshing,
       loadFailure: clearLoadFailure ? null : (loadFailure ?? this.loadFailure),
       eventRequests: eventRequests ?? this.eventRequests,
+      eventRequestsLoadFailed:
+          eventRequestsLoadFailed ?? this.eventRequestsLoadFailed,
+      customerReservationsLoadFailed:
+          customerReservationsLoadFailed ?? this.customerReservationsLoadFailed,
       floorElementPositions:
           floorElementPositions ?? this.floorElementPositions,
     );

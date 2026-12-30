@@ -25,6 +25,7 @@ class AdminMobileLayout extends StatelessWidget {
         searchHint: data.searchHint,
         searchController: data.searchController,
         searchTextController: data.searchTextController,
+        appBarActions: data.appBarActions,
         isCompact: true,
         leading: Builder(
           builder: (context) => IconButton(

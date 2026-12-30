@@ -47,12 +47,12 @@ class _EventRequestsPageState extends State<EventRequestsPage> {
     _ownsCubit = widget.cubit == null;
     _cubit = widget.cubit ?? DiningTablesCubit();
     if (_ownsCubit) {
-      _cubit.load();
+      _cubit.loadEventRequests();
     } else {
-      _cubit.refresh();
+      _cubit.refreshEventRequests();
     }
     _refreshTimer = Timer.periodic(const Duration(seconds: 20), (_) {
-      if (mounted) _cubit.refresh();
+      if (mounted) _cubit.refreshEventRequests();
     });
   }
 
@@ -219,7 +219,14 @@ class _EventRequestsPageState extends State<EventRequestsPage> {
               const SizedBox(height: AppSizes.px8),
               AdminInlineError(
                 message: diningLoadErrorMessage(state.loadFailure),
-                onRetry: _cubit.refresh,
+                onRetry: _cubit.refreshEventRequests,
+              ),
+            ],
+            if (state.eventRequestsLoadFailed) ...[
+              const SizedBox(height: AppSizes.px8),
+              AdminInlineError(
+                message: S.eventRequestsLoadFailed,
+                onRetry: _cubit.refreshEventRequests,
               ),
             ],
             const SizedBox(height: AppSizes.px14),

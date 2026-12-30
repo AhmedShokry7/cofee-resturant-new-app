@@ -3,27 +3,25 @@ import 'dart:math' as math;
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:new_coffee/core/theme/tokens.dart';
+import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/shared/widgets/db_image.dart';
 import 'package:new_coffee/shared/widgets/shimmer/shimmer.dart';
 
 /// Renders a subscription plan picture in full, without cropping it.
 ///
-/// The picture keeps its own aspect ratio: the width fills the space handed
-/// to the widget and the height follows the image, capped by [maxHeight] so a
-/// very tall picture cannot push the rest of the page off the screen.
+/// The picture keeps its own aspect ratio and fills the available width.
 class SubscriptionPlanImage extends StatefulWidget {
   const SubscriptionPlanImage({
     super.key,
     required this.imageUrl,
-    this.maxHeight = 320,
+    this.maxHeight = double.infinity,
   });
 
   /// Raw value from the database column: an http(s) URL or a bundled asset
   /// path.
   final String imageUrl;
 
-  /// Upper bound for the rendered height.
+  /// Optional upper bound for very tall artwork.
   final double maxHeight;
 
   @override
@@ -151,8 +149,10 @@ class _SubscriptionPlanImageState extends State<SubscriptionPlanImage> {
     );
   }
 
-  Widget _frame({required double height, required Widget child}) => ClipRRect(
-    borderRadius: BorderRadius.circular(AppRadius.r16),
-    child: SizedBox(width: double.infinity, height: height, child: child),
+  Widget _frame({required double height, required Widget child}) => Container(
+    width: double.infinity,
+    height: height,
+    color: AppColor.surfaceColor,
+    child: child,
   );
 }

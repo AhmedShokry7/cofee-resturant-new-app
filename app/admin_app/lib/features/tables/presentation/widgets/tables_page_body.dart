@@ -43,6 +43,8 @@ class TablesPageBody extends StatelessWidget {
     required this.onCompleteReservation,
     required this.onCancelReservation,
     required this.onNoShowReservation,
+    required this.onConfirmCustomerReservation,
+    required this.onRejectCustomerReservation,
   });
 
   final DiningTablesState state;
@@ -71,6 +73,8 @@ class TablesPageBody extends StatelessWidget {
   final ValueChanged<DiningReservation> onCompleteReservation;
   final ValueChanged<DiningReservation> onCancelReservation;
   final ValueChanged<DiningReservation> onNoShowReservation;
+  final ValueChanged<DiningReservation> onConfirmCustomerReservation;
+  final ValueChanged<DiningReservation> onRejectCustomerReservation;
 
   @override
   Widget build(BuildContext context) {
@@ -84,6 +88,7 @@ class TablesPageBody extends StatelessWidget {
           final directory = DiningDirectory(
             tables: state.filteredTables,
             allTables: state.tables,
+            pendingCustomerRequests: state.pendingCustomerReservations,
             openReservations: state.openReservations,
             closedReservations: state.closedReservations,
             branches: state.branches,
@@ -114,6 +119,8 @@ class TablesPageBody extends StatelessWidget {
             onCompleteReservation: onCompleteReservation,
             onCancelReservation: onCancelReservation,
             onNoShowReservation: onNoShowReservation,
+            onConfirmCustomerReservation: onConfirmCustomerReservation,
+            onRejectCustomerReservation: onRejectCustomerReservation,
           );
 
           final sections = <Widget>[

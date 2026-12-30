@@ -19,6 +19,7 @@ import 'package:new_coffee/features/product_subscriptions/data/repositories/prod
 import 'package:new_coffee/features/product_subscriptions/presentation/manager/product_subscriptions_cubit.dart';
 import 'package:new_coffee/features/product_subscriptions/presentation/manager/product_subscriptions_state.dart';
 import 'package:new_coffee/features/product_subscriptions/presentation/views/product_subscription_form_page.dart';
+import 'package:new_coffee/features/product_subscriptions/presentation/views/product_subscription_estimate_card.dart';
 import 'package:new_coffee/shared/widgets/auth_guard.dart';
 import 'package:new_coffee/shared/widgets/design_text.dart';
 import 'package:new_coffee/shared/widgets/empty_state.dart';
@@ -60,6 +61,18 @@ class _ProductSubscriptionsView extends StatelessWidget {
     if (context.mounted) context.read<ProductSubscriptionsCubit>().load();
   }
 
+  Future<void> _editSchedule(
+    BuildContext context,
+    ProductSubscription subscription,
+  ) async {
+    await Navigator.of(context).push(
+      CustomerPageRoute<void>(
+        builder: (_) => ProductSubscriptionFormPage(subscription: subscription),
+      ),
+    );
+    if (context.mounted) context.read<ProductSubscriptionsCubit>().load();
+  }
+
   String _statusLabel(String status) {
     switch (status.toLowerCase()) {
       case 'active':
@@ -97,10 +110,10 @@ class _ProductSubscriptionsView extends StatelessWidget {
   }
 
   String _dateTime(DateTime value) {
-    final local = value.toLocal();
+    final riyadh = value.toUtc().add(const Duration(hours: 3));
     final time =
-        '${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
-    return '${Formatters.date(local)} · $time';
+        '${riyadh.hour.toString().padLeft(2, '0')}:${riyadh.minute.toString().padLeft(2, '0')}';
+    return '${Formatters.date(riyadh)} · $time ${S.riyadhTimeZone}';
   }
 
   String _itemName(ProductSubscriptionItem item) => AppLocale.instance.isArabic
@@ -371,7 +384,9 @@ class _ProductSubscriptionsView extends StatelessWidget {
                                   _statusPill(context, subscription.status),
                                   PopupMenuButton<String>(
                                     onSelected: (value) {
-                                      if (value == 'pause') {
+                                      if (value == 'edit') {
+                                        _editSchedule(context, subscription);
+                                      } else if (value == 'pause') {
                                         context
                                             .read<ProductSubscriptionsCubit>()
                                             .pause(subscription.id);
@@ -387,6 +402,12 @@ class _ProductSubscriptionsView extends StatelessWidget {
                                       }
                                     },
                                     itemBuilder: (_) => [
+                                      if ((isActive || isPaused) &&
+                                          subscription.pendingRuns.isEmpty)
+                                        PopupMenuItem(
+                                          value: 'edit',
+                                          child: Text(S.editRecurringSchedule),
+                                        ),
                                       if (isActive)
                                         PopupMenuItem(
                                           value: 'pause',
@@ -420,6 +441,16 @@ class _ProductSubscriptionsView extends StatelessWidget {
                                 ),
                                 style: Theme.of(context).textTheme.titleSmall,
                               ),
+                              if (subscription.branchNameAr != null ||
+                                  subscription.branchNameEn != null)
+                                Padding(
+                                  padding: const EdgeInsets.only(
+                                    top: AppSpacing.xs,
+                                  ),
+                                  child: Text(
+                                    '${S.branch}: ${AppLocale.instance.isArabic ? subscription.branchNameAr ?? subscription.branchNameEn : subscription.branchNameEn ?? subscription.branchNameAr}',
+                                  ),
+                                ),
                               if (subscription.pendingRuns.isNotEmpty)
                                 Padding(
                                   padding: const EdgeInsets.only(
@@ -447,6 +478,10 @@ class _ProductSubscriptionsView extends StatelessWidget {
                               Text(
                                 _fulfillmentLabel(subscription.fulfillmentType),
                               ),
+                              const SizedBox(height: AppSpacing.md),
+                              ProductSubscriptionEstimateCard(
+                                subscription: subscription,
+                              ),
                               if (subscription.items.isNotEmpty) ...[
                                 const SizedBox(height: AppSpacing.md),
                                 Text(
@@ -462,6 +497,36 @@ class _ProductSubscriptionsView extends StatelessWidget {
                                     ),
                                     title: Text(_itemName(item)),
                                     trailing: Text('× ${item.quantity}'),
+                                  ),
+                              ],
+                              if (subscription.runs.any(
+                                (run) => run.status != 'pending',
+                              )) ...[
+                                const SizedBox(height: AppSpacing.md),
+                                Text(
+                                  S.recurringHistory,
+                                  style: Theme.of(context).textTheme.labelLarge,
+                                ),
+                                const SizedBox(height: AppSpacing.xs),
+                                for (final run in subscription.runs.where(
+                                  (item) => item.status != 'pending',
+                                ))
+                                  ListTile(
+                                    dense: true,
+                                    contentPadding: EdgeInsets.zero,
+                                    leading: Icon(
+                                      run.status == 'completed'
+                                          ? AppIcons.checkmark
+                                          : AppIcons.calendar,
+                                    ),
+                                    title: Text(
+                                      run.status == 'completed'
+                                          ? S.recurringConfirmed
+                                          : run.status == 'skipped'
+                                          ? S.recurringSkipped
+                                          : run.status,
+                                    ),
+                                    subtitle: Text(_dateTime(run.scheduledFor)),
                                   ),
                               ],
                               if (isActive &&

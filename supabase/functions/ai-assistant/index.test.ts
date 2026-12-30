@@ -1269,6 +1269,9 @@ type Overrides = {
   env?: Record<string, string>;
   rpc?: AssistantDeps["rpc"];
   checkpointAgentTask?: AssistantDeps["checkpointAgentTask"];
+  issueAdminAgentReadDelegation?:
+    AssistantDeps["issueAdminAgentReadDelegation"];
+  dispatchAdminAgentWorker?: AssistantDeps["dispatchAdminAgentWorker"];
   askProvider?: AssistantDeps["askProvider"];
   askProviderTools?: AssistantDeps["askProviderTools"];
   resolveUser?: AssistantDeps["resolveUser"];
@@ -1353,6 +1356,8 @@ function deps(overrides: Overrides = {}) {
           },
         };
       }),
+    issueAdminAgentReadDelegation: overrides.issueAdminAgentReadDelegation,
+    dispatchAdminAgentWorker: overrides.dispatchAdminAgentWorker,
     recall: overrides.recall ?? (async () => null),
     recordKnowledgeGap: overrides.recordKnowledgeGap,
     loadRuntimeConfig: overrides.loadRuntimeConfig,
@@ -2725,10 +2730,10 @@ Deno.test("admin agent never uses provider keys stored in runtime config", async
     resolveUser: async () => ({ id: "owner-user" }),
     authorizeAdminAssistant: async () => true,
     env: {
-      AI_FREE_ONLY: "true",
       GEMINI_FREE_TIER_CONFIRMED: "true",
       GEMINI_FREE_DATA_USE_ACKNOWLEDGED: "true",
       SUPABASE_URL: "https://project.test",
+      SUPABASE_ANON_KEY: "anon-key",
       SUPABASE_SERVICE_ROLE_KEY: "service-key",
     },
     providers: () => [],
@@ -2825,6 +2830,7 @@ Deno.test("admin agent resumes only its saved plan metadata and step ID", async 
     name: string;
     params: Record<string, unknown>;
   }> = [];
+  const delegationCalls: Array<{ taskId: string; tools: string[] }> = [];
   let modelCalls = 0;
   let backgroundWork: Promise<unknown> | null = null;
   const { deps: d } = deps({
@@ -2838,6 +2844,10 @@ Deno.test("admin agent resumes only its saved plan metadata and step ID", async 
     isBusinessProviderPolicyApproved: async () => true,
     waitUntil: (promise) => {
       backgroundWork = promise;
+      return true;
+    },
+    issueAdminAgentReadDelegation: async (_request, taskId, tools) => {
+      delegationCalls.push({ taskId, tools });
       return true;
     },
     env: {
@@ -2893,7 +2903,8 @@ Deno.test("admin agent resumes only its saved plan metadata and step ID", async 
     }, { authorization: "Bearer a.b.c" }),
     d,
   );
-  assertEquals(response.status, 202);
+  const responseBody = await response.json();
+  assertEquals(response.status, 202, JSON.stringify(responseBody));
   assert(
     backgroundWork !== null,
     "read-only Admin task was handed to waitUntil",
@@ -2903,6 +2914,7 @@ Deno.test("admin agent resumes only its saved plan metadata and step ID", async 
     call.name === "admin_ai_agent_task_plan_resume_checkpoint"
   );
   assertEquals(planCall?.params.p_task_run_id, taskId);
+  assertEquals(delegationCalls, []);
   assertEquals(
     checkpointCalls.map((call) => call.name),
     [
@@ -2936,6 +2948,153 @@ Deno.test("admin agent resumes only its saved plan metadata and step ID", async 
     ),
     true,
   );
+});
+
+Deno.test("keyless Admin task dispatches immediately after durable delegation", async () => {
+  let dispatches = 0;
+  let scheduledDispatch: Promise<unknown> | null = null;
+  let toolExecutions = 0;
+  let providerCalls = 0;
+  let runtimeConfigLoads = 0;
+  const delegated: string[][] = [];
+  const { deps: d } = deps({
+    resolveUser: async () => ({ id: "staff-keyless-test" }),
+    authorizeAdminAssistant: async () => true,
+    providers: () => [],
+    env: {
+      AI_FREE_ONLY: "true",
+      SUPABASE_URL: "https://project.test",
+      SUPABASE_ANON_KEY: "anon-key",
+      SUPABASE_SERVICE_ROLE_KEY: "service-key",
+    },
+    issueAdminAgentReadDelegation: async (_request, _taskId, tools) => {
+      delegated.push(tools);
+      return true;
+    },
+    dispatchAdminAgentWorker: async () => {
+      dispatches++;
+      return true;
+    },
+    loadRuntimeConfig: async () => {
+      runtimeConfigLoads++;
+      return null;
+    },
+    waitUntil: (promise) => {
+      scheduledDispatch = promise;
+      return true;
+    },
+    askProviderTools: async () => {
+      providerCalls++;
+      throw new Error("provider_must_not_be_called_without_a_route");
+    },
+  });
+  const originalCheckpoint = d.checkpointAgentTask;
+  d.checkpointAgentTask = async (name, params) => {
+    if (name === "admin_ai_agent_task_step_checkpoint") toolExecutions++;
+    return await originalCheckpoint!(name, params);
+  };
+
+  const response = await handleRequest(
+    postRequest({
+      assistantMode: "admin_agent",
+      conversationId: "keyless-immediate-test",
+      messages: [{ role: "user", content: "Show order totals" }],
+    }, { authorization: "Bearer a.b.c" }),
+    d,
+  );
+  const responseBody = await response.json();
+  assertEquals(response.status, 202, JSON.stringify(responseBody));
+  assertEquals(dispatches, 1);
+  assertEquals(providerCalls, 0);
+  assertEquals(runtimeConfigLoads, 0);
+  assertEquals(toolExecutions, 0);
+  assertEquals(delegated, [["get_order_metrics"]]);
+  assert(
+    scheduledDispatch !== null,
+    "worker dispatch is retained by waitUntil",
+  );
+  await scheduledDispatch;
+});
+
+Deno.test("keyless Admin permission denial blocks and persists the durable task", async () => {
+  const taskId = "123e4567-e89b-42d3-a456-426614174099";
+  const checkpointCalls: Array<{
+    name: string;
+    params: Record<string, unknown>;
+  }> = [];
+  let toolProviderCalls = 0;
+  let workerDispatches = 0;
+  const { deps: d } = deps({
+    resolveUser: async () => ({ id: "staff-without-inventory-permission" }),
+    authorizeAdminAssistant: async () => true,
+    providers: () => [],
+    env: {
+      AI_FREE_ONLY: "true",
+      SUPABASE_URL: "https://project.test",
+      SUPABASE_ANON_KEY: "anon-key",
+      SUPABASE_SERVICE_ROLE_KEY: "service-key",
+    },
+    checkpointAgentTask: async (name, params) => {
+      checkpointCalls.push({ name, params });
+      if (
+        name === "admin_ai_agent_task_plan_checkpoint" ||
+        name === "admin_ai_agent_task_plan_resume_checkpoint"
+      ) {
+        return {
+          data: {
+            task_id: taskId,
+            state: "running",
+            lease_generation: 1,
+            provenance: "server_agent_task_execution",
+          },
+        };
+      }
+      return {
+        data: {
+          task_id: taskId,
+          step_key: params.p_step_key,
+          state: params.p_state ?? "running",
+          provenance: "server_agent_task_execution",
+        },
+      };
+    },
+    issueAdminAgentReadDelegation: async () => false,
+    dispatchAdminAgentWorker: async () => {
+      workerDispatches++;
+      return true;
+    },
+    askProviderTools: async () => {
+      toolProviderCalls++;
+      throw new Error("provider_must_not_be_called_without_a_route");
+    },
+  });
+
+  const response = await handleRequest(
+    postRequest({
+      assistantMode: "admin_agent",
+      conversationId: "keyless-permission-denial-test",
+      messages: [{ role: "user", content: "Show inventory totals" }],
+    }, { authorization: "Bearer a.b.c" }),
+    d,
+  );
+  const responseBody = await response.json();
+  assertEquals(response.status, 200, JSON.stringify(responseBody));
+  assertEquals(responseBody.task?.id, taskId);
+  assertEquals(responseBody.task?.state, "blocked");
+  assertEquals(responseBody.results, []);
+  assertEquals(toolProviderCalls, 0);
+  assertEquals(workerDispatches, 0);
+
+  const stepCheckpoint = checkpointCalls.find((call) =>
+    call.name === "admin_ai_agent_task_step_checkpoint"
+  );
+  assertEquals(stepCheckpoint?.params.p_state, "blocked");
+  assertEquals(stepCheckpoint?.params.p_outcome_code, "delegation_unavailable");
+  const resultCheckpoint = checkpointCalls.find((call) =>
+    call.name === "admin_ai_agent_task_result_checkpoint"
+  );
+  assertEquals(resultCheckpoint?.params.p_state, "blocked");
+  assertEquals(resultCheckpoint?.params.p_result_cards, []);
 });
 
 Deno.test("admin agent does not treat caller continuation rows as verified evidence", async () => {

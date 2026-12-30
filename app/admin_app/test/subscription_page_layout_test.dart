@@ -81,7 +81,7 @@ void main() {
     );
 
     expect(tester.takeException(), isNull);
-    expect(find.text(S.subscriptions), findsOneWidget);
+    expect(find.text(S.paidSubscriptionPackages), findsOneWidget);
     expect(find.text(S.subscriptionsActiveMetric), findsOneWidget);
     expect(find.text(S.subscriptionsRowsLabel(1, 8, 9)), findsOneWidget);
     expect(find.text('Customer 1'), findsOneWidget);
@@ -179,7 +179,7 @@ void main() {
     );
 
     expect(tester.takeException(), isNull);
-    expect(find.text(S.subscriptions), findsOneWidget);
+    expect(find.text(S.paidSubscriptionPackages), findsOneWidget);
   });
 
   testWidgets('the dark wide page fits', (tester) async {

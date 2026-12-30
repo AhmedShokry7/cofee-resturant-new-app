@@ -16,6 +16,11 @@ class _EventRequestsRepository implements DiningTableRepository {
       const DiningOverview(branchId: 'branch-1');
 
   @override
+  Future<List<Map<String, dynamic>>> loadEventRequests({
+    String? branchId,
+  }) async => const [];
+
+  @override
   Future<DiningTableSaveOutcome> saveTable(DiningTableDraft draft) async =>
       DiningTableSaveOutcome.saved;
 
@@ -53,6 +58,13 @@ class _EventRequestsRepository implements DiningTableRepository {
     String reservationId,
     String status,
   ) async => DiningReservationStatusOutcome.success;
+
+  @override
+  Future<CustomerReservationReviewOutcome> reviewCustomerReservation({
+    required String reservationId,
+    required bool accept,
+    String? tableId,
+  }) async => CustomerReservationReviewOutcome.success;
 }
 
 void main() {

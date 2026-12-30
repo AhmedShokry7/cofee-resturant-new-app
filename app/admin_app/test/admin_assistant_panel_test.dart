@@ -827,6 +827,12 @@ void main() {
             'task_id': taskId,
             'state': 'completed',
             'result_text': 'Current product performance is within target.',
+            'result_cards': [
+              {
+                'tool': 'get_product_performance',
+                'result': {'top_product': 'Latte', 'units_sold': 12},
+              },
+            ],
             'provenance': 'server_agent_task_execution',
             'steps': [
               {
@@ -864,6 +870,7 @@ void main() {
         find.textContaining('get_product_performance · Completed'),
         findsOneWidget,
       );
+      expect(find.textContaining('top_product: Latte'), findsOneWidget);
       expect(
         find.text('Current product performance is within target.'),
         findsOneWidget,

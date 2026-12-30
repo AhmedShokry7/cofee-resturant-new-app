@@ -158,6 +158,7 @@ void main() {
             required bool watchOrders,
             required bool watchKitchen,
             required bool watchNotifications,
+            required bool watchCustomerReservations,
           }) => feed,
           refreshInterval: const Duration(days: 1),
         );
@@ -190,6 +191,7 @@ void main() {
           required bool watchOrders,
           required bool watchKitchen,
           required bool watchNotifications,
+          required bool watchCustomerReservations,
         }) => feed,
         refreshInterval: const Duration(days: 1),
       );
@@ -209,6 +211,35 @@ void main() {
       expect(cubit.state.unreadKitchen, 2);
     });
 
+    test('a new reservation updates its count from the live feed', () async {
+      final repository = _FakeNavRepository(AdminNavCounts.empty);
+      final feed = _FakeFeed();
+      final cubit = AdminNavCubit(
+        repository: repository,
+        liveFeed: ({
+          required bool watchOrders,
+          required bool watchKitchen,
+          required bool watchNotifications,
+          required bool watchCustomerReservations,
+        }) => feed,
+        refreshInterval: const Duration(days: 1),
+      );
+      addTearDown(cubit.close);
+
+      cubit.start(
+        watchOrders: false,
+        watchKitchen: false,
+        watchCustomerReservations: true,
+      );
+      await Future<void>.delayed(Duration.zero);
+
+      repository.counts = const AdminNavCounts(customerReservations: 1);
+      feed.emitChange();
+      await Future<void>.delayed(Duration.zero);
+
+      expect(cubit.state.customerReservations, 1);
+    });
+
     test('opens one channel and closes it with the cubit', () async {
       final feed = _FakeFeed();
       final cubit = AdminNavCubit(
@@ -217,6 +248,7 @@ void main() {
           required bool watchOrders,
           required bool watchKitchen,
           required bool watchNotifications,
+          required bool watchCustomerReservations,
         }) => feed,
       );
 
@@ -237,6 +269,7 @@ void main() {
               required bool watchOrders,
               required bool watchKitchen,
               required bool watchNotifications,
+              required bool watchCustomerReservations,
             }) {
               watched['orders'] = watchOrders;
               watched['kitchen'] = watchKitchen;
@@ -260,6 +293,7 @@ void main() {
               required bool watchOrders,
               required bool watchKitchen,
               required bool watchNotifications,
+              required bool watchCustomerReservations,
             }) {
               built += 1;
               return _FakeFeed();

@@ -30,7 +30,6 @@ class PosPageBody extends StatelessWidget {
     required this.onCategoryChanged,
     required this.onClearFilters,
     required this.onRefresh,
-    required this.onBranchChanged,
     required this.onAddProduct,
     required this.onIncrement,
     required this.onDecrement,
@@ -44,7 +43,6 @@ class PosPageBody extends StatelessWidget {
     required this.onNoteChanged,
     required this.onCheckout,
     required this.onOpenCart,
-    required this.onShiftPressed,
     this.onHoldOrder,
     this.onResumeHeldOrder,
     this.onDiscardHeldOrder,
@@ -57,7 +55,6 @@ class PosPageBody extends StatelessWidget {
   final ValueChanged<String?> onCategoryChanged;
   final VoidCallback onClearFilters;
   final VoidCallback onRefresh;
-  final ValueChanged<String> onBranchChanged;
   final ValueChanged<PosProduct> onAddProduct;
   final ValueChanged<String> onIncrement;
   final ValueChanged<String> onDecrement;
@@ -71,7 +68,6 @@ class PosPageBody extends StatelessWidget {
   final ValueChanged<String> onNoteChanged;
   final VoidCallback onCheckout;
   final VoidCallback onOpenCart;
-  final VoidCallback onShiftPressed;
   final VoidCallback? onHoldOrder;
   final ValueChanged<String>? onResumeHeldOrder;
   final ValueChanged<String>? onDiscardHeldOrder;
@@ -144,8 +140,6 @@ class PosPageBody extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         PosMenuToolbar(
-          branchPicker: _BranchPicker(state: state, onChanged: onBranchChanged),
-          shiftStatus: _ShiftButton(state: state, onPressed: onShiftPressed),
           onRefresh: onRefresh,
           isRefreshing: state.isRefreshing,
           searchController: searchController,
@@ -241,6 +235,60 @@ class PosPageBody extends StatelessWidget {
       onResumeHeldOrder: onResumeHeldOrder,
       onDiscardHeldOrder: onDiscardHeldOrder,
       onCheckout: onCheckout,
+    );
+  }
+}
+
+/// Branch and shift controls rendered by the POS-specific app bar.
+class PosAppBarControls extends StatelessWidget {
+  const PosAppBarControls({
+    super.key,
+    required this.state,
+    required this.onBranchChanged,
+    required this.onShiftPressed,
+  });
+
+  final PosState state;
+  final ValueChanged<String> onBranchChanged;
+  final VoidCallback onShiftPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final narrow =
+            constraints.maxWidth <
+            AppDimensions.posToolbarBranchMaxWidth +
+                AppDimensions.posToolbarShiftMaxWidth +
+                AppSpacing.sm;
+        final branchPicker = _BranchPicker(
+          state: state,
+          onChanged: onBranchChanged,
+        );
+        final shiftStatus = _ShiftButton(
+          state: state,
+          onPressed: onShiftPressed,
+        );
+
+        if (narrow) {
+          return Row(
+            children: [
+              Expanded(child: branchPicker),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(child: shiftStatus),
+            ],
+          );
+        }
+
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            branchPicker,
+            const SizedBox(width: AppSpacing.sm),
+            shiftStatus,
+          ],
+        );
+      },
     );
   }
 }

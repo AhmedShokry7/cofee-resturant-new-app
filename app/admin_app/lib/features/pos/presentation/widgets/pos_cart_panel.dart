@@ -1069,16 +1069,17 @@ class _MiniStepper extends StatelessWidget {
           _StepIcon(
             icon: AppIcons.remove01,
             tooltip: S.posDecreaseQuantity,
+            isIncrease: false,
             onTap: canDecrease ? onDecrease : null,
           ),
           SizedBox(
-            width: AppSizes.px32,
+            width: AppSizes.px36,
             child: Text(
               localizeDigits('$quantity'),
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: adminHeadingColor(theme),
-                fontSize: AppFontSizes.size10_5,
+                fontSize: AppFontSizes.size12_5,
                 fontWeight: AppFontWeights.bold,
               ),
             ),
@@ -1086,6 +1087,7 @@ class _MiniStepper extends StatelessWidget {
           _StepIcon(
             icon: AppIcons.add01,
             tooltip: S.posIncreaseQuantity,
+            isIncrease: true,
             onTap: canIncrease ? onIncrease : null,
           ),
         ],
@@ -1098,30 +1100,49 @@ class _StepIcon extends StatelessWidget {
   const _StepIcon({
     required this.icon,
     required this.tooltip,
+    required this.isIncrease,
     required this.onTap,
   });
 
   final IconData icon;
   final String tooltip;
+  final bool isIncrease;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final enabled = onTap != null;
+    final accent = enabled && isIncrease;
+    final foreground = accent
+        ? adminFlagForeground(theme, AppColor.adminAccent)
+        : enabled
+        ? adminBodyColor(theme)
+        : adminMutedColor(theme).withValues(alpha: .4);
+    final background = accent
+        ? adminFlagBackground(
+            theme,
+            AppColor.adminAccent,
+            AppColor.adminAccentSurface,
+          )
+        : adminTintedSurfaceColor(theme);
     return Tooltip(
       message: tooltip,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        child: SizedBox(
-          width: AppSizes.px40,
-          height: AppSizes.px40,
-          child: AppIcon(
-            icon,
-            size: 12,
-            color: onTap == null
-                ? adminMutedColor(theme).withValues(alpha: .4)
-                : adminBodyColor(theme),
+      child: Semantics(
+        button: true,
+        enabled: enabled,
+        label: tooltip,
+        child: Material(
+          color: background,
+          borderRadius: BorderRadius.circular(AppRadius.sm),
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(AppRadius.sm),
+            child: SizedBox(
+              width: AppSizes.px40,
+              height: AppSizes.px40,
+              child: AppIcon(icon, size: AppSizes.px16, color: foreground),
+            ),
           ),
         ),
       ),

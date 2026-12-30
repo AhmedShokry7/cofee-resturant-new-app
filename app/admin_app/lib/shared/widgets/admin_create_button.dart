@@ -22,6 +22,7 @@ class AdminCreateButton extends StatelessWidget {
     this.tooltip,
     this.radiusStart = true,
     this.radiusEnd = true,
+    this.minHeight = AppDimensions.toolbarActionHeight,
   }) : assert(iconOnly || label != null),
        assert(!iconOnly || tooltip != null),
        assert(!circular || iconOnly);
@@ -41,6 +42,9 @@ class AdminCreateButton extends StatelessWidget {
   /// False squares the end-side corners, for a button that sits against
   /// another field in the same row.
   final bool radiusEnd;
+
+  /// Minimum height for a create action placed beside a compact record field.
+  final double minHeight;
 
   @override
   Widget build(BuildContext context) {
@@ -126,9 +130,7 @@ class AdminCreateButton extends StatelessWidget {
               borderRadius: borderRadius,
             ),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                minHeight: AppDimensions.toolbarActionHeight,
-              ),
+              constraints: BoxConstraints(minHeight: minHeight),
               child: content,
             ),
           ),

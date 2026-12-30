@@ -84,109 +84,67 @@ class _PlanDetailsView extends StatelessWidget {
       body: BlocBuilder<SubscriptionCubit, SubscriptionState>(
         builder: (context, state) {
           return ListView(
-            padding: EdgeInsets.all(AppSpacing.lg),
+            padding: EdgeInsets.zero,
             children: [
               if (plan.imageUrl != null && plan.imageUrl!.isNotEmpty)
                 Padding(
                   padding: EdgeInsets.only(bottom: AppSpacing.md),
                   child: SubscriptionPlanImage(imageUrl: plan.imageUrl!),
                 ),
-              Text(plan.name, style: AppFonts.semiBold20(context)),
-              if (plan.description.isNotEmpty) ...[
-                SizedBox(height: AppSpacing.sm),
-                Text(
-                  plan.description,
-                  style: AppFonts.regular14(context)
-                      .copyWith(color: AppColor.textSecondary),
+              Padding(
+                padding: EdgeInsetsDirectional.fromSTEB(
+                  AppSpacing.lg,
+                  0,
+                  AppSpacing.lg,
+                  AppSpacing.lg,
                 ),
-              ],
-              SizedBox(height: AppSpacing.md),
-              Container(
-                padding: EdgeInsets.all(AppSpacing.md),
-                decoration: BoxDecoration(
-                  color: AppColor.primarySoft,
-                  borderRadius: BorderRadius.circular(AppRadius.r16),
-                  border: Border.all(color: AppColor.primaryColor),
-                ),
-                child: SubscriptionDetailRow(
-                  label: S.priceLabel,
-                  value: Formatters.price(plan.price, plan.currencyCode),
-                  style: AppFonts.semiBold20(context)
-                      .copyWith(color: AppColor.primaryColor),
-                ),
-              ),
-              SizedBox(height: AppSpacing.md),
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  final tileWidth = (constraints.maxWidth - AppSpacing.sm) / 2;
-                  final specs = <Widget>[
-                    SubscriptionDetailRow(
-                      label: S.durationLabel,
-                      value: plan.durationLabel,
-                    ),
-                    SubscriptionDetailRow(
-                      label: S.cupsPerCycle,
-                      value: S.cupsCount(plan.cupsPerCycle),
-                    ),
-                    SubscriptionDetailRow(
-                      label: S.rolloverCap,
-                      value: S.cupsCount(plan.rolloverCapCups),
-                    ),
-                    if (plan.offersBonus)
-                      SubscriptionDetailRow(
-                        label: S.extraCredit,
-                        value: Formatters.amount(plan.bonusValue),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(plan.name, style: AppFonts.semiBold20(context)),
+                    if (plan.description.isNotEmpty) ...[
+                      SizedBox(height: AppSpacing.sm),
+                      Text(
+                        plan.description,
+                        style: AppFonts.regular14(context)
+                            .copyWith(color: AppColor.textSecondary),
                       ),
-                    SubscriptionDetailRow(
-                      label: S.renewalLabel,
-                      value: plan.renewalPolicyLabel,
-                    ),
-                    SubscriptionDetailRow(
-                      label: S.branchLabel,
-                      value: plan.allBranches
-                          ? S.allBranches
-                          : S.selectedBranches,
-                    ),
-                    SubscriptionDetailRow(
-                      label: S.productsLabel,
-                      value: plan.productScopeLabel,
-                    ),
-                  ];
-                  return Wrap(
-                    spacing: AppSpacing.sm,
-                    runSpacing: AppSpacing.sm,
-                    children: [
-                      for (final spec in specs)
-                        SizedBox(
-                          width: tileWidth,
-                          child: Container(
-                            padding: EdgeInsets.all(AppSpacing.md),
-                            decoration: BoxDecoration(
-                              color: AppColor.cardSurface,
-                              borderRadius: BorderRadius.circular(
-                                AppRadius.r16,
-                              ),
-                              border: Border.all(color: AppColor.borderColor),
-                            ),
-                            child: spec,
-                          ),
-                        ),
                     ],
-                  );
-                },
-              ),
-              if (plan.coversSelectedProducts) ...[
-                SizedBox(height: AppSpacing.md),
-                Text(S.includedProducts, style: AppFonts.semiBold16(context)),
-                SizedBox(height: AppSpacing.xs),
-                _IncludedProducts(
-                  state: state,
-                  currencyCode: plan.currencyCode,
-                  onRetry: () => context
-                      .read<SubscriptionCubit>()
-                      .loadPlanProducts(plan.id),
+                    SizedBox(height: AppSpacing.md),
+                    Container(
+                      padding: EdgeInsets.all(AppSpacing.md),
+                      decoration: BoxDecoration(
+                        color: AppColor.primarySoft,
+                        borderRadius: BorderRadius.circular(AppRadius.r16),
+                        border: Border.all(color: AppColor.primaryColor),
+                      ),
+                      child: SubscriptionDetailRow(
+                        label: S.priceLabel,
+                        value: Formatters.price(plan.price, plan.currencyCode),
+                        style: AppFonts.semiBold20(context)
+                            .copyWith(color: AppColor.primaryColor),
+                      ),
+                    ),
+                    SizedBox(height: AppSpacing.md),
+                    _PlanFacts(plan: plan),
+                    if (plan.coversSelectedProducts) ...[
+                      SizedBox(height: AppSpacing.md),
+                      Text(
+                        S.includedProducts,
+                        style: AppFonts.semiBold16(context),
+                      ),
+                      SizedBox(height: AppSpacing.xs),
+                      _IncludedProducts(
+                        state: state,
+                        currencyCode: plan.currencyCode,
+                        onRetry: () => context
+                            .read<SubscriptionCubit>()
+                            .loadPlanProducts(plan.id),
+                      ),
+                    ],
+                  ],
                 ),
-              ],
+              ),
             ],
           );
         },
@@ -228,6 +186,61 @@ class _PlanDetailsView extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Paired fact cards use an intrinsic row height so both cards stay aligned,
+/// including when translated labels wrap onto an extra line.
+class _PlanFacts extends StatelessWidget {
+  const _PlanFacts({required this.plan});
+
+  final SubscriptionPlan plan;
+
+  @override
+  Widget build(BuildContext context) {
+    final facts = <(String, String)>[
+      (S.durationLabel, plan.durationLabel),
+      (S.cupsPerCycle, S.cupsCount(plan.cupsPerCycle)),
+      (S.rolloverCap, S.cupsCount(plan.rolloverCapCups)),
+      if (plan.offersBonus) (S.extraCredit, Formatters.amount(plan.bonusValue)),
+      (S.renewalLabel, plan.renewalPolicyLabel),
+      (S.branchLabel, plan.allBranches ? S.allBranches : S.selectedBranches),
+      (S.productsLabel, plan.productScopeLabel),
+    ];
+
+    return Column(
+      children: [
+        for (var index = 0; index < facts.length; index += 2) ...[
+          if (index > 0) SizedBox(height: AppSpacing.sm),
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: _factCard(facts[index])),
+                SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: index + 1 < facts.length
+                      ? _factCard(facts[index + 1])
+                      : const SizedBox.shrink(),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _factCard((String, String) fact) => Container(
+    constraints: const BoxConstraints(minHeight: 58),
+    padding: EdgeInsets.all(AppSpacing.md),
+    alignment: AlignmentDirectional.centerStart,
+    decoration: BoxDecoration(
+      color: AppColor.cardSurface,
+      borderRadius: BorderRadius.circular(AppRadius.r16),
+      border: Border.all(color: AppColor.borderColor),
+    ),
+    child: SubscriptionDetailRow(label: fact.$1, value: fact.$2),
+  );
 }
 
 /// The products a "selected products" plan covers.

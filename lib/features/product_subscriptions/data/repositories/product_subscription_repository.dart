@@ -44,6 +44,43 @@ class ProductSubscriptionRepository implements ProductSubscriptionReader {
     );
   }
 
+  Future<void> update(Map<String, dynamic> payload) async {
+    await _db.rpc(
+      'update_my_customer_product_subscription',
+      params: {'p_payload': payload},
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> catalog(String branchId) async {
+    final response = await _db.rpc(
+      'customer_recurring_product_catalog',
+      params: {'p_branch_id': branchId},
+    );
+    return (response as List? ?? const [])
+        .whereType<Map>()
+        .map((row) => Map<String, dynamic>.from(row))
+        .toList(growable: false);
+  }
+
+  Future<Map<String, dynamic>> quote({
+    required String branchId,
+    required List<Map<String, dynamic>> items,
+    required String fulfillmentType,
+    String? addressId,
+  }) async {
+    final response = await _db.rpc(
+      'quote_customer_product_order',
+      params: {
+        'p_branch_id': branchId,
+        'p_lines': items,
+        'p_fulfillment_type': fulfillmentType,
+        'p_address_id': addressId,
+      },
+    );
+    if (response is! Map) throw StateError('Price estimate unavailable');
+    return Map<String, dynamic>.from(response);
+  }
+
   Future<void> pause(String id) async =>
       _db.rpc('pause_my_customer_product_subscription', params: {'p_id': id});
   Future<void> resume(String id) async =>

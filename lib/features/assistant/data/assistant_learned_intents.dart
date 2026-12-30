@@ -57,6 +57,16 @@ class AssistantLearnedIntents {
   static const _maxEntries = 300;
   static const _minSimilarity = 0.93;
   static const _maxAge = Duration(days: 180);
+  static const _correctionSafeIntents = <AssistantIntent>{
+    AssistantIntent.suggestDrink,
+    AssistantIntent.orderStatus,
+    AssistantIntent.showCoupons,
+    AssistantIntent.greeting,
+    AssistantIntent.thanks,
+    AssistantIntent.botIdentity,
+    AssistantIntent.farewell,
+    AssistantIntent.memory,
+  };
 
   final Map<String, String> _entries;
   final Map<String, DateTime> _lastConfirmedAt;
@@ -152,6 +162,34 @@ class AssistantLearnedIntents {
       _lastConfirmedAt.remove(oldest);
     }
     await _persist();
+  }
+
+  /// Applies an explicit user correction only when the existing local intent
+  /// scorer identifies one safe, read-only interpretation with a clear lead.
+  /// Business writes are deliberately excluded: a correction must never teach
+  /// a phrase that can place, pay for, or cancel an order.
+  Future<bool> learnCorrection(String query, String correction) async {
+    if (correction.trim().length > 500) return false;
+    final normalizedCorrection = normalizeText(correction);
+    if (normalizedCorrection.length < 4) return false;
+    final correctionTokens = tokenize(correction);
+    if (correctionTokens.length < 3) return false;
+    final scores = scoreIntents(
+      normalizedCorrection,
+      correctionTokens,
+    ).entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+    // A single known phrase can be a conversational follow-up ("something
+    // else") rather than an actual correction. Require multiple scorer points
+    // so the correction names a target clearly.
+    if (scores.isEmpty || scores.first.value < 3) return false;
+    final winner = scores.first;
+    final runnerUp = scores.length > 1 ? scores[1].value : 0.0;
+    if (winner.value - runnerUp < 1 ||
+        !_correctionSafeIntents.contains(winner.key)) {
+      return false;
+    }
+    await record(query, winner.key);
+    return true;
   }
 
   /// A rejected answer must not keep teaching the same interpretation.

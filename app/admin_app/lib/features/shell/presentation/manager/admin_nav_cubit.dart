@@ -14,6 +14,7 @@ typedef NavLiveFeedFactory = PostgresChangesFeed? Function({
   required bool watchOrders,
   required bool watchKitchen,
   required bool watchNotifications,
+  required bool watchCustomerReservations,
 });
 
 /// Keeps the sidebar counters in step with the server.
@@ -58,21 +59,30 @@ class AdminNavCubit extends Cubit<AdminNavCounts> {
     required bool watchKitchen,
     bool watchNotifications = false,
     bool watchEventRequests = false,
+    bool watchCustomerReservations = false,
   }) {
     _timer?.cancel();
     _watchNotifications = watchNotifications;
     _isWatching =
-        watchOrders || watchKitchen || watchNotifications || watchEventRequests;
+        watchOrders ||
+        watchKitchen ||
+        watchNotifications ||
+        watchEventRequests ||
+        watchCustomerReservations;
     if (!_isWatching) {
       unawaited(_closeFeed());
       if (state != AdminNavCounts.empty) emit(AdminNavCounts.empty);
       return;
     }
-    if (watchOrders || watchKitchen || watchNotifications) {
+    if (watchOrders ||
+        watchKitchen ||
+        watchNotifications ||
+        watchCustomerReservations) {
       _watchLive(
         watchOrders: watchOrders,
         watchKitchen: watchKitchen,
         watchNotifications: watchNotifications,
+        watchCustomerReservations: watchCustomerReservations,
       );
     }
     unawaited(refresh());
@@ -83,12 +93,14 @@ class AdminNavCubit extends Cubit<AdminNavCounts> {
     required bool watchOrders,
     required bool watchKitchen,
     required bool watchNotifications,
+    required bool watchCustomerReservations,
   }) {
     if (_feed != null) return;
     final feed = _newLiveFeed(
       watchOrders: watchOrders,
       watchKitchen: watchKitchen,
       watchNotifications: watchNotifications,
+      watchCustomerReservations: watchCustomerReservations,
     );
     if (feed == null) return;
     _feed = feed;

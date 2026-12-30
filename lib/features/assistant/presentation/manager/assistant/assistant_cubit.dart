@@ -379,6 +379,38 @@ class AssistantCubit extends Cubit<AssistantState> {
   bool _isCurrentOperation(_AssistantScopeLease lease, int turn) =>
       _isCurrentScope(lease) && turn == _turn;
 
+  /// Greetings, identity, thanks, farewells, and memory navigation are fully
+  /// local. Let them use the current cached snapshot while catalogue I/O keeps
+  /// running in the background. Any product, order, shop-fact, or ambiguous
+  /// question still waits for a fresh snapshot before it can be answered.
+  bool _canAnswerWithoutSnapshot(String text, _AssistantScopeLease scope) {
+    final reading = AssistantUnderstanding.analyse(
+      text,
+      snapshot: _snapshot,
+      memory: scope.memory,
+    );
+    if (reading.subject != SentenceSubject.none &&
+        reading.subject != SentenceSubject.appHelp) {
+      return false;
+    }
+    final intent =
+        scope.learnedIntents.lookup(text) ??
+        detectIntent(
+          text,
+          recentQueries: scope.memory.recentQueries,
+          lastTopic: scope.memory.lastTopic,
+        );
+    return switch (intent) {
+      AssistantIntent.greeting ||
+      AssistantIntent.thanks ||
+      AssistantIntent.farewell ||
+      AssistantIntent.botIdentity ||
+      AssistantIntent.memory ||
+      AssistantIntent.showCoupons => true,
+      _ => false,
+    };
+  }
+
   /// Opens an empty conversation with the greeting in it.
   ///
   /// This is what "new chat" means, here and on the button: the older ones stay
@@ -735,10 +767,12 @@ class AssistantCubit extends Cubit<AssistantState> {
 
     // The catalogue may still be on its way. Answering against an empty menu
     // would be worse than the short wait.
-    try {
-      await _ensureSnapshot().timeout(const Duration(seconds: 8));
-    } catch (_) {
-      // An empty catalogue still answers, just with less to say.
+    if (!_canAnswerWithoutSnapshot(text, scope)) {
+      try {
+        await _ensureSnapshot().timeout(const Duration(seconds: 8));
+      } catch (_) {
+        // An empty catalogue still answers, just with less to say.
+      }
     }
     if (!_isCurrentOperation(scope, turn)) return;
 
@@ -1213,9 +1247,10 @@ class AssistantCubit extends Cubit<AssistantState> {
   /// rehearsing.
   AssistantIntent? _topicToIntent(String topic) => switch (topic) {
     'suggest' => AssistantIntent.suggestDrink,
-    'cart' => AssistantIntent.addToCart,
+    // A cart topic can mean "what is in my cart?" or a write proposal. It is
+    // not a stable intent label, so never turn it into a replayable action.
     'orders' => AssistantIntent.orderStatus,
-    'prices' => AssistantIntent.showCoupons,
+    // Prices are live catalogue data; opening Coupons is not a substitute.
     'thanks' => AssistantIntent.thanks,
     'greeting' => AssistantIntent.greeting,
     'farewell' => AssistantIntent.farewell,
@@ -1716,7 +1751,13 @@ class AssistantCubit extends Cubit<AssistantState> {
     await scope.memory.save();
     if (!_isCurrentScope(scope)) return;
     if (!liked && question.isNotEmpty) {
-      await scope.learnedIntents.forget(question);
+      final corrected = correction?.trim();
+      final learnedCorrection =
+          state.consent.memoryEnabled &&
+          corrected != null &&
+          corrected.isNotEmpty &&
+          await scope.learnedIntents.learnCorrection(question, corrected);
+      if (!learnedCorrection) await scope.learnedIntents.forget(question);
       if (!_isCurrentScope(scope)) return;
     }
     // The stored conversation carries the vote too, so reopening this chat

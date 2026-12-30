@@ -19,6 +19,7 @@ abstract final class ShellDependencies {
     required bool watchOrders,
     required bool watchKitchen,
     required bool watchNotifications,
+    required bool watchCustomerReservations,
   }) {
     if (!SupabaseService.isReady) return null;
     return PostgresChangesFeed(
@@ -28,6 +29,8 @@ abstract final class ShellDependencies {
         if (watchKitchen) const RealtimeTable('kitchen', 'tickets'),
         if (watchNotifications)
           const RealtimeTable('engagement', 'notifications'),
+        if (watchCustomerReservations)
+          const RealtimeTable('floor', 'reservations'),
       ],
     );
   }

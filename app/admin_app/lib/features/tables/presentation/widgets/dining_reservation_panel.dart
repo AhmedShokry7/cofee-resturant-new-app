@@ -20,6 +20,7 @@ enum _ReservationAction { edit, cancel, noShow }
 class DiningReservationPanel extends StatelessWidget {
   const DiningReservationPanel({
     super.key,
+    this.pendingCustomerRequests = const <DiningReservation>[],
     required this.open,
     required this.closed,
     required this.canManage,
@@ -29,10 +30,13 @@ class DiningReservationPanel extends StatelessWidget {
     this.onComplete,
     this.onCancel,
     this.onNoShow,
+    this.onConfirmCustomerRequest,
+    this.onRejectCustomerRequest,
     this.emptyMessage,
     this.emptyHint,
   });
 
+  final List<DiningReservation> pendingCustomerRequests;
   final List<DiningReservation> open;
   final List<DiningReservation> closed;
   final bool canManage;
@@ -42,12 +46,15 @@ class DiningReservationPanel extends StatelessWidget {
   final ValueChanged<DiningReservation>? onComplete;
   final ValueChanged<DiningReservation>? onCancel;
   final ValueChanged<DiningReservation>? onNoShow;
+  final ValueChanged<DiningReservation>? onConfirmCustomerRequest;
+  final ValueChanged<DiningReservation>? onRejectCustomerRequest;
   final String? emptyMessage;
   final String? emptyHint;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final pendingRows = [...pendingCustomerRequests]..sort(_byStart);
     final openRows = [...open]..sort(_byStart);
     final closedRows = [...closed]..sort((a, b) => _byStart(b, a));
 
@@ -89,7 +96,7 @@ class DiningReservationPanel extends StatelessWidget {
                   Text(
                     localizeDigits(
                       '${S.tablesPanelSubtitle} • '
-                      '${S.tablesReservationsCount(openRows.length)}',
+                      '${S.tablesReservationsCount(openRows.length + pendingRows.length + closedRows.length)}',
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -113,73 +120,119 @@ class DiningReservationPanel extends StatelessWidget {
         ),
         const SizedBox(height: AppSizes.px12),
         Expanded(
-          child: ListView(
-            padding: EdgeInsets.zero,
-            children: [
-              if (openRows.isEmpty)
-                _PanelEmpty(
-                  message: emptyMessage ?? S.tablesNoOpenReservations,
-                  hint: emptyHint ?? S.tablesNoOpenReservationsHint,
-                  action: canManage && onAdd != null
-                      ? AdminCreateButton(
-                          label: S.addReservation,
-                          onPressed: onAdd,
-                        )
-                      : null,
-                )
-              else
-                for (final reservation in openRows) ...[
-                  _ReservationTile(
-                    key: Key('dining-reservation-${reservation.id}'),
-                    reservation: reservation,
-                    canManage: canManage,
-                    onEdit: onEdit,
-                    onSeat: onSeat,
-                    onComplete: onComplete,
-                    onCancel: onCancel,
-                    onNoShow: onNoShow,
+          child: openRows.isEmpty && pendingRows.isEmpty && closedRows.isEmpty
+              ? Center(
+                  child: _PanelEmpty(
+                    message: emptyMessage ?? S.tablesNoOpenReservations,
+                    hint: emptyHint ?? S.tablesNoOpenReservationsHint,
+                    action: canManage && onAdd != null
+                        ? AdminCreateButton(
+                            label: S.addReservation,
+                            onPressed: onAdd,
+                          )
+                        : null,
                   ),
-                  const SizedBox(height: AppSizes.px8),
-                ],
-              if (closedRows.isNotEmpty) ...[
-                const SizedBox(height: AppSizes.px4),
-                Row(
+                )
+              : ListView(
+                  padding: EdgeInsets.zero,
                   children: [
-                    Expanded(
-                      child: Text(
-                        S.tablesReservationHistory,
-                        style: TextStyle(
-                          color: adminMutedColor(theme),
-                          fontSize: AppFontSizes.size9_5,
-                          fontWeight: AppFontWeights.semiBold,
-                          height: AppTextHeights.line1_5,
+                    if (pendingRows.isNotEmpty) ...[
+                      _RequestSectionHeading(count: pendingRows.length),
+                      const SizedBox(height: AppSizes.px8),
+                      for (final reservation in pendingRows) ...[
+                        Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(
+                              maxWidth: AppBreakpoints
+                                  .customerReservationRequestMaxWidth,
+                            ),
+                            child: _PendingCustomerReservationTile(
+                              reservation: reservation,
+                              canManage: canManage,
+                              onConfirm: onConfirmCustomerRequest,
+                              onReject: onRejectCustomerRequest,
+                            ),
+                          ),
                         ),
+                        const SizedBox(height: AppSizes.px8),
+                      ],
+                    ],
+                    if (openRows.isNotEmpty)
+                      LayoutBuilder(
+                        builder: (context, constraints) {
+                          final columns =
+                              constraints.maxWidth >=
+                                  AppDimensions.tableBreakpoint
+                              ? 2
+                              : 1;
+                          final gap = AppSpacing.md;
+                          final cardWidth =
+                              (constraints.maxWidth - gap * (columns - 1)) /
+                              columns;
+                          return Wrap(
+                            spacing: gap,
+                            runSpacing: gap,
+                            children: [
+                              for (final reservation in openRows)
+                                SizedBox(
+                                  width: cardWidth,
+                                  child: _ReservationTile(
+                                    key: Key(
+                                      'dining-reservation-${reservation.id}',
+                                    ),
+                                    reservation: reservation,
+                                    canManage: canManage,
+                                    onEdit: onEdit,
+                                    onSeat: onSeat,
+                                    onComplete: onComplete,
+                                    onCancel: onCancel,
+                                    onNoShow: onNoShow,
+                                  ),
+                                ),
+                            ],
+                          );
+                        },
                       ),
-                    ),
-                    Text(
-                      localizeDigits('${closedRows.length}'),
-                      style: TextStyle(
-                        color: adminSubtleColor(theme),
-                        fontSize: AppFontSizes.size9,
+                    if (closedRows.isNotEmpty) ...[
+                      const SizedBox(height: AppSizes.px4),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              S.tablesReservationHistory,
+                              style: TextStyle(
+                                color: adminMutedColor(theme),
+                                fontSize: AppFontSizes.size9_5,
+                                fontWeight: AppFontWeights.semiBold,
+                                height: AppTextHeights.line1_5,
+                              ),
+                            ),
+                          ),
+                          Text(
+                            localizeDigits('${closedRows.length}'),
+                            style: TextStyle(
+                              color: adminSubtleColor(theme),
+                              fontSize: AppFontSizes.size9,
+                            ),
+                          ),
+                        ],
                       ),
-                    ),
+                      const SizedBox(height: AppSizes.px6),
+                      for (final reservation in closedRows) ...[
+                        _HistoryTile(
+                          key: Key('dining-history-${reservation.id}'),
+                          reservation: reservation,
+                        ),
+                        const SizedBox(height: AppSizes.px6),
+                      ],
+                    ],
+                    if (openRows.isEmpty && closedRows.isEmpty)
+                      const SizedBox(height: AppSizes.px2)
+                    else
+                      const SizedBox(height: AppSizes.px4),
                   ],
                 ),
-                const SizedBox(height: AppSizes.px6),
-                for (final reservation in closedRows) ...[
-                  _HistoryTile(
-                    key: Key('dining-history-${reservation.id}'),
-                    reservation: reservation,
-                  ),
-                  const SizedBox(height: AppSizes.px6),
-                ],
-              ],
-              if (openRows.isEmpty && closedRows.isEmpty)
-                const SizedBox(height: AppSizes.px2)
-              else
-                const SizedBox(height: AppSizes.px4),
-            ],
-          ),
         ),
       ],
     );
@@ -192,6 +245,280 @@ class DiningReservationPanel extends StatelessWidget {
     if (left == null) return 1;
     if (right == null) return -1;
     return left.compareTo(right);
+  }
+}
+
+class _RequestSectionHeading extends StatelessWidget {
+  const _RequestSectionHeading({required this.count});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            S.customerReservationRequests,
+            style: TextStyle(
+              color: adminHeadingColor(theme),
+              fontSize: AppFontSizes.size10_5,
+              fontWeight: AppFontWeights.bold,
+              height: AppTextHeights.line1_4,
+            ),
+          ),
+        ),
+        AdminStatusBadge(
+          label: localizeDigits('$count'),
+          color: AppColor.adminWarning,
+        ),
+      ],
+    );
+  }
+}
+
+class _CustomerReservationInfo extends StatelessWidget {
+  const _CustomerReservationInfo({
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      constraints: const BoxConstraints(
+        minHeight: AppDimensions.tableRowMinHeight,
+      ),
+      padding: const EdgeInsets.all(AppSpacing.sm),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: .32),
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: adminCardBorderColor(theme)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          AppIcon(icon, size: AppSizes.px16, color: AppColor.adminAccent),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: adminMutedColor(theme),
+                    fontSize: AppFontSizes.size9_5,
+                    fontWeight: AppFontWeights.medium,
+                    height: AppTextHeights.line1_4,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xxs),
+                Text(
+                  value,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: adminHeadingColor(theme),
+                    fontSize: AppFontSizes.size10_5,
+                    fontWeight: AppFontWeights.semiBold,
+                    height: AppTextHeights.line1_4,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PendingCustomerReservationTile extends StatelessWidget {
+  const _PendingCustomerReservationTile({
+    required this.reservation,
+    required this.canManage,
+    required this.onConfirm,
+    required this.onReject,
+  });
+
+  final DiningReservation reservation;
+  final bool canManage;
+  final ValueChanged<DiningReservation>? onConfirm;
+  final ValueChanged<DiningReservation>? onReject;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final assignedSpace = reservation.tableName.trim();
+    final kindLabel = reservation.reservationType == 'room'
+        ? S.customerReservationTypeRoom
+        : S.customerReservationTypeTable;
+    final spaceLabel = assignedSpace.isEmpty
+        ? S.customerReservationUnassigned
+        : reservation.reservationType == 'room'
+        ? '${S.tablesAreaPrivateRoom}: $assignedSpace'
+        : S.tableReservationFor(assignedSpace);
+
+    return Container(
+      key: Key('customer-reservation-request-${reservation.id}'),
+      width: double.infinity,
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(
+          color: AppColor.adminWarning.withValues(
+            alpha: adminIsDark(theme) ? .45 : .3,
+          ),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: AppSizes.px34,
+                height: AppSizes.px34,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: AppColor.adminWarningSurface,
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                ),
+                child: const AppIcon(
+                  AppIcons.restaurantTable,
+                  size: AppSizes.px18,
+                  color: AppColor.adminWarning,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      reservation.customerName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: adminHeadingColor(theme),
+                        fontSize: AppFontSizes.size11_5,
+                        fontWeight: AppFontWeights.bold,
+                        height: AppTextHeights.line1_4,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: AppSizes.px6),
+              AdminStatusBadge(
+                label: S.reservationStatusPending,
+                color: AppColor.adminWarning,
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.sm,
+            children:
+                [
+                      _CustomerReservationInfo(
+                        icon: AppIcons.clock01,
+                        label: S.customerReservationWhen,
+                        value: diningReservationWindow(reservation),
+                      ),
+                      _CustomerReservationInfo(
+                        icon: AppIcons.restaurantTable,
+                        label: S.customerReservationKind,
+                        value: kindLabel,
+                      ),
+                      _CustomerReservationInfo(
+                        icon: AppIcons.table01,
+                        label: S.customerReservationSpace,
+                        value: spaceLabel,
+                      ),
+                      _CustomerReservationInfo(
+                        icon: AppIcons.userGroup,
+                        label: S.reservationParty,
+                        value: localizeDigits(
+                          S.tableGuests(reservation.partySize),
+                        ),
+                      ),
+                      if (reservation.customerPhone.trim().isNotEmpty)
+                        _CustomerReservationInfo(
+                          icon: AppIcons.call02,
+                          label: S.reservationPhone,
+                          value: localizeDigits(
+                            reservation.customerPhone.trim(),
+                          ),
+                        ),
+                    ]
+                    .map(
+                      (detail) => SizedBox(
+                        width: AppBreakpoints.customerReservationInfoCellWidth,
+                        child: detail,
+                      ),
+                    )
+                    .toList(),
+          ),
+          if (reservation.note.trim().isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              reservation.note.trim(),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: adminMutedColor(theme),
+                fontSize: AppFontSizes.size9,
+                height: AppTextHeights.line1_5,
+              ),
+            ),
+          ],
+          if (canManage) ...[
+            const SizedBox(height: AppSpacing.md),
+            Divider(height: AppSpacing.xs, color: adminCardBorderColor(theme)),
+            const SizedBox(height: AppSpacing.sm),
+            Wrap(
+              alignment: WrapAlignment.end,
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.sm,
+              children: [
+                OutlinedButton.icon(
+                  key: Key('customer-reservation-reject-${reservation.id}'),
+                  onPressed: onReject == null
+                      ? null
+                      : () => onReject!(reservation),
+                  icon: const AppIcon(AppIcons.cancel01, size: AppSizes.px16),
+                  label: Text(S.customerReservationReject),
+                ),
+                FilledButton.icon(
+                  key: Key('customer-reservation-confirm-${reservation.id}'),
+                  onPressed: onConfirm == null
+                      ? null
+                      : () => onConfirm!(reservation),
+                  icon: const AppIcon(
+                    AppIcons.checkmarkCircle01,
+                    size: AppSizes.px16,
+                  ),
+                  label: Text(S.customerReservationConfirm),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
   }
 }
 
@@ -222,9 +549,18 @@ class _ReservationTile extends StatelessWidget {
     final statusColor = diningReservationStatusColor(reservation.status);
     final note = reservation.note.trim();
     final phone = reservation.customerPhone.trim();
+    final assignedSpace = reservation.tableName.trim();
+    final kindLabel = reservation.reservationType == 'room'
+        ? S.customerReservationTypeRoom
+        : S.customerReservationTypeTable;
+    final spaceLabel = assignedSpace.isEmpty
+        ? S.customerReservationUnassigned
+        : reservation.reservationType == 'room'
+        ? '${S.tablesAreaPrivateRoom}: $assignedSpace'
+        : S.tableReservationFor(assignedSpace);
 
     return Container(
-      padding: const EdgeInsets.all(AppSpacing.sm),
+      padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
         color: seated
             ? adminFlagBackground(
@@ -267,30 +603,48 @@ class _ReservationTile extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: AppSizes.px6),
+          const SizedBox(height: AppSpacing.md),
           Wrap(
-            spacing: 9,
-            runSpacing: 3,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              _Meta(
-                icon: AppIcons.clock01,
-                text: diningReservationWindow(reservation),
-                strong: true,
-              ),
-              _Meta(
-                icon: AppIcons.table01,
-                text: localizeDigits(
-                  S.tableReservationFor(reservation.tableName),
-                ),
-              ),
-              _Meta(
-                icon: AppIcons.userGroup,
-                text: localizeDigits(S.tableGuests(reservation.partySize)),
-              ),
-              if (phone.isNotEmpty)
-                _Meta(icon: AppIcons.call02, text: localizeDigits(phone)),
-            ],
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.sm,
+            children:
+                [
+                      _CustomerReservationInfo(
+                        icon: AppIcons.clock01,
+                        label: S.customerReservationWhen,
+                        value: diningReservationWindow(reservation),
+                      ),
+                      _CustomerReservationInfo(
+                        icon: AppIcons.table01,
+                        label: S.customerReservationKind,
+                        value: kindLabel,
+                      ),
+                      _CustomerReservationInfo(
+                        icon: AppIcons.restaurantTable,
+                        label: S.customerReservationSpace,
+                        value: localizeDigits(spaceLabel),
+                      ),
+                      _CustomerReservationInfo(
+                        icon: AppIcons.userGroup,
+                        label: S.reservationParty,
+                        value: localizeDigits(
+                          S.tableGuests(reservation.partySize),
+                        ),
+                      ),
+                      if (phone.isNotEmpty)
+                        _CustomerReservationInfo(
+                          icon: AppIcons.call02,
+                          label: S.reservationPhone,
+                          value: localizeDigits(phone),
+                        ),
+                    ]
+                    .map(
+                      (detail) => SizedBox(
+                        width: AppBreakpoints.customerReservationInfoCellWidth,
+                        child: detail,
+                      ),
+                    )
+                    .toList(),
           ),
           if (note.isNotEmpty) ...[
             const SizedBox(height: AppSizes.px4),
@@ -392,42 +746,6 @@ class _HistoryTile extends StatelessWidget {
         AdminStatusBadge(
           label: diningReservationStatusLabel(reservation.status),
           color: diningReservationStatusColor(reservation.status),
-        ),
-      ],
-    );
-  }
-}
-
-class _Meta extends StatelessWidget {
-  const _Meta({required this.icon, required this.text, this.strong = false});
-
-  final IconData icon;
-  final String text;
-  final bool strong;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final color = strong ? adminBodyColor(theme) : adminMutedColor(theme);
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        AppIcon(icon, size: 12, color: color),
-        const SizedBox(width: AppSizes.px4),
-        Flexible(
-          child: Text(
-            text,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: color,
-              fontSize: AppFontSizes.size9,
-              fontWeight: strong
-                  ? AppFontWeights.semiBold
-                  : AppFontWeights.regular,
-              height: AppTextHeights.line1_5,
-            ),
-          ),
         ),
       ],
     );

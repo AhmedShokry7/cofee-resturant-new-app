@@ -46,15 +46,18 @@ void main() {
       );
 
       expect(find.textContaining(S.eventBirthday), findsOneWidget);
-      expect(find.text(S.eventCustomerDetails), findsOneWidget);
-      expect(find.text(S.eventDetailsTitle), findsOneWidget);
-      expect(find.text(S.eventGuestCount), findsOneWidget);
-      expect(find.text(S.eventBudget), findsOneWidget);
-      expect(find.text(S.eventServices), findsOneWidget);
-      expect(find.textContaining(S.eventCustomerNote), findsOneWidget);
-      expect(find.textContaining('ترتيب الطاولات قبل الموعد'), findsOneWidget);
       expect(find.text('إرسال عرض'), findsNothing);
       expect(find.text('رفض الطلب'), findsNothing);
+
+      await tester.tap(find.textContaining(S.eventBirthday));
+      await tester.pumpAndSettle();
+      expect(find.byType(Dialog), findsOneWidget);
+      expect(find.text(S.eventCustomerDetails), findsNWidgets(2));
+      expect(find.text(S.eventGuestCount), findsWidgets);
+      expect(find.text(S.eventBudget), findsWidgets);
+      expect(find.text(S.eventRequestedServices), findsWidgets);
+      expect(find.textContaining(S.eventCustomerNote), findsWidgets);
+      expect(find.textContaining('ترتيب الطاولات قبل الموعد'), findsWidgets);
     },
   );
 
@@ -97,7 +100,7 @@ void main() {
       ),
     );
 
-    await tester.tap(find.widgetWithText(TextButton, 'رفض الطلب'));
+    await tester.tap(find.widgetWithText(OutlinedButton, 'رفض الطلب'));
     await tester.pumpAndSettle();
     final submit = find.widgetWithText(FilledButton, S.eventRejectTitle);
     expect(tester.widget<FilledButton>(submit).onPressed, isNull);

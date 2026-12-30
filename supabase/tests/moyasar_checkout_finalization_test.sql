@@ -6,23 +6,33 @@
 \set ON_ERROR_STOP on
 begin;
 
-insert into auth.users (id, email, email_confirmed_at)
+insert into auth.users (
+  id, email, email_confirmed_at, phone, phone_confirmed_at
+)
 values (
   '8f900000-0000-4000-8000-000000000001',
   'moyasar-finalize@test.local',
+  now(),
+  '+966500000901',
   now()
 );
 
-insert into identity.profiles (id, full_name, email, contact_phone)
+insert into identity.profiles (
+  id, full_name, email, phone, phone_verified_at, contact_phone
+)
 values (
   '8f900000-0000-4000-8000-000000000001',
   'Moyasar Finalize Test',
   'moyasar-finalize@test.local',
+  '+966500000901',
+  now(),
   '+966500000901'
 )
 on conflict (id) do update
 set full_name = excluded.full_name,
     email = excluded.email,
+    phone = excluded.phone,
+    phone_verified_at = excluded.phone_verified_at,
     contact_phone = excluded.contact_phone;
 
 insert into core.branches (
@@ -694,11 +704,13 @@ $provider_success$;
 -- The last coupon use must be held during authorization. An interruption
 -- after capture must leave a recoverable attempt, not a half-written order.
 reset role;
-insert into auth.users(id,email,email_confirmed_at) values
- ('8f900000-0000-4000-8000-000000000020','coupon-reservation@test.local',now());
-insert into identity.profiles(id,full_name,email,contact_phone) values
- ('8f900000-0000-4000-8000-000000000020','Fixture','coupon-reservation@test.local','+966500000902')
- on conflict (id) do update set contact_phone=excluded.contact_phone;
+insert into auth.users(id,email,email_confirmed_at,phone,phone_confirmed_at) values
+ ('8f900000-0000-4000-8000-000000000020','coupon-reservation@test.local',now(),'+966500000902',now());
+insert into identity.profiles(id,full_name,email,phone,phone_verified_at,contact_phone) values
+ ('8f900000-0000-4000-8000-000000000020','Fixture','coupon-reservation@test.local',
+  '+966500000902',now(),'+966500000902')
+  on conflict (id) do update set phone=excluded.phone,
+    phone_verified_at=excluded.phone_verified_at,contact_phone=excluded.contact_phone;
 insert into marketing.coupons(code,title_ar,title_en,discount_type,discount_value,usage_limit,per_user_limit)
  values ('LAST10','اختبار','Last use','percentage',10,1,1);
 insert into identity.staff_roles(staff_id,role_id,branch_id)

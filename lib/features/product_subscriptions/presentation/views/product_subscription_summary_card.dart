@@ -61,6 +61,13 @@ class ProductSubscriptionSummaryCard extends StatelessWidget {
               ],
               const SizedBox(height: AppSpacing.sm),
               Text(S.repeatInterval(item.intervalValue, item.frequency)),
+              if (item.branchNameAr != null || item.branchNameEn != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: AppSpacing.xxs),
+                  child: Text(
+                    '${S.branch}: ${ar ? item.branchNameAr ?? item.branchNameEn : item.branchNameEn ?? item.branchNameAr}',
+                  ),
+                ),
               if (item.pendingRuns.isNotEmpty)
                 Text(
                   S.productSubscriptionReadyLabel,
@@ -71,7 +78,7 @@ class ProductSubscriptionSummaryCard extends StatelessWidget {
                 )
               else if (item.nextRunAt != null)
                 Text(
-                  '${S.nextRun}: ${Formatters.date(item.nextRunAt!.toLocal())}',
+                  '${S.nextRun}: ${Formatters.date(item.nextRunAt!.toUtc().add(const Duration(hours: 3)))}',
                 ),
               const SizedBox(height: AppSpacing.sm),
               Row(

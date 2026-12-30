@@ -10,6 +10,7 @@ Source capture tools target `webzzasosevzymftgszn` explicitly. Prepared Zurich c
 | `database_backup.mjs` | Stream `pg_dump` custom archive and explicit read-only role catalog export into AES-256-GCM files | Decrypt, SHA-256 and `pg_restore --list`; full restore separate |
 | `storage_export.mjs` | Download each inventoried object using the existing source service credential into AES-256-GCM files; preserve metadata and hashes | `--verify` decrypts every byte and checks size/SHA-256; resume skips verified objects |
 | `edge_backup.mjs` | Encrypt deployed function body responses from the read-only Management API | `verify` decrypts and hashes each body |
+| `zurich_ai_backup.mjs` | Project-pinned Zurich AI backup for the current Postgres archive and four AI Edge Functions; accepts only the exact Zurich direct endpoint or session pooler identity from private config, with verified TLS and a protected recovery key | `capture-edge`/`verify-edge` authenticate-decrypt every function body; `capture`/`verify` additionally require a readable `pg_dump` archive and fail closed after 120 seconds. Output may be stored in the private profile backup directory or the explicitly approved `D:\Zurich-Backups\` subtree; recovery key stays under the separate profile key directory. |
 | `vault_key_backup.mjs` | Encrypt the source Vault root key from the documented API | `verify` decrypts and checks format without revealing it |
 | `verify_backup.ps1` | Verify manifest members and hashes | Synthetic tamper test exits nonzero |
 | `prepare_app_switch.ps1` | Stage Customer/Admin public target defines in a private directory | Dry-run and source-ref rejection tested |
@@ -51,3 +52,26 @@ The official [Supabase backup and restore guide](https://supabase.com/docs/guide
   hashes.
 - `verify_brevo_read_only.mjs` validates the configured credential and sender
   with GET calls only; it never sends mail or prints configuration values.
+- `zurich_ai_backup.mjs probe-schema <schema>` is diagnostic only: holds one exported read-only snapshot, streams a schema-only archive to `pg_restore --list`, and stores no output. Small Zurich `supabase_migrations` and `auth` schemas passed; `public` exceeded 60 seconds. This is not a backup or restore test.
+- Dec 30 network recheck: direct Zurich AAAA resolves but TCP/5432 returns `ENETUNREACH`; this host has no IPv6 default route. Management API lists no downloadable v1 backups; the v2 endpoint says physical backups are non-downloadable and the cloneable-backups endpoint says cloning is unavailable for this organization. Supported next path is this pinned `pg_dump` tool from an IPv6-enabled host using the exact direct endpoint (or after enabling direct IPv4); neither path was available here.
+- A verbose diagnostic records only an allowlisted catalog phase and stderr digest. Zurich `public` timed out at `subscriptions`; a no-subscriptions diagnostic flag did not change it. This is not enough to claim a root cause or accept a backup.
+- `admin_ai_agent_task_delegated_authorization` is local-only. Authenticated staff issue a short-lived scope limited to saved read-only tools and current branches. Worker claims return task metadata and saved step metadata, but not the request text; the ephemeral lease token is returned only to the worker and only its hash is stored. Each step rechecks active staff, current permission, branch scope, task/delegation expiry, cancellation, and lease fencing.
+- Current AI Agent deployment checkpoint (2026-12-30): the delegated worker has fixed order, product-performance, and payment-metrics read adapters. Each read RPC rechecks current staff status, permission, branch scope, delegation/task expiry, cancellation, and lease fencing before persisting a bounded result. Zurich AI migrations 315–320, `20261229144900`, `20261229193029`, `20261230150000`, and `20261230170000` have exact verified ledger rows; HR 313/314 remain unapplied. The protected `admin-ai-agent-worker` endpoint and one-minute cron job 16 are deployed/configured; direct invocation returned `idle`, and read-only inspection found no eligible tasks or delegations. Local Deno/PGlite contracts and a live rollback-only synthetic SQL contract passed. This does not verify a real business task. The account's `functions list` request returns 403, so deployment versions cannot be independently listed through that endpoint. Owner explicitly waived the database backup/rehearsal gate for this AI goal; stop backup investigations.
+- Authenticated Customer and Admin app smoke tests demonstrate keyless local responses. Direct Edge model requests fail closed because there is no approved free provider credential/configuration. Actual provider-backed workflows, model accuracy/latency measurement, and a live eligible background task remain unverified.
+
+### AI Agent rollback boundaries
+
+- Before any rollback, disable only the verified `admin-ai-agent-worker` cron
+  row (`jobname` and expected job id must match) and confirm it is inactive.
+  Revoke/rotate the worker dispatch secret through the private Supabase
+  configuration and Vault workflow; never place it in SQL history or logs.
+- Edge rollback is a redeploy of the last verified function bodies from the
+  encrypted function artifacts, followed by authenticated health checks. The
+  current CLI account cannot list function versions (403), so do not assume a
+  remote version number is a recoverable rollback artifact.
+- The AI migrations are additive or replace security-definer functions and
+  create durable task/delegation state. There is no safe blanket down migration:
+  retain rows and ledger history. If a function defect is found, deploy a
+  forward correction; only revoke/drop a specific new function after checking
+  its exact signature, dependents, grants, and live task state. Do not drop
+  task tables or edit migration history as rollback.

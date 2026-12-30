@@ -220,11 +220,176 @@ class _TablesPageState extends State<TablesPage> {
           DiningReservationStatus.completed => S.reservationCompletedToast,
           DiningReservationStatus.cancelled => S.reservationCancelledToast,
           DiningReservationStatus.noShow => S.reservationNoShowToast,
+          DiningReservationStatus.pending ||
+          DiningReservationStatus.approved ||
+          DiningReservationStatus.rejected ||
           DiningReservationStatus.confirmed => '',
         });
       } else {
         _showMessage(diningReservationStatusErrorMessage(outcome), error: true);
       }
+    } finally {
+      _pendingReservations.remove(reservation.id);
+    }
+  }
+
+  Future<void> _confirmCustomerReservation(
+    DiningReservation reservation,
+  ) async {
+    if (!widget.canManage || _pendingReservations.contains(reservation.id)) {
+      return;
+    }
+
+    String? tableId = reservation.tableId.isEmpty ? null : reservation.tableId;
+    if (tableId == null) {
+      final rooms = reservation.reservationType == 'room';
+      final candidates = _cubit.state.tables
+          .where(
+            (table) =>
+                table.isActive &&
+                table.capacity >= reservation.partySize &&
+                (rooms
+                    ? table.area == DiningArea.privateRoom
+                    : table.area != DiningArea.privateRoom),
+          )
+          .toList(growable: false);
+      if (candidates.isEmpty) {
+        _showMessage(S.customerReservationNoSpaceAvailable, error: true);
+        return;
+      }
+      tableId = await _chooseCustomerReservationSpace(candidates);
+      if (tableId == null || !mounted) return;
+    }
+
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(S.customerReservationConfirm),
+        content: Text(
+          '${S.customerReservationConfirmQuestion}\n'
+          '${_spaceLabel(reservation, tableId!)}',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(S.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(S.customerReservationConfirm),
+          ),
+        ],
+      ),
+    );
+    if (accepted != true || !mounted) return;
+
+    _pendingReservations.add(reservation.id);
+    try {
+      final outcome = await _cubit.reviewCustomerReservation(
+        reservationId: reservation.id,
+        accept: true,
+        tableId: tableId,
+      );
+      if (!mounted) return;
+      _showMessage(
+        outcome == CustomerReservationReviewOutcome.success
+            ? S.customerReservationConfirmed
+            : customerReservationReviewErrorMessage(outcome),
+        error: outcome != CustomerReservationReviewOutcome.success,
+      );
+    } finally {
+      _pendingReservations.remove(reservation.id);
+    }
+  }
+
+  Future<String?> _chooseCustomerReservationSpace(
+    List<DiningTable> candidates,
+  ) => showDialog<String>(
+    context: context,
+    builder: (dialogContext) {
+      var selectedId = candidates.first.id;
+      return StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: Text(S.customerReservationChooseSpace),
+          content: DropdownButtonFormField<String>(
+            initialValue: selectedId,
+            decoration: InputDecoration(
+              labelText: S.customerReservationConfirmSpace,
+            ),
+            items: [
+              for (final table in candidates)
+                DropdownMenuItem(
+                  value: table.id,
+                  child: Text(
+                    '${table.name} · ${S.tableGuests(table.capacity)}',
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+            ],
+            onChanged: (value) {
+              if (value != null) setDialogState(() => selectedId = value);
+            },
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: Text(S.cancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(selectedId),
+              child: Text(S.customerReservationConfirm),
+            ),
+          ],
+        ),
+      );
+    },
+  );
+
+  String _spaceLabel(DiningReservation reservation, String tableId) {
+    final table = _cubit.state.tables.where((item) => item.id == tableId);
+    if (table.isEmpty) return S.customerReservationUnassigned;
+    final name = table.first.name;
+    return reservation.reservationType == 'room'
+        ? '${S.tablesAreaPrivateRoom}: $name'
+        : S.tableReservationFor(name);
+  }
+
+  Future<void> _rejectCustomerReservation(DiningReservation reservation) async {
+    if (!widget.canManage || _pendingReservations.contains(reservation.id)) {
+      return;
+    }
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(S.customerReservationReject),
+        content: Text(S.customerReservationRejectConfirm),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(S.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(S.customerReservationReject),
+          ),
+        ],
+      ),
+    );
+    if (accepted != true || !mounted) return;
+
+    _pendingReservations.add(reservation.id);
+    try {
+      final outcome = await _cubit.reviewCustomerReservation(
+        reservationId: reservation.id,
+        accept: false,
+      );
+      if (!mounted) return;
+      _showMessage(
+        outcome == CustomerReservationReviewOutcome.success
+            ? S.customerReservationRejected
+            : customerReservationReviewErrorMessage(outcome),
+        error: outcome != CustomerReservationReviewOutcome.success,
+      );
     } finally {
       _pendingReservations.remove(reservation.id);
     }
@@ -245,6 +410,9 @@ class _TablesPageState extends State<TablesPage> {
         return confirmDiningCancellation(context, reservation);
       case DiningReservationStatus.noShow:
         return confirmDiningNoShow(context, reservation);
+      case DiningReservationStatus.pending:
+      case DiningReservationStatus.approved:
+      case DiningReservationStatus.rejected:
       case DiningReservationStatus.confirmed:
         return false;
     }
@@ -281,9 +449,11 @@ class _TablesPageState extends State<TablesPage> {
           return TablesPageBody(
             state: state,
             canManage: widget.canManage,
-            errorMessage: state.loadFailure == null
-                ? null
-                : diningLoadErrorMessage(state.loadFailure),
+            errorMessage: state.loadFailure != null
+                ? diningLoadErrorMessage(state.loadFailure)
+                : state.customerReservationsLoadFailed
+                ? S.customerReservationsLoadFailed
+                : null,
             onSearchChanged: _cubit.updateSearch,
             onAreaChanged: _cubit.setArea,
             onBranchChanged: _cubit.setBranch,
@@ -315,6 +485,8 @@ class _TablesPageState extends State<TablesPage> {
               reservation,
               DiningReservationStatus.noShow,
             ),
+            onConfirmCustomerReservation: _confirmCustomerReservation,
+            onRejectCustomerReservation: _rejectCustomerReservation,
           );
         },
       ),

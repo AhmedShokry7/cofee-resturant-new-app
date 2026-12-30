@@ -709,59 +709,68 @@ class _MyReservationsViewState extends State<_MyReservationsView> {
                           ),
                         ],
                       ),
-                      const SizedBox(height: AppSizes.px14),
+                      const SizedBox(height: AppSpacing.md),
                       _ReservationFact(
                         icon: AppIcons.clock,
                         text: '$startStr$endStr',
                       ),
-                      const SizedBox(height: AppSizes.px8),
+                      const SizedBox(height: AppSpacing.sm),
                       _ReservationFact(
                         icon: AppIcons.profile,
                         text:
                             '${r.partySize ?? '-'} ${S.partySize.toLowerCase()}',
                       ),
-                      const SizedBox(height: AppSizes.px10),
-                      Align(
-                        alignment: AlignmentDirectional.centerEnd,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              S.viewDetails,
-                              style: Theme.of(context).textTheme.labelMedium
-                                  ?.copyWith(
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .primary,
+                      const SizedBox(height: AppSpacing.xs),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              child: CustomTextButton.icon(
+                                onPressed: () =>
+                                    _showReservationDetails(context, r),
+                                icon: Icon(
+                                  AppIcons.forward,
+                                  size: AppSizes.px16,
+                                ),
+                                label: Text(S.viewDetails),
+                                style: TextButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: AppSpacing.xs,
                                   ),
-                            ),
-                            const SizedBox(width: AppSizes.px4),
-                            Icon(
-                              AppIcons.forward,
-                              size: AppSizes.px16,
-                              color: Theme.of(context).colorScheme.primary,
-                            ),
-                          ],
-                        ),
-                      ),
-                      if (canCancel) ...[
-                        const SizedBox(height: AppSizes.px8),
-                        Align(
-                          alignment: AlignmentDirectional.centerEnd,
-                          child: CustomTextButton.icon(
-                            onPressed: () => _confirmCancel(context, r.id),
-                            icon: const Icon(
-                              AppIcons.close,
-                              size: AppSizes.px18,
-                            ),
-                            label: DesignText(
-                              S.cancel,
-                              page: 'my_reservations',
-                              label: 'cancel',
+                                ),
+                              ),
                             ),
                           ),
-                        ),
-                      ],
+                          if (canCancel)
+                            Expanded(
+                              child: Align(
+                                alignment: AlignmentDirectional.centerEnd,
+                                child: CustomTextButton.icon(
+                                  onPressed: () =>
+                                      _confirmCancel(context, r.id),
+                                  icon: const Icon(
+                                    AppIcons.close,
+                                    size: AppSizes.px18,
+                                  ),
+                                  label: DesignText(
+                                    S.cancel,
+                                    page: 'my_reservations',
+                                    label: 'cancel',
+                                  ),
+                                  style: TextButton.styleFrom(
+                                    foregroundColor: Theme.of(context)
+                                        .colorScheme
+                                        .primary,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: AppSpacing.xs,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
                     ],
                   ),
                 ),

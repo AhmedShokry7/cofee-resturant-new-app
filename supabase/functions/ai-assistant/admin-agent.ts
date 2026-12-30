@@ -3130,6 +3130,8 @@ export type AgentDeps = {
     tools: AgentTool[],
     context: AgentContext,
   ) => ToolCall[] | null | Promise<ToolCall[] | null>;
+  /** Hand off read-only checkpoints to the durable scheduled worker. */
+  deferReadOnlyToDurableWorker?: boolean;
   maxInferenceTimeMs?: number;
   maxIterations?: number;
   maxToolCalls?: number;
@@ -3153,9 +3155,11 @@ export type AgentDeps = {
   }) => Promise<Record<string, unknown>>;
   /** Content-minimized checkpoints for server-planned tool steps. */
   onTaskPlan?: (entry: {
+    durableWorkerEligible: boolean;
     steps: Array<{
       stepKey: string;
       tool: string;
+      arguments: string;
       risk: "read_only" | "write_preview";
       dependsOn: string[];
     }>;
@@ -5289,6 +5293,336 @@ export function buildSalesInventoryRecoveryPlan(
   }));
 }
 
+/**
+ * Keyless business planning is a small static allowlist. It does not infer
+ * identifiers, writes, customer lookups, or arbitrary RPC names. The database
+ * still applies the caller's live permission and branch scope.
+ */
+export function buildKeylessAdminReadPlan(
+  messages: AgentMessage[],
+  tools: AgentTool[],
+  now = new Date(),
+): ToolCall[] | null {
+  const userMessages = messages.filter((message) => message.role === "user");
+  const latest = userMessages.at(-1)?.content ?? "";
+  const prior = userMessages.at(-2)?.content ?? "";
+  const followUp =
+    /^(?:and |what about |how about |compare with |طيب |وماذا عن |طب |وقارن |قارن مع )/i
+      .test(latest.trim()) ||
+    /^(?:last|this|previous)\s+(?:week|month|year)\??$/i
+      .test(latest.trim()) ||
+    /^(?:الشهر الماضي|هذا الشهر|الأسبوع الماضي|الاسبوع الماضي|الفترة السابقة)\??$/i
+      .test(latest.trim());
+  const latestHasDomain =
+    /(?:orders?|sales?|products?|payments?|customers?|inventory|stock|loyalty|rewards?|coupons?|finance|invoice|refund|subscription|cart|kitchen|reviews?|campaign|branch|delivery|طلبات|مبيعات|منتج|مدفوعات|عملاء|مخزون|ولاء|مكافآت|كوبون|مالية|فواتير|استرداد|اشتراك|سلة|مطبخ|تقييم|حملة|فرع|توصيل)/i
+      .test(latest);
+  const request = followUp && prior && !latestHasDomain
+    ? `${prior}\n${latest}`
+    : latest;
+  const normalized = request.toLowerCase().normalize("NFKC");
+  const has = (pattern: RegExp) => pattern.test(normalized);
+  const requestTool = (name: string) =>
+    tools.find((tool) => tool.name === name);
+  const finishedCallIds = new Set(
+    messages.filter((message) => message.role === "tool").map((message) =>
+      message.tool_call_id
+    ),
+  );
+
+  const dateTokens = [...normalized.matchAll(/\b(20\d{2}-\d{2}-\d{2})\b/g)]
+    .map((match) => match[1]);
+  const dateRanges: Array<{ from: string; until: string }> = [];
+  if (dateTokens.length >= 2 && dateTokens.length % 2 === 0) {
+    for (let index = 0; index < Math.min(dateTokens.length, 4); index += 2) {
+      const start = Date.parse(`${dateTokens[index]}T00:00:00.000Z`);
+      const inclusiveEnd = Date.parse(`${dateTokens[index + 1]}T00:00:00.000Z`);
+      const day = 24 * 60 * 60 * 1000;
+      if (
+        !Number.isFinite(start) || !Number.isFinite(inclusiveEnd) ||
+        inclusiveEnd < start || inclusiveEnd - start > 365 * day
+      ) return null;
+      dateRanges.push({
+        from: new Date(start).toISOString(),
+        until: new Date(inclusiveEnd + day).toISOString(),
+      });
+    }
+  }
+  const currentMonth = new Date(Date.UTC(
+    now.getUTCFullYear(),
+    now.getUTCMonth(),
+    1,
+  ));
+  const rangeFor = (
+    index: number,
+  ): { from: string; until: string } | undefined => {
+    if (dateRanges[index]) return dateRanges[index];
+    if (has(/(?:last month|previous month|الشهر الماضي)/)) {
+      const end = currentMonth;
+      const start = new Date(
+        Date.UTC(end.getUTCFullYear(), end.getUTCMonth() - 1, 1),
+      );
+      return { from: start.toISOString(), until: end.toISOString() };
+    }
+    if (has(/(?:this month|current month|هذا الشهر|الشهر الحالي)/)) {
+      return { from: currentMonth.toISOString(), until: now.toISOString() };
+    }
+    if (has(/(?:yesterday|أمس|امس)/)) {
+      const today = new Date(Date.UTC(
+        now.getUTCFullYear(),
+        now.getUTCMonth(),
+        now.getUTCDate(),
+      ));
+      return {
+        from: new Date(today.getTime() - 86400000).toISOString(),
+        until: today.toISOString(),
+      };
+    }
+    if (has(/(?:today|اليوم)/)) {
+      const today = new Date(Date.UTC(
+        now.getUTCFullYear(),
+        now.getUTCMonth(),
+        now.getUTCDate(),
+      ));
+      return { from: today.toISOString(), until: now.toISOString() };
+    }
+    if (has(/(?:this week|current week|هذا الأسبوع|هذا الاسبوع)/)) {
+      const day = (now.getUTCDay() + 6) % 7;
+      const start = new Date(Date.UTC(
+        now.getUTCFullYear(),
+        now.getUTCMonth(),
+        now.getUTCDate() - day,
+      ));
+      return { from: start.toISOString(), until: now.toISOString() };
+    }
+    if (has(/(?:last week|previous week|الأسبوع الماضي|الاسبوع الماضي)/)) {
+      const day = (now.getUTCDay() + 6) % 7;
+      const end = new Date(Date.UTC(
+        now.getUTCFullYear(),
+        now.getUTCMonth(),
+        now.getUTCDate() - day,
+      ));
+      return {
+        from: new Date(end.getTime() - 7 * 86400000).toISOString(),
+        until: end.toISOString(),
+      };
+    }
+    const rollingDays =
+      /(?:last|past|previous)\s+(7|30)\s+days|(?:آخر|اخر|خلال آخر|خلال اخر)\s+(7|30)\s+(?:days?|أيام|ايام)/
+        .exec(normalized);
+    const days = Number(rollingDays?.[1] ?? rollingDays?.[2]);
+    if (days === 7 || days === 30) {
+      return {
+        from: new Date(now.getTime() - days * 24 * 60 * 60 * 1000)
+          .toISOString(),
+        until: now.toISOString(),
+      };
+    }
+    return undefined;
+  };
+
+  const matched: Array<{ tool: AgentTool; args: Record<string, unknown> }> = [];
+  const add = (name: string, args: Record<string, unknown> = {}) => {
+    const tool = requestTool(name);
+    if (tool && !matched.some((entry) => entry.tool.name === name)) {
+      matched.push({ tool, args });
+    }
+  };
+  const comparisonRequested = has(
+    /(?:compare|comparison|versus|vs\.?|قارن|مقارنة|مقابل)/,
+  );
+  const comparisonRanges = [...dateRanges];
+  if (comparisonRequested && comparisonRanges.length === 0) {
+    const mentionsCurrentMonth = has(
+      /(?:this month|current month|هذا الشهر|الشهر الحالي)/,
+    );
+    const mentionsPreviousMonth = has(
+      /(?:last month|previous month|الشهر الماضي)/,
+    );
+    const mentionsCurrentWeek = has(
+      /(?:this week|current week|هذا الأسبوع|هذا الاسبوع)/,
+    );
+    const mentionsPreviousWeek = has(
+      /(?:last week|previous week|الأسبوع الماضي|الاسبوع الماضي)/,
+    );
+    if (mentionsCurrentMonth && mentionsPreviousMonth) {
+      comparisonRanges.push(
+        { from: currentMonth.toISOString(), until: now.toISOString() },
+        {
+          from: new Date(
+            Date.UTC(
+              currentMonth.getUTCFullYear(),
+              currentMonth.getUTCMonth() - 1,
+              1,
+            ),
+          ).toISOString(),
+          until: currentMonth.toISOString(),
+        },
+      );
+    } else if (mentionsCurrentWeek && mentionsPreviousWeek) {
+      const day = (now.getUTCDay() + 6) % 7;
+      const currentWeekStart = new Date(Date.UTC(
+        now.getUTCFullYear(),
+        now.getUTCMonth(),
+        now.getUTCDate() - day,
+      ));
+      comparisonRanges.push(
+        { from: currentWeekStart.toISOString(), until: now.toISOString() },
+        {
+          from: new Date(currentWeekStart.getTime() - 7 * 86400000)
+            .toISOString(),
+          until: currentWeekStart.toISOString(),
+        },
+      );
+    }
+  }
+  const firstRange = comparisonRanges[0] ?? rangeFor(0);
+  const explicitComparison = comparisonRequested && comparisonRanges.length > 1;
+  const reportTools: Array<
+    { name: string; pattern: RegExp; defaultArgs?: Record<string, unknown> }
+  > = [
+    {
+      name: "get_product_performance",
+      pattern:
+        /(?:top[- ]selling products|best[- ]selling products|top products|best sellers|product performance|units sold by product|أكثر المنتجات مبيعًا|اكثر المنتجات مبيعا|أداء المنتجات|اداء المنتجات)/,
+    },
+    {
+      name: "get_payment_metrics",
+      pattern:
+        /(?:payment metrics|payment summary|payment totals|payments by method|مدفوعات|المدفوعات حسب الطريقة|ملخص المدفوعات|إجمالي المدفوعات|اجمالي المدفوعات)/,
+    },
+    {
+      name: "get_customer_metrics",
+      pattern:
+        /(?:customer metrics|customer trends|customer overview|active customers|repeat customers|customer retention|مؤشرات العملاء|ملخص العملاء|العملاء النشطين|العملاء المتكررين|ولاء العملاء)/,
+    },
+    {
+      name: "get_loyalty_overview",
+      pattern:
+        /(?:loyalty overview|loyalty metrics|loyalty program summary|points outstanding|reward points|ملخص الولاء|مؤشرات الولاء|نقاط الولاء|رصيد النقاط|برنامج المكافآت)/,
+    },
+    {
+      name: "get_coupon_report",
+      pattern:
+        /(?:coupon report|coupon metrics|coupon redemptions|coupon usage|coupon performance|تقرير الكوبونات|مؤشرات الكوبونات|استخدام الكوبونات|استرداد الكوبونات)/,
+      defaultArgs: { limit: 10 },
+    },
+    {
+      name: "get_inventory_movement_metrics",
+      pattern:
+        /(?:inventory movements?|stock movements?|movement totals|حركات المخزون|حركة المخزون|إجمالي الحركات|اجمالي الحركات)/,
+    },
+    {
+      name: "get_inventory_metrics",
+      pattern:
+        /(?:inventory totals?|inventory summary|stock totals?|stock summary|raw material stock|إجمالي المخزون|اجمالي المخزون|ملخص المخزون|ملخص المواد الخام|مؤشرات المخزون)/,
+    },
+    {
+      name: "get_financial_reconciliation",
+      pattern:
+        /(?:financial reconciliation|financial report|finance report|invoice reconciliation|refund summary|تقرير مالي|التسوية المالية|مطابقة الفواتير|ملخص الاستردادات)/,
+    },
+    {
+      name: "get_subscription_metrics",
+      pattern:
+        /(?:subscription metrics|subscription overview|membership metrics|اشتراكات|مؤشرات الاشتراكات|ملخص الاشتراكات|العضويات النشطة)/,
+    },
+    {
+      name: "get_abandoned_cart_metrics",
+      pattern:
+        /(?:abandoned cart metrics|abandoned carts|stale carts|السلات المتروكة|السلال المتروكة|مؤشرات السلات|السلات القديمة)/,
+    },
+    {
+      name: "get_kitchen_metrics",
+      pattern:
+        /(?:kitchen metrics|kitchen queue|prep time|late orders|مؤشرات المطبخ|طابور المطبخ|متوسط التحضير|طلبات متأخرة)/,
+    },
+    {
+      name: "get_review_metrics",
+      pattern:
+        /(?:review metrics|rating summary|review summary|تقرير التقييمات|ملخص التقييمات|مؤشرات التقييم|متوسط التقييم)/,
+    },
+    {
+      name: "get_marketing_campaign_metrics",
+      pattern:
+        /(?:campaign metrics|campaign report|campaign delivery|تقرير الحملات|مؤشرات الحملات|نتائج الحملات)/,
+    },
+    {
+      name: "get_order_metrics",
+      pattern:
+        /(?:order metrics|order summary|order count|order totals|how many orders|orders (?:today|yesterday|this month|last month|this week|last week)|orders and sales|summarize orders|sales (?:report|summary|today|this month|last month)|revenue summary|ملخص الطلبات|عدد الطلبات|كم طلب|طلبات اليوم|طلبات أمس|طلبات امس|مبيعات اليوم|مبيعات هذا الشهر|مبيعات الشهر الماضي|إجمالي الطلبات|اجمالي الطلبات|الطلبات والمبيعات|ملخص المبيعات|تقرير المبيعات|ملخص الإيرادات|ملخص الايرادات)/,
+    },
+  ];
+  for (const candidate of reportTools) {
+    if (!has(candidate.pattern)) continue;
+    const candidateTool = requestTool(candidate.name);
+    if (!candidateTool) continue;
+    const args = { ...(candidate.defaultArgs ?? {}) };
+    if (
+      firstRange && [
+        "get_product_performance",
+        "get_payment_metrics",
+        "get_customer_metrics",
+        "get_order_metrics",
+        "get_financial_reconciliation",
+      ].includes(candidate.name)
+    ) Object.assign(args, firstRange);
+    if (candidate.name === "get_inventory_movement_metrics") {
+      args.period = has(/(?:today|today's|اليوم|اليوم فقط)/)
+        ? "today"
+        : has(/(?:this week|week|الأسبوع|اسبوع)/)
+        ? "week"
+        : "month";
+    }
+    if (candidate.name === "get_financial_reconciliation" && !firstRange) {
+      const end = now;
+      args.from = new Date(end.getTime() - 30 * 24 * 60 * 60 * 1000)
+        .toISOString();
+      args.until = end.toISOString();
+    }
+    if (
+      explicitComparison && [
+        "get_product_performance",
+        "get_payment_metrics",
+        "get_customer_metrics",
+        "get_order_metrics",
+        "get_financial_reconciliation",
+      ].includes(candidate.name)
+    ) {
+      const secondRange = comparisonRanges[1];
+      matched.push({ tool: candidateTool, args });
+      matched.push({
+        tool: candidateTool,
+        args: { ...args, ...secondRange },
+      });
+    } else {
+      add(candidate.name, args);
+    }
+  }
+  if (
+    has(
+      /(?:list all branches|show all branches|list branches|show branches|managed branches|branch directory|قائمة الفروع|اعرض الفروع|الفروع التي أديرها|الفروع المتاحة)/,
+    )
+  ) {
+    add("list_authorized_branches");
+  }
+  if (
+    has(
+      /(?:delivery zone coverage|delivery coverage|coverage by branch|تغطية التوصيل|مناطق التوصيل|تغطية مناطق التوصيل)/,
+    )
+  ) {
+    add("list_authorized_branches");
+  }
+  if (
+    matched.length === 0 || matched.length > 6 ||
+    matched.some(({ tool }) => tool.risk !== "read_only")
+  ) return null;
+  return matched.map(({ tool, args }, index) => {
+    const id = `keyless_${tool.name}_${index + 1}`;
+    if (finishedCallIds.has(id)) return null;
+    return { id, name: tool.name, arguments: JSON.stringify(args) };
+  }).filter((call): call is ToolCall => call !== null);
+}
+
 /** Conservative, data-only summary when a provider fails after verified reads. */
 export function summarizeSalesInventoryResults(
   messages: AgentMessage[],
@@ -5369,6 +5703,51 @@ export function summarizeSalesInventoryResults(
     } from ${from} to ${until}: ${units}; line sales ${sales}. Current stock by authorized branch: ${
       stockLines.join("; ")
     }.`;
+}
+
+function summarizeVerifiedMetricCards(
+  request: string,
+  cards: AgentResultCard[],
+): string | null {
+  const labels: Record<string, string> = {
+    get_order_metrics: "orders",
+    get_product_performance: "product performance",
+    get_payment_metrics: "payments",
+    get_customer_metrics: "customers",
+    get_loyalty_overview: "loyalty",
+    get_coupon_report: "coupons",
+    get_inventory_metrics: "inventory",
+    get_inventory_movement_metrics: "inventory movements",
+    get_financial_reconciliation: "financial reconciliation",
+    get_subscription_metrics: "subscriptions",
+    get_abandoned_cart_metrics: "abandoned carts",
+    get_kitchen_metrics: "kitchen",
+    get_review_metrics: "reviews",
+    get_marketing_campaign_metrics: "campaigns",
+    list_authorized_branches: "branches",
+  };
+  const parts = cards.flatMap((card) => {
+    const label = labels[card.tool];
+    const metrics = card.data.metrics && typeof card.data.metrics === "object"
+      ? card.data.metrics as Record<string, unknown>
+      : null;
+    if (!label || !metrics) return [];
+    const entries = Object.entries(metrics).filter(([, value]) =>
+      typeof value === "number" && Number.isFinite(value) ||
+      typeof value === "boolean"
+    ).slice(0, 6);
+    return entries.length
+      ? [
+        `${label}: ${
+          entries.map(([key, value]) => `${key}=${value}`).join(", ")
+        }`,
+      ]
+      : [];
+  });
+  if (parts.length === 0) return null;
+  return /[\u0600-\u06ff]/.test(request)
+    ? `تم التحقق من المؤشرات الحالية: ${parts.join("؛ ")}.`
+    : `Verified current metrics: ${parts.join("; ")}.`;
 }
 
 export function parseToolArguments(
@@ -5629,7 +6008,11 @@ export function relevantAdminTools(
   }
   if (has(/(?:product|catalog|منتج|المنتج|الكتالوج)/)) {
     names.add("search_catalog");
-    if (has(/(?:sales?|performance|مبيعات|أداء|اداء|اتباع|مباع|مباعة|مبيعًا)/)) {
+    if (
+      has(
+        /(?:sales?|performance|top[- ]selling|best[- ]selling|top products|best sellers|units sold|مبيعات|أداء|اداء|اتباع|مباع|مباعة|مبيعًا|اكثر المنتجات مبيعا|أكثر المنتجات مبيعًا)/,
+      )
+    ) {
       names.add("get_product_performance");
     }
     if (has(/(?:stock|inventory|مخزون|المخزون|رصيد)/)) {
@@ -5702,6 +6085,27 @@ export function relevantAdminTools(
     names.add("get_customer_metrics");
     names.add("get_customer_orders");
   }
+  if (
+    has(
+      /(?:loyalty|rewards?|points outstanding|برنامج الولاء|نقاط الولاء|رصيد النقاط|المكافآت|المكافئات)/,
+    )
+  ) {
+    names.add("get_loyalty_overview");
+  }
+  if (
+    has(
+      /(?:abandoned cart|stale carts|السلات المتروكة|السلال المتروكة|السلات القديمة)/,
+    )
+  ) {
+    names.add("get_abandoned_cart_metrics");
+  }
+  if (
+    has(
+      /(?:subscription metrics|subscription overview|memberships?|اشتراكات|العضويات)/,
+    )
+  ) {
+    names.add("get_subscription_metrics");
+  }
   if (has(/(?:order|orders|طلب|الطلبات|الطلب)/) && !deliveryZoneIntent) {
     names.add("search_orders");
     names.add("get_order_metrics");
@@ -5727,6 +6131,9 @@ export function relevantAdminTools(
     names.add("get_product_stock");
     names.add("get_product_performance");
     names.add("list_managed_product_branches");
+    if (has(/(?:movement|movements|حركة|حركات)/)) {
+      names.add("get_inventory_movement_metrics");
+    }
   }
   if (has(/(?:payment|payments|دفع|مدفوعات)/)) names.add("get_payment_metrics");
   if (
@@ -5759,6 +6166,7 @@ export function relevantAdminTools(
     )
   ) {
     names.add("search_audience_segments");
+    names.add("get_loyalty_overview");
   }
   if (
     has(/(?:kitchen|late orders?|prep time|المطبخ|متوسط التحضير|طلبات متأخرة)/)
@@ -5779,6 +6187,20 @@ export function relevantAdminTools(
     names.add("get_order_metrics");
     names.add("get_product_performance");
     names.add("get_customer_metrics");
+  }
+  if (
+    has(
+      /(?:list all branches|show all branches|managed branch directory|branch directory|قائمة الفروع|اعرض الفروع|الفروع التي أديرها|الفروع المتاحة)/,
+    )
+  ) {
+    names.add("list_authorized_branches");
+  }
+  if (
+    has(
+      /(?:delivery zone coverage|delivery coverage|coverage by branch|تغطية التوصيل|مناطق التوصيل|تغطية مناطق التوصيل)/,
+    )
+  ) {
+    names.add("list_authorized_branches");
   }
   if (names.size === 0) return tools;
   const selected = tools.filter((tool) => names.has(tool.name));
@@ -6346,11 +6768,17 @@ export async function runCapabilityAgent(
                 messages,
                 context,
                 resultCards,
+              ) ?? summarizeVerifiedMetricCards(
+                lastUser?.content ?? "",
+                resultCards,
               ) ??
                 "اكتمل الاستعلام باستخدام بيانات النظام الحالية. راجع النتائج المؤكدة أدناه."
               : summarizeSalesInventoryResults(
                 messages,
                 context,
+                resultCards,
+              ) ?? summarizeVerifiedMetricCards(
+                lastUser?.content ?? "",
                 resultCards,
               ) ??
                 "The request completed using current business data. Review the verified results below.",
@@ -6449,6 +6877,23 @@ export async function runCapabilityAgent(
           } else {
             return interrupted("provider_rate_limited", iteration + 1);
           }
+        } else if (
+          code === "all_zero_cost_provider_routes_temporarily_unavailable" ||
+          code === "provider_unavailable"
+        ) {
+          const deterministicCalls = await deps.deterministicPlan?.(
+            messages,
+            tools,
+            context,
+          );
+          if (deterministicCalls?.length) {
+            deterministicRecoveryMode = true;
+            callsAreModelGenerated = false;
+            planningSources.add("deterministic_recovery");
+            reply = { calls: deterministicCalls };
+          } else {
+            return interrupted("provider_unavailable", iteration + 1);
+          }
         } else if (trace.length === 0) {
           return interrupted("provider_unavailable", iteration + 1);
         } else {
@@ -6456,13 +6901,15 @@ export async function runCapabilityAgent(
         }
       }
     }
-    try {
-      await deps.onUsage?.(
-        reply.usage,
-        Math.max(0, Math.round(performance.now() - providerStartedAt)),
-      );
-    } catch {
-      // Telemetry must never turn a successful model reply into a failed task.
+    if (!deterministicRecoveryMode) {
+      try {
+        await deps.onUsage?.(
+          reply.usage,
+          Math.max(0, Math.round(performance.now() - providerStartedAt)),
+        );
+      } catch {
+        // Telemetry must never turn a successful model reply into a failed task.
+      }
     }
     if (
       reply.calls?.length && !deterministicRecoveryMode &&
@@ -6691,9 +7138,36 @@ export async function runCapabilityAgent(
         });
         const stepKey = stepKeyByCallId.get(call.id)!;
         serverStepKeys.set(call.id, stepKey);
-        return { stepKey, tool: call.name, risk: tool.risk, dependsOn };
+        return {
+          stepKey,
+          tool: call.name,
+          arguments: call.arguments,
+          risk: tool.risk,
+          dependsOn,
+        };
       });
-      const checkpoint = await deps.onTaskPlan({ steps });
+      const durableWorkerTools = new Set([
+        "get_order_metrics",
+        "get_product_performance",
+        "get_payment_metrics",
+        "get_inventory_metrics",
+      ]);
+      const durableWorkerEligible = steps.length > 0 && steps.every((step) => {
+        if (step.risk !== "read_only" || !durableWorkerTools.has(step.tool)) {
+          return false;
+        }
+        try {
+          const args = JSON.parse(step.arguments);
+          return !!args && typeof args === "object" && !Array.isArray(args) &&
+            Object.keys(args).length === 0;
+        } catch {
+          return false;
+        }
+      });
+      const checkpoint = await deps.onTaskPlan({
+        steps,
+        durableWorkerEligible,
+      });
       if (
         !checkpoint.taskId ||
         checkpoint.provenance !== "server_agent_task_execution"
@@ -6704,6 +7178,18 @@ export async function runCapabilityAgent(
         throw new Error("server_task_run_identity_changed");
       }
       serverTaskId = checkpoint.taskId;
+      if (deps.deferReadOnlyToDurableWorker && durableWorkerEligible) {
+        return {
+          text: "",
+          trace,
+          resultCards,
+          continuationContext: continuationContext(),
+          iterations: iteration + 1,
+          state: "worker_queued",
+          planningSources: [...planningSources],
+          executionState: executionState(),
+        };
+      }
     }
     callCount += reply.calls.length;
     const assistantCalls = reply.calls.map((call) => ({

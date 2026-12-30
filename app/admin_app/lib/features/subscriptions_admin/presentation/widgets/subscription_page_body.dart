@@ -40,7 +40,7 @@ class SubscriptionPageBody extends StatelessWidget {
       child: AdminDirectoryPageLayout(
         sections: [
           AdminPageHeader(
-            title: S.subscriptions,
+            title: S.paidSubscriptionPackages,
             subtitle: S.subscriptionsDescription,
             actions: onCreate == null
                 ? const <Widget>[]

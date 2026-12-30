@@ -2,12 +2,28 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:new_coffee/core/constant/app_images.dart';
 import 'package:new_coffee/core/locale/app_locale.dart';
+import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/features/menu/data/model/product_model.dart';
 import 'package:new_coffee/features/orders/data/model/order_item_model.dart';
 import 'package:new_coffee/features/orders/data/model/order_status.dart';
 import 'package:new_coffee/features/orders/data/model/order_tracking.dart';
 
 void main() {
+  test('customer order labels show only the final six digits', () {
+    AppLocale.instance.debugSet(AppLanguage.english);
+    expect(S.compactOrderNumber('ORD-2026-000123'), '000123');
+    expect(S.orderNumber('ORD-2026-000123'), 'Order #000123');
+    expect(
+      S.subscriptionPreorderNumber('PRE-2026-7654321'),
+      'Order number: 654321',
+    );
+    expect(S.compactOrderNumber('4821'), '4821');
+
+    AppLocale.instance.debugSet(AppLanguage.arabic);
+    expect(S.orderNumber('ORD-2026-000123'), 'طلب رقم 000123');
+    AppLocale.instance.debugSet(AppLanguage.english);
+  });
+
   test('operational statuses map to the three customer buckets', () {
     AppLocale.instance.debugSet(AppLanguage.english);
     expect(OrderStatus.fromDatabase('pending'), OrderStatus.active);

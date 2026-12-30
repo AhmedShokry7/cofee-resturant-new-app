@@ -29,10 +29,14 @@ void main() {
     final counts = AdminNavCounts.fromJson(const <String, dynamic>{
       'unread_orders': 4,
       'unread_kitchen': '7',
+      'customer_reservations': 3,
+      'event_requests': 2,
     });
 
     expect(counts.unreadOrders, 4);
     expect(counts.unreadKitchen, 7);
+    expect(counts.customerReservations, 3);
+    expect(counts.reservationRequests, 5);
     expect(counts.isEmpty, isFalse);
     expect(AdminNavCounts.fromJson(const <String, dynamic>{}).isEmpty, isTrue);
   });
@@ -42,6 +46,7 @@ void main() {
       'unread_orders': 0,
       'unread_kitchen': 0,
       'unread_notifications': 0,
+      'customer_reservations': 0,
     });
 
     expect(counts.isEmpty, isTrue);

@@ -1076,6 +1076,10 @@ class _AdminAssistantPanelState extends State<AdminAssistantPanel> {
         .whereType<Map>()
         .map(Map<String, dynamic>.from)
         .toList(growable: false);
+    final resultCards = (task['result_cards'] as List? ?? const [])
+        .whereType<Map>()
+        .map(Map<String, dynamic>.from)
+        .toList(growable: false);
     final canCancel = state == 'running' || state == 'pending_confirmation';
     final canResume =
         state != 'cancelled' &&
@@ -1117,6 +1121,13 @@ class _AdminAssistantPanelState extends State<AdminAssistantPanel> {
               top: AppSpacing.sm,
             ),
             child: SelectableText(task['result_text'] as String),
+          ),
+        for (final card in resultCards)
+          ListTile(
+            dense: true,
+            leading: const Icon(Icons.insights_outlined),
+            title: Text('${card['tool'] ?? (arabic ? 'نتيجة' : 'Result')}'),
+            subtitle: SelectableText('${card['result'] ?? ''}'),
           ),
         for (final step in steps)
           ListTile(
