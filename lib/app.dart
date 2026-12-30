@@ -17,6 +17,7 @@ import 'package:new_coffee/core/navigation/app_route_observer.dart';
 import 'package:new_coffee/core/navigation/app_routes.dart';
 import 'package:new_coffee/core/navigation/customer_page_route.dart';
 import 'package:new_coffee/core/navigation/root_navigator.dart';
+import 'package:new_coffee/core/preview/preview_bridge.dart';
 import 'package:new_coffee/core/startup/app_bootstrap.dart';
 import 'package:new_coffee/core/theme/theme_class.dart';
 import 'package:new_coffee/core/theme/design_motion_scope.dart';
@@ -203,10 +204,18 @@ class _MyAppState extends State<MyApp> with TickerProviderStateMixin {
                               // a global overlay, so it can never duplicate or leak onto
                               // other screens.
                               navigatorObservers: [AppRouteObserver.instance],
-                              // The splash owns the brand mark because the Android 12+ system
-                              // splash clamps its icon to a fixed circle. It hands over to the
-                              // saved entry route once it is done.
-                              initialRoute: SplashView.routeName,
+                              // The customer preview starts on its requested route.
+                              // SplashView deliberately waits while the editor bridge is
+                              // active, because the editor must also be able to open splash
+                              // as an explicit page.
+                              initialRoute:
+                                  widget.previewMode &&
+                                      PreviewBridge().isActive
+                                  ? AppRoutes.initialRouteName(
+                                      widget.currentRoute,
+                                      onboardingDone: widget.onboardingDone,
+                                    )
+                                  : SplashView.routeName,
                               onGenerateRoute: (settings) {
                                 final preset = design.theme.motionPreset;
                                 final reducedMotion =
