@@ -3,7 +3,14 @@ name: Publish Customer App Studio Preview
 on:
   push:
     branches: [refactor/code-audit]
+    paths-ignore:
+      - .github/workflows/studio-preview-build.yml
   workflow_dispatch:
+    inputs:
+      source_ref:
+        description: Git branch or revision to build and publish
+        required: false
+        default: codex/backend-final-closure
 
 permissions:
   contents: read
@@ -18,6 +25,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          ref: ${{ github.event.inputs.source_ref || github.ref }}
           path: source
           persist-credentials: false
           submodules: false
