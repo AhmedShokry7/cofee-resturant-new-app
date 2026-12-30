@@ -413,6 +413,9 @@ class CheckoutCubit extends Cubit<CheckoutState> {
     final knownMinimumStillMatchesRevision =
         state.quoteErrorReason == AppCopy.deliveryMinimumNotMet &&
         state.quoteErrorCartRevision == _cartCubit?.serverRevision;
+    final knownPhoneRequirementStillMatchesSignature =
+        state.quoteErrorReason == AppCopy.checkoutContactPhoneRequired &&
+        _requestedQuoteSignature == signature;
     if (forceRetry &&
         knownMinimumStillMatchesRevision &&
         _requestedQuoteSignature == signature) {
@@ -426,7 +429,8 @@ class CheckoutCubit extends Cubit<CheckoutState> {
             hasCurrentQuote(items) ||
             (state.quoteError != null &&
                 (state.quoteErrorReason == null ||
-                    knownMinimumStillMatchesRevision)))) {
+                    knownMinimumStillMatchesRevision ||
+                    knownPhoneRequirementStillMatchesSignature)))) {
       return;
     }
     // Claim the request before awaiting cart synchronization. Cart and checkout
@@ -644,7 +648,9 @@ class CheckoutCubit extends Cubit<CheckoutState> {
           clearCheckoutQuote: true,
           quoteLoading: false,
           quoteError: _quoteFailureMarker,
-          quoteErrorReason: delivery && _isDeliveryMinimumFailure(error)
+          quoteErrorReason: _isContactPhoneRequired(error)
+              ? AppCopy.checkoutContactPhoneRequired
+              : delivery && _isDeliveryMinimumFailure(error)
               ? AppCopy.deliveryMinimumNotMet
               : null,
           quoteErrorCartRevision: delivery && _isDeliveryMinimumFailure(error)
@@ -704,6 +710,11 @@ class CheckoutCubit extends Cubit<CheckoutState> {
     if (error is! PostgrestException || error.code != '23514') return false;
     return error.message.toLowerCase().contains('delivery minimum');
   }
+
+  bool _isContactPhoneRequired(Object error) =>
+      error is PostgrestException &&
+      error.code == '42501' &&
+      error.message.toLowerCase().contains('valid contact phone required');
 
   CheckoutQuote _localPreviewQuote(List<CartItem> items) {
     final subtotal = items.fold<double>(0, (sum, item) => sum + item.total);

@@ -7,6 +7,7 @@ import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/features/hr/dashboard/hr_dashboard_cubit.dart';
 import 'package:admin_app/features/hr/dashboard/hr_dashboard_page.dart';
 import 'package:admin_app/features/hr/dashboard/hr_dashboard_repository.dart';
+import 'package:admin_app/shared/widgets/admin_surface.dart';
 
 class _DashboardRepository implements HrDashboardRepository {
   @override
@@ -14,8 +15,20 @@ class _DashboardRepository implements HrDashboardRepository {
     '_branches': [
       {'id': 'branch-1', 'name_en': 'North branch', 'name_ar': 'الفرع الشمالي'},
     ],
-    'headcount': {'total': 5, 'active': 4, 'probation': 1},
-    'today_attendance': {'scheduled': 4, 'present': 3},
+    'headcount': {
+      'total': 5,
+      'active': 4,
+      'probation': 1,
+      'on_leave': 0,
+      'terminated': 0,
+    },
+    'today_attendance': {
+      'scheduled': 4,
+      'present': 3,
+      'open': 1,
+      'late': 0,
+      'on_leave': 0,
+    },
     'pending': {'leave_requests': 2},
   };
 }
@@ -85,6 +98,46 @@ void main() {
     expect(semanticsData.hasAction(SemanticsAction.tap), isTrue);
     expect(semanticsData.flagsCollection.isButton, isTrue);
     semantics.dispose();
+  });
+
+  testWidgets('people and attendance cards have matching desktop heights', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1280, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final cubit = HrDashboardCubit(repository: _DashboardRepository());
+    addTearDown(cubit.close);
+    await cubit.load();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: HrDashboardPage(cubit: cubit)),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text(S.hrActiveEmployees).first, findsOneWidget);
+    expect(find.text(S.hrProbationEmployees).first, findsOneWidget);
+    expect(find.text(S.hrOnLeaveEmployees).first, findsOneWidget);
+    expect(find.text(S.hrTerminatedEmployees).first, findsOneWidget);
+    final peopleCard = find.ancestor(
+      of: find.text(S.hrPeopleOverview),
+      matching: find.byType(AdminSectionCard),
+    );
+    final attendanceCard = find.ancestor(
+      of: find.text(S.hrAttendanceOverview),
+      matching: find.byType(AdminSectionCard),
+    );
+    expect(peopleCard, findsOneWidget);
+    expect(attendanceCard, findsOneWidget);
+    expect(
+      tester.getSize(peopleCard).height,
+      tester.getSize(attendanceCard).height,
+    );
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('dashboard remains usable at compact RTL with enlarged text', (

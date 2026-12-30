@@ -27,6 +27,9 @@ class _ProfileRepository
   int saveCalls = 0;
 
   @override
+  Future<AuthUser?> currentUser() async => _user;
+
+  @override
   Future<AuthUser> saveProgressiveProfile({
     String? fullName,
     String? contactPhone,
@@ -80,6 +83,32 @@ Future<void> _openPrompt(
     ),
   );
   await tester.tap(find.byKey(const ValueKey('open-profile-prompt')));
+  await tester.pumpAndSettle();
+}
+
+Future<void> _openRequiredPrompt(
+  WidgetTester tester, {
+  required _ProfileRepository repository,
+}) async {
+  AppLocale.instance.debugSet(AppLanguage.english);
+  await tester.pumpWidget(
+    RepositoryProvider<AuthRepository>.value(
+      value: repository,
+      child: MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => unawaited(
+                ProgressiveProfilePrompt.requireContactPhone(context),
+              ),
+              child: const Text('Open required phone'),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.tap(find.text('Open required phone'));
   await tester.pumpAndSettle();
 }
 
@@ -178,4 +207,24 @@ void main() {
     );
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'required checkout contact cannot be skipped and saves unverified',
+    (tester) async {
+      final repository = _ProfileRepository();
+      await _openRequiredPrompt(tester, repository: repository);
+
+      expect(find.text(S.checkoutAddContactPhone), findsOneWidget);
+      expect(find.text(S.profileCompletionSkip), findsNothing);
+      await tester.tap(find.text(S.profileCompletionSave));
+      await tester.pumpAndSettle();
+      expect(repository.saveCalls, 0);
+
+      await tester.enterText(find.byType(TextField).last, '050 123 4567');
+      await tester.tap(find.text(S.profileCompletionSave));
+      await tester.pumpAndSettle();
+      expect(repository.savedPhone, '+966501234567');
+      expect(repository.saveCalls, 1);
+    },
+  );
 }

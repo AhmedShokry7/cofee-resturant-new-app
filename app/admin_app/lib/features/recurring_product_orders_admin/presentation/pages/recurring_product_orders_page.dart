@@ -12,7 +12,18 @@ import 'package:admin_app/features/recurring_product_orders_admin/data/repositor
 import 'package:admin_app/features/recurring_product_orders_admin/domain/entities/admin_recurring_product_schedule.dart';
 import 'package:admin_app/features/recurring_product_orders_admin/presentation/manager/admin_recurring_product_orders_cubit.dart';
 import 'package:admin_app/shared/widgets/admin_empty_state.dart';
+import 'package:admin_app/shared/widgets/admin_directory_page_layout.dart';
+import 'package:admin_app/shared/widgets/admin_directory_panel.dart';
+import 'package:admin_app/shared/widgets/admin_filter_button.dart';
+import 'package:admin_app/shared/widgets/admin_inline_error.dart';
+import 'package:admin_app/shared/widgets/admin_page_header.dart';
 import 'package:admin_app/shared/widgets/admin_page_frame.dart';
+import 'package:admin_app/shared/widgets/admin_pagination.dart';
+import 'package:admin_app/shared/widgets/admin_state_view.dart';
+import 'package:admin_app/shared/widgets/admin_status_badge.dart';
+import 'package:admin_app/shared/widgets/admin_toolbar.dart';
+import 'package:admin_app/features/recurring_product_orders_admin/presentation/widgets/recurring_product_orders_metrics_cards.dart';
+import 'package:admin_app/features/recurring_product_orders_admin/presentation/widgets/recurring_product_orders_table.dart';
 
 class RecurringProductOrdersPage extends StatefulWidget {
   const RecurringProductOrdersPage({super.key, this.repository});
@@ -36,6 +47,16 @@ class _RecurringProductOrdersPageState
   DateTime? _to;
   int _offset = 0;
   static const _pageSize = 25;
+  static const _statusOptions = <String?>[
+    'active',
+    'new',
+    'upcoming',
+    'awaiting_confirmation',
+    'confirmed',
+    'skipped',
+    'paused',
+    'cancelled',
+  ];
 
   @override
   void initState() {
@@ -88,12 +109,51 @@ class _RecurringProductOrdersPageState
 
   String get _dateFilterLabel {
     if (_from == null || _to == null) {
-      return '${S.recurringDateCreatedFilter}: ${S.recurringChooseDates}';
+      return S.recurringDateCreatedFilter;
     }
     final lastIncludedDate = _to!.toUtc().add(
       const Duration(hours: 3, days: -1),
     );
     return '${_formatDate(_from)} – ${_formatDate(lastIncludedDate)}';
+  }
+
+  bool get _hasActiveFilters =>
+      _search.text.trim().isNotEmpty ||
+      _branchId != null ||
+      _status != null ||
+      _from != null;
+
+  void _onSearchChanged(String value) {
+    _searchTimer?.cancel();
+    setState(() {});
+    _searchTimer = Timer(
+      const Duration(milliseconds: 350),
+      () => _load(offset: 0),
+    );
+  }
+
+  void _setStatusFilter(String? value) {
+    if (_status == value) return;
+    setState(() => _status = value);
+    _load(offset: 0);
+  }
+
+  void _setBranchFilter(String? value) {
+    if (_branchId == value) return;
+    setState(() => _branchId = value);
+    _load(offset: 0);
+  }
+
+  void _clearFilters() {
+    _searchTimer?.cancel();
+    _search.clear();
+    setState(() {
+      _branchId = null;
+      _status = null;
+      _from = null;
+      _to = null;
+    });
+    _load(offset: 0);
   }
 
   String _frequency(AdminRecurringProductSchedule schedule) =>
@@ -118,9 +178,13 @@ class _RecurringProductOrdersPageState
     'paused' => S.recurringPaused,
     'cancelled' => S.recurringCancelled,
     'expired' => S.recurringExpired,
+    'new' => S.recurringNew,
+    'upcoming' => S.recurringUpcoming,
+    'awaiting_confirmation' => S.recurringAwaitingConfirmation,
+    'confirmed' => S.recurringConfirmed,
+    'skipped' => S.recurringSkipped,
     'pending' => S.recurringAwaiting,
     'completed' => S.recurringConfirmed,
-    'skipped' => S.recurringSkipped,
     'failed' => S.recurringFailed,
     _ => status,
   };
@@ -377,84 +441,40 @@ class _RecurringProductOrdersPageState
             builder: (context, state) {
               final page = state.page;
               if (state.isLoading && page == null) {
-                return const Center(child: CircularProgressIndicator());
+                return const AdminLoadingView();
               }
               if (state.error != null && page == null) {
-                return Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(S.recurringLoadFailed),
-                      const SizedBox(height: AppSpacing.sm),
-                      FilledButton(
-                        onPressed: () => _load(),
-                        child: Text(S.retry),
-                      ),
-                    ],
-                  ),
+                return AdminFailureView(
+                  message: S.recurringLoadFailed,
+                  onRetry: _load,
                 );
               }
               return AdminPageFrame(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: AppSpacing.md),
-                      child: Row(
-                        children: [
-                          Icon(AppIcons.repeat, color: AppColor.adminAccent),
-                          const SizedBox(width: AppSpacing.sm),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  S.recurringProductOrders,
-                                  style: Theme.of(context).textTheme.titleLarge,
-                                ),
-                                Text(
-                                  S.recurringProductOrdersDescription,
-                                  style: Theme.of(context).textTheme.bodySmall,
-                                ),
-                              ],
-                            ),
-                          ),
-                          IconButton(
-                            tooltip: S.refresh,
-                            onPressed: () => _load(),
-                            icon: const Icon(AppIcons.refresh),
-                          ),
-                        ],
-                      ),
-                    ),
-                    _filters(state),
-                    if (state.error != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: AppSpacing.sm),
-                        child: Text(
-                          S.recurringLoadFailed,
-                          style: TextStyle(color: AppColor.errorColor),
+                child: AdminDirectoryPageLayout(
+                  sections: [
+                    AdminPageHeader(
+                      title: S.recurringProductOrders,
+                      subtitle: S.recurringProductOrdersDescription,
+                      actions: [
+                        IconButton(
+                          tooltip: S.refresh,
+                          onPressed: _load,
+                          icon: const Icon(AppIcons.refresh),
                         ),
-                      ),
-                    if (state.isLoading) const LinearProgressIndicator(),
-                    const SizedBox(height: AppSpacing.sm),
-                    Expanded(
-                      child: page?.items.isEmpty != false
-                          ? AdminEmptyState(
-                              icon: AppIcons.repeat,
-                              message: S.recurringNoSchedules,
-                              hint: S.recurringProductOrdersDescription,
-                            )
-                          : ListView.separated(
-                              itemCount: page!.items.length,
-                              separatorBuilder: (_, _) =>
-                                  const SizedBox(height: AppSpacing.sm),
-                              itemBuilder: (context, index) =>
-                                  _scheduleCard(page.items[index]),
-                            ),
+                      ],
                     ),
-                    _pagination(page),
+                    if (state.error != null)
+                      AdminInlineError(
+                        message: S.recurringLoadFailed,
+                        onRetry: _load,
+                      ),
+                    const SizedBox(height: AppSpacing.sm),
+                    RecurringProductOrdersMetricsCards(
+                      schedules: page?.items ?? const [],
+                    ),
+                    const SizedBox(height: AppSpacing.md),
                   ],
+                  directory: _directory(state),
                 ),
               );
             },
@@ -462,148 +482,181 @@ class _RecurringProductOrdersPageState
     );
   }
 
-  Widget _filters(AdminRecurringProductOrdersState state) {
-    return LayoutBuilder(
-      builder: (context, constraints) => Wrap(
-        spacing: AppSpacing.sm,
-        runSpacing: AppSpacing.sm,
-        crossAxisAlignment: WrapCrossAlignment.center,
+  Widget _directory(AdminRecurringProductOrdersState state) {
+    final page = state.page;
+    final hasSchedules = page?.items.isNotEmpty == true;
+    return AdminDirectoryPanel(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.xl,
+        vertical: AppSpacing.lg,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SizedBox(
-            width: constraints.maxWidth.clamp(0, 340).toDouble(),
-            child: TextField(
-              controller: _search,
-              decoration: InputDecoration(
-                prefixIcon: const Icon(AppIcons.search01),
-                hintText: S.recurringSearchHint,
-                border: const OutlineInputBorder(),
-              ),
-              onChanged: (_) {
-                _searchTimer?.cancel();
-                _searchTimer = Timer(
-                  const Duration(milliseconds: 350),
-                  () => _load(offset: 0),
-                );
-              },
-            ),
-          ),
-          SizedBox(
-            width: constraints.maxWidth.clamp(0, 230).toDouble(),
-            child: DropdownButtonFormField<String>(
-              initialValue: _branchId ?? '',
-              decoration: InputDecoration(labelText: S.recurringBranch),
-              isExpanded: true,
-              items: [
-                DropdownMenuItem(
-                  value: '',
-                  child: _filterLabel(S.recurringAllBranches),
-                ),
-                for (final branch in state.branches)
-                  DropdownMenuItem(
-                    value: branch['id']?.toString() ?? '',
-                    child: Text(
-                      AppLocale.instance.isArabic
-                          ? (branch['name_ar'] ?? branch['name_en'] ?? '')
-                                .toString()
-                          : (branch['name_en'] ?? branch['name_ar'] ?? '')
-                                .toString(),
-                      overflow: TextOverflow.ellipsis,
-                      maxLines: 1,
-                    ),
+          _filters(state),
+          if (state.isLoading) ...[
+            const SizedBox(height: AppSpacing.sm),
+            const LinearProgressIndicator(),
+          ],
+          const SizedBox(height: AppSizes.px14),
+          Expanded(
+            child: !hasSchedules
+                ? AdminEmptyState(
+                    icon: _hasActiveFilters
+                        ? AppIcons.search01
+                        : AppIcons.repeat,
+                    message: _hasActiveFilters
+                        ? S.recurringNoMatches
+                        : S.recurringNoSchedules,
+                    hint: _hasActiveFilters
+                        ? null
+                        : S.recurringProductOrdersDescription,
+                    action: _hasActiveFilters
+                        ? TextButton(
+                            onPressed: _clearFilters,
+                            child: Text(S.clearFilters),
+                          )
+                        : null,
+                  )
+                : LayoutBuilder(
+                    builder: (context, constraints) {
+                      if (constraints.maxWidth < 840) {
+                        return ListView.separated(
+                          itemCount: page!.items.length,
+                          separatorBuilder: (_, _) =>
+                              const SizedBox(height: AppSpacing.sm),
+                          itemBuilder: (context, index) =>
+                              _scheduleCard(page.items[index]),
+                        );
+                      }
+                      return RecurringProductOrdersTable(
+                        schedules: page!.items,
+                        customerLabel: (schedule) =>
+                            schedule.customerName?.trim().isNotEmpty == true
+                            ? schedule.customerName!
+                            : S.recurringCustomer,
+                        scheduleLabel: _frequency,
+                        productsLabel: _productsSummary,
+                        branchLabel: _branchName,
+                        nextOccurrenceLabel: (schedule) =>
+                            _formatDateTime(schedule.nextRunAt),
+                        estimatedValueLabel: (schedule) =>
+                            _money(schedule.estimatedTotal),
+                        statusLabel: _statusLabel,
+                        statusColor: _statusColor,
+                        onOpen: _openDetails,
+                      );
+                    },
                   ),
-              ],
-              onChanged: (value) {
-                setState(
-                  () => _branchId = value?.isEmpty == true ? null : value,
-                );
-                _load(offset: 0);
-              },
-            ),
           ),
-          SizedBox(
-            width: constraints.maxWidth.clamp(0, 220).toDouble(),
-            child: DropdownButtonFormField<String>(
-              initialValue: _status ?? 'all',
-              decoration: InputDecoration(labelText: S.status),
-              isExpanded: true,
-              items: [
-                DropdownMenuItem(
-                  value: 'all',
-                  child: _filterLabel(S.recurringAllStatuses),
-                ),
-                DropdownMenuItem(
-                  value: 'active',
-                  child: _filterLabel(S.recurringActive),
-                ),
-                DropdownMenuItem(
-                  value: 'new',
-                  child: _filterLabel(S.recurringNew),
-                ),
-                DropdownMenuItem(
-                  value: 'upcoming',
-                  child: _filterLabel(S.recurringUpcoming),
-                ),
-                DropdownMenuItem(
-                  value: 'awaiting_confirmation',
-                  child: _filterLabel(S.recurringAwaitingConfirmation),
-                ),
-                DropdownMenuItem(
-                  value: 'confirmed',
-                  child: _filterLabel(S.recurringConfirmed),
-                ),
-                DropdownMenuItem(
-                  value: 'skipped',
-                  child: _filterLabel(S.recurringSkipped),
-                ),
-                DropdownMenuItem(
-                  value: 'paused',
-                  child: _filterLabel(S.recurringPaused),
-                ),
-                DropdownMenuItem(
-                  value: 'cancelled',
-                  child: _filterLabel(S.recurringCancelled),
-                ),
-              ],
-              onChanged: (value) {
-                setState(() => _status = value == 'all' ? null : value);
-                _load(offset: 0);
-              },
-            ),
-          ),
-          OutlinedButton.icon(
-            onPressed: _chooseDates,
-            icon: const Icon(AppIcons.calendar01),
-            label: Text(_dateFilterLabel),
-          ),
-          if (_from != null)
-            IconButton(
-              tooltip: S.clearSearch,
-              onPressed: () {
-                setState(() {
-                  _from = null;
-                  _to = null;
-                });
-                _load(offset: 0);
-              },
-              icon: const Icon(AppIcons.cancel01),
+          if (page != null && page.total > 0)
+            AdminPagination(
+              page: page.offset ~/ (page.limit > 0 ? page.limit : _pageSize),
+              pages: (page.total / (page.limit > 0 ? page.limit : _pageSize))
+                  .ceil(),
+              count: page.total,
+              pageSize: page.limit > 0 ? page.limit : _pageSize,
+              labelBuilder: S.recurringRowsLabel,
+              onChanged: (value) => _load(
+                offset: value * (page.limit > 0 ? page.limit : _pageSize),
+              ),
             ),
         ],
       ),
     );
   }
 
-  Widget _filterLabel(String value) =>
-      Text(value, maxLines: 1, overflow: TextOverflow.ellipsis);
+  Widget _filters(AdminRecurringProductOrdersState state) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final searchWidth =
+            constraints.maxWidth < AppDimensions.searchFieldWidth
+            ? constraints.maxWidth
+            : AppDimensions.searchFieldWidth;
+        return Wrap(
+          spacing: AppSpacing.sm,
+          runSpacing: AppSpacing.sm,
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            SizedBox(
+              width: searchWidth,
+              child: AdminSearchField(
+                controller: _search,
+                onChanged: _onSearchChanged,
+                hintText: S.recurringSearchHint,
+              ),
+            ),
+            AdminFilterButton<String?>(
+              filter: _status,
+              options: _statusOptions,
+              optionLabel: (value) => _statusLabel(value!),
+              onFilterChanged: _setStatusFilter,
+              buttonLabel: S.status,
+              allLabel: S.recurringAllStatuses,
+              allValue: null,
+              hasActiveFilter: _status != null,
+              onClearFilter: () => _setStatusFilter(null),
+            ),
+            AdminFilterButton<String?>(
+              filter: _branchId,
+              options: [
+                for (final branch in state.branches)
+                  if (branch['id']?.toString().isNotEmpty == true)
+                    branch['id'].toString(),
+              ],
+              optionLabel: (value) => _branchOptionName(state.branches, value!),
+              onFilterChanged: _setBranchFilter,
+              buttonLabel: S.recurringBranch,
+              buttonIcon: AppIcons.store01,
+              allLabel: S.recurringAllBranches,
+              allValue: null,
+              hasActiveFilter: _branchId != null,
+              onClearFilter: () => _setBranchFilter(null),
+            ),
+            AdminToolbarButton(
+              label: _dateFilterLabel,
+              icon: AppIcons.calendar01,
+              active: _from != null,
+              onPressed: _chooseDates,
+            ),
+            if (_hasActiveFilters)
+              AdminToolbarButton(
+                label: S.clearFilters,
+                icon: AppIcons.cancel01,
+                onPressed: _clearFilters,
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  String _branchOptionName(List<Map<String, dynamic>> branches, String id) {
+    final branch = branches.where((value) => value['id']?.toString() == id);
+    if (branch.isEmpty) return id;
+    final value = branch.first;
+    return AppLocale.instance.isArabic
+        ? (value['name_ar'] ?? value['name_en'] ?? id).toString()
+        : (value['name_en'] ?? value['name_ar'] ?? id).toString();
+  }
+
+  String _productsSummary(AdminRecurringProductSchedule schedule) => schedule
+      .items
+      .map((item) => '${_itemName(item)} × ${item.quantity}')
+      .join(AppLocale.instance.isArabic ? '، ' : ', ');
+
+  Color _statusColor(String status) => switch (status) {
+    'active' => AppColor.adminStatusSafe,
+    'pending' || 'awaiting_confirmation' => AppColor.adminWarning,
+    'cancelled' || 'expired' || 'failed' => AppColor.errorColor,
+    _ => AppColor.adminInfo,
+  };
 
   Widget _scheduleCard(AdminRecurringProductSchedule schedule) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final stateText = _statusLabel(schedule.status);
     final customer = schedule.customerName?.trim().isNotEmpty == true
         ? schedule.customerName!
         : S.recurringCustomer;
-    final itemSummary = schedule.items
-        .map((item) => '${_itemName(item)} × ${item.quantity}')
-        .join(AppLocale.instance.isArabic ? '، ' : ', ');
     return Card(
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
@@ -617,48 +670,50 @@ class _RecurringProductOrdersPageState
               Row(
                 children: [
                   Expanded(
-                    child: Text(
-                      customer,
-                      style: Theme.of(context).textTheme.titleMedium,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          customer,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        if (schedule.customerPhone?.isNotEmpty == true)
+                          Text(
+                            schedule.customerPhone!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                      ],
                     ),
                   ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.sm,
-                      vertical: AppSpacing.xxs,
-                    ),
-                    decoration: BoxDecoration(
-                      color: dark
-                          ? AppColor.darkSurfaceContainer
-                          : schedule.status == 'active'
-                          ? AppColor.trendPositiveSurface
-                          : AppColor.lightGreyColor,
-                      borderRadius: BorderRadius.circular(AppRadius.pill),
-                    ),
-                    child: Text(
-                      stateText,
-                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                        color: dark
-                            ? AppColor.darkText
-                            : schedule.status == 'active'
-                            ? AppColor.adminStatusSafe
-                            : AppColor.adminBody,
-                      ),
-                    ),
+                  const SizedBox(width: AppSpacing.sm),
+                  AdminStatusBadge(
+                    label: _statusLabel(schedule.status),
+                    color: _statusColor(schedule.status),
                   ),
                 ],
               ),
-              if (schedule.customerPhone?.isNotEmpty == true)
-                Padding(
-                  padding: const EdgeInsets.only(top: AppSpacing.xxs),
-                  child: Text(
-                    schedule.customerPhone!,
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ),
-              const SizedBox(height: AppSpacing.sm),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                schedule.name?.trim().isNotEmpty == true
+                    ? schedule.name!
+                    : _frequency(schedule),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+              Text(
+                _productsSummary(schedule),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+              const SizedBox(height: AppSpacing.xs),
               Wrap(
-                spacing: AppSpacing.md,
+                spacing: AppSpacing.sm,
                 runSpacing: AppSpacing.xs,
                 children: [
                   _meta(AppIcons.store01, _branchName(schedule)),
@@ -673,39 +728,21 @@ class _RecurringProductOrdersPageState
                   ),
                 ],
               ),
-              const SizedBox(height: AppSpacing.xs),
-              Text(itemSummary, maxLines: 2, overflow: TextOverflow.ellipsis),
-              const SizedBox(height: AppSpacing.sm),
-              Row(
+              const Divider(),
+              Wrap(
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.xs,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          S.recurringEstimatedOrderValue,
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                        Text(
-                          _money(schedule.estimatedTotal),
-                          style: Theme.of(context).textTheme.titleSmall,
-                        ),
-                      ],
-                    ),
+                  Text(
+                    '${S.recurringEstimatedOrderValue}: ${_money(schedule.estimatedTotal)}',
+                    style: Theme.of(context).textTheme.titleSmall,
                   ),
                   if (schedule.pendingCount > 0)
-                    Chip(
-                      avatar: const Icon(AppIcons.alarmClock),
-                      label: Text(
-                        '${schedule.pendingCount} · ${S.recurringAwaitingConfirmation}',
-                      ),
+                    Text(
+                      '${schedule.pendingCount} · ${S.recurringAwaitingConfirmation}',
+                      style: Theme.of(context).textTheme.bodySmall,
                     ),
-                  const SizedBox(width: AppSpacing.xs),
-                  Icon(
-                    Directionality.of(context) == TextDirection.rtl
-                        ? AppIcons.arrowLeft01
-                        : AppIcons.arrowRight01,
-                  ),
                 ],
               ),
               Text(
@@ -719,48 +756,22 @@ class _RecurringProductOrdersPageState
     );
   }
 
-  Widget _meta(IconData icon, String label) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Icon(icon, size: AppSizes.px16, color: AppColor.adminMuted),
-      const SizedBox(width: AppSpacing.xxs),
-      Text(label, style: Theme.of(context).textTheme.bodySmall),
-    ],
+  Widget _meta(IconData icon, String label) => ConstrainedBox(
+    constraints: const BoxConstraints(maxWidth: AppDimensions.dialogFormWidth),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: AppSizes.px16, color: AppColor.adminMuted),
+        const SizedBox(width: AppSpacing.xxs),
+        Flexible(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ),
+      ],
+    ),
   );
-
-  Widget _pagination(AdminRecurringProductSchedulePage? page) {
-    if (page == null || page.total == 0) return const SizedBox.shrink();
-    final first = page.offset + 1;
-    final last = (page.offset + page.items.length).clamp(0, page.total);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-      child: Row(
-        children: [
-          Expanded(child: Text(S.recurringRowsLabel(first, last, page.total))),
-          IconButton(
-            tooltip: S.recurringPreviousPage,
-            onPressed: page.offset == 0
-                ? null
-                : () => _load(offset: page.offset - _pageSize),
-            icon: Icon(
-              Directionality.of(context) == TextDirection.rtl
-                  ? AppIcons.arrowRight01
-                  : AppIcons.arrowLeft01,
-            ),
-          ),
-          IconButton(
-            tooltip: S.recurringNextPage,
-            onPressed: page.offset + page.items.length >= page.total
-                ? null
-                : () => _load(offset: page.offset + _pageSize),
-            icon: Icon(
-              Directionality.of(context) == TextDirection.rtl
-                  ? AppIcons.arrowLeft01
-                  : AppIcons.arrowRight01,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }

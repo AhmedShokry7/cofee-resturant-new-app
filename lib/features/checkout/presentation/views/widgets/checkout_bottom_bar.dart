@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
+import 'package:new_coffee/core/locale/app_copy.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
 import 'package:new_coffee/features/cart/presentation/manager/cart/cart_cubit.dart';
 import 'package:new_coffee/features/checkout/presentation/views/payment_method_page.dart';
@@ -10,6 +11,7 @@ import 'package:new_coffee/shared/widgets/primary_bottom_bar.dart';
 import 'package:new_coffee/features/branch/presentation/manager/branch/branch_cubit.dart';
 import 'package:new_coffee/features/branch/presentation/views/widgets/branch_selector.dart';
 import 'package:new_coffee/shared/utils/optional_provider.dart';
+import 'package:new_coffee/features/auth/presentation/views/widgets/progressive_profile_prompt.dart';
 
 class CheckoutBottomBar extends StatelessWidget {
   const CheckoutBottomBar({super.key});
@@ -76,6 +78,19 @@ class CheckoutBottomBar extends StatelessWidget {
               cart.items.isNotEmpty &&
               (context.read<CheckoutCubit>().branchId?.trim().isNotEmpty ??
                   false);
+          final canAddContactPhone =
+              !cartLoading &&
+              state.quoteErrorReason == AppCopy.checkoutContactPhoneRequired &&
+              !state.quoteLoading &&
+              !state.isResolvingZone &&
+              !state.addressOutOfZone &&
+              !state.deliveryBlocked &&
+              !state.deliveryZonesLoading &&
+              !state.isApplyingCoupon &&
+              (!state.fulfillment.isDelivery ||
+                  state.selectedDeliveryZone != null) &&
+              cart.items.isNotEmpty &&
+              (checkout.branchId?.trim().isNotEmpty ?? false);
 
           return Column(
             mainAxisSize: MainAxisSize.min,
@@ -84,7 +99,9 @@ class CheckoutBottomBar extends StatelessWidget {
               if (!branchMissing &&
                   !cartLoading &&
                   state.quoteError != null &&
-                  state.quoteErrorReason == null) ...[
+                  (state.quoteErrorReason == null ||
+                      state.quoteErrorReason ==
+                          AppCopy.checkoutContactPhoneRequired)) ...[
                 Padding(
                   padding: const EdgeInsets.fromLTRB(
                     AppSpacing.paymentCompactSectionGap,
@@ -102,6 +119,9 @@ class CheckoutBottomBar extends StatelessWidget {
               PrimaryBottomBar(
                 text: branchMissing
                     ? S.chooseBranch
+                    : state.quoteErrorReason ==
+                          AppCopy.checkoutContactPhoneRequired
+                    ? S.checkoutAddContactPhone
                     : canRetryQuote
                     ? S.retry
                     : S.continueToPayment,
@@ -111,13 +131,27 @@ class CheckoutBottomBar extends StatelessWidget {
                     (cartLoading && !branchMissing),
                 enabled: branchMissing
                     ? branchPickerAvailable
-                    : canContinue || canRetryQuote,
+                    : canContinue || canRetryQuote || canAddContactPhone,
                 onPressed: () {
                   if (branchMissing) {
                     BranchSelector.choose(context);
                     return;
                   }
                   if (state.quoteError != null) {
+                    if (state.quoteErrorReason ==
+                        AppCopy.checkoutContactPhoneRequired) {
+                      ProgressiveProfilePrompt.requireContactPhone(
+                        context,
+                      ).then((saved) {
+                        if (saved && context.mounted) {
+                          context.read<CheckoutCubit>().refreshCheckoutQuote(
+                            context.read<CartCubit>().state.items,
+                            forceRetry: true,
+                          );
+                        }
+                      });
+                      return;
+                    }
                     if (state.quoteErrorReason != null) return;
                     context.read<CheckoutCubit>().refreshCheckoutQuote(
                       context.read<CartCubit>().state.items,

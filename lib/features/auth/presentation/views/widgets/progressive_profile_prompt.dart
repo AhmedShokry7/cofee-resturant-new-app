@@ -16,6 +16,22 @@ import 'package:new_coffee/shared/widgets/custom_btn.dart';
 /// missing name at sign-in; fulfillment contact remains optional until the
 /// customer starts an operation that needs it.
 abstract final class ProgressiveProfilePrompt {
+  /// Collects the unverified contact number required by checkout policy.
+  /// This does not use the phone identity or OTP flow.
+  static Future<bool> requireContactPhone(BuildContext context) async {
+    final repository = context.read<AuthRepository>();
+    final user = await repository.currentUser();
+    if (!context.mounted || user == null) return false;
+    return await showModalBottomSheet<bool>(
+          context: context,
+          isScrollControlled: true,
+          useSafeArea: true,
+          builder: (_) =>
+              _ProgressiveProfileSheet(user: user, contactPhoneRequired: true),
+        ) ??
+        false;
+  }
+
   static Future<void> maybeShow(BuildContext context, AuthUser user) async {
     if (!user.needsOptionalNameCompletion) return;
     final key = 'profile_completion_skipped_${user.id}';
@@ -37,8 +53,12 @@ abstract final class ProgressiveProfilePrompt {
 }
 
 class _ProgressiveProfileSheet extends StatefulWidget {
-  const _ProgressiveProfileSheet({required this.user});
+  const _ProgressiveProfileSheet({
+    required this.user,
+    this.contactPhoneRequired = false,
+  });
   final AuthUser user;
+  final bool contactPhoneRequired;
 
   @override
   State<_ProgressiveProfileSheet> createState() =>
@@ -65,6 +85,10 @@ class _ProgressiveProfileSheetState extends State<_ProgressiveProfileSheet> {
   Future<void> _save() async {
     final rawPhone = _phone.text.trim();
     final phone = rawPhone.isEmpty ? null : AuthFormRules.e164Of(rawPhone);
+    if (widget.contactPhoneRequired && rawPhone.isEmpty) {
+      setState(() => _error = S.checkoutContactPhoneRequired);
+      return;
+    }
     if (rawPhone.isNotEmpty && phone == null) {
       setState(() => _error = S.validPhoneNumber);
       return;
@@ -111,11 +135,17 @@ class _ProgressiveProfileSheetState extends State<_ProgressiveProfileSheet> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              S.completeProfileTitle,
+              widget.contactPhoneRequired
+                  ? S.checkoutAddContactPhone
+                  : S.completeProfileTitle,
               style: Theme.of(context).textTheme.titleLarge,
             ),
             SizedBox(height: AppSpacing.sm),
-            Text(S.completeProfileSubtitle),
+            Text(
+              widget.contactPhoneRequired
+                  ? S.checkoutContactPhoneRequired
+                  : S.completeProfileSubtitle,
+            ),
             SizedBox(height: AppSpacing.lg),
             if (widget.user.email?.isNotEmpty == true)
               ListTile(
@@ -168,12 +198,13 @@ class _ProgressiveProfileSheetState extends State<_ProgressiveProfileSheet> {
                     )
                   : Text(S.profileCompletionSave),
             ),
-            CustomTextButton(
-              onPressed: _saving
-                  ? null
-                  : () => Navigator.of(context).pop(false),
-              child: Text(S.profileCompletionSkip),
-            ),
+            if (!widget.contactPhoneRequired)
+              CustomTextButton(
+                onPressed: _saving
+                    ? null
+                    : () => Navigator.of(context).pop(false),
+                child: Text(S.profileCompletionSkip),
+              ),
           ],
         ),
       ),

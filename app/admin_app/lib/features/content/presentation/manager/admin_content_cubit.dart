@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:admin_app/core/error/admin_error_message.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/features/content/data/admin_content_repository.dart';
+import 'package:admin_app/features/content/data/admin_content_starter_content.dart';
 import 'package:admin_app/features/content/domain/admin_content_record.dart';
 import 'package:admin_app/features/content/domain/admin_content_repository.dart';
 import 'package:admin_app/features/content/presentation/manager/admin_content_state.dart';
@@ -25,12 +26,20 @@ class AdminContentCubit extends Cubit<AdminContentState> {
         _repository.loadOnboardingSlides(),
       ]);
       if (isClosed || generation != _loadGeneration) return;
+      final legalDocuments = results[0] as List<LegalDocumentContent>;
+      final faqItems = results[1] as List<FaqContent>;
       emit(
         state.copyWith(
           status: AdminContentStatus.ready,
-          legalDocuments: results[0] as List<LegalDocumentContent>,
-          faqItems: results[1] as List<FaqContent>,
+          legalDocuments: legalDocuments.isEmpty
+              ? [AdminContentStarterContent.privacyPolicy]
+              : legalDocuments,
+          faqItems: faqItems.isEmpty
+              ? AdminContentStarterContent.faqItems
+              : faqItems,
           onboardingSlides: results[2] as List<OnboardingSlideContent>,
+          usesStarterLegalDocument: legalDocuments.isEmpty,
+          usesStarterFaqItems: faqItems.isEmpty,
           clearError: true,
         ),
       );
@@ -56,6 +65,15 @@ class AdminContentCubit extends Cubit<AdminContentState> {
 
   Future<bool> saveFaqItem(FaqContent item) =>
       _mutate(() => _repository.saveFaqItem(item));
+
+  Future<bool> publishStarterFaqItems() => _mutate(
+    () => _repository.saveFaqItems(AdminContentStarterContent.faqItems),
+  );
+
+  Future<bool> publishStarterLegalDocument() => _mutate(
+    () =>
+        _repository.saveLegalDocument(AdminContentStarterContent.privacyPolicy),
+  );
 
   Future<bool> deleteFaqItem(String id) =>
       _mutate(() => _repository.deleteFaqItem(id));

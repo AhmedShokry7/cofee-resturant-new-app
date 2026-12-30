@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:new_coffee/core/locale/app_locale.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
+import 'package:new_coffee/core/locale/app_copy.dart';
 import 'package:new_coffee/core/navigation/app_route_observer.dart';
 import 'package:new_coffee/core/services/supabase_service.dart';
 import 'package:new_coffee/core/theme/theme_class.dart';
@@ -179,8 +180,13 @@ class _ReentryCheckoutCubit extends CheckoutCubit {
 
   final quoteRetries = <bool>[];
 
-  void retainQuoteFailure() =>
-      emit(state.copyWith(quoteError: 'failed', quoteLoading: false));
+  void retainQuoteFailure({AppCopy? reason}) => emit(
+    state.copyWith(
+      quoteError: 'failed',
+      quoteLoading: false,
+      quoteErrorReason: reason,
+    ),
+  );
 
   @override
   Future<void> ensureLoaded() async {}
@@ -539,6 +545,48 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(checkout.quoteRetries, [true, true]);
+    },
+  );
+
+  testWidgets(
+    'contact phone quote rejection shows the phone action, not Retry',
+    (tester) async {
+      final cart = CartCubit(
+        cartRepository: LocalCartRepository(),
+        catalogRepository: const MockProductRepository(),
+      );
+      final checkout = _ReentryCheckoutCubit()
+        ..retainQuoteFailure(reason: AppCopy.checkoutContactPhoneRequired);
+      addTearDown(cart.close);
+      addTearDown(checkout.close);
+      await cart.settled;
+      cart.add(
+        const ProductModel(
+          id: 'contact-phone-test-product',
+          name: 'Coffee',
+          price: 20,
+          image: '',
+        ),
+      );
+
+      await tester.pumpWidget(
+        MultiBlocProvider(
+          providers: [
+            BlocProvider<CartCubit>.value(value: cart),
+            BlocProvider<CheckoutCubit>.value(value: checkout),
+          ],
+          child: MaterialApp(
+            theme: ThemeClass.light(),
+            home: const Scaffold(bottomNavigationBar: CheckoutBottomBar()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text(S.checkoutAddContactPhone), findsOneWidget);
+      expect(find.text(S.retry), findsNothing);
+      expect(find.text(S.checkoutQuoteUnavailable), findsOneWidget);
+      expect(tester.takeException(), isNull);
     },
   );
 

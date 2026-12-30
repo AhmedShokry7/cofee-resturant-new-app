@@ -1631,6 +1631,45 @@ void main() {
   );
 
   test(
+    'contact phone policy error is actionable and does not quote loop',
+    () async {
+      final orders = _FailedQuoteOrders(
+        firstQuoteError: PostgrestException(
+          message: 'valid contact phone required',
+          code: '42501',
+        ),
+      );
+      final cartCubit = CartCubit(
+        cartRepository: _RevisionCartRepository(),
+        catalogRepository: const MockProductRepository(),
+        branchId: 'branch-1',
+        userIdProvider: () => 'test-user',
+        serverWritesEnabled: false,
+      );
+      await cartCubit.settled;
+      addTearDown(cartCubit.close);
+      final cubit = _cubit(orders, branchId: 'branch-1', cartCubit: cartCubit);
+      addTearDown(cubit.close);
+      await cubit.load();
+
+      await cubit.refreshCheckoutQuote(cartCubit.state.items);
+      expect(
+        cubit.state.quoteErrorReason,
+        AppCopy.checkoutContactPhoneRequired,
+      );
+      expect(cubit.state.quoteErrorCopy, S.checkoutContactPhoneRequired);
+      expect(orders.quoteCalls, 1);
+
+      await cubit.refreshCheckoutQuote(cartCubit.state.items);
+      expect(orders.quoteCalls, 1);
+
+      // Explicit retry runs after the contact profile has been saved.
+      await cubit.refreshCheckoutQuote(cartCubit.state.items, forceRetry: true);
+      expect(orders.quoteCalls, 2);
+    },
+  );
+
+  test(
     'a failed cart sync is not retried on every checkout state emission',
     () async {
       final cartCubit = _FailingCartSyncCubit();

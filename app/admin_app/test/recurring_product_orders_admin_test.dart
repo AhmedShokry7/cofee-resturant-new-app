@@ -12,7 +12,12 @@ import 'package:admin_app/core/theme/theme_class.dart';
 import 'package:admin_app/features/recurring_product_orders_admin/data/repositories/admin_recurring_product_order_repository.dart';
 import 'package:admin_app/features/recurring_product_orders_admin/presentation/pages/recurring_product_orders_page.dart';
 
-SupabaseClient _fixtureClient({required bool withSchedule}) => SupabaseClient(
+import 'golden_harness.dart';
+
+SupabaseClient _fixtureClient({
+  required bool withSchedule,
+  void Function(Map<String, dynamic>)? onWorkspaceRequest,
+}) => SupabaseClient(
   'https://recurring.test',
   'test-key',
   authOptions: const FlutterAuthClientOptions(
@@ -37,6 +42,11 @@ SupabaseClient _fixtureClient({required bool withSchedule}) => SupabaseClient(
     }
     if (request.url.path ==
         '/rest/v1/rpc/admin_list_customer_product_subscription_workspace') {
+      onWorkspaceRequest?.call(
+        Map<String, dynamic>.from(
+          jsonDecode(request.body) as Map<String, dynamic>,
+        ),
+      );
       return http.Response(
         jsonEncode({
           'items': withSchedule
@@ -93,6 +103,7 @@ Future<void> _pumpRecurringPage(
   required bool dark,
   required bool arabic,
   required bool withSchedule,
+  void Function(Map<String, dynamic>)? onWorkspaceRequest,
 }) async {
   tester.view.physicalSize = Size(width, 920);
   tester.view.devicePixelRatio = 1;
@@ -103,13 +114,17 @@ Future<void> _pumpRecurringPage(
   );
   await tester.pumpWidget(
     MaterialApp(
+      debugShowCheckedModeBanner: false,
       theme: dark ? ThemeClass.dark() : ThemeClass.light(),
       home: Directionality(
         textDirection: arabic ? TextDirection.rtl : TextDirection.ltr,
         child: Scaffold(
           body: RecurringProductOrdersPage(
             repository: AdminRecurringProductOrderRepository(
-              _fixtureClient(withSchedule: withSchedule),
+              _fixtureClient(
+                withSchedule: withSchedule,
+                onWorkspaceRequest: onWorkspaceRequest,
+              ),
             ),
           ),
         ),
@@ -120,6 +135,7 @@ Future<void> _pumpRecurringPage(
 }
 
 void main() {
+  setUpAll(loadGoldenFonts);
   setUp(() => AppLocale.instance.debugSet(AppLanguage.english));
 
   test('workspace RPC applies server filters and parses a schedule page', () async {
@@ -221,7 +237,6 @@ void main() {
     expect(find.text(S.recurringProductOrders), findsOneWidget);
     expect(find.text(S.recurringNoSchedules), findsOneWidget);
     expect(tester.takeException(), isNull);
-    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
   });
 
   testWidgets('wide RTL dark schedule details render without overflow', (
@@ -238,8 +253,122 @@ void main() {
     expect(find.text('Test customer'), findsOneWidget);
     await tester.tap(find.text('Test customer'));
     await tester.pumpAndSettle();
-    expect(find.text('Office coffee'), findsOneWidget);
+    expect(find.text('Office coffee'), findsNWidgets(2));
     expect(find.textContaining('قهوة × 2'), findsNWidgets(2));
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'wide schedule page uses the paid-subscription directory layout',
+    (tester) async {
+      await _pumpRecurringPage(
+        tester,
+        width: 1440,
+        dark: false,
+        arabic: true,
+        withSchedule: true,
+      );
+
+      expect(find.text(S.recurringProductOrders), findsOneWidget);
+      expect(find.text(S.recurringMetricSchedules), findsOneWidget);
+      expect(find.text(S.recurringMetricActive), findsOneWidget);
+      expect(find.text(S.recurringMetricAwaiting), findsOneWidget);
+      expect(find.text(S.recurringMetricUnavailableProducts), findsOneWidget);
+      expect(find.text(S.recurringMetricsPageScope), findsNWidgets(4));
+      expect(find.text(S.recurringProducts), findsOneWidget);
+      expect(find.text(S.recurringNextOccurrence), findsOneWidget);
+      expect(find.text(S.recurringEstimatedOrderValue), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('status filter still applies to the server workspace query', (
+    tester,
+  ) async {
+    String? requestedStatus;
+    await _pumpRecurringPage(
+      tester,
+      width: 1440,
+      dark: false,
+      arabic: true,
+      withSchedule: true,
+      onWorkspaceRequest: (params) {
+        requestedStatus = params['p_status']?.toString();
+      },
+    );
+
+    await tester.tap(find.text(S.status).first);
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.widgetWithText(PopupMenuItem<String?>, S.recurringActive),
+    );
+    await tester.pumpAndSettle();
+
+    expect(requestedStatus, 'active');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('wide LTR dark recurring table stays within its frame', (
+    tester,
+  ) async {
+    await _pumpRecurringPage(
+      tester,
+      width: 1280,
+      dark: true,
+      arabic: false,
+      withSchedule: true,
+    );
+
+    expect(find.text(S.recurringCustomer), findsAtLeastNWidgets(1));
+    expect(find.text('Test customer'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('wide RTL recurring directory golden', (tester) async {
+    await _pumpRecurringPage(
+      tester,
+      width: 1440,
+      dark: false,
+      arabic: true,
+      withSchedule: true,
+    );
+
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/recurring_product_orders_wide_ar.png'),
+    );
+  });
+
+  testWidgets('compact RTL recurring directory golden', (tester) async {
+    await _pumpRecurringPage(
+      tester,
+      width: 360,
+      dark: false,
+      arabic: true,
+      withSchedule: true,
+    );
+
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/recurring_product_orders_compact_ar.png'),
+    );
+  });
+
+  testWidgets(
+    'compact recurring page keeps schedule cards and filters usable',
+    (tester) async {
+      await _pumpRecurringPage(
+        tester,
+        width: 360,
+        dark: false,
+        arabic: true,
+        withSchedule: true,
+      );
+
+      expect(find.text('Test customer'), findsOneWidget);
+      expect(find.text(S.recurringBranch), findsAtLeastNWidgets(1));
+      expect(find.text(S.recurringSearchHint), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

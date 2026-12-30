@@ -10,6 +10,7 @@ abstract interface class AdminContentRepository {
   Future<void> setLegalPublished(String id, bool published);
 
   Future<void> saveFaqItem(FaqContent item);
+  Future<void> saveFaqItems(List<FaqContent> items);
   Future<void> deleteFaqItem(String id);
   Future<void> setFaqActive(String id, bool active);
 

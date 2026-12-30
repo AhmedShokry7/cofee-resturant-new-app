@@ -11,6 +11,7 @@ import 'package:admin_app/features/content/domain/admin_content_record.dart';
 import 'package:admin_app/features/content/presentation/manager/admin_content_cubit.dart';
 import 'package:admin_app/features/content/presentation/manager/admin_content_state.dart';
 import 'package:admin_app/features/content/presentation/widgets/admin_content_editor_dialog.dart';
+import 'package:admin_app/shared/widgets/admin_empty_state.dart';
 import 'package:admin_app/shared/widgets/admin_inline_error.dart';
 import 'package:admin_app/shared/widgets/admin_page_frame.dart';
 import 'package:admin_app/shared/widgets/admin_page_header.dart';
@@ -24,11 +25,13 @@ class AdminContentPage extends StatefulWidget {
     required this.searchController,
     this.canManage = false,
     this.cubit,
+    this.onOpenVisualEditor,
   });
 
   final AdminSearchController searchController;
   final bool canManage;
   final AdminContentCubit? cubit;
+  final VoidCallback? onOpenVisualEditor;
 
   @override
   State<AdminContentPage> createState() => _AdminContentPageState();
@@ -79,6 +82,7 @@ class _AdminContentPageState extends State<AdminContentPage> {
             preview: _arabic ? item.contentAr : item.contentEn,
             metadata: '${item.slug} · ${S.contentVersion} ${item.version}',
             enabled: item.isPublished,
+            isStarter: state.usesStarterLegalDocument,
           ),
       ],
       AdminContentKind.faq => [
@@ -93,6 +97,7 @@ class _AdminContentPageState extends State<AdminContentPage> {
                 '${S.contentCategory}: ${item.category} · '
                 '${S.contentSortOrder}: ${item.sortOrder}',
             enabled: item.isActive,
+            isStarter: state.usesStarterFaqItems,
           ),
       ],
       AdminContentKind.onboardingSlide => [
@@ -105,6 +110,7 @@ class _AdminContentPageState extends State<AdminContentPage> {
             preview: _arabic ? item.bodyAr : item.bodyEn,
             metadata: '${S.contentSortOrder}: ${item.sortOrder}',
             enabled: item.isActive,
+            isStarter: false,
           ),
       ],
     };
@@ -254,6 +260,15 @@ class _AdminContentPageState extends State<AdminContentPage> {
             );
           }
           final rows = _rows(state);
+          final usesStarterContent = switch (_kind) {
+            AdminContentKind.legalDocument => state.usesStarterLegalDocument,
+            AdminContentKind.faq => state.usesStarterFaqItems,
+            AdminContentKind.onboardingSlide => false,
+          };
+          final canCreate =
+              widget.canManage &&
+              !usesStarterContent &&
+              (_kind != AdminContentKind.onboardingSlide || rows.isNotEmpty);
           return AdminPageFrame(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -264,7 +279,7 @@ class _AdminContentPageState extends State<AdminContentPage> {
                   footer: widget.canManage
                       ? null
                       : AdminReadOnlyHint(message: S.noAccessMessage),
-                  actions: widget.canManage
+                  actions: canCreate
                       ? [
                           FilledButton.icon(
                             key: const ValueKey('content-add'),
@@ -307,16 +322,48 @@ class _AdminContentPageState extends State<AdminContentPage> {
                   ),
                 ),
                 const SizedBox(height: AppSpacing.sm),
+                if (usesStarterContent) ...[
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(AppSpacing.md),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(S.contentStarterNotice),
+                          if (widget.canManage) ...[
+                            const SizedBox(height: AppSpacing.sm),
+                            Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              child: FilledButton.icon(
+                                key: const ValueKey('content-publish-starter'),
+                                onPressed: () async {
+                                  final ok = _kind == AdminContentKind.faq
+                                      ? await _cubit.publishStarterFaqItems()
+                                      : await _cubit
+                                            .publishStarterLegalDocument();
+                                  if (mounted) {
+                                    _showMessage(
+                                      ok
+                                          ? S.contentSaveSucceeded
+                                          : S.contentActionFailed,
+                                      error: !ok,
+                                    );
+                                  }
+                                },
+                                icon: const Icon(AppIcons.tick01),
+                                label: Text(S.contentPublishStarter),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                ],
                 Expanded(
                   child: rows.isEmpty
-                      ? Center(
-                          child: Text(
-                            _search.isEmpty
-                                ? S.contentNoItems
-                                : S.contentNoSearchResults,
-                            textAlign: TextAlign.center,
-                          ),
-                        )
+                      ? _emptySectionState()
                       : ListView.separated(
                           key: const ValueKey('content-record-list'),
                           itemCount: rows.length,
@@ -325,7 +372,11 @@ class _AdminContentPageState extends State<AdminContentPage> {
                           itemBuilder: (context, index) {
                             final row = rows[index];
                             return _ContentRecordTile(
-                              key: ValueKey('content-row-${row.record.id}'),
+                              key: ValueKey(
+                                row.record.id == null
+                                    ? 'content-starter-${row.kind.name}-$index'
+                                    : 'content-row-${row.record.id}',
+                              ),
                               row: row,
                               canManage: widget.canManage,
                               busy:
@@ -347,6 +398,29 @@ class _AdminContentPageState extends State<AdminContentPage> {
     );
   }
 
+  Widget _emptySectionState() {
+    if (_search.isNotEmpty) {
+      return Center(
+        child: Text(S.contentNoSearchResults, textAlign: TextAlign.center),
+      );
+    }
+    if (_kind == AdminContentKind.onboardingSlide) {
+      return AdminEmptyState(
+        icon: AppIcons.layers01,
+        message: S.contentOnboardingManagedByVisualEditor,
+        action: widget.onOpenVisualEditor == null
+            ? null
+            : OutlinedButton.icon(
+                key: const ValueKey('content-open-visual-editor'),
+                onPressed: widget.onOpenVisualEditor,
+                icon: const Icon(AppIcons.layers01),
+                label: Text(S.contentOpenVisualEditor),
+              ),
+      );
+    }
+    return Center(child: Text(S.contentNoItems, textAlign: TextAlign.center));
+  }
+
   Widget _sectionChip(AdminContentKind kind, String label) => ChoiceChip(
     key: ValueKey('content-section-${kind.name}'),
     label: Text(label),
@@ -364,6 +438,7 @@ class _ContentRowData {
     required this.preview,
     required this.metadata,
     required this.enabled,
+    required this.isStarter,
   });
 
   final AdminContentKind kind;
@@ -373,6 +448,7 @@ class _ContentRowData {
   final String preview;
   final String metadata;
   final bool enabled;
+  final bool isStarter;
 }
 
 class _ContentRecordTile extends StatelessWidget {
@@ -395,11 +471,13 @@ class _ContentRecordTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final statusLabel = switch (row.kind) {
-      AdminContentKind.legalDocument =>
-        row.enabled ? S.contentStatusPublished : S.contentStatusDraft,
-      _ => row.enabled ? S.contentStatusActive : S.contentStatusInactive,
-    };
+    final statusLabel = row.isStarter
+        ? S.contentStarterPreview
+        : switch (row.kind) {
+            AdminContentKind.legalDocument =>
+              row.enabled ? S.contentStatusPublished : S.contentStatusDraft,
+            _ => row.enabled ? S.contentStatusActive : S.contentStatusInactive,
+          };
     return Card(
       margin: EdgeInsets.zero,
       child: Padding(
@@ -440,7 +518,7 @@ class _ContentRecordTile extends StatelessWidget {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Chip(label: Text(statusLabel)),
-                if (canManage)
+                if (canManage && !row.isStarter)
                   Semantics(
                     label: row.kind == AdminContentKind.legalDocument
                         ? S.contentPublished
@@ -451,13 +529,13 @@ class _ContentRecordTile extends StatelessWidget {
                       onChanged: busy ? null : onEnabledChanged,
                     ),
                   ),
-                if (canManage)
+                if (canManage && !row.isStarter)
                   IconButton(
                     tooltip: S.edit,
                     onPressed: busy ? null : onEdit,
                     icon: const Icon(AppIcons.edit01),
                   ),
-                if (canManage)
+                if (canManage && !row.isStarter)
                   IconButton(
                     tooltip: S.delete,
                     onPressed: busy ? null : onDelete,

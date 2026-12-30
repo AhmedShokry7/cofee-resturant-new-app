@@ -2539,8 +2539,21 @@ class S {
       _ar ? 'الموعد القادم' : 'Next occurrence';
   static String get recurringCreatedAt => _ar ? 'تاريخ الإنشاء' : 'Created';
   static String get recurringOccurrences => _ar ? 'المواعيد' : 'Occurrences';
+  static String get recurringMetricSchedules =>
+      _ar ? 'جداول في الصفحة' : 'Schedules on page';
+  static String get recurringMetricActive =>
+      _ar ? 'جداول نشطة' : 'Active schedules';
+  static String get recurringMetricAwaiting =>
+      _ar ? 'طلبات بانتظار التأكيد' : 'Awaiting confirmations';
+  static String get recurringMetricUnavailableProducts =>
+      _ar ? 'منتجات غير متاحة' : 'Unavailable products';
+  static String get recurringMetricsPageScope =>
+      _ar ? 'من الصفحة الحالية' : 'On the current page';
   static String get recurringNoSchedules =>
       _ar ? 'لا توجد جداول طلبات' : 'No recurring schedules';
+  static String get recurringNoMatches => _ar
+      ? 'لا توجد جداول مطابقة للبحث والتصفية.'
+      : 'No schedules match your search and filters.';
   static String get recurringLoadFailed =>
       _ar ? 'تعذر تحميل جداول الطلبات' : 'Could not load recurring schedules';
   static String get recurringDateCreatedFilter =>
@@ -4874,8 +4887,8 @@ class S {
   static String get content => _ar ? 'المحتوى' : 'Content';
 
   static String get contentDescription => _ar
-      ? 'إدارة المستندات القانونية والأسئلة الشائعة وشرائح التعريف بالتطبيق.'
-      : 'Manage legal documents, FAQs, and customer onboarding slides.';
+      ? 'إدارة المستندات القانونية والأسئلة الشائعة. تُدار شرائح البداية من المحرر البصري.'
+      : 'Manage legal documents and FAQs. Onboarding slides are managed in the Visual Editor.';
 
   static String get contentLegalDocuments =>
       _ar ? 'المستندات القانونية' : 'Legal documents';
@@ -4911,6 +4924,18 @@ class S {
       : 'There is no content in this section.';
   static String get contentNoSearchResults =>
       _ar ? 'لا توجد نتائج مطابقة.' : 'No matching content.';
+  static String get contentStarterPreview =>
+      _ar ? 'افتراضي تطبيق العميل' : 'Customer app default';
+  static String get contentStarterNotice => _ar
+      ? 'هذه النصوص الافتراضية التي يعرضها تطبيق العميل حاليًا. احفظ المجموعة كاملة في المحتوى لإدارتها من هنا.'
+      : 'These are the starter texts currently shown by the Customer app. Save the full set to CMS to manage them here.';
+  static String get contentPublishStarter =>
+      _ar ? 'حفظ الافتراضيات في المحتوى' : 'Save defaults to CMS';
+  static String get contentOnboardingManagedByVisualEditor => _ar
+      ? 'شرائح البداية الفعلية تُدار من المحرر البصري. عند عدم وجود تصميم منشور، يعرض التطبيق الشرائح المضمنة فيه.'
+      : 'Customer onboarding slides are managed in the Visual Editor. The app uses its built-in slides until a design is published.';
+  static String get contentOpenVisualEditor =>
+      _ar ? 'فتح المحرر البصري' : 'Open Visual Editor';
   static String get contentSlug => _ar ? 'المعرّف المختصر' : 'Slug';
   static String get contentTitleArabic =>
       _ar ? 'العنوان بالعربية' : 'Arabic title';

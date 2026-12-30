@@ -393,6 +393,41 @@ void main() {
     );
   });
 
+  testWidgets('the delivery overview groups its desktop metrics', (
+    tester,
+  ) async {
+    AppLocale.instance.debugSet(AppLanguage.english);
+    tester.view.physicalSize = const Size(1024, 960);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final searchController = AdminSearchController();
+    addTearDown(searchController.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        key: const ValueKey('delivery-desktop-golden-harness'),
+        debugShowCheckedModeBanner: false,
+        theme: ThemeClass.light(),
+        locale: const Locale('en'),
+        supportedLocales: const [Locale('ar'), Locale('en')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        home: Scaffold(
+          body: DeliveryManagementPage(
+            searchController: searchController,
+            repository: _FixtureDeliveryRepository(),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/delivery_overview_1024x960_en.png'),
+    );
+  });
+
   testWidgets('assignment with no eligible representative stays queued', (
     tester,
   ) async {

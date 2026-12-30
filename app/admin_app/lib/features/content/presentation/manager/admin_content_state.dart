@@ -8,6 +8,8 @@ class AdminContentState {
     this.legalDocuments = const <LegalDocumentContent>[],
     this.faqItems = const <FaqContent>[],
     this.onboardingSlides = const <OnboardingSlideContent>[],
+    this.usesStarterLegalDocument = false,
+    this.usesStarterFaqItems = false,
     this.errorMessage,
   });
 
@@ -15,6 +17,8 @@ class AdminContentState {
   final List<LegalDocumentContent> legalDocuments;
   final List<FaqContent> faqItems;
   final List<OnboardingSlideContent> onboardingSlides;
+  final bool usesStarterLegalDocument;
+  final bool usesStarterFaqItems;
   final String? errorMessage;
 
   bool get isLoading => status == AdminContentStatus.loading;
@@ -29,6 +33,8 @@ class AdminContentState {
     List<LegalDocumentContent>? legalDocuments,
     List<FaqContent>? faqItems,
     List<OnboardingSlideContent>? onboardingSlides,
+    bool? usesStarterLegalDocument,
+    bool? usesStarterFaqItems,
     String? errorMessage,
     bool clearError = false,
   }) => AdminContentState(
@@ -36,6 +42,9 @@ class AdminContentState {
     legalDocuments: legalDocuments ?? this.legalDocuments,
     faqItems: faqItems ?? this.faqItems,
     onboardingSlides: onboardingSlides ?? this.onboardingSlides,
+    usesStarterLegalDocument:
+        usesStarterLegalDocument ?? this.usesStarterLegalDocument,
+    usesStarterFaqItems: usesStarterFaqItems ?? this.usesStarterFaqItems,
     errorMessage: clearError ? null : errorMessage ?? this.errorMessage,
   );
 }

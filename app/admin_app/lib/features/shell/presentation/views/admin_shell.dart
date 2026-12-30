@@ -398,6 +398,9 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
         return AdminContentPage(
           searchController: _searchController,
           canManage: widget.session.hasPermission('settings.write'),
+          onOpenVisualEditor: _canSelect('visualEditor')
+              ? () => _select('visualEditor')
+              : null,
         );
       case 'websites':
         return CustomerWebsitesPage(

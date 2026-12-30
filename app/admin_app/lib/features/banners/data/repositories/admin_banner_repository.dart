@@ -25,19 +25,27 @@ class AdminBannerRepository implements BannerRepository {
         .toList(growable: false);
     if (banners.isEmpty) return banners;
     final ids = banners.map((banner) => banner.id).toList(growable: false);
+    // Banner links were added after the original banners table. Keep the
+    // directory usable when that optional migration is absent or PostgREST's
+    // schema cache has not picked it up yet; base banner read errors still
+    // propagate normally.
     final links = await Future.wait([
-      _supabase
-          .schema('marketing')
-          .from('banner_products')
-          .select('banner_id,product_id,sort_order')
-          .inFilter('banner_id', ids)
-          .order('sort_order'),
-      _supabase
-          .schema('marketing')
-          .from('banner_categories')
-          .select('banner_id,category_id,sort_order')
-          .inFilter('banner_id', ids)
-          .order('sort_order'),
+      _loadOptionalLinkRows(
+        () => _supabase
+            .schema('marketing')
+            .from('banner_products')
+            .select('banner_id,product_id,sort_order')
+            .inFilter('banner_id', ids)
+            .order('sort_order'),
+      ),
+      _loadOptionalLinkRows(
+        () => _supabase
+            .schema('marketing')
+            .from('banner_categories')
+            .select('banner_id,category_id,sort_order')
+            .inFilter('banner_id', ids)
+            .order('sort_order'),
+      ),
     ]);
     final productsByBanner = <String, List<String>>{};
     final categoriesByBanner = <String, List<String>>{};
@@ -61,6 +69,32 @@ class AdminBannerRepository implements BannerRepository {
         )
         .toList(growable: false);
   }
+
+  Future<List<Map<String, dynamic>>> _loadOptionalLinkRows(
+    Future<List<Map<String, dynamic>>> Function() query,
+  ) async {
+    try {
+      return await query();
+    } on PostgrestException catch (error) {
+      // PGRST205: relation missing from PostgREST's schema cache.
+      // PGRST106: requested schema is not exposed.
+      // 42P01: relation does not exist in the database.
+      // 42703 / PGRST204: a link-table column is missing in an older schema.
+      // These tables only enrich the banner cards; none should blank the page.
+      if (_isUnavailableOptionalLinkSchema(error)) {
+        return const <Map<String, dynamic>>[];
+      }
+      rethrow;
+    }
+  }
+
+  bool _isUnavailableOptionalLinkSchema(PostgrestException error) => const {
+    'PGRST205',
+    'PGRST106',
+    '42P01',
+    '42703',
+    'PGRST204',
+  }.contains(error.code);
 
   @override
   Future<AdminBanner> createBanner(AdminBanner banner) async {
@@ -101,16 +135,20 @@ class AdminBannerRepository implements BannerRepository {
     required List<String> categoryIds,
   }) async {
     await Future.wait([
-      _supabase
-          .schema('marketing')
-          .from('banner_products')
-          .delete()
-          .eq('banner_id', bannerId),
-      _supabase
-          .schema('marketing')
-          .from('banner_categories')
-          .delete()
-          .eq('banner_id', bannerId),
+      _deleteOptionalLinkRows(
+        () => _supabase
+            .schema('marketing')
+            .from('banner_products')
+            .delete()
+            .eq('banner_id', bannerId),
+      ),
+      _deleteOptionalLinkRows(
+        () => _supabase
+            .schema('marketing')
+            .from('banner_categories')
+            .delete()
+            .eq('banner_id', bannerId),
+      ),
     ]);
     if (productIds.isNotEmpty) {
       await _supabase.schema('marketing').from('banner_products').insert([
@@ -127,6 +165,17 @@ class AdminBannerRepository implements BannerRepository {
             'sort_order': i,
           },
       ]);
+    }
+  }
+
+  Future<void> _deleteOptionalLinkRows(Future<dynamic> Function() query) async {
+    try {
+      await query();
+    } on PostgrestException catch (error) {
+      // A banner with no selected links can still be edited when the optional
+      // link-table migration is unavailable. Link inserts below remain strict.
+      if (_isUnavailableOptionalLinkSchema(error)) return;
+      rethrow;
     }
   }
 

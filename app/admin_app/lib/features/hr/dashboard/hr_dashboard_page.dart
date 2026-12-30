@@ -322,6 +322,11 @@ class _DashboardContent extends StatelessWidget {
               final panelWidth = showSideBySide
                   ? (constraints.maxWidth - AppSpacing.lg) / 2
                   : constraints.maxWidth;
+              final peopleRowCount =
+                  showSideBySide &&
+                      attendanceMetrics.length > peopleStatuses.length
+                  ? attendanceMetrics.length
+                  : peopleStatuses.length;
               return Wrap(
                 spacing: AppSpacing.lg,
                 runSpacing: AppSpacing.lg,
@@ -333,6 +338,7 @@ class _DashboardContent extends StatelessWidget {
                         context,
                         headcount,
                         peopleStatuses,
+                        minimumRowCount: peopleRowCount,
                         onOpenDestination: onOpenDestination,
                         canOpenDestination: canOpenDestination,
                       ),
@@ -420,6 +426,7 @@ class _DashboardContent extends StatelessWidget {
     BuildContext context,
     Map<String, dynamic> source,
     List<_ChartMetric> statuses, {
+    required int minimumRowCount,
     required ValueChanged<String>? onOpenDestination,
     required bool Function(String destinationId)? canOpenDestination,
   }) {
@@ -460,7 +467,7 @@ class _DashboardContent extends StatelessWidget {
         ),
       ),
       child: SizedBox(
-        height: 156,
+        height: math.max(156.0, minimumRowCount * AppSizes.px44),
         child: Row(
           children: [
             SizedBox(

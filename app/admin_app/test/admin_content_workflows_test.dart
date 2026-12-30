@@ -1,3 +1,4 @@
+import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/core/search/admin_search_controller.dart';
 import 'package:admin_app/features/content/domain/admin_content_record.dart';
 import 'package:admin_app/features/content/domain/admin_content_repository.dart';
@@ -8,42 +9,49 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 class _MemoryContentRepository implements AdminContentRepository {
-  final legalDocuments = <LegalDocumentContent>[
-    const LegalDocumentContent(
-      id: 'legal-1',
-      slug: 'privacy_policy',
-      titleAr: 'سياسة الخصوصية',
-      titleEn: 'Privacy policy',
-      contentAr: 'النص العربي',
-      contentEn: 'English policy text',
-      version: '1.0',
-      isPublished: true,
-    ),
-  ];
-  final faqItems = <FaqContent>[
-    const FaqContent(
-      id: 'faq-1',
-      category: 'general',
-      questionAr: 'السؤال الأول',
-      questionEn: 'Question one',
-      answerAr: 'الإجابة الأولى',
-      answerEn: 'First answer',
-      sortOrder: 0,
-      isActive: true,
-    ),
-  ];
-  final onboardingSlides = <OnboardingSlideContent>[
-    const OnboardingSlideContent(
-      id: 'slide-1',
-      imageUrl: 'https://example.test/slide.png',
-      titleAr: 'ابدأ',
-      titleEn: 'Get started',
-      bodyAr: 'الوصف',
-      bodyEn: 'Slide description',
-      sortOrder: 0,
-      isActive: true,
-    ),
-  ];
+  _MemoryContentRepository({bool empty = false}) {
+    if (empty) return;
+    legalDocuments.add(
+      const LegalDocumentContent(
+        id: 'legal-1',
+        slug: 'privacy_policy',
+        titleAr: 'سياسة الخصوصية',
+        titleEn: 'Privacy policy',
+        contentAr: 'النص العربي',
+        contentEn: 'English policy text',
+        version: '1.0',
+        isPublished: true,
+      ),
+    );
+    faqItems.add(
+      const FaqContent(
+        id: 'faq-1',
+        category: 'general',
+        questionAr: 'السؤال الأول',
+        questionEn: 'Question one',
+        answerAr: 'الإجابة الأولى',
+        answerEn: 'First answer',
+        sortOrder: 0,
+        isActive: true,
+      ),
+    );
+    onboardingSlides.add(
+      const OnboardingSlideContent(
+        id: 'slide-1',
+        imageUrl: 'https://example.test/slide.png',
+        titleAr: 'ابدأ',
+        titleEn: 'Get started',
+        bodyAr: 'الوصف',
+        bodyEn: 'Slide description',
+        sortOrder: 0,
+        isActive: true,
+      ),
+    );
+  }
+
+  final legalDocuments = <LegalDocumentContent>[];
+  final faqItems = <FaqContent>[];
+  final onboardingSlides = <OnboardingSlideContent>[];
 
   int _nextId = 1;
 
@@ -87,6 +95,13 @@ class _MemoryContentRepository implements AdminContentRepository {
   @override
   Future<void> saveFaqItem(FaqContent item) async {
     _save(faqItems, item);
+  }
+
+  @override
+  Future<void> saveFaqItems(List<FaqContent> items) async {
+    for (final item in items) {
+      _save(faqItems, item);
+    }
   }
 
   @override
@@ -305,6 +320,74 @@ void main() {
       expect(find.byKey(const ValueKey('content-add')), findsNothing);
       expect(find.byTooltip('Edit'), findsNothing);
       expect(find.byTooltip('Delete'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('shows and publishes the Customer starter content', (
+      tester,
+    ) async {
+      final repository = _MemoryContentRepository(empty: true);
+      final cubit = AdminContentCubit(repository: repository);
+      final search = AdminSearchController();
+      var openedVisualEditor = false;
+      addTearDown(cubit.close);
+      addTearDown(search.dispose);
+      await cubit.load();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: AdminContentPage(
+              searchController: search,
+              canManage: true,
+              cubit: cubit,
+              onOpenVisualEditor: () => openedVisualEditor = true,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Privacy policy'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('content-publish-starter')),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const ValueKey('content-publish-starter')));
+      await tester.pumpAndSettle();
+      expect(repository.legalDocuments, hasLength(1));
+      expect(cubit.state.usesStarterLegalDocument, isFalse);
+
+      await tester.tap(find.byKey(const ValueKey('content-section-faq')));
+      await tester.pumpAndSettle();
+      expect(find.text('How do I reserve a table or space?'), findsOneWidget);
+      expect(find.text('How can I follow my order?'), findsOneWidget);
+      expect(repository.faqItems, isEmpty);
+      expect(find.byTooltip(S.edit), findsNothing);
+      expect(find.byTooltip(S.delete), findsNothing);
+      expect(find.byType(Switch), findsNothing);
+
+      await tester.tap(find.byKey(const ValueKey('content-publish-starter')));
+      await tester.pumpAndSettle();
+      expect(repository.faqItems, hasLength(5));
+      expect(cubit.state.usesStarterFaqItems, isFalse);
+      expect(
+        find.byKey(const ValueKey('content-publish-starter')),
+        findsNothing,
+      );
+
+      await tester.tap(
+        find.byKey(const ValueKey('content-section-onboardingSlide')),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.text(S.contentOnboardingManagedByVisualEditor),
+        findsOneWidget,
+      );
+      await tester.tap(
+        find.byKey(const ValueKey('content-open-visual-editor')),
+      );
+      expect(openedVisualEditor, isTrue);
       expect(tester.takeException(), isNull);
     });
   });

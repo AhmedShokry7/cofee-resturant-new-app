@@ -418,6 +418,11 @@ class S {
   static String get checkoutPhoneUnverified => _ar
       ? 'يرجى توثيق رقم هاتفك من الملف الشخصي قبل إتمام الطلب.'
       : 'Verify your phone number in your profile before placing this order.';
+  static String get checkoutContactPhoneRequired => _ar
+      ? 'أضف رقم تواصل صالحًا إلى ملفك الشخصي لمتابعة الطلب.'
+      : 'Add a valid contact number to your profile to continue checkout.';
+  static String get checkoutAddContactPhone =>
+      _ar ? 'إضافة رقم تواصل' : 'Add contact number';
   static String get checkoutCartChanged => _ar
       ? 'تغيّرت السلة أو الأسعار. حدّث ملخص الطلب ثم حاول مرة أخرى.'
       : 'Your cart or prices changed. Refresh the order summary and try again.';

@@ -60,19 +60,19 @@ class _AdminContentEditorDialogState extends State<AdminContentEditorDialog> {
       },
       _ => switch (widget.kind) {
         AdminContentKind.legalDocument => <String, String>{
-          'slug': 'privacy',
-          'title_ar': 'سياسة الخصوصية',
-          'title_en': 'Privacy policy',
+          'slug': 'terms',
+          'title_ar': 'الشروط والأحكام',
+          'title_en': 'Terms and conditions',
           'version': '1.0',
-          'content_ar': _privacyStarterAr,
-          'content_en': _privacyStarterEn,
+          'content_ar': '',
+          'content_en': '',
         },
         AdminContentKind.faq => <String, String>{
           'category': 'general',
-          'question_ar': 'كيف أتابع طلبي؟',
-          'question_en': 'How can I follow my order?',
-          'answer_ar': 'افتح صفحة طلباتي لعرض حالة الطلب وتفاصيله. تظهر الإشعارات داخل التطبيق، ويمكن تفعيل إشعارات الهاتف من الإعدادات.',
-          'answer_en': 'Open My Orders to see the order status and details. Updates appear in the app; phone notifications can be enabled in Settings.',
+          'question_ar': '',
+          'question_en': '',
+          'answer_ar': '',
+          'answer_en': '',
           'sort_order': '${widget.initialSortOrder}',
         },
         AdminContentKind.onboardingSlide => <String, String>{
@@ -303,51 +303,3 @@ class _AdminContentEditorDialogState extends State<AdminContentEditorDialog> {
     );
   }
 }
-
-const _privacyStarterAr = '''آخر تحديث: 29 ديسمبر 2026
-
-توضح هذه الصفحة أنواع البيانات التي يستخدمها تطبيق غيم وصُهُب عند تقديم خدماته.
-
-البيانات التي تقدمها
-قد نعالج بيانات الحساب والتواصل التي تدخلها، ومعلومات الطلبات والحجوزات، والرسائل أو الملاحظات التي ترسلها عبر التطبيق.
-
-الموقع
-لاستخدام اقتراح الفروع القريبة، قد يطلب التطبيق إذن الوصول إلى موقع الجهاز. يمكنك رفض الإذن واختيار الفرع يدويًا.
-
-كيف تُستخدم البيانات
-تُستخدم البيانات لتشغيل الحساب، وإرسال الطلبات والحجوزات ومتابعتها، والرد على استفساراتك، وإدارة التفضيلات التي تختارها داخل التطبيق.
-
-الإشعارات
-لا يرسل التطبيق إشعارات الهاتف إلا بعد سماح نظام الجهاز بها وتفعيل خيار الإشعارات في إعدادات التطبيق. ويمكنك تغيير الخيارين من إعدادات الجهاز والتطبيق.
-
-المشاركة والحماية
-قد تُعالج البيانات بواسطة الخدمات التقنية اللازمة لتشغيل التطبيق وتقديم الطلب الذي اخترته. تُطبق ضوابط وصول وحماية على البيانات بحسب الأنظمة والخدمات المستخدمة.
-
-خياراتك
-يمكنك تعديل بيانات الحساب والتفضيلات المتاحة من صفحات الحساب والإعدادات. للاستفسار عن بياناتك أو طلب المساعدة، تواصل مع فريق الدعم من داخل التطبيق.
-
-قد تُحدّث هذه السياسة عند تغيير خدمات التطبيق أو متطلبات التشغيل. راجع هذه الصفحة للاطلاع على النسخة الحالية.''';
-
-const _privacyStarterEn = '''Last updated: 29 December 2026
-
-This page describes the types of information used by Ghem & Sohob when providing the Customer app services.
-
-Information you provide
-We may process account and contact details you enter, order and reservation information, and messages or notes you send through the app.
-
-Location
-The app may request device location to suggest nearby branches. You can decline and choose a branch manually.
-
-How information is used
-Information is used to operate your account, submit and follow orders and reservations, respond to your requests, and apply the preferences you choose in the app.
-
-Notifications
-Phone notifications are sent only when allowed by your device and enabled in the app settings. You can change either choice in device and app settings.
-
-Sharing and protection
-Information may be processed by the technical services needed to operate the app and fulfill the service you request. Access and security controls depend on the systems and services in use.
-
-Your choices
-You can update available account details and preferences from the account and settings pages. Contact the support team in the app to ask about your information or request help.
-
-This policy may be updated when app services or operating requirements change. Review this page for the current version.''';

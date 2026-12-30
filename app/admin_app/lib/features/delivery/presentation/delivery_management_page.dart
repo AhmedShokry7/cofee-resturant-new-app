@@ -22,6 +22,7 @@ import 'package:admin_app/features/delivery/presentation/delivery_cash_collectio
 import 'package:admin_app/features/delivery/presentation/delivery_payment_summary.dart';
 import 'package:admin_app/shared/widgets/admin_page_frame.dart';
 import 'package:admin_app/shared/widgets/admin_page_header.dart';
+import 'package:admin_app/shared/widgets/admin_empty_state.dart';
 import 'package:admin_app/shared/widgets/app_icon.dart';
 import 'package:admin_app/shared/widgets/admin_metric_card.dart';
 import 'package:admin_app/shared/widgets/admin_filter_button.dart';
@@ -186,16 +187,6 @@ class _DeliveryManagementPageState extends State<DeliveryManagementPage>
               AdminPageHeader(
                 title: S.deliveryCenter,
                 subtitle: S.deliveryCenterDescription,
-                footer:
-                    snapshot.hasData && (_tab == 0 || _tab == 2 || _tab == 3)
-                    ? Padding(
-                        padding: const EdgeInsets.only(top: AppSpacing.md),
-                        child: _filters(
-                          snapshot.data!.orders,
-                          snapshot.data!.representatives,
-                        ),
-                      )
-                    : null,
                 actions: [
                   FilledButton.icon(
                     onPressed: () async {
@@ -225,14 +216,22 @@ class _DeliveryManagementPageState extends State<DeliveryManagementPage>
                   action: TextButton(onPressed: _refresh, child: Text(S.retry)),
                 )
               else if (snapshot.hasData) ...[
-                _Metrics(
-                  orders: snapshot.data!.orders,
-                  representatives: snapshot.data!.representatives,
-                  onStatus: _applyMetric,
-                  onRepresentatives: () => setState(() => _tab = 1),
-                ),
+                if (_tab == 0)
+                  _Metrics(
+                    orders: snapshot.data!.orders,
+                    representatives: snapshot.data!.representatives,
+                    onStatus: _applyMetric,
+                    onRepresentatives: () => setState(() => _tab = 1),
+                  ),
                 const SizedBox(height: AppSpacing.md),
                 _workspaceNavigation(),
+                if (_tab == 0 || _tab == 2 || _tab == 3) ...[
+                  const SizedBox(height: AppSpacing.sm),
+                  _filters(
+                    snapshot.data!.orders,
+                    snapshot.data!.representatives,
+                  ),
+                ],
                 const SizedBox(height: AppSpacing.md),
                 if (_tab == 0 || _tab == 3) ...[
                   _orders(snapshot.data!.orders, history: _tab == 3),
@@ -259,45 +258,39 @@ class _DeliveryManagementPageState extends State<DeliveryManagementPage>
       (S.deliverySettings, AppIcons.settings01, 4),
     ];
 
-    final buttons = [
-      for (final tab in tabs) _workspaceTab(tab.$1, tab.$2, tab.$3),
-    ];
-
     return LayoutBuilder(
       builder: (context, constraints) {
-        if (constraints.maxWidth < AppBreakpoints.pageCanvas) {
-          return SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                for (final button in buttons)
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(
-                      end: AppSpacing.sm,
-                    ),
-                    child: button,
-                  ),
-              ],
-            ),
-          );
-        }
-        if (constraints.maxWidth < AppBreakpoints.adminDesktopShell) {
-          return Wrap(
-            spacing: AppSpacing.sm,
-            runSpacing: AppSpacing.sm,
-            children: buttons,
-          );
-        }
-        return Row(
+        final theme = Theme.of(context);
+        final tabsBar = Row(
           children: [
-            for (final button in buttons)
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsetsDirectional.only(end: AppSpacing.sm),
-                  child: button,
-                ),
-              ),
+            for (var index = 0; index < tabs.length; index++) ...[
+              if (index > 0) const SizedBox(width: AppSpacing.xs),
+              if (constraints.maxWidth >= AppBreakpoints.wideLayout)
+                Expanded(
+                  child: _workspaceTab(
+                    tabs[index].$1,
+                    tabs[index].$2,
+                    tabs[index].$3,
+                  ),
+                )
+              else
+                _workspaceTab(tabs[index].$1, tabs[index].$2, tabs[index].$3),
+            ],
           ],
+        );
+        return Container(
+          padding: const EdgeInsets.all(AppSpacing.xs),
+          decoration: BoxDecoration(
+            color: adminTintedSurfaceColor(theme),
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+            border: Border.all(color: adminCardBorderColor(theme)),
+          ),
+          child: constraints.maxWidth >= AppBreakpoints.wideLayout
+              ? tabsBar
+              : SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: tabsBar,
+                ),
         );
       },
     );
@@ -306,7 +299,7 @@ class _DeliveryManagementPageState extends State<DeliveryManagementPage>
   Widget _workspaceTab(String label, IconData icon, int index) {
     final selected = _tab == index;
     final theme = Theme.of(context);
-    final foreground = selected ? AppColor.whiteColor : adminBodyColor(theme);
+    final foreground = selected ? AppColor.adminAccent : adminBodyColor(theme);
 
     return Semantics(
       selected: selected,
@@ -319,14 +312,12 @@ class _DeliveryManagementPageState extends State<DeliveryManagementPage>
             duration: AppMotion.normal,
             curve: AppMotion.standard,
             decoration: BoxDecoration(
-              color: selected
-                  ? AppColor.adminAccent
-                  : theme.colorScheme.surface,
+              color: selected ? theme.colorScheme.surface : Colors.transparent,
               borderRadius: BorderRadius.circular(AppRadius.md),
               border: Border.all(
                 color: selected
-                    ? AppColor.adminAccent
-                    : adminControlBorderColor(theme),
+                    ? adminCardBorderColor(theme)
+                    : Colors.transparent,
               ),
             ),
             padding: const EdgeInsets.symmetric(
@@ -390,6 +381,10 @@ class _DeliveryManagementPageState extends State<DeliveryManagementPage>
               filter: _statusFilter,
               options: statuses,
               optionLabel: (value) => _deliveryStatusLabel(value ?? ''),
+              filterLabel: _label('تصفية الحالة', 'Filter status'),
+              buttonLabel: _statusFilter == null
+                  ? _label('الحالة', 'Status')
+                  : _deliveryStatusLabel(_statusFilter!),
               onFilterChanged: (value) => setState(() => _statusFilter = value),
               allLabel: _label('كل الحالات', 'All statuses'),
               allValue: null,
@@ -400,6 +395,10 @@ class _DeliveryManagementPageState extends State<DeliveryManagementPage>
               filter: _branchFilter,
               options: branchIds,
               optionLabel: (id) => _branchName(orders, id),
+              filterLabel: _label('تصفية الفرع', 'Filter branch'),
+              buttonLabel: _branchFilter == null
+                  ? _label('الفرع', 'Branch')
+                  : _branchName(orders, _branchFilter),
               onFilterChanged: (value) => setState(() => _branchFilter = value),
               allLabel: _label('كل الفروع', 'All branches'),
               allValue: null,
@@ -412,6 +411,14 @@ class _DeliveryManagementPageState extends State<DeliveryManagementPage>
               optionLabel: (id) =>
                   reps.where((r) => r.staffId == id).firstOrNull?.name ??
                   _label('غير معيّن', 'Unassigned'),
+              filterLabel: _label('تصفية المندوب', 'Filter representative'),
+              buttonLabel: _representativeFilter == null
+                  ? _label('المندوب', 'Representative')
+                  : reps
+                            .where((r) => r.staffId == _representativeFilter)
+                            .firstOrNull
+                            ?.name ??
+                        _label('غير معيّن', 'Unassigned'),
               onFilterChanged: (value) =>
                   setState(() => _representativeFilter = value),
               allLabel: _label('كل المندوبين', 'All representatives'),
@@ -423,6 +430,10 @@ class _DeliveryManagementPageState extends State<DeliveryManagementPage>
               filter: _paymentFilter,
               options: payments,
               optionLabel: (value) => deliveryPaymentLabel(value ?? ''),
+              filterLabel: _label('تصفية الدفع', 'Filter payment'),
+              buttonLabel: _paymentFilter == null
+                  ? _label('الدفع', 'Payment')
+                  : deliveryPaymentLabel(_paymentFilter!),
               onFilterChanged: (value) =>
                   setState(() => _paymentFilter = value),
               allLabel: _label('كل المدفوعات', 'All payments'),
@@ -548,64 +559,98 @@ class _DeliveryManagementPageState extends State<DeliveryManagementPage>
 
   Widget _orders(List<DeliveryOrder> orders, {bool history = false}) {
     final visible = _filteredOrders(orders, history: history);
-    if (visible.isEmpty) {
-      return _MessageCard(
-        text: history
-            ? _label('لا توجد طلبات سابقة', 'No delivery history')
-            : S.deliveryQueueEmpty,
-      );
-    }
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        if (constraints.maxWidth >= AppBreakpoints.adminDesktopShell) {
-          return _desktopOrders(visible, history: history);
-        }
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: visible
-              .map(
-                (order) => _OrderCard(
-                  order: order,
-                  statusLabel: _deliveryStatusLabel(order.status),
-                  statusColor: _deliveryColor(order.status),
-                  onAssign: () => _assign(order),
-                  onDetails: () => _showOrderDetails(order),
-                  onHandover: order.assigned
-                      ? () => _openHandover(order)
-                      : null,
-                  cashCollectionControl: DeliveryCashCollectionControl(
-                    order: order,
-                    onSaved: _refresh,
-                    repository: _repository,
-                  ),
-                  onStatus: history
-                      ? null
-                      : (status) => _changeDeliveryStatus(order, status),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsetsDirectional.only(
+            start: AppSpacing.xs,
+            end: AppSpacing.xs,
+            bottom: AppSpacing.sm,
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  history
+                      ? _label('سجل التوصيل', 'Delivery history')
+                      : _label('قائمة الطلبات', 'Order queue'),
+                  style: AppFonts.semiBold16(context),
                 ),
-              )
-              .toList(),
-        );
-      },
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.sm,
+                  vertical: AppSpacing.xs,
+                ),
+                decoration: BoxDecoration(
+                  color: adminTintedSurfaceColor(Theme.of(context)),
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                ),
+                child: Text(
+                  _label('${visible.length} طلب', '${visible.length} orders'),
+                  style: TextStyle(
+                    color: adminMutedColor(Theme.of(context)),
+                    fontSize: AppFontSizes.size9_5,
+                    fontWeight: AppFontWeights.semiBold,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (visible.isEmpty)
+          AdminEmptyState(
+            icon: AppIcons.deliveryTruck01,
+            message: history
+                ? _label('لا توجد طلبات سابقة', 'No delivery history')
+                : S.deliveryQueueEmpty,
+          )
+        else
+          LayoutBuilder(
+            builder: (context, constraints) {
+              if (constraints.maxWidth >= AppBreakpoints.wideLayout) {
+                return _desktopOrders(visible, history: history);
+              }
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: visible
+                    .map(
+                      (order) => _OrderCard(
+                        order: order,
+                        statusLabel: _deliveryStatusLabel(order.status),
+                        statusColor: _deliveryColor(order.status),
+                        onAssign: () => _assign(order),
+                        onDetails: () => _showOrderDetails(order),
+                        onHandover: order.assigned
+                            ? () => _openHandover(order)
+                            : null,
+                        cashCollectionControl: DeliveryCashCollectionControl(
+                          order: order,
+                          onSaved: _refresh,
+                          repository: _repository,
+                        ),
+                        onStatus: history
+                            ? null
+                            : (status) => _changeDeliveryStatus(order, status),
+                      ),
+                    )
+                    .toList(),
+              );
+            },
+          ),
+      ],
     );
   }
 
   static const double _tableCellPadding = AppSpacing.sm;
-  static const List<double> _tableColumnWidths = [
-    150,
-    170,
-    140,
-    200,
-    190,
-    170,
-    230,
-  ];
+  static const List<double> _tableColumnWidths = [145, 245, 130, 165, 180, 190];
 
   Widget _desktopOrders(List<DeliveryOrder> orders, {required bool history}) {
     final headers = [
       _label('الطلب / الوقت', 'Order / time'),
-      _label('العميل', 'Customer'),
+      _label('العميل والعنوان', 'Customer / address'),
       _label('الفرع', 'Branch'),
-      _label('العنوان', 'Address'),
       _label('الدفع', 'Payment'),
       _label('المندوب والحالة', 'Representative / status'),
       S.actions,
@@ -683,11 +728,22 @@ class _DeliveryManagementPageState extends State<DeliveryManagementPage>
                                   children: [
                                     Text(
                                       o.customer,
-                                      maxLines: 2,
+                                      maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                     Text(
                                       o.phone,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: AppFonts.regular12(context),
+                                    ),
+                                    Text(
+                                      o.address.isEmpty
+                                          ? _label(
+                                              'لا يوجد عنوان',
+                                              'No address',
+                                            )
+                                          : o.address,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: AppFonts.regular12(context),
@@ -705,16 +761,6 @@ class _DeliveryManagementPageState extends State<DeliveryManagementPage>
                               ),
                               cell(
                                 3,
-                                Text(
-                                  o.address.isEmpty
-                                      ? _label('لا يوجد عنوان', 'No address')
-                                      : o.address,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                              cell(
-                                4,
                                 Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
@@ -726,7 +772,7 @@ class _DeliveryManagementPageState extends State<DeliveryManagementPage>
                                 ),
                               ),
                               cell(
-                                5,
+                                4,
                                 Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
@@ -745,13 +791,13 @@ class _DeliveryManagementPageState extends State<DeliveryManagementPage>
                                 ),
                               ),
                               cell(
-                                6,
-                                Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  mainAxisSize: MainAxisSize.min,
+                                5,
+                                Wrap(
+                                  spacing: AppSpacing.xs,
+                                  runSpacing: AppSpacing.xs,
                                   children: [
-                                    Tooltip(
-                                      message: o.mapsUrl == null
+                                    IconButton(
+                                      tooltip: o.mapsUrl == null
                                           ? _label(
                                               'لا توجد إحداثيات لهذا العنوان',
                                               'No coordinates for this address',
@@ -760,43 +806,31 @@ class _DeliveryManagementPageState extends State<DeliveryManagementPage>
                                               'فتح موقع التسليم في الخرائط',
                                               'Open delivery location in Maps',
                                             ),
-                                      child: TextButton.icon(
-                                        onPressed: o.mapsUrl == null
-                                            ? null
-                                            : () => _openMaps(o.mapsUrl!),
-                                        icon: const AppIcon(
-                                          AppIcons.mapPin,
-                                          size: AppSizes.px18,
-                                        ),
-                                        label: Text(
-                                          _label(
-                                            'موقع العميل',
-                                            'Customer location',
-                                          ),
-                                        ),
+                                      onPressed: o.mapsUrl == null
+                                          ? null
+                                          : () => _openMaps(o.mapsUrl!),
+                                      icon: const AppIcon(
+                                        AppIcons.mapPin,
+                                        size: AppSizes.px18,
                                       ),
                                     ),
-                                    TextButton.icon(
+                                    IconButton(
+                                      tooltip: _label('التفاصيل', 'Details'),
                                       onPressed: () => _showOrderDetails(o),
                                       icon: const AppIcon(
                                         AppIcons.eyeIcon,
                                         size: AppSizes.px18,
                                       ),
-                                      label: Text(
-                                        _label('التفاصيل', 'Details'),
-                                      ),
                                     ),
                                     if (!history)
-                                      TextButton.icon(
+                                      IconButton(
+                                        tooltip: o.assigned
+                                            ? S.deliveryReassign
+                                            : S.deliveryAssign,
                                         onPressed: () => _assign(o),
                                         icon: const AppIcon(
                                           AppIcons.userAdd01,
                                           size: AppSizes.px18,
-                                        ),
-                                        label: Text(
-                                          o.assigned
-                                              ? S.deliveryReassign
-                                              : S.deliveryAssign,
                                         ),
                                       ),
                                   ],
@@ -825,8 +859,17 @@ class _DeliveryManagementPageState extends State<DeliveryManagementPage>
     );
     final baseWidth =
         columnsWidth + _tableCellPadding * 2 * _tableColumnWidths.length;
+    if (!available.isFinite || available <= 0) return _tableColumnWidths;
+    final contentWidth =
+        (available - _tableCellPadding * 2 * _tableColumnWidths.length)
+            .clamp(0.0, double.infinity)
+            .toDouble();
+    if (contentWidth <= columnsWidth) {
+      final scale = contentWidth / columnsWidth;
+      return [for (final width in _tableColumnWidths) width * scale];
+    }
     final extra = available - baseWidth;
-    if (!available.isFinite || extra <= 0) return _tableColumnWidths;
+    if (extra <= 0) return _tableColumnWidths;
     return [
       for (final width in _tableColumnWidths)
         width + extra * width / columnsWidth,
@@ -843,8 +886,9 @@ class _DeliveryManagementPageState extends State<DeliveryManagementPage>
         .toList();
     final selected = located.where((o) => o.id == _selectedOrderId).firstOrNull;
     if (located.isEmpty) {
-      return _MessageCard(
-        text: _label(
+      return AdminEmptyState(
+        icon: AppIcons.mapPin,
+        message: _label(
           'لا توجد طلبات نشطة بإحداثيات محفوظة للعرض على الخريطة.',
           'No active orders have saved coordinates to show on the map.',
         ),
@@ -1452,7 +1496,12 @@ class _DeliveryManagementPageState extends State<DeliveryManagementPage>
           ].join(' ').toLowerCase().contains(_query),
         )
         .toList();
-    if (visible.isEmpty) return _MessageCard(text: S.deliveryNoRepresentatives);
+    if (visible.isEmpty) {
+      return AdminEmptyState(
+        icon: AppIcons.userGroup,
+        message: S.deliveryNoRepresentatives,
+      );
+    }
     return LayoutBuilder(
       builder: (context, constraints) {
         final cardWidth = AppDimensions.deliveryRepCardWidth;
@@ -1956,6 +2005,7 @@ class _Metrics extends StatelessWidget {
   final List<DeliveryRepresentative> representatives;
   final ValueChanged<String> onStatus;
   final VoidCallback onRepresentatives;
+
   @override
   Widget build(BuildContext context) {
     final unassigned = orders
@@ -1997,6 +2047,63 @@ class _Metrics extends StatelessWidget {
     final collected = orders
         .where((o) => o.cashCollectionStatus == 'confirmed')
         .fold<double>(0, (sum, o) => sum + o.cashCollectedAmount);
+    final flow = <_DeliveryFlowStageData>[
+      _DeliveryFlowStageData(
+        label: S.deliveryUnassigned,
+        value: '$unassigned',
+        icon: AppIcons.alert,
+        color: AppColor.adminWarning,
+        onTap: () => onStatus('unassigned'),
+      ),
+      _DeliveryFlowStageData(
+        label: _labelStatic(context, 'بانتظار الاستلام', 'Awaiting pickup'),
+        value: '$waiting',
+        icon: AppIcons.package,
+        onTap: () => onStatus('assigned'),
+      ),
+      _DeliveryFlowStageData(
+        label: _labelStatic(context, 'تم الاستلام', 'Picked up'),
+        value: '$pickup',
+        icon: AppIcons.package02,
+        onTap: () => onStatus('picked_up'),
+      ),
+      _DeliveryFlowStageData(
+        label: _labelStatic(context, 'في الطريق', 'Out for delivery'),
+        value: '$out',
+        icon: AppIcons.deliveryTruck01,
+        onTap: () => onStatus('out_for_delivery'),
+      ),
+    ];
+
+    Widget metricGroup({
+      required String title,
+      required List<Widget> metrics,
+    }) => AdminSectionCard(
+      title: title,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          if (constraints.maxWidth < AppDimensions.deliveryRepCardWidth) {
+            return Column(
+              children: [
+                for (var index = 0; index < metrics.length; index++) ...[
+                  if (index > 0) const SizedBox(height: AppSpacing.sm),
+                  metrics[index],
+                ],
+              ],
+            );
+          }
+          return Row(
+            children: [
+              for (var index = 0; index < metrics.length; index++) ...[
+                if (index > 0) const SizedBox(width: AppSpacing.sm),
+                Expanded(child: metrics[index]),
+              ],
+            ],
+          );
+        },
+      ),
+    );
+
     Widget metric(
       String label,
       String value,
@@ -2017,101 +2124,393 @@ class _Metrics extends StatelessWidget {
         compact: true,
       ),
     );
-    // عشر بطاقات: عدد الأعمدة يتبع عرض المحتوى الفعلي بحيث لا تتكدس في
-    // عمودين طويلين على التابلت (٥ واسع، ٤ ثم ٣ كلما ضاقت المساحة).
-    final cards = <Widget>[
-        metric(
-          S.deliveryUnassigned,
-          '$unassigned',
-          AppIcons.alert,
-          () => onStatus('unassigned'),
-          color: AppColor.adminWarning,
-        ),
-        metric(
-          _labelStatic(context, 'الطلبات المسندة', 'Assigned orders'),
-          '$assigned',
-          AppIcons.userGroup,
-          () => onStatus('assigned'),
-        ),
-        metric(
-          _labelStatic(context, 'بانتظار الاستلام', 'Awaiting pickup'),
-          '$waiting',
-          AppIcons.package,
-          () => onStatus('assigned'),
-        ),
-        metric(
-          _labelStatic(context, 'تم الاستلام', 'Picked up'),
-          '$pickup',
-          AppIcons.package02,
-          () => onStatus('picked_up'),
-        ),
-        metric(
-          _labelStatic(context, 'في الطريق', 'Out for delivery'),
-          '$out',
-          AppIcons.deliveryTruck01,
-          () => onStatus('out_for_delivery'),
-        ),
-        metric(
-          S.deliveryDelivered,
-          '$delivered',
-          AppIcons.checkmarkBadge01,
-          () => onStatus('history:delivered'),
-        ),
-        metric(
-          S.deliveryFailed,
-          '$failed',
-          AppIcons.alert01,
-          () => onStatus('history:failed'),
-          color: AppColor.errorColor,
-        ),
-        metric(
-          _labelStatic(
-            context,
-            'المندوبون المتاحون',
-            'Available representatives',
-          ),
-          '$online / $active',
-          AppIcons.userGroup,
-          onRepresentatives,
-        ),
-        metric(
-          _labelStatic(context, 'مبالغ الدفع عند الاستلام', 'Outstanding COD'),
-          deliveryAmountText(cod),
-          AppIcons.cash01,
-          () => onStatus('cash:due'),
-          money: true,
-          color: AppColor.adminWarning,
-        ),
-        metric(
-          _labelStatic(context, 'التحصيل المؤكد', 'Confirmed collections'),
-          deliveryAmountText(collected),
-          AppIcons.coins01,
-          () => onStatus('cash:confirmed'),
-          money: true,
-        ),
-    ];
+
     return LayoutBuilder(
       builder: (context, constraints) {
-        final width = constraints.maxWidth;
-        final columns = width >= 1100
-            ? 5
-            : width >= 820
-            ? 4
-            : width >= 560
-            ? 3
-            : width >= 380
-            ? 2
-            : 1;
-        const gap = AppSpacing.md;
-        final cardWidth = (width - gap * (columns - 1)) / columns;
-        return Wrap(
-          spacing: gap,
-          runSpacing: gap,
+        final wideFlow = constraints.maxWidth >= AppBreakpoints.wideLayout;
+        final flowContent = wideFlow
+            ? Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  for (var index = 0; index < flow.length; index++) ...[
+                    if (index > 0)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.xs,
+                        ),
+                        child: AppIcon(
+                          Directionality.of(context) == TextDirection.rtl
+                              ? AppIcons.arrowLeft01
+                              : AppIcons.arrowRight01,
+                          size: 16,
+                          color: adminMutedColor(Theme.of(context)),
+                        ),
+                      ),
+                    Expanded(
+                      child: _DeliveryFlowStage(
+                        data: flow[index],
+                        horizontal: false,
+                      ),
+                    ),
+                  ],
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.xs,
+                    ),
+                    child: AppIcon(
+                      Directionality.of(context) == TextDirection.rtl
+                          ? AppIcons.arrowLeft01
+                          : AppIcons.arrowRight01,
+                      size: 16,
+                      color: adminMutedColor(Theme.of(context)),
+                    ),
+                  ),
+                  Expanded(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _DeliveryFlowOutcome(
+                          label: S.deliveryDelivered,
+                          value: '$delivered',
+                          icon: AppIcons.checkmarkBadge01,
+                          color: AppColor.trendPositive,
+                          surface: AppColor.trendPositiveSurface,
+                          onTap: () => onStatus('history:delivered'),
+                        ),
+                        const SizedBox(height: AppSpacing.xs),
+                        _DeliveryFlowOutcome(
+                          label: S.deliveryFailed,
+                          value: '$failed',
+                          icon: AppIcons.alert01,
+                          color: AppColor.errorColor,
+                          surface: AppColor.trendNegativeSurface,
+                          onTap: () => onStatus('history:failed'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              )
+            : Column(
+                children: [
+                  for (var index = 0; index < flow.length; index++) ...[
+                    if (index > 0)
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(start: 10),
+                        child: Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: Container(
+                            width: 1,
+                            height: AppSizes.px10,
+                            color: adminCardBorderColor(Theme.of(context)),
+                          ),
+                        ),
+                      ),
+                    _DeliveryFlowStage(data: flow[index], horizontal: true),
+                  ],
+                ],
+              );
+
+        final operations = metricGroup(
+          title: _labelStatic(context, 'ملخص التشغيل', 'Operations'),
+          metrics: [
+            metric(
+              _labelStatic(context, 'الطلبات المسندة', 'Assigned orders'),
+              '$assigned',
+              AppIcons.userGroup,
+              () => onStatus('assigned'),
+            ),
+            metric(
+              _labelStatic(context, 'مندوبون متاحون', 'Available reps'),
+              '$online / $active',
+              AppIcons.userGroup,
+              onRepresentatives,
+            ),
+          ],
+        );
+        final cash = metricGroup(
+          title: _labelStatic(context, 'التحصيل النقدي', 'Cash collection'),
+          metrics: [
+            metric(
+              _labelStatic(context, 'مستحق عند الاستلام', 'COD due'),
+              deliveryAmountText(cod),
+              AppIcons.cash01,
+              () => onStatus('cash:due'),
+              money: true,
+              color: AppColor.adminWarning,
+            ),
+            metric(
+              _labelStatic(context, 'تم تحصيله', 'Collected'),
+              deliveryAmountText(collected),
+              AppIcons.coins01,
+              () => onStatus('cash:confirmed'),
+              money: true,
+            ),
+          ],
+        );
+
+        final supportingMetrics =
+            constraints.maxWidth < AppBreakpoints.pageCanvas
+            ? Material(
+                color: Theme.of(context).colorScheme.surface,
+                clipBehavior: Clip.antiAlias,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(AppRadius.lg),
+                  side: BorderSide(
+                    color: adminCardBorderColor(Theme.of(context)),
+                  ),
+                ),
+                child: ExpansionTile(
+                  leading: const AppIcon(
+                    AppIcons.coins01,
+                    size: AppSizes.px18,
+                    color: AppColor.adminAccent,
+                  ),
+                  title: Text(
+                    _labelStatic(
+                      context,
+                      'المندوبون والتحصيل',
+                      'Team and collections',
+                    ),
+                    style: AppFonts.semiBold14(context),
+                  ),
+                  childrenPadding: const EdgeInsetsDirectional.fromSTEB(
+                    AppSpacing.sm,
+                    0,
+                    AppSpacing.sm,
+                    AppSpacing.sm,
+                  ),
+                  children: [
+                    operations,
+                    const SizedBox(height: AppSpacing.sm),
+                    cash,
+                  ],
+                ),
+              )
+            : constraints.maxWidth >= AppBreakpoints.wideLayout
+            ? Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: operations),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(child: cash),
+                ],
+              )
+            : Column(
+                children: [
+                  operations,
+                  const SizedBox(height: AppSpacing.md),
+                  cash,
+                ],
+              );
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            for (final card in cards) SizedBox(width: cardWidth, child: card),
+            AdminSectionCard(
+              title: _labelStatic(context, 'مسار الطلبات', 'Order flow'),
+              subtitle: _labelStatic(
+                context,
+                'تابع الطلبات من التعيين حتى الخروج للتوصيل.',
+                'Follow orders from assignment through dispatch.',
+              ),
+              child: Column(
+                children: [
+                  flowContent,
+                  if (!wideFlow) ...[
+                    const SizedBox(height: AppSpacing.md),
+                    Divider(
+                      height: AppSizes.px1,
+                      color: adminRowBorderColor(Theme.of(context)),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _DeliveryFlowOutcome(
+                            label: S.deliveryDelivered,
+                            value: '$delivered',
+                            icon: AppIcons.checkmarkBadge01,
+                            color: AppColor.trendPositive,
+                            surface: AppColor.trendPositiveSurface,
+                            onTap: () => onStatus('history:delivered'),
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: _DeliveryFlowOutcome(
+                            label: S.deliveryFailed,
+                            value: '$failed',
+                            icon: AppIcons.alert01,
+                            color: AppColor.errorColor,
+                            surface: AppColor.trendNegativeSurface,
+                            onTap: () => onStatus('history:failed'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            supportingMetrics,
           ],
         );
       },
+    );
+  }
+}
+
+class _DeliveryFlowStageData {
+  const _DeliveryFlowStageData({
+    required this.label,
+    required this.value,
+    required this.icon,
+    required this.onTap,
+    this.color = AppColor.adminAccent,
+  });
+
+  final String label;
+  final String value;
+  final IconData icon;
+  final Color color;
+  final VoidCallback onTap;
+}
+
+class _DeliveryFlowStage extends StatelessWidget {
+  const _DeliveryFlowStage({required this.data, required this.horizontal});
+
+  final _DeliveryFlowStageData data;
+  final bool horizontal;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final value = Text(
+      data.value,
+      style: TextStyle(
+        color: adminHeadingColor(theme),
+        fontSize: AppFontSizes.size18,
+        fontWeight: AppFontWeights.bold,
+        height: AppTextHeights.line1_4,
+      ),
+    );
+    final label = Text(
+      data.label,
+      maxLines: horizontal ? 1 : 2,
+      overflow: TextOverflow.ellipsis,
+      textAlign: horizontal ? TextAlign.start : TextAlign.center,
+      style: TextStyle(
+        color: adminMutedColor(theme),
+        fontSize: AppFontSizes.size9_5,
+        fontWeight: AppFontWeights.medium,
+        height: AppTextHeights.line1_5,
+      ),
+    );
+    return Semantics(
+      button: true,
+      label: data.label,
+      value: data.value,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: data.onTap,
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.sm),
+            child: horizontal
+                ? Row(
+                    children: [
+                      AppIcon(data.icon, size: 16, color: data.color),
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(child: label),
+                      const SizedBox(width: AppSpacing.sm),
+                      value,
+                    ],
+                  )
+                : Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      AppIcon(data.icon, size: 17, color: data.color),
+                      const SizedBox(height: AppSpacing.xs),
+                      label,
+                      const SizedBox(height: AppSpacing.xs),
+                      value,
+                    ],
+                  ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DeliveryFlowOutcome extends StatelessWidget {
+  const _DeliveryFlowOutcome({
+    required this.label,
+    required this.value,
+    required this.icon,
+    required this.color,
+    required this.surface,
+    required this.onTap,
+  });
+
+  final String label;
+  final String value;
+  final IconData icon;
+  final Color color;
+  final Color surface;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Semantics(
+      button: true,
+      label: label,
+      value: value,
+      child: Material(
+        color: adminFlagBackground(theme, color, surface),
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: AppSpacing.sm,
+            ),
+            child: Row(
+              children: [
+                AppIcon(icon, size: 16, color: color),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: adminFlagForeground(theme, color),
+                      fontSize: AppFontSizes.size9_5,
+                      fontWeight: AppFontWeights.semiBold,
+                      height: AppTextHeights.line1_5,
+                    ),
+                  ),
+                ),
+                Text(
+                  value,
+                  style: TextStyle(
+                    color: adminFlagForeground(theme, color),
+                    fontSize: AppFontSizes.size16,
+                    fontWeight: AppFontWeights.bold,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

@@ -81,21 +81,19 @@ class SupabaseAdminContentRepository implements AdminContentRepository {
 
   @override
   Future<void> saveFaqItem(FaqContent item) async {
-    final values = <String, Object?>{
-      'category': item.category.trim(),
-      'question_ar': item.questionAr.trim(),
-      'question_en': item.questionEn.trim(),
-      'answer_ar': item.answerAr.trim(),
-      'answer_en': item.answerEn.trim(),
-      'sort_order': item.sortOrder,
-      'is_active': item.isActive,
-    };
+    final values = _faqValues(item);
     final query = _supabase.from('faq_items');
     if (item.id == null) {
       await query.insert(values);
     } else {
       await query.update(values).eq('id', item.id!);
     }
+  }
+
+  @override
+  Future<void> saveFaqItems(List<FaqContent> items) async {
+    if (items.isEmpty) return;
+    await _supabase.from('faq_items').insert(items.map(_faqValues).toList());
   }
 
   @override
@@ -168,6 +166,16 @@ class SupabaseAdminContentRepository implements AdminContentRepository {
     isActive: row['is_active'] == true,
     updatedAt: DateTime.tryParse(row['updated_at']?.toString() ?? ''),
   );
+
+  static Map<String, Object?> _faqValues(FaqContent item) => {
+    'category': item.category.trim(),
+    'question_ar': item.questionAr.trim(),
+    'question_en': item.questionEn.trim(),
+    'answer_ar': item.answerAr.trim(),
+    'answer_en': item.answerEn.trim(),
+    'sort_order': item.sortOrder,
+    'is_active': item.isActive,
+  };
 
   static OnboardingSlideContent _slideFromRow(Map<String, dynamic> row) =>
       OnboardingSlideContent(
