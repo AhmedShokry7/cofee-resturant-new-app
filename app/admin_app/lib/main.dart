@@ -37,7 +37,12 @@ Future<void> main() async {
     'invitation_links.init',
     InvitationLinkDispatcher.instance.start,
   );
-  await _guard('supabase.init', () => SupabaseService.init());
+  // Supabase may wait while restoring a persisted web session. Keep the
+  // unauthenticated login screen reachable even if that restore stalls.
+  await _guard(
+    'supabase.init',
+    () => SupabaseService.init().timeout(const Duration(seconds: 8)),
+  );
 
   AppConfig.debugLogConfiguration();
   runApp(const AdminApp());
