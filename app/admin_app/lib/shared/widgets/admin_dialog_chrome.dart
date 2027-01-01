@@ -12,7 +12,18 @@ import 'package:admin_app/shared/widgets/admin_surface.dart';
 Widget adminDialogFormContent({
   required Widget child,
   double width = AppDimensions.dialogFormWidth,
-}) => SizedBox(width: width, child: child);
+}) => Builder(
+  builder: (context) => SizedBox(
+    width: width.clamp(
+      0.0,
+      (MediaQuery.sizeOf(context).width - (AppSpacing.xxxl * 2)).clamp(
+        0.0,
+        width,
+      ),
+    ),
+    child: child,
+  ),
+);
 
 /// Keeps editor dialogs close to the viewport on phones and centred with
 /// consistent breathing room on larger screens.
@@ -88,9 +99,8 @@ class AdminDialogHeader extends StatelessWidget {
             tooltip: S.close,
             onPressed: onClose,
             style: IconButton.styleFrom(
-              fixedSize: const Size(36, 36),
+              fixedSize: const Size(AppSizes.px48, AppSizes.px48),
               padding: EdgeInsets.zero,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
             icon: AppIcon(
               AppIcons.cancel01,

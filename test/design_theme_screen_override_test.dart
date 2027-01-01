@@ -1,3 +1,5 @@
+import 'package:new_coffee/features/design/presentation/design_screen_theme.dart';
+
 import 'dart:io';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -17,6 +19,56 @@ import 'support/fake_design_repository.dart';
 import 'support/mock_product_repository.dart';
 
 void main() {
+  testWidgets('page colors survive caching and stay local to their page', (
+    tester,
+  ) async {
+    final design = PublishedDesign.fromJson({
+      'schema_version': 2,
+      'pages': [
+        {
+          'page': 'cart',
+          'root': {
+            'type': 'page.home',
+            'properties': {
+              'screenBackground': '#FAF1EA',
+              'screenPrimary': '#008899',
+              'screenText': 'invalid',
+            },
+            'children': [],
+          },
+        },
+      ],
+    })!;
+    expect(design.screenColors['cart']?.text, isNull);
+    expect(
+      PublishedDesign.fromJson(design.toDocument())!.screenColors,
+      design.screenColors,
+    );
+    final cubit = DesignCubit(repository: FakeDesignRepository(design));
+    addTearDown(cubit.close);
+    await cubit.initialLoad;
+    await tester.pumpWidget(
+      BlocProvider.value(
+        value: cubit,
+        child: MaterialApp(
+          home: Column(
+            children: [
+              for (final id in ['cart', 'home'])
+                DesignScreenTheme(pageId: id, child: Text(id)),
+            ],
+          ),
+        ),
+      ),
+    );
+    final cart = Theme.of(tester.element(find.text('cart')));
+    expect(cart.scaffoldBackgroundColor, const Color(0xfffaf1ea));
+    expect(cart.colorScheme.primary, const Color(0xff008899));
+    expect(
+      Theme.of(tester.element(find.text('home'))).colorScheme.primary,
+      isNot(cart.colorScheme.primary),
+    );
+  });
+
   test('screen overrides select only registered built-in presets', () {
     final raw = {
       'preset': 'classic',

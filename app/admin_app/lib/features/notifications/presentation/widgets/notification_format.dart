@@ -55,6 +55,7 @@ String notificationPushLabel(AdminNotificationPushState state) =>
     switch (state) {
       AdminNotificationPushState.none => S.notificationsPushNone,
       AdminNotificationPushState.sent => S.notificationsPushSent,
+      AdminNotificationPushState.partial => S.notificationsPushPartial,
       AdminNotificationPushState.failed => S.notificationsPushFailed,
       AdminNotificationPushState.skipped => S.notificationsPushSkipped,
     };
@@ -62,6 +63,7 @@ String notificationPushLabel(AdminNotificationPushState state) =>
 Color notificationPushColor(AdminNotificationPushState state) =>
     switch (state) {
       AdminNotificationPushState.sent => AppColor.trendPositive,
+      AdminNotificationPushState.partial => AppColor.adminWarning,
       AdminNotificationPushState.failed => AppColor.trendNegative,
       AdminNotificationPushState.skipped => AppColor.adminWarning,
       AdminNotificationPushState.none => AppColor.adminMuted,
@@ -70,6 +72,7 @@ Color notificationPushColor(AdminNotificationPushState state) =>
 Color notificationPushSurface(AdminNotificationPushState state) =>
     switch (state) {
       AdminNotificationPushState.sent => AppColor.trendPositiveSurface,
+      AdminNotificationPushState.partial => AppColor.adminWarningSurface,
       AdminNotificationPushState.failed => AppColor.trendNegativeSurface,
       AdminNotificationPushState.skipped => AppColor.adminWarningSurface,
       AdminNotificationPushState.none => AppColor.adminTableHeader,
@@ -194,6 +197,22 @@ String notificationDestinationLabel(
     '\u0639\u0646\u0627\u0648\u064a\u0646\u064a',
     'My addresses',
   ),
+};
+
+String notificationDeliveryReasonLabel(String? code) => switch (code) {
+  'no_device_token' => S.notificationsReasonNoDevice,
+  'push_disabled' => S.notificationsReasonPushDisabled,
+  'type_disabled' => S.notificationsReasonTypeDisabled,
+  'channel_not_targeted' => S.notificationsReasonChannelNotTargeted,
+  'marketing_consent_required' => S.notificationsReasonConsentRequired,
+  'marketing_consent_revoked' => S.notificationsReasonConsentRevoked,
+  'service_account_not_configured' => S.notificationsReasonServiceMissing,
+  'push_delivery_internal_failure' => S.notificationsReasonInternal,
+  'push_provider_failure' => S.notificationsReasonProvider,
+  _ when code?.startsWith('fcm_provider_rejected_') == true =>
+    S.notificationsReasonProvider,
+  'delivery_failure' => S.notificationsDeliveryFailure,
+  _ => S.notificationsDeliveryFailure,
 };
 
 String _destinationCopy(String arabic, String english) =>

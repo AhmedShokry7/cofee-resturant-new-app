@@ -42,11 +42,15 @@ import 'package:admin_app/features/hr/self_service/presentation/hr_self_service_
 import 'package:admin_app/features/hr/schedules/presentation/hr_schedules_page.dart';
 import 'package:admin_app/features/hr/leave/presentation/pages/hr_leave_page.dart';
 import 'package:admin_app/features/hr/payroll/presentation/hr_payroll_page.dart';
+import 'package:admin_app/features/hr/obligations/hr_obligations_page.dart';
+import 'package:admin_app/features/hr/costs/hr_cost_page.dart';
+import 'package:admin_app/features/hr/housing/hr_housing_page.dart';
 import 'package:admin_app/features/hr/dashboard/hr_dashboard_page.dart';
 import 'package:admin_app/features/hr/offboarding/presentation/hr_offboarding_page.dart';
 import 'package:admin_app/features/hr/finance/presentation/pages/hr_finance_page.dart';
 import 'package:admin_app/features/hr/compensation/presentation/hr_compensation_page.dart';
 import 'package:admin_app/features/hr/settings/hr_settings_page.dart';
+import 'package:admin_app/features/hr/talent/hr_talent_page.dart';
 import 'package:admin_app/features/identity/presentation/customer_identity_page.dart';
 import 'package:admin_app/features/kitchen/presentation/pages/kitchen_page.dart';
 import 'package:admin_app/features/loyalty/presentation/pages/loyalty_page.dart';
@@ -344,9 +348,12 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
         for (final id in _visitedIds)
           Offstage(
             offstage: id != _selectedId,
-            child: KeyedSubtree(
-              key: ValueKey(id),
-              child: _cachedPage(id, locale),
+            child: TickerMode(
+              enabled: id == _selectedId,
+              child: KeyedSubtree(
+                key: ValueKey(id),
+                child: _cachedPage(id, locale),
+              ),
             ),
           ),
       ],
@@ -477,6 +484,7 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
         return PaymentPage(
           searchController: _searchController,
           canConfigureTax: widget.session.hasPermission('settings.write'),
+          isOwner: widget.session.isOwner,
         );
       case 'pos':
         return PosPage(
@@ -523,6 +531,7 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
         );
       case 'reservations':
         return ReservationsPage(
+          isShown: destination.id == _selectedId,
           canManage:
               widget.session.hasPermission('tables.manage') ||
               widget.session.isOwner,
@@ -560,6 +569,33 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
           canManageEmployeeDocuments: widget.session.hasPermission(
             'hr.operations.manage',
           ),
+          canReadEmployeeHistory: widget.session.hasPermission(
+            'hr.employee.read',
+          ),
+          canReadEmployeeOrganization:
+              widget.session.hasPermission('hr.employee.read') ||
+              widget.session.hasPermission('hr.organization.read') ||
+              widget.session.hasPermission('hr.organization.manage'),
+          canReadEmployeeAttendance:
+              widget.session.hasPermission('hr.attendance.read') ||
+              widget.session.hasPermission('hr.attendance.manage'),
+          canReadEmployeeLeave: widget.session.hasPermission('hr.leave.review'),
+          canReadEmployeeFinance:
+              widget.session.hasPermission('hr.payroll.read') ||
+              widget.session.hasPermission('hr.finance.adjust') ||
+              widget.session.hasPermission('hr.compensation.manage'),
+          canReadEmployeeCases:
+              widget.session.hasPermission('hr.employee.read') ||
+              widget.session.hasPermission('hr.operations.read'),
+          canReadEmployeeOperations:
+              widget.session.hasPermission('hr.operations.read') ||
+              widget.session.hasPermission('hr.operations.manage'),
+          canManageEmployeeOperations: widget.session.hasPermission(
+            'hr.operations.manage',
+          ),
+          canApproveEmployeeContracts: widget.session.hasPermission(
+            'hr.contract.approve',
+          ),
         );
       case 'hrAttendance':
         final dashboardBranchId = _hrAttendanceDashboardBranchId;
@@ -592,6 +628,9 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
           canPrepare: widget.session.hasPermission('hr.payroll.manage'),
           canApprove: widget.session.hasPermission('hr.payroll.approve'),
           canPay: widget.session.hasPermission('hr.payroll.pay'),
+          canExport: widget.session.hasPermission('hr.payroll.export'),
+          canManageWps: widget.session.hasPermission('hr.payroll.wps.manage'),
+          canExportWps: widget.session.hasPermission('hr.payroll.wps.export'),
         );
       case 'hrOffboarding':
         return HrOffboardingPage(
@@ -610,9 +649,41 @@ class _AdminShellState extends State<AdminShell> with WidgetsBindingObserver {
               widget.session.hasPermission('hr.employee.read') &&
               widget.session.hasPermission('hr.compensation.manage'),
         );
+      case 'hrObligations':
+        return HrObligationsPage(
+          canManage: widget.session.hasPermission('hr.obligation.manage'),
+        );
+      case 'hrEmployeeCosts':
+        return const HrCostPage();
+      case 'hrHousing':
+        return HrHousingPage(
+          canManage: widget.session.hasPermission('hr.housing.manage'),
+        );
       case 'hrSettings':
         return HrSettingsPage(
           canManage: widget.session.hasPermission('hr.settings.manage'),
+        );
+      case 'hrTalent':
+        return HrTalentPage(
+          canReadRecruitment: widget.session.hasPermission(
+            'hr.recruitment.read',
+          ),
+          canManageRecruitment: widget.session.hasPermission(
+            'hr.recruitment.manage',
+          ),
+          canApproveRecruitment: widget.session.hasPermission(
+            'hr.recruitment.approve',
+          ),
+          canReadOnboarding: widget.session.hasPermission('hr.onboarding.read'),
+          canManageOnboarding: widget.session.hasPermission(
+            'hr.onboarding.manage',
+          ),
+          canReadOrganization: widget.session.hasPermission(
+            'hr.organization.read',
+          ),
+          canManageOrganization: widget.session.hasPermission(
+            'hr.organization.manage',
+          ),
         );
       case 'appearance':
         return const AppearancePage();

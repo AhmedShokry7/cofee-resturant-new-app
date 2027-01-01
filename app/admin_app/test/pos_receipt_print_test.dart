@@ -187,6 +187,21 @@ void main() {
       expect(buildPosReceiptQrData(_receipt()), isNotNull);
     });
 
+    test('a pending phase 2 signature never falls back to phase 1', () {
+      final sale = PosOrderResult.fromJson({
+        'phase2_invoice_id': 'invoice-1',
+        'invoice_type': 'simplified',
+        'invoice_issued': true,
+        'tax_registration_status': 'registered',
+        'invoice_issued_at': '2026-12-10T12:00:00Z',
+        'seller_legal_name': 'Cafe',
+        'seller_vat_number': '310123456789003',
+      });
+      expect(sale.phase2InvoiceId, 'invoice-1');
+      expect(sale.isTaxInvoice, isTrue);
+      expect(buildPosReceiptQrData(PosReceipt(result: sale)), isNull);
+    });
+
     test('a receipt or unissued sale never gets a tax invoice QR', () {
       final unregistered = PosReceipt(
         result: PosOrderResult(

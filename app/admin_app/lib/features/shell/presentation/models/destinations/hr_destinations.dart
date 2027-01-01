@@ -31,17 +31,17 @@ List<AdminDestination> get hrDestinations => <AdminDestination>[
     icon: AppIcons.dashboardSquare01,
     searchHint: S.hrDashboard,
     permission: 'hr.employee.read',
+    // Only permissions represented by a dashboard RPC section belong here;
+    // cost, housing, compensation and settings readers go to their own page.
     anyPermissions: <String>[
-      'hr.employee.write',
-      'hr.settings.manage',
       'hr.attendance.read',
       'hr.attendance.manage',
       'hr.schedule.read',
       'hr.schedule.manage',
       'hr.leave.review',
-      'hr.compensation.manage',
       'hr.payroll.read',
       'hr.finance.adjust',
+      'hr.obligation.read',
     ],
     section: S.sectionHr,
     tables: <String>[
@@ -56,11 +56,8 @@ List<AdminDestination> get hrDestinations => <AdminDestination>[
     label: S.hrSelfService,
     icon: AppIcons.userCheck01,
     searchHint: S.hrSelfAttendance,
-    anyPermissions: <String>[
-      'hr.attendance.read',
-      'hr.attendance.manage',
-      'hr.employee.read',
-    ],
+    // The self-service RPCs identify the active employee from the session.
+    // Administrative attendance and employee permissions are not required.
     section: S.sectionHr,
     tables: <String>['hr.attendance_sessions'],
   ),
@@ -140,6 +137,37 @@ List<AdminDestination> get hrDestinations => <AdminDestination>[
     tables: <String>['hr.compensations', 'hr.employment_records'],
   ),
   AdminDestination(
+    id: 'hrObligations',
+    label: S.hrObligations,
+    icon: AppIcons.calendar01,
+    searchHint: S.hrObligations,
+    permission: 'hr.obligation.read',
+    section: S.sectionHr,
+    tables: <String>['hr.employee_obligations'],
+  ),
+  AdminDestination(
+    id: 'hrEmployeeCosts',
+    label: S.hrEmployeeCosts,
+    icon: AppIcons.money01,
+    searchHint: S.hrEmployeeCosts,
+    permission: 'hr.cost.read',
+    section: S.sectionHr,
+    tables: <String>[
+      'hr.compensations',
+      'hr.housing_sites',
+      'hr.employee_obligations',
+    ],
+  ),
+  AdminDestination(
+    id: 'hrHousing',
+    label: S.hrHousing,
+    icon: AppIcons.home01,
+    searchHint: S.hrHousing,
+    permission: 'hr.housing.read',
+    section: S.sectionHr,
+    tables: <String>['hr.housing_sites', 'hr.housing_occupancies'],
+  ),
+  AdminDestination(
     id: 'hrSettings',
     label: S.hrSettings,
     icon: AppIcons.settings01,
@@ -147,5 +175,26 @@ List<AdminDestination> get hrDestinations => <AdminDestination>[
     permission: 'hr.settings.manage',
     section: S.sectionHr,
     tables: <String>['hr.settings', 'hr.leave_types'],
+  ),
+  AdminDestination(
+    id: 'hrTalent',
+    label: S.hrTalent,
+    icon: AppIcons.userGroup,
+    searchHint: S.hrTalent,
+    anyPermissions: <String>[
+      'hr.recruitment.read',
+      'hr.recruitment.manage',
+      'hr.recruitment.approve',
+      'hr.onboarding.read',
+      'hr.onboarding.manage',
+      'hr.organization.read',
+      'hr.organization.manage',
+    ],
+    section: S.sectionHr,
+    tables: <String>[
+      'hr.job_requisitions',
+      'hr.recruitment_candidates',
+      'hr.onboarding_tasks',
+    ],
   ),
 ];

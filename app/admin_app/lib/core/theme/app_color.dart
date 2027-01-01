@@ -46,6 +46,10 @@ class AppColor {
   static const darkText = Color(0xffF2F4F7);
   static const darkTextSecondary = Color(0xffAAB5C3);
 
+  /// Brand accent for text and outlined controls on dark surfaces. The regular
+  /// primary is too dim to meet normal-text contrast on the dark theme.
+  static const darkAccent = Color(0xff52C5A5);
+
   // Admin dashboard design tokens
   /// Headings and primary values on a light admin surface.
   static const adminHeading = Color(0xFF22332D);

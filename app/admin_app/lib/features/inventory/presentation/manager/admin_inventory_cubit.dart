@@ -212,6 +212,8 @@ class AdminInventoryCubit extends Cubit<AdminInventoryState> {
 
   Future<void> _fetch({required bool withSummary, bool first = false}) async {
     if (isClosed) return;
+    // Every fetch already includes the latest search text.
+    _searchTimer?.cancel();
     final request = ++_requestId;
     if (first) {
       emit(

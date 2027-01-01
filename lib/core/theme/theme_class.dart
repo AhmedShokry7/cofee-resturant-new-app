@@ -155,6 +155,12 @@ class ThemeClass {
         scrolledUnderElevation: modern ? AppElevation.raised : 0,
         centerTitle: !modern,
         titleTextStyle: textTheme.titleLarge,
+        systemOverlayStyle: SystemUiOverlayStyle(
+          statusBarColor: AppColor.background,
+          statusBarIconBrightness: Brightness.dark,
+          systemNavigationBarColor: AppColor.background,
+          systemNavigationBarIconBrightness: Brightness.dark,
+        ),
         iconTheme: IconThemeData(
           size: AppIconSize.xl,
           color: AppColor.textPrimary,

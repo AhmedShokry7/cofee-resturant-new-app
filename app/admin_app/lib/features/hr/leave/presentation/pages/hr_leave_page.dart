@@ -79,9 +79,15 @@ class _HrLeavePageState extends State<HrLeavePage> {
               AdminPageHeader(
                 title: HrLeaveStrings.title,
                 subtitle: HrLeaveStrings.subtitle,
+                subtitleColor:
+                    Theme.of(context).brightness == Brightness.dark
+                    ? AppColor.darkTextSecondary
+                    : AppColor.greyColor,
                 actions: [
                   AdminFilterButton<String?>(
                     filter: state.filterStatus,
+                    minHeight: 48,
+                    clearButtonSize: 48,
                     allLabel: HrLeaveStrings.all,
                     allValue: null,
                     options: const [
@@ -114,7 +120,12 @@ class _HrLeavePageState extends State<HrLeavePage> {
                 child: Text(
                   HrLeaveStrings.requestCount(state.requests.length),
                   style: Theme.of(context).textTheme.bodySmall
-                      ?.copyWith(color: AppColor.adminMuted),
+                      ?.copyWith(
+                        color:
+                            Theme.of(context).brightness == Brightness.dark
+                            ? AppColor.darkTextSecondary
+                            : AppColor.greyColor,
+                      ),
                 ),
               ),
               if (state.errorMessage != null)

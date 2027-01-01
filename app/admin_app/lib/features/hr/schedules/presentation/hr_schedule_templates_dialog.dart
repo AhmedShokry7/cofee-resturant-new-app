@@ -483,6 +483,15 @@ class _HrShiftTemplateEditorDialogState
               keyboardType: TextInputType.number,
               decoration: InputDecoration(labelText: S.hrBreakMinutes),
             ),
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              S.hrScheduleBreakPlanAutoHelp,
+              style: TextStyle(
+                color: adminMutedColor(Theme.of(context)),
+                fontSize: AppFontSizes.size11,
+                height: AppTextHeights.line1_5,
+              ),
+            ),
             if (_error != null) ...[
               const SizedBox(height: AppSpacing.sm),
               Text(
@@ -553,9 +562,14 @@ class _HrShiftTemplateEditorDialogState
         breakMinutes < 0 ||
         breakMinutes > 240 ||
         breakMinutes >= duration ||
-        duration > 1440 ||
         duration == 0) {
       setState(() => _error = S.hrBreakInvalid);
+      return;
+    }
+    final workMinutes = duration - breakMinutes;
+    final requiredBreak = (workMinutes / 300).ceil().clamp(1, 3) - 1;
+    if (duration > 720 || breakMinutes < requiredBreak * 30) {
+      setState(() => _error = S.hrScheduleBreakRule);
       return;
     }
     Navigator.of(context).pop(

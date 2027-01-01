@@ -1,3 +1,4 @@
+import 'package:new_coffee/features/design/presentation/design_screen_theme.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:new_coffee/core/theme/app_color.dart';
@@ -35,8 +36,10 @@ class MainBottomBar extends StatelessWidget {
       currentIndex: currentIndex,
       onTap: onTap,
       type: BottomNavigationBarType.fixed,
-      backgroundColor: AppColor.cardSurface,
-      selectedItemColor: AppColor.primaryColor,
+      backgroundColor:
+          DesignScreenTheme.surfaceOf(context) ?? AppColor.cardSurface,
+      selectedItemColor:
+          DesignScreenTheme.primaryOf(context) ?? AppColor.primaryColor,
       unselectedItemColor: AppColor.greyColor,
       selectedLabelStyle: AppFonts.medium12(context),
       unselectedLabelStyle: AppFonts.medium12(context),
@@ -59,7 +62,8 @@ class MainBottomBar extends StatelessWidget {
           borderRadius: BorderRadius.circular(AppRadius.r28),
           child: DecoratedBox(
             decoration: BoxDecoration(
-              color: AppColor.cardSurface,
+              color:
+                  DesignScreenTheme.surfaceOf(context) ?? AppColor.cardSurface,
               border: Border.all(color: AppColor.borderColor),
               borderRadius: BorderRadius.circular(AppRadius.r28),
               boxShadow: AppShadows.floatingBottomNavigation,

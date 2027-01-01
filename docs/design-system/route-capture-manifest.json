@@ -43,7 +43,7 @@
     },
     {
       "route": "/subscription-plan-details",
-      "fixture": "SubscriptionPlan"
+      "fixture": "SubscriptionPlanDetailsArgs"
     },
     {
       "route": "orderDetailsRoute",
@@ -323,10 +323,10 @@
         "test/screenshots/customer-routes/addcardroute-en-wide.png"
       ],
       "errors": [
-        "ar/phone golden: Golden \"screenshots/customer-routes/addcardroute-ar.png\": Pixel test failed, 49.72%, 163668px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "en/phone golden: Golden \"screenshots/customer-routes/addcardroute-en.png\": Pixel test failed, 49.62%, 163323px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "ar/wide golden: Golden \"screenshots/customer-routes/addcardroute-ar-wide.png\": Pixel test failed, 85.40%, 874530px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "en/wide golden: Golden \"screenshots/customer-routes/addcardroute-en-wide.png\": Pixel test failed, 85.39%, 874410px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
+        "ar/phone golden: Golden \"screenshots/customer-routes/addcardroute-ar.png\": Pixel test failed, 72.65%, 239136px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/phone golden: Golden \"screenshots/customer-routes/addcardroute-en.png\": Pixel test failed, 72.61%, 239016px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "ar/wide golden: Golden \"screenshots/customer-routes/addcardroute-ar-wide.png\": Pixel test failed, 59.56%, 609883px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/wide golden: Golden \"screenshots/customer-routes/addcardroute-en-wide.png\": Pixel test failed, 59.55%, 609763px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
       ],
       "status": "captured Arabic and English at phone and wide viewports; one or more baselines differ"
     },
@@ -419,10 +419,10 @@
         "test/screenshots/customer-routes/editprofileroute-en-wide.png"
       ],
       "errors": [
-        "ar/phone golden: Golden \"screenshots/customer-routes/editprofileroute-ar.png\": Pixel test failed, 13.05%, 42962px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "en/phone golden: Golden \"screenshots/customer-routes/editprofileroute-en.png\": Pixel test failed, 13.04%, 42932px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "ar/wide golden: Golden \"screenshots/customer-routes/editprofileroute-ar-wide.png\": Pixel test failed, 9.68%, 99100px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
-        "en/wide golden: Golden \"screenshots/customer-routes/editprofileroute-en-wide.png\": Pixel test failed, 9.67%, 99025px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
+        "ar/phone golden: Golden \"screenshots/customer-routes/editprofileroute-ar.png\": Pixel test failed, 14.71%, 48406px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/phone golden: Golden \"screenshots/customer-routes/editprofileroute-en.png\": Pixel test failed, 14.92%, 49102px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "ar/wide golden: Golden \"screenshots/customer-routes/editprofileroute-ar-wide.png\": Pixel test failed, 7.81%, 80021px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures",
+        "en/wide golden: Golden \"screenshots/customer-routes/editprofileroute-en-wide.png\": Pixel test failed, 7.87%, 80598px diff detected.\nFailure feedback can be found at /D:/final%20app/new_cofee/test/failures"
       ],
       "status": "captured Arabic and English at phone and wide viewports; one or more baselines differ"
     },
@@ -833,7 +833,7 @@
     },
     {
       "route": "/subscription-plan-details",
-      "argumentFixture": "SubscriptionPlan",
+      "argumentFixture": "SubscriptionPlanDetailsArgs",
       "screenshots": [
         "test/screenshots/customer-routes/subscription-plan-details-ar.png",
         "test/screenshots/customer-routes/subscription-plan-details-en.png",

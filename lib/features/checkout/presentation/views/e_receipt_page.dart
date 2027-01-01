@@ -4,6 +4,7 @@ import 'package:new_coffee/shared/widgets/design_text.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:qr/qr.dart';
 import 'package:file_saver/file_saver.dart';
+import 'package:http/http.dart' as http;
 import 'package:share_plus/share_plus.dart';
 
 import 'package:new_coffee/core/constant/app_images.dart';
@@ -650,6 +651,29 @@ class _ReceiptAppBarActionsState extends State<_ReceiptAppBarActions> {
     if (_isBusy) return;
     setState(() => _isBusy = true);
     try {
+      final invoice = await _requestOfficialInvoice('download');
+      if (invoice?.isIssued == true) {
+        final uri = invoice!.secureDocumentUri;
+        if (uri == null) throw StateError('secure_invoice_document_missing');
+        final response = await http
+            .get(uri)
+            .timeout(const Duration(seconds: 30));
+        if (response.statusCode != 200 || response.bodyBytes.isEmpty) {
+          throw StateError('secure_invoice_download_failed');
+        }
+        if (!mounted) return;
+        final savedPath = await FileSaver.instance.saveAs(
+          name: _fileName(true).replaceFirst(RegExp(r'\.pdf$'), ''),
+          bytes: response.bodyBytes,
+          fileExtension: 'pdf',
+          mimeType: MimeType.pdf,
+          dialogTitle: S.downloadInvoice,
+        );
+        if (!mounted || savedPath == null) return;
+        ScaffoldMessenger.of(context)
+            .showAppToast(SnackBar(content: Text(S.invoicePdfSaved)));
+        return;
+      }
       final copy = await _createCopy();
       if (!mounted) return;
       final fileName = _fileName(copy.isOfficialInvoice);
@@ -705,10 +729,42 @@ class _ReceiptAppBarActionsState extends State<_ReceiptAppBarActions> {
     ],
   );
 
+  Future<OrderInvoice?> _requestOfficialInvoice(String intent) async {
+    final repository = widget.invoiceRepository;
+    if (repository == null || widget.order.orderId.isEmpty) return null;
+    try {
+      return await repository.invoiceForOrder(
+        widget.order.orderId,
+        intent: intent,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<void> _share() async {
     if (_isBusy) return;
     setState(() => _isBusy = true);
     try {
+      final invoice = await _requestOfficialInvoice('share');
+      if (invoice?.isIssued == true) {
+        final uri = invoice!.secureDocumentUri;
+        if (uri == null) throw StateError('secure_invoice_document_missing');
+        if (!mounted) return;
+        final renderBox = context.findRenderObject() as RenderBox?;
+        final origin = renderBox == null
+            ? null
+            : renderBox.localToGlobal(Offset.zero) & renderBox.size;
+        await SharePlus.instance.share(
+          ShareParams(
+            title: S.shareReceipt,
+            text: S.orderNumber(widget.order.id),
+            uri: uri,
+            sharePositionOrigin: origin,
+          ),
+        );
+        return;
+      }
       final copy = await _createCopy();
       if (!mounted) return;
       final renderBox = context.findRenderObject() as RenderBox?;

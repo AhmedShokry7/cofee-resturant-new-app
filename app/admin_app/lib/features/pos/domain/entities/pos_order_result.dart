@@ -47,6 +47,9 @@ class PosOrderResult {
     required this.orderId,
     required this.orderNumber,
     this.invoiceNumber = '',
+    this.phase2InvoiceId = '',
+    this.phase2Test = false,
+    this.companyBuyer,
     this.invoiceIssuedAt,
     this.invoiceIssued = false,
     this.invoiceType = 'receipt',
@@ -87,6 +90,9 @@ class PosOrderResult {
   final String orderId;
   final String orderNumber;
   final String invoiceNumber;
+  final String phase2InvoiceId;
+  final bool phase2Test;
+  final Map<String, dynamic>? companyBuyer;
   final DateTime? invoiceIssuedAt;
   final bool invoiceIssued;
   final String invoiceType;
@@ -94,7 +100,7 @@ class PosOrderResult {
 
   bool get isTaxInvoice =>
       invoiceIssued &&
-      invoiceType == 'simplified' &&
+      (invoiceType == 'simplified' || invoiceType == 'standard') &&
       taxRegistrationStatus == 'registered';
   final double subtotal;
   final double taxTotal;
@@ -228,6 +234,9 @@ class PosOrderResult {
       orderId: posText(json['order_id']),
       orderNumber: posText(json['order_number']),
       invoiceNumber: posText(json['invoice_number']),
+      phase2InvoiceId: posText(json['phase2_invoice_id']),
+      phase2Test: posFlag(json['phase2_test']),
+      companyBuyer: json['company_buyer'] as Map<String, dynamic>?,
       invoiceIssuedAt: posDate(json['invoice_issued_at']),
       invoiceIssued: posFlag(json['invoice_issued']),
       invoiceType: posText(json['invoice_type']).isEmpty

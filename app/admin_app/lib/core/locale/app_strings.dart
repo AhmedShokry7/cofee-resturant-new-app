@@ -1,4 +1,5 @@
 import 'package:admin_app/core/locale/app_locale.dart';
+import 'package:admin_app/core/utils/localized_digits.dart';
 
 /// Every user-visible admin string in one place.
 ///
@@ -1635,10 +1636,27 @@ class S {
       : 'Manage employee shifts and publish them to each employee’s My HR page.';
   static String get hrScheduleLeaveConflict =>
       _ar ? 'تتداخل مع إجازة معتمدة' : 'Overlaps approved leave';
+  static String get hrApplyRamadanLimit => _ar
+      ? 'تطبيق حد ساعات رمضان على هذه الورديات'
+      : 'Apply Ramadan work-hour limits to these shifts';
+  static String get hrScheduleStandard =>
+      _ar ? 'معيار ساعات العمل المعتمد' : 'Adopted work-hours standard';
+  static String get hrApplyRamadanLimitHelp => _ar
+      ? 'للعاملين الذين ينطبق عليهم نص المادة 98. اختر معيار المنشأة: 6 ساعات يوميًا أو 36 أسبوعيًا. لا تحدد الانطباق بناءً على الجنسية، وراجع الاستثناءات النظامية قبل التطبيق.'
+      : 'For workers covered by Article 98. Choose the establishment standard: 6 hours per day or 36 per week. Do not infer applicability from nationality; review statutory exceptions before applying.';
+  static String get hrRamadanDailyStandard =>
+      _ar ? 'المعيار اليومي · 6 ساعات' : 'Daily standard · 6 hours';
+  static String get hrRamadanWeeklyStandard =>
+      _ar ? 'المعيار الأسبوعي · 36 ساعة' : 'Weekly standard · 36 hours';
+  static String get hrRamadanLimitBadge =>
+      _ar ? 'حد رمضان مفعّل' : 'Ramadan limit applied';
   static String get hrShiftStart => _ar ? 'بداية الوردية' : 'Shift starts';
   static String get hrShiftEnd => _ar ? 'نهاية الوردية' : 'Shift ends';
   static String get hrBreakMinutes =>
       _ar ? 'الاستراحة بالدقائق' : 'Break minutes';
+  static String get hrScheduleBreakRule => _ar
+      ? 'حد التواجد في مقر العمل ١١ ساعة يوميًا. يوزّع النظام الاستراحات بعد كل ٥ ساعات عمل متصلة، بحد أدنى ٣٠ دقيقة لكل استراحة مطلوبة.'
+      : 'Workplace presence is capped at 11 hours per day. The system places at least 30 minutes of break after each five hours of continuous work.';
   static String get hrScheduleNote => _ar ? 'ملاحظة الجدول' : 'Schedule note';
   static String get hrCreateSchedule => _ar ? 'إضافة وردية' : 'Add shift';
   static String get hrCreateOneOffShift =>
@@ -1741,6 +1759,179 @@ class S {
   static String get hrScheduleBulkFailed => _ar
       ? 'تعذر إنشاء الجدول. راجع التداخلات والبيانات ثم أعد المحاولة.'
       : 'Could not create the schedule. Check for conflicts and try again.';
+  static String get hrScheduleWeeklyRestRequired => _ar
+      ? 'تعذر نشر الوردية: يجب أن تتوفر فترة راحة أسبوعية متصلة لا تقل عن ٢٤ ساعة.'
+      : 'Shift not published: provide at least 24 consecutive hours of weekly rest.';
+  static String get hrWeeklyRestRule => _ar
+      ? 'الجمعة أصل الراحة الأسبوعية المدفوعة، ويجوز استبدالها لبعض العاملين بعد إبلاغ مكتب العمل. يجب توفير راحة متصلة لا تقل عن ٢٤ ساعة أسبوعيًا.'
+      : 'Friday is the default paid weekly rest period. It may be substituted for some staff after notifying the Labour Office. Provide at least 24 consecutive hours each week.';
+  static String get hrWeeklyRestViolationTitle =>
+      _ar ? 'مراجعة الراحة الأسبوعية الفعلية' : 'Review actual weekly rest';
+  static String get hrWeeklyRestAlertsTitle =>
+      _ar ? 'تنبيهات الراحة الأسبوعية الجديدة' : 'New weekly rest alerts';
+  static String get hrStaffAlertMarkRead => _ar ? 'تم الاطلاع' : 'Mark as read';
+  static String hrWeeklyRestViolationMessage(String employee, String date) =>
+      _ar
+      ? 'لم يظهر في حضور $employee للأسبوع الذي يبدأ $date توقف متصل عن العمل لمدة ٢٤ ساعة. راجع السجلات والظروف قبل اتخاذ أي إجراء.'
+      : 'Recorded attendance for $employee in the week starting $date contains no 24-hour rest interval. Review the records and circumstances before taking action.';
+  static String hrWeeklyRestReviewStatus(String reviewer, String note) => _ar
+      ? 'تمت المراجعة بواسطة $reviewer: $note'
+      : 'Reviewed by $reviewer: $note';
+  static String get hrWeeklyRestReviewAction =>
+      _ar ? 'تسجيل المراجعة' : 'Record review';
+  static String get hrWeeklyRestReviewTitle =>
+      _ar ? 'مراجعة الراحة الأسبوعية' : 'Weekly rest review';
+  static String get hrWeeklyRestReviewHint => _ar
+      ? 'اكتب ما راجعته والخطوة التالية. هذا السجل توثيق مراجعة وليس حكمًا نظاميًا.'
+      : 'Record what you reviewed and the next step. This is a review record, not a legal finding.';
+  static String get hrWeeklyRestReviewNoteRequired => _ar
+      ? 'أدخل ملاحظة مراجعة لا تقل عن ١٠ أحرف.'
+      : 'Enter a review note of at least 10 characters.';
+  static String get hrWeeklyRestReviewSaveFailed => _ar
+      ? 'تعذر حفظ المراجعة. حدّث الصفحة وحاول مرة أخرى.'
+      : 'Could not save the review. Refresh and try again.';
+  static String get hrWeeklyRestSubstitutionsTitle =>
+      _ar ? 'أيام الراحة البديلة المسجلة' : 'Recorded substitute rest days';
+  static String get hrWeeklyRestSubstitutionAction =>
+      _ar ? 'تسجيل يوم بديل عن الجمعة' : 'Record a Friday substitute';
+  static String get hrWeeklyRestSubstitutionTitle =>
+      _ar ? 'توثيق استبدال يوم الجمعة' : 'Record a Friday substitution';
+  static String get hrWeeklyRestSubstitutionHint => _ar
+      ? 'يتطلب ذلك تاريخ ورقم إشعار مكتب العمل ومستند الإشعار في ملف الموظف. تبقى الراحة الأسبوعية المدفوعة لمدة ٢٤ ساعة متصلة مطلوبة.'
+      : 'Record the Labour Office notice date, reference and employee-file evidence. The paid 24-hour consecutive weekly-rest requirement still applies.';
+  static String get hrWeeklyRestSubstitutionEmployee =>
+      _ar ? 'الموظف' : 'Employee';
+  static String get hrWeeklyRestSubstitutionBranch => _ar ? 'الفرع' : 'Branch';
+  static String get hrWeeklyRestSubstitutionDay =>
+      _ar ? 'يوم الراحة البديل' : 'Substitute rest day';
+  static String get hrWeeklyRestSubstitutionEffectiveFrom =>
+      _ar ? 'ساري من تاريخ' : 'Effective from';
+  static String get hrWeeklyRestSubstitutionNotifiedOn =>
+      _ar ? 'تاريخ إبلاغ مكتب العمل' : 'Labour Office notice date';
+  static String get hrWeeklyRestSubstitutionReference =>
+      _ar ? 'رقم مرجع الإشعار' : 'Notice reference';
+  static String get hrWeeklyRestSubstitutionDocument =>
+      _ar ? 'مستند الإشعار في ملف الموظف' : 'Employee-file notice document';
+  static String get hrWeeklyRestSubstitutionNoDocument => _ar
+      ? 'لا يوجد مستند إشعار نشط لهذا الموظف'
+      : 'No active notice document is registered for this employee';
+  static String get hrWeeklyRestSubstitutionReligiousDuty => _ar
+      ? 'تم ترتيب تمكين الموظف من واجباته الدينية'
+      : 'Arrangements enable the employee to perform religious duties';
+  static String get hrWeeklyRestSubstitutionSave =>
+      _ar ? 'حفظ التوثيق' : 'Save record';
+  static String get hrWeeklyRestSubstitutionSaved => _ar
+      ? 'تم حفظ توثيق يوم الراحة البديل'
+      : 'Substitute rest day evidence saved';
+  static String get hrWeeklyRestSubstitutionEndAction =>
+      _ar ? 'إنهاء السريان' : 'End effective period';
+  static String get hrWeeklyRestSubstitutionEndConfirm => _ar
+      ? 'إنهاء توثيق يوم الراحة البديل في التاريخ المحدد؟'
+      : 'End this substitute rest-day record on the selected date?';
+  static String get hrWeeklyRestSubstitutionEnded => _ar
+      ? 'تم إنهاء سريان توثيق يوم الراحة البديل'
+      : 'Substitute rest-day period ended';
+  static String get hrWeeklyRestSubstitutionSaveFailed => _ar
+      ? 'تعذر حفظ التوثيق. تحقق من نطاق الفرع ومستند الموظف وتواريخ الإشعار.'
+      : 'Could not save the record. Check branch scope, employee evidence and notice dates.';
+  static String hrWeeklyRestSubstitutionWeekday(int weekday) =>
+      switch (weekday) {
+        1 => _ar ? 'الاثنين' : 'Monday',
+        2 => _ar ? 'الثلاثاء' : 'Tuesday',
+        3 => _ar ? 'الأربعاء' : 'Wednesday',
+        4 => _ar ? 'الخميس' : 'Thursday',
+        6 => _ar ? 'السبت' : 'Saturday',
+        7 => _ar ? 'الأحد' : 'Sunday',
+        _ => _ar ? 'غير محدد' : 'Unspecified',
+      };
+  static String get hrActualBreakAuditTitle => _ar
+      ? 'ملاحظات تحتاج مراجعة في الاستراحات الفعلية'
+      : 'Actual break records need review';
+  static String hrActualBreakAuditMessage(
+    String employee,
+    String date,
+    String reason,
+  ) => _ar
+      ? '$employee · $date · $reason. هذه إشارة للمراجعة وليست حكماً نظامياً.'
+      : '$employee · $date · $reason. This is a review flag, not a legal finding.';
+  static String hrActualBreakReason(String code) => switch (code) {
+    'presence_over_eleven_hours' =>
+      _ar ? 'تجاوز التواجد ١١ ساعة' : 'Presence exceeded 11 hours',
+    'presence_over_twelve_hours' =>
+      _ar
+          ? 'تجاوز التواجد ١٢ ساعة (سجل قديم)'
+          : 'Presence exceeded 12 hours (legacy record)',
+    'break_end_missing' =>
+      _ar ? 'وقت نهاية الاستراحة غير مسجل' : 'Break end time is missing',
+    'required_break_missing' =>
+      _ar ? 'الاستراحة المطلوبة غير مسجلة' : 'Required break is not recorded',
+    'required_break_under_thirty_minutes' =>
+      _ar
+          ? 'الاستراحة المسجلة أقل من ٣٠ دقيقة'
+          : 'Recorded break is under 30 minutes',
+    'continuous_work_exceeds_five_hours' =>
+      _ar ? 'تجاوز العمل المتصل ٥ ساعات' : 'Continuous work exceeded 5 hours',
+    'worker_freedom_unverified' =>
+      _ar
+          ? 'لم تسجل إفادة العامل عن حرية الاستراحة'
+          : 'Worker freedom response was not recorded',
+    'worker_reported_not_free' =>
+      _ar
+          ? 'أفاد العامل بأنه لم يكن حراً خلال الاستراحة'
+          : 'Worker reported not being free during the break',
+    _ => _ar ? 'سجل الاستراحة يحتاج مراجعة' : 'Break record needs review',
+  };
+  static String get hrActualWorkHoursAuditTitle =>
+      _ar ? 'مراجعة ساعات الحضور المسجلة' : 'Review recorded attendance hours';
+  static String hrActualWorkHoursAuditSummary(int count) => _ar
+      ? 'تجاوزات مسجلة تحتاج مراجعة: ${localizeDigits('$count')}'
+      : 'Recorded overages to review: $count';
+  static String get hrActualWorkHoursPolicyMissing => _ar
+      ? 'سجّل أساس ساعات العمل اليومي أو الأسبوعي في إعدادات الموارد البشرية لبدء هذه المراجعة.'
+      : 'Set the daily or weekly work-hour basis in HR settings to run this review.';
+  static String get hrActualWorkHoursScopeNote => _ar
+      ? 'تعرض هذه المراجعة الساعات المسجلة المكتملة ضمن نطاق الفروع المتاح لك فقط. عدم ظهور تجاوز لا يثبت اكتمال السجلات أو الامتثال، والنتيجة ليست احتسابًا للعمل الإضافي أو مسير الرواتب.'
+      : 'This review uses completed records only within your accessible branch scope. No listed overage does not prove records are complete or compliant; this is not an overtime or payroll calculation.';
+  static String hrActualWorkHoursOverage(
+    String employee,
+    String date,
+    int minutes,
+    int limit,
+    String basis,
+  ) {
+    final period = basis == 'weekly'
+        ? (_ar ? 'الأسبوع' : 'week')
+        : (_ar ? 'اليوم' : 'day');
+    final recorded = (minutes / 60).toStringAsFixed(2);
+    final allowed = (limit / 60).toStringAsFixed(0);
+    return _ar
+        ? '$employee · $period ابتداءً من $date · المسجل ${localizeDigits(recorded)} ساعة، والأساس ${localizeDigits(allowed)} ساعة. راجع سجل الحضور والسياسة والمستندات قبل أي إجراء.'
+        : '$employee · $period starting $date · ${recorded}h recorded against the ${allowed}h basis. Review attendance, policy and evidence before taking action.';
+  }
+
+  static String get hrActualBreakSegmentsTitle =>
+      _ar ? 'فترات الاستراحة الفعلية' : 'Actual break intervals';
+  static String hrActualBreakCount(int count) => _ar
+      ? '${localizeDigits('$count')} استراحة'
+      : '${localizeDigits('$count')} break(s)';
+  static String get hrActualBreakFreedomYes =>
+      _ar ? 'العامل أفاد أنه كان حراً' : 'Worker reported being free';
+  static String get hrActualBreakFreedomNo =>
+      _ar ? 'العامل أفاد بأنه لم يكن حراً' : 'Worker reported not being free';
+  static String get hrActualBreakFreedomUnknown => _ar
+      ? 'لا توجد إفادة مسجلة عن حرية العامل'
+      : 'No worker freedom response is recorded';
+  static String get hrScheduleBreakPlanAutoHelp => _ar
+      ? 'تُوزّع الاستراحات تلقائيًا بحيث لا تتجاوز أي فترة عمل متصل ٥ ساعات. كل استراحة مطلوبة لا تقل عن ٣٠ دقيقة، ويكون وقتها خارج سيطرة صاحب العمل ولا يُلزم العامل بالبقاء في الموقع.'
+      : 'Breaks are placed automatically so no continuous work block exceeds 5 hours. Each required break is at least 30 minutes and is free time outside the employer’s control; the worker does not have to remain at the workplace.';
+  static String get hrScheduleBreakPlanLabel =>
+      _ar ? 'مواعيد الاستراحات' : 'Break times';
+  static String hrScheduleBreakAt(String time, int duration) => _ar
+      ? '$time لمدة ${localizeDigits('$duration')} دقيقة'
+      : '$time for ${localizeDigits('$duration')} min';
+  static String hrScheduleBreakPlan(List<String> items) => _ar
+      ? 'الاستراحات المجدولة: ${items.join('، ')}'
+      : 'Scheduled breaks: ${items.join(', ')}';
   static String get hrEditSchedule => _ar ? 'تعديل الوردية' : 'Edit shift';
   static String get hrPublishSchedule => _ar ? 'نشر' : 'Publish';
   static String get hrCancelSchedule => _ar ? 'إلغاء الوردية' : 'Cancel shift';
@@ -1886,6 +2077,12 @@ class S {
       _ar ? 'طلبات إجازة معلقة' : 'Pending leave';
   static String get hrPendingCorrections =>
       _ar ? 'تصحيحات حضور معلقة' : 'Pending corrections';
+  static String get hrWeeklyRestReviewsPending =>
+      _ar ? 'مراجعات الراحة الأسبوعية' : 'Weekly rest reviews';
+  static String get hrObligationsOverdue =>
+      _ar ? 'التزامات متأخرة السداد' : 'Overdue obligations';
+  static String get hrObligationsDueSoon =>
+      _ar ? 'التزامات خلال 30 يومًا' : 'Obligations due within 30 days';
   static String get hrPendingAdvances => _ar ? 'سلف معلقة' : 'Pending advances';
   static String get hrPendingAdjustments =>
       _ar ? 'تسويات معلقة' : 'Pending adjustments';
@@ -1914,6 +2111,8 @@ class S {
   static String get hrOffboarding => _ar ? 'إنهاء الخدمة' : 'Offboarding';
   static String get hrSettings =>
       _ar ? 'إعدادات الموارد البشرية' : 'HR settings';
+  static String get hrTalent =>
+      _ar ? 'التوظيف والتجهيز' : 'Talent & onboarding';
   static String get hrTimeZone =>
       _ar ? 'المنطقة الزمنية' : 'Business time zone';
   static String get hrLateGrace =>
@@ -1934,6 +2133,30 @@ class S {
   static String get hrSettingsSave => _ar ? 'حفظ الإعدادات' : 'Save settings';
   static String get hrSettingsSaved =>
       _ar ? 'تم حفظ إعدادات الموارد البشرية.' : 'HR settings saved.';
+  static String get hrStandardWorkHourPolicy =>
+      _ar ? 'معيار ساعات العمل الاعتيادي' : 'Standard work-hour basis';
+  static String get hrStandardWorkHourPolicyHelp => _ar
+      ? 'اختر المعيار المعتمد في لائحة المنشأة: يومي بحد أقصى 8 ساعات فعلية، أو أسبوعي بحد أقصى 48 ساعة. يلزم تسجيل المعيار قبل نشر الجداول. يمكن لمراجعة فردية موثقة حسب المادة 99 تغيير الحد اليومي لذلك الموظف فقط.'
+      : 'Choose the basis adopted by the establishment: daily up to 8 actual hours, or weekly up to 48. Record the basis before publishing schedules. A documented employee-specific Article 99 review may change only that worker daily limit.';
+  static String get hrWorkHourDaily =>
+      _ar ? 'المعيار اليومي (8 ساعات)' : 'Daily basis (8 hours)';
+  static String get hrWorkHourWeekly =>
+      _ar ? 'المعيار الأسبوعي (48 ساعة)' : 'Weekly basis (48 hours)';
+  static String get hrWorkHourPolicyReference =>
+      _ar ? 'مرجع لائحة/سياسة المنشأة' : 'Establishment policy reference';
+  static String get hrWorkHourPolicyEffectiveOn =>
+      _ar ? 'تاريخ سريان المعيار' : 'Policy effective date';
+  static String get hrWorkHourPolicySave =>
+      _ar ? 'حفظ معيار ساعات العمل' : 'Save work-hour basis';
+  static String get hrWorkHourPolicySaved => _ar
+      ? 'تم حفظ معيار ساعات العمل. ستُرفض الجداول المنشورة التي تتجاوزه.'
+      : 'Work-hour basis saved. Published schedules that exceed it will be rejected.';
+  static String get hrWorkHourPolicyRequired => _ar
+      ? 'اختر المعيار وأدخل مرجع السياسة.'
+      : 'Choose a work-hour basis and enter its policy reference.';
+  static String get hrArticle99RequiresDailyBasis => _ar
+      ? 'يجب اختيار المعيار اليومي للمنشأة قبل تسجيل مراجعات المادة 99 الفردية.'
+      : 'Choose the establishment daily basis before recording individual Article 99 reviews.';
   static String get hrAttendancePolicyHelp => _ar
       ? 'تؤثر المنطقة الزمنية وفترة السماح في مقارنة أوقات الدوام مع الجدول.'
       : 'The time zone and grace period control how clock times are compared with schedules.';
@@ -2012,6 +2235,11 @@ class S {
       ? 'تتطلب المسودة اعتماد مسؤول آخر غير مُعدّها.'
       : 'A different manager must approve this draft.';
   static String get hrCompensation => _ar ? 'التعويضات' : 'Compensation';
+  static String get hrObligations =>
+      _ar ? 'التزامات الموظفين' : 'Employee obligations';
+  static String get hrEmployeeCosts =>
+      _ar ? 'تكلفة الموظفين' : 'Employee costs';
+  static String get hrHousing => _ar ? 'سكن الموظفين' : 'Employee housing';
   static String get hrCompensationSubtitle => _ar
       ? 'إدارة الرواتب والبدلات بتاريخ سريان مع الاحتفاظ بسجل التغييرات.'
       : 'Manage effective-dated salary and allowances while preserving history.';
@@ -2060,6 +2288,83 @@ class S {
   static String get hrSelfServiceHelp => _ar
       ? 'تابع وردياتك المنشورة، وقدّم طلبات الإجازة، وسجّل حضورك وانصرافك من مكان واحد.'
       : 'View published shifts, request leave, and manage attendance from one place.';
+  static String get hrSelfOvertimeConsentTitle => _ar
+      ? 'موافقتك على ساعات إضافية تتجاوز السقف السنوي'
+      : 'Your annual overtime consent';
+  static String hrSelfOvertimeConsentBalance(
+    String year,
+    String used,
+    String remaining,
+  ) => _ar
+      ? 'ساعاتك المسجلة في $year: $used من 720، والمتبقي $remaining ساعة.'
+      : 'Your recorded hours in $year: $used of 720; $remaining hours remain.';
+  static String get hrSelfOvertimeConsentExplanation => _ar
+      ? 'يمكنك الموافقة على تكليفات قد تجعل مجموع الإضافي السنوي يتجاوز 720 ساعة. تبقى أجور الساعات المستحقة واجبة، ويظل التكليف خاضعًا للحدود النظامية الأخرى. يمكنك سحب الموافقة للساعات المستقبلية.'
+      : 'You may consent to assignments that could take your annual overtime above 720 hours. Earned overtime pay remains due and other statutory limits still apply. You can withdraw consent for future hours.';
+  static String get hrSelfOvertimeConsentAccepted => _ar
+      ? 'وافقت على احتمال تجاوز 720 ساعة إضافية خلال هذه السنة.'
+      : 'You consented to the possibility of exceeding 720 overtime hours this year.';
+  static String get hrSelfOvertimeConsentAccept => _ar
+      ? 'أوافق على تجاوز السقف عند الحاجة'
+      : 'I consent to exceed the default if needed';
+  static String get hrSelfOvertimeConsentRevoke => _ar
+      ? 'سحب الموافقة للساعات القادمة'
+      : 'Withdraw consent for future hours';
+  static String get hrSelfOvertimeConsentConfirmTitle =>
+      _ar ? 'تأكيد موافقة العمل الإضافي' : 'Confirm overtime consent';
+  static String get hrSelfOvertimeConsentConfirm => _ar
+      ? 'هل تؤكد موافقتك على تكليفات قد تتجاوز مجموع 720 ساعة إضافية خلال السنة الحالية؟ سيُحفظ وقت موافقتك من حسابك. يمكنك سحبها للساعات المستقبلية، ولا يلغي ذلك ساعات عمل أو أجورًا مستحقة سابقًا.'
+      : 'Do you consent to assignments that may take your total above 720 overtime hours this year? The system will record your account and the time. You may withdraw for future hours; withdrawal does not erase prior work or wages owed.';
+  static String get hrSelfOvertimeConsentRevokeConfirm => _ar
+      ? 'سيمنع سحب الموافقة استخدام موافقتك للتكليفات المستقبلية فوق السقف. لن يمس ذلك الساعات المسجلة أو الأجور المستحقة سابقًا.'
+      : 'Withdrawal prevents this consent from authorizing future assignments above the default. It does not change recorded hours or wages already owed.';
+  static String get hrSelfOvertimeConsentError => _ar
+      ? 'تعذر حفظ موافقتك. أعد المحاولة.'
+      : 'Could not save your overtime consent. Try again.';
+  static String get hrSelfOvertimeConsentLoadError => _ar
+      ? 'تعذر تحميل حالة الموافقة السنوية.'
+      : 'Could not load your annual consent status.';
+  static String get hrSelfOvertimeAssignmentsTitle =>
+      _ar ? 'تكليفات العمل الإضافي' : 'Overtime assignments';
+  static String get hrSelfOvertimeAssignmentsHelp => _ar
+      ? 'تظهر هنا التكليفات الإلكترونية الموجّهة إليك مع يوم العمل وعدد الساعات.'
+      : 'Electronic assignments addressed to you appear here with the work date and hours.';
+  static String get hrSelfOvertimeAssignmentsEmpty => _ar
+      ? 'لا توجد تكليفات عمل إضافي مسجلة لك.'
+      : 'You have no recorded overtime assignments.';
+  static String get hrSelfOvertimeAssignmentReceived =>
+      _ar ? 'تم تأكيد الاستلام' : 'Receipt confirmed';
+  static String get hrSelfOvertimeAssignmentDate =>
+      _ar ? 'يوم التكليف' : 'Assignment date';
+  static String get hrSelfOvertimeAssignmentHours =>
+      _ar ? 'الساعات المحددة' : 'Assigned hours';
+  static String get hrSelfOvertimeAssignmentReason =>
+      _ar ? 'سبب التكليف' : 'Assignment reason';
+  static String get hrSelfOvertimeAssignmentAcknowledge =>
+      _ar ? 'تأكيد الاستلام' : 'Confirm receipt';
+  static String get hrSelfOvertimeAssignmentReceiptHelp => _ar
+      ? 'تأكيد الاستلام يثبت وصول التكليف إلى حسابك فقط، ولا يُعد موافقة على الساعات أو تنازلًا عن أي حق.'
+      : 'Receipt only confirms that the assignment reached your account. It is not consent to the hours or a waiver of any right.';
+  static String get hrSelfOvertimeAssignmentError => _ar
+      ? 'تعذر تأكيد استلام التكليف. أعد المحاولة.'
+      : 'Could not confirm assignment receipt. Try again.';
+  static String get hrOvertimeAssignmentAction =>
+      _ar ? 'إصدار تكليف عمل إضافي' : 'Issue overtime assignment';
+  static String get hrOvertimeAssignmentTitle =>
+      _ar ? 'تكليف عمل إضافي للعامل' : 'Assign overtime to an employee';
+  static String get hrOvertimeAssignmentHelp => _ar
+      ? 'يُرسل هذا التكليف إلكترونيًا إلى خدمات العامل ويحدد يوم العمل والساعات. تأكيد الاستلام لا يعني الموافقة على الساعات.'
+      : 'This electronic assignment appears in the employee’s HR self-service with its work date and hours. Receipt does not mean consent to the hours.';
+  static String get hrOvertimeAssignmentHours =>
+      _ar ? 'الساعات الإضافية المحددة' : 'Assigned overtime hours';
+  static String get hrOvertimeAssignmentReason =>
+      _ar ? 'سبب التكليف' : 'Assignment reason';
+  static String get hrOvertimeAssignmentSaved => _ar
+      ? 'صدر التكليف وأصبح متاحًا للعامل'
+      : 'Assignment issued to the employee';
+  static String get hrOvertimeAssignmentSaveFailed => _ar
+      ? 'تعذر إصدار التكليف. تحقق من صلاحية إدارة الجداول ونطاق الفرع.'
+      : 'Could not issue the assignment. Check schedule-management permission and branch scope.';
   static String get hrSelfCurrentStatus =>
       _ar ? 'حالة دوامك الآن' : 'Your current work status';
   static String get hrSelfAttendanceHistory =>
@@ -2088,6 +2393,25 @@ class S {
       _ar ? 'بدأت الاستراحة.' : 'Your break has started.';
   static String get hrSelfBreakEnded =>
       _ar ? 'انتهت الاستراحة.' : 'Your break has ended.';
+  static String get hrSelfBreakFreedomTitle =>
+      _ar ? 'كيف كانت الاستراحة؟' : 'How was your break?';
+  static String get hrSelfBreakFreedomPrompt => _ar
+      ? 'سجّل تجربتك الفعلية: هل كنت حراً في استخدام وقت الاستراحة لنفسك دون تكليف بعمل؟ تُحفظ إجابتك مع وقت التسجيل للمراجعة.'
+      : 'Record your actual experience: were you free to use the break for yourself without being directed to work? Your response is saved with its timestamp for review.';
+  static String get hrSelfBreakFreedomYes =>
+      _ar ? 'نعم، كنت حراً' : 'Yes, I was free';
+  static String get hrSelfBreakFreedomNo =>
+      _ar ? 'لا، لم أكن حراً' : 'No, I was not free';
+  static String hrSelfBreakSegment(int number, String start, String end) => _ar
+      ? 'الاستراحة ${localizeDigits('$number')}: $start — $end'
+      : 'Break ${localizeDigits('$number')}: $start — $end';
+  static String get hrSelfBreakFreedomNotRecorded => _ar
+      ? 'لم تسجل إجابة العامل عن حرية الاستراحة'
+      : 'Worker freedom response was not recorded';
+  static String get hrSelfBreakFreedomReportedNo => _ar
+      ? 'أفاد العامل بأنه لم يكن حراً خلال الاستراحة'
+      : 'Worker reported not being free during the break';
+  static String get hrSelfBreakOpen => _ar ? 'مستمرة' : 'In progress';
   static String get hrSelfStepChooseBranch => _ar
       ? 'اختر الفرع ثم اضغط تسجيل الحضور.'
       : 'Choose a branch, then tap Clock in.';
@@ -2101,6 +2425,7 @@ class S {
   static String get hrSelfRequests => _ar ? 'طلباتي' : 'Requests';
   static String get hrSelfAttendance => _ar ? 'حضوري' : 'My attendance';
   static String get hrSelfPayslips => _ar ? 'كشوف رواتبي' : 'My payslips';
+  static String get hrSelfOvertime => _ar ? 'الإضافي' : 'Overtime';
   static String get hrSelfSchedules => _ar ? 'جدولي' : 'My schedule';
   static String get hrSelfEmployment => _ar ? 'عملي' : 'My work';
   static String get hrSelfContracts => _ar ? 'العقود' : 'Contracts';
@@ -2206,6 +2531,54 @@ class S {
       _ar ? 'لا توجد طلبات حتى الآن' : 'No requests yet';
   static String get hrSelfRequestHistoryError =>
       _ar ? 'تعذر تحميل سجل الطلبات.' : 'Could not load request history.';
+  static String get hrSelfDamageDeductions =>
+      _ar ? 'خصومات العهدة' : 'Custody damage deductions';
+  static String get hrSelfDamageAppeal =>
+      _ar ? 'تقديم اعتراض داخلي' : 'Request internal review';
+  static String get hrSelfDamageAppealHelp => _ar
+      ? 'يمكنك تسجيل اعتراضك هنا ليوقف الخصم من المسيرات المستقبلية لحين المراجعة. الاعتراض داخل التطبيق لا يرفع دعوى للمحكمة العمالية. مهلة التظلم النظامية 15 يوم عمل من تاريخ إبلاغك؛ تحقق من التقويم الرسمي.'
+      : 'Record a concern here to hold future payroll deductions while it is reviewed. This in-app request does not file a Labor Court case. The statutory grievance deadline is 15 working days from notice; check the official calendar.';
+  static String get hrSelfDamageAppealReason =>
+      _ar ? 'سبب الاعتراض' : 'Reason for the appeal';
+  static String get hrSelfDamageAppealPending =>
+      _ar ? 'بانتظار مراجعة مستقلة' : 'Awaiting independent review';
+  static String get hrSelfDamageAppealUpheld =>
+      _ar ? 'تمت مراجعة الخصم' : 'Employer review completed';
+  static String get hrSelfDamageAppealWithdrawn =>
+      _ar ? 'سُحب الاعتراض' : 'Appeal withdrawn';
+  static String get hrSelfDamageCourtDecided =>
+      _ar ? 'تم تسجيل حكم المحكمة العمالية' : 'Labor Court judgment recorded';
+  static String get hrSelfDamageCourtAward =>
+      _ar ? 'المبلغ المحكوم به لصاحب العمل' : 'Amount awarded to employer';
+  static String get hrSelfDamageRefundDue =>
+      _ar ? 'مبلغ الاسترداد المستحق' : 'Refund due';
+  static String get hrSelfDamageRefundPaid =>
+      _ar ? 'مبلغ الاسترداد المسجل' : 'Refund recorded as paid';
+  static String get hrSelfDamageRefundDeadline =>
+      _ar ? 'موعد الاسترداد النظامي' : 'Statutory refund deadline';
+  static String get hrSelfDamageRefundOverdue => _ar
+      ? 'تجاوز موعد الاسترداد المسجل'
+      : 'Recorded refund deadline has passed';
+  static String get hrSelfDamageNoDeductions =>
+      _ar ? 'لا توجد خصومات أضرار مسجلة' : 'No damage deductions recorded';
+  static String get hrSelfDamageDeductionsError =>
+      _ar ? 'تعذر تحميل خصومات العهدة.' : 'Could not load damage deductions.';
+  static String get hrSelfDamageNotifiedAt =>
+      _ar ? 'تاريخ الإبلاغ' : 'Date notified';
+  static String get hrSelfDamageNoticeDeliveryMethod =>
+      _ar ? 'وسيلة الإبلاغ المسجلة' : 'Recorded notice delivery method';
+  static String get hrSelfDamageNoticeReceipt =>
+      _ar ? 'تأكيد استلام الإشعار' : 'Confirm notice receipt';
+  static String get hrSelfDamageNoticeReceived =>
+      _ar ? 'تم تأكيد استلام الإشعار' : 'Notice receipt confirmed';
+  static String get hrSelfDamageReceiptOnly => _ar
+      ? 'هذا التأكيد يثبت استلام الإشعار فقط، ولا يعني الموافقة على الخصم أو الإقرار بالمسؤولية.'
+      : 'This confirms receipt only. It does not mean you agree with the deduction or accept liability.';
+  static String get hrSelfDamageNoticeBranch => _ar ? 'الفرع' : 'Branch';
+  static String get hrSelfDamageNoticeEvidence =>
+      _ar ? 'ملخص الأدلة المسجلة' : 'Recorded evidence summary';
+  static String get hrSelfDamageClaimed =>
+      _ar ? 'أُدرج في مسير' : 'Included in payroll';
   static String get hrSelfLeaveRequestType =>
       _ar ? 'طلب إجازة' : 'Leave request';
   static String get hrSelfCreatedAt => _ar ? 'تاريخ التقديم' : 'Submitted';
@@ -2439,6 +2812,8 @@ class S {
       : 'Finance data could not be loaded.';
   static String get financeDownloadInvoice =>
       _ar ? 'تنزيل الفاتورة' : 'Download invoice';
+  static String get financeDownloadXml =>
+      _ar ? 'تنزيل XML المعتمد' : 'Download authoritative XML';
   static String get financeInvoiceUnavailable => _ar
       ? 'ملف الفاتورة غير متاح حاليًا. أعد المحاولة.'
       : 'Invoice document is unavailable. Please retry.';
@@ -2473,6 +2848,52 @@ class S {
   static String get financeSaved =>
       _ar ? 'تم حفظ إعدادات الضريبة.' : 'Tax settings saved.';
   static String get financeExport => _ar ? 'تصدير الملخص' : 'Export summary';
+  static String get taxProductAssignments =>
+      _ar ? 'تصنيفات ضريبة المنتجات' : 'Product tax classifications';
+  static String get taxProductAssignmentsDescription => _ar
+      ? 'راجع تصنيف كل منتج، وعاين أثر التغيير قبل اعتماده.'
+      : 'Review product tax categories and preview changes before approval.';
+  static String get taxSubscriptionInvoicingTitle =>
+      _ar ? 'الفوترة الضريبية للاشتراكات' : 'Subscription tax invoicing';
+  static String get taxSubscriptionInvoicingBlocked => _ar
+      ? 'دفع الاشتراكات ما زال في مسار مستقل ولا يصدر مستند ZATCA تلقائيًا. يلزم اعتماد الحدث الضريبي وربط الفاتورة والاسترداد قبل تشغيل الخطط المدفوعة.'
+      : 'Subscription payments still use a separate flow and do not issue a ZATCA document automatically. Approve the taxable event and connect invoice and refund handling before enabling paid plans.';
+  static String get taxCategory => _ar ? 'فئة الضريبة' : 'Tax category';
+  static String get taxCategoryStandard =>
+      _ar ? 'النسبة الأساسية' : 'Standard rated';
+  static String get taxCategoryZeroRated => _ar ? 'نسبة صفرية' : 'Zero rated';
+  static String get taxCategoryExempt => _ar ? 'معفى' : 'Exempt';
+  static String get taxCategoryOutOfScope =>
+      _ar ? 'خارج النطاق' : 'Out of scope';
+  static String get taxLegalReasonCode =>
+      _ar ? 'السبب النظامي' : 'Legal reason';
+  static String get taxLegalReasonDetails =>
+      _ar ? 'تفاصيل المستند المؤيد' : 'Supporting legal details';
+  static String get taxEffectiveDate =>
+      _ar ? 'تاريخ السريان' : 'Effective date';
+  static String get taxSelectProducts => _ar
+      ? 'حدد المنتجات التي ستتلقى هذا التصنيف'
+      : 'Select products for this classification';
+  static String get taxOwnerApprovalWarning => _ar
+      ? 'يتطلب التصنيف الصفري أو المعفى أو خارج النطاق اعتماد المالك والتحقق من السبب النظامي.'
+      : 'Zero-rated, exempt, and out-of-scope changes require owner approval and a valid legal reason.';
+  static String get taxPreview => _ar ? 'معاينة التغيير' : 'Preview change';
+  static String taxPreviewReady(String count) => _ar
+      ? 'المعاينة جاهزة لـ $count منتج. سيُسجل التغيير بتاريخ السريان المحدد.'
+      : 'Preview ready for $count products. The change will be recorded with the selected effective date.';
+  static String get taxConfirmAssignment =>
+      _ar ? 'اعتماد التصنيف' : 'Confirm classification';
+  static String get taxProductsUnavailable => _ar
+      ? 'قائمة تصنيفات المنتجات غير متاحة. تحقق من ترحيل النظام وصلاحيات الحساب.'
+      : 'Product classifications are unavailable. Check the migration and your account permissions.';
+  static String get taxAssignmentPreviewFailed => _ar
+      ? 'تعذرت معاينة التصنيف. راجع السبب والتاريخ وصلاحياتك.'
+      : 'Could not preview the classification. Check its reason, effective date, and your permissions.';
+  static String get taxAssignmentConfirmFailed => _ar
+      ? 'لم يُحفظ التصنيف. أعد المعاينة لأن إعدادات المنتجات ربما تغيرت.'
+      : 'Classification was not saved. Preview again because product settings may have changed.';
+  static String get taxAssignmentSaved =>
+      _ar ? 'تم حفظ تصنيفات المنتجات.' : 'Product tax classifications saved.';
 
   static String get paymentsPrintTitle =>
       _ar ? 'كشف المدفوعات' : 'Payments statement';
@@ -4040,6 +4461,48 @@ class S {
   static String get notificationsDeliveryFailure => _ar
       ? 'تعذّر تسليم الإشعار. راجع حالة الإرسال والإعدادات.'
       : 'Notification delivery failed. Check delivery status and setup.';
+  static String get notificationsReasonNoDevice => _ar
+      ? 'لا يوجد جهاز مسجل لهذا الحساب.'
+      : 'No device is registered for this account.';
+  static String get notificationsReasonPushDisabled => _ar
+      ? 'إشعارات الهاتف متوقفة في إعدادات الحساب.'
+      : 'Push notifications are turned off in account settings.';
+  static String get notificationsReasonTypeDisabled => _ar
+      ? 'هذا النوع من الإشعارات متوقف في إعدادات الحساب.'
+      : 'This notification type is turned off in account settings.';
+  static String get notificationsReasonChannelNotTargeted => _ar
+      ? 'الحملة لم تستهدف قناة الهاتف.'
+      : 'The campaign did not target the push channel.';
+  static String get notificationsReasonConsentRequired => _ar
+      ? 'لم تُمنح موافقة التسويق عبر إشعارات الهاتف.'
+      : 'Marketing permission for push notifications was not granted.';
+  static String get notificationsReasonConsentRevoked => _ar
+      ? 'سُحبت موافقة التسويق قبل الإرسال.'
+      : 'Marketing permission was withdrawn before delivery.';
+  static String get notificationsReasonServiceMissing => _ar
+      ? 'إعداد مزود الإشعارات غير مكتمل.'
+      : 'The push provider is not configured.';
+  static String get notificationsReasonInternal => _ar
+      ? 'تعذر على خدمة الإشعارات إكمال المحاولة.'
+      : 'The push service could not complete the attempt.';
+  static String get notificationsReasonProvider => _ar
+      ? 'رفض مزود الإشعارات محاولة التسليم.'
+      : 'The push provider rejected the delivery attempt.';
+  static String get notificationsCampaignDeliveryDetails =>
+      _ar ? 'تفاصيل المستلمين' : 'Recipient details';
+  static String get notificationsCampaignDeliverySearch => _ar
+      ? 'ابحث بالاسم أو البريد أو رقم الجوال'
+      : 'Search name, email, or phone';
+  static String get notificationsCampaignDeliveryEmpty =>
+      _ar ? 'لا يوجد مستلم مطابق للبحث.' : 'No matching recipients.';
+  static String get notificationsCampaignDeliveryLoadFailed => _ar
+      ? 'تعذر تحميل نتائج الإرسال. حاول مرة أخرى.'
+      : 'Could not load delivery results. Please try again.';
+  static String get notificationsCampaignDeliveryShowMore =>
+      _ar ? 'عرض مستلمين إضافيين' : 'Show more recipients';
+  static String get notificationsCampaignDeliveryNoReport => _ar
+      ? 'لا يوجد سجل لمحاولة إرسال Push.'
+      : 'No push delivery report was recorded.';
   static String get notificationsPushWebhookFailure => _ar
       ? 'أبلغ مسار إرسال الإشعارات عن تعذّر الطلب.'
       : 'The notification webhook request failed.';
@@ -4180,6 +4643,8 @@ class S {
   static String get notificationsPushSent => _ar ? 'وصل' : 'Delivered';
   static String get notificationsPushFailed => _ar ? 'فشل' : 'Failed';
   static String get notificationsPushSkipped => _ar ? 'تم التخطي' : 'Skipped';
+  static String get notificationsPushPartial =>
+      _ar ? 'وصل جزئيًا' : 'Partially delivered';
   static String get notificationsPushNone => _ar ? 'لم يُرسل' : 'Not sent';
   static String get notificationsUntitled =>
       _ar ? 'إشعار بدون عنوان' : 'Untitled notification';
@@ -4345,9 +4810,8 @@ class S {
   static String get notificationsDetailsAuto => _ar
       ? 'أُنشئ تلقائيًا من أحداث النظام، وليس من حملة إدارية.'
       : 'Created automatically from system activity, not from an admin campaign.';
-  static String notificationsDetailsRecipients(int count) => _ar
-      ? 'وصلت الحملة إلى $count عميل.'
-      : 'The campaign reached $count customers.';
+  static String notificationsDetailsRecipients(int count) =>
+      _ar ? 'عدد مستلمي الحملة: $count' : 'Campaign recipients: $count';
   static String notificationsDetailsDelivered(int count) =>
       _ar ? 'تم التسليم: $count' : 'Delivered: $count';
   static String notificationsDetailsFailed(int count) =>
@@ -4976,6 +5440,42 @@ class S {
   static String get contentStatusInactive => _ar ? 'غير نشط' : 'Inactive';
   static String get appSettings => _ar ? 'إعدادات التطبيق' : 'App settings';
   static String get coupons => _ar ? 'الكوبونات' : 'Coupons';
+  static String get studioNoMatches =>
+      _ar ? 'لا توجد نتائج مطابقة' : 'No matching results';
+  static String studioJsonLine(int line) =>
+      _ar ? 'خطأ في صيغة JSON عند السطر $line' : 'Invalid JSON on line $line';
+  static String get studioFormat => _ar ? 'تنسيق' : 'Format';
+  static String get studioPreviewJson =>
+      _ar ? 'تطبيق على المعاينة' : 'Apply to preview';
+  static String get studioInvalidJson =>
+      _ar ? 'تحقق من صيغة JSON' : 'Check the JSON syntax';
+  static String get studioObjectRequired => _ar
+      ? 'يجب أن يكون المحتوى كائن JSON.'
+      : 'The design must be a JSON object.';
+  static String get studioInvalidDesign =>
+      _ar ? 'ملف التصميم غير صالح' : 'Invalid design file';
+  static String get studioApplyFailed => _ar
+      ? 'تعذر تطبيق التصميم. حاول مجددًا.'
+      : 'Could not apply the design. Try again.';
+  static String get studioRolePrimary => _ar ? 'اللون الأساسي' : 'Primary';
+  static String get studioRoleSecondary => _ar ? 'اللون الثانوي' : 'Secondary';
+  static String get studioRoleBackground => _ar ? 'خلفية الصفحة' : 'Background';
+  static String get studioRoleSurface => _ar ? 'سطح البطاقات' : 'Card surface';
+  static String get studioRoleTextPrimary => _ar ? 'النص الرئيسي' : 'Main text';
+  static String get studioRoleTextSecondary =>
+      _ar ? 'النص الثانوي' : 'Secondary text';
+  static String get studioRoleBorder =>
+      _ar ? visualEditorBorderAndFieldText : 'Borders and fields';
+  static String get studioRoleSuccess => _ar ? 'النجاح' : 'Success';
+  static String get studioRoleError => _ar ? 'الخطأ' : 'Error';
+  static String get studioRoleDisabled => _ar ? 'المعطّل' : 'Disabled';
+  static String get colorHistory =>
+      _ar ? 'ألوان استخدمتها مؤخرًا' : 'Recently used';
+  static String get editorBanner => _ar ? 'بانر' : 'Banner';
+  static String get manualBannerTarget =>
+      _ar ? 'إدخال معرّف الوجهة يدويًا' : 'Enter target ID manually';
+  static String get unlistedBannerTarget =>
+      _ar ? 'وجهة خارج القائمة' : 'Unlisted target';
   static String get banners => _ar ? 'البانرات' : 'Banners';
   static String get loyalty => _ar ? 'الولاء والنقاط' : 'Loyalty and points';
   static String get subscriptions => _ar ? 'الاشتراكات' : 'Subscriptions';
@@ -6514,6 +7014,240 @@ class S {
   static String get posPrintReceipt => _ar ? 'طباعة الإيصال' : 'Print receipt';
   static String get posShareReceipt => _ar ? 'مشاركة الإيصال' : 'Share receipt';
   static String get posReceiptDocumentTitle => _ar ? 'إيصال' : 'Receipt';
+  static String get companyInvoice => _ar ? 'فاتورة شركة' : 'Company invoice';
+  static String get zatcaTitle =>
+      _ar ? 'إدارة الفوترة الإلكترونية' : 'ZATCA e-invoicing';
+  static String get zatcaSubtitle => _ar
+      ? 'الفروع، وحدات التوليد، الفواتير وحالة الربط'
+      : 'Branches, generation units, invoices and connection health';
+  static String get zatcaBranch => _ar ? 'الفرع' : 'Branch';
+  static String get zatcaReadiness =>
+      _ar ? 'جاهزية الربط' : 'Integration readiness';
+  static String get zatcaConnected => _ar ? 'متصل' : 'Connected';
+  static String get zatcaReady => _ar ? 'جاهز للإعداد' : 'Ready to configure';
+  static String get zatcaSetupRequired =>
+      _ar ? 'أكمل بيانات المنشأة' : 'Complete establishment profile';
+  static String get zatcaReadyDetails => _ar
+      ? 'الوحدة النشطة ترسل المستندات لهذا الفرع.'
+      : 'The active solution unit submits this branch’s documents.';
+  static String get zatcaCompleteProfile => _ar
+      ? 'أكمل بيانات التسجيل والعنوان الوطني قبل بدء الربط.'
+      : 'Complete tax registration and national address before onboarding.';
+  static String get zatcaStart => _ar ? 'بدء الإعداد' : 'Start setup';
+  static String get zatcaRenew => _ar ? 'تجديد الشهادة' : 'Renew certificate';
+  static String get zatcaEstablishment =>
+      _ar ? 'بيانات الفرع المسجلة' : 'Registered branch profile';
+  static String get zatcaVat =>
+      _ar ? 'رقم التسجيل الضريبي' : 'VAT registration number';
+  static String get zatcaCommercialRegistration =>
+      _ar ? 'السجل التجاري' : 'Commercial registration';
+  static String get zatcaBusinessActivity =>
+      _ar ? 'النشاط التجاري' : 'Business activity';
+  static String get zatcaSolutionUnit =>
+      _ar ? 'وحدة التوليد الإلكترونية' : 'Electronic generation solution unit';
+  static String get zatcaNoUnit => _ar
+      ? 'لا توجد وحدة مسجلة لهذا الفرع.'
+      : 'No solution unit is registered for this branch.';
+  static String get zatcaRegisterUnit => _ar ? 'تسجيل وحدة' : 'Register unit';
+  static String get zatcaCommonName =>
+      _ar ? 'اسم وحدة الحل' : 'Solution unit name';
+  static String get zatcaSerialNumber =>
+      _ar ? 'الرقم التسلسلي للجهاز أو الحل' : 'Solution or device serial';
+  static String get zatcaOrganizationUnit =>
+      _ar ? 'اسم الوحدة التنظيمية' : 'Organization unit';
+  static String get zatcaCertificateExpiry =>
+      _ar ? 'انتهاء الشهادة' : 'Certificate expiry';
+  static String get zatcaLastCommunication =>
+      _ar ? 'آخر اتصال ناجح' : 'Last successful communication';
+  static String get zatcaCounter => _ar ? 'عداد المستندات' : 'Document counter';
+  static String get zatcaDevices =>
+      _ar ? 'أجهزة نقاط البيع المرتبطة' : 'Bound POS devices';
+  static String get zatcaDeviceBindingHelp => _ar
+      ? 'يمكن لخدمة الفوترة المركزية ربط عدة أجهزة نقاط بيع. لا ينشئ كل جهاز شهادة مستقلة.'
+      : 'A shared invoicing service can serve multiple POS devices. A certificate is not created for every register.';
+  static String get zatcaBindDevice =>
+      _ar ? 'ربط جهاز نقاط بيع' : 'Bind POS device';
+  static String get zatcaSetDefault =>
+      _ar ? 'تعيين كوحدة افتراضية' : 'Set as default';
+  static String get zatcaRecordRevocation =>
+      _ar ? 'تسجيل إلغاء الشهادة' : 'Record certificate revocation';
+  static String get zatcaReason => _ar ? 'سبب الإلغاء' : 'Revocation reason';
+  static String get zatcaRevocationHelp => _ar
+      ? 'ألغِ الشهادة في بوابة فاتورة أولًا، ثم سجّل الإلغاء هنا. سيُعطّل إرسال هذه الوحدة.'
+      : 'Revoke the certificate in FATOORA first, then record it here. This disables submissions from the unit.';
+  static String get zatcaRevocationPhrase =>
+      _ar ? 'اكتب REVOKED IN FATOORA' : 'Type REVOKED IN FATOORA';
+  static String get zatcaProductionBlocked => _ar
+      ? 'تفعيل الإنتاج مقفل في هذه النسخة.'
+      : 'Production activation is blocked in this release.';
+  static String get zatcaDeviceReference =>
+      _ar ? 'معرّف الجهاز' : 'Device reference';
+  static String get zatcaEnvironment =>
+      _ar ? 'بيئة الهيئة' : 'ZATCA environment';
+  static String get zatcaDeveloper =>
+      _ar ? 'بوابة المطورين' : 'Developer sandbox';
+  static String get zatcaSimulation => _ar ? 'المحاكاة' : 'Simulation';
+  static String get zatcaSimulationOwnerOnly => _ar
+      ? 'بدء المحاكاة يتطلب صلاحية المالك، ويمنع إصدار فواتير بيع حقيقية على هذا الفرع.'
+      : 'Simulation requires the owner role and blocks live invoice issuance for this branch.';
+  static String get zatcaSimulationReady =>
+      _ar ? 'بيئة محاكاة معزولة' : 'Isolated simulation environment';
+  static String get zatcaProduction => _ar ? 'الإنتاج' : 'Production';
+  static String get zatcaProductionOwnerOnly => _ar
+      ? 'تفعيل الإنتاج مقفل في هذه النسخة.'
+      : 'Production activation is blocked in this release.';
+  static String get zatcaOtp =>
+      _ar ? 'رمز التفعيل لمرة واحدة' : 'One-time password';
+  static String get zatcaSandboxOtpHelp => _ar
+      ? 'رمز بوابة المطورين التجريبية هو 123345.'
+      : 'The developer sandbox OTP is 123345.';
+  static String get zatcaOtpHelp => _ar
+      ? 'استخرجه من بوابة فاتورة للبيئة المختارة. لا يتم حفظه.'
+      : 'Generate it in the selected FATOORA portal. It is never stored.';
+  static String get zatcaProductionPhrase => _ar
+      ? 'اكتب ONBOARD PRODUCTION لتأكيد تشغيل الإنتاج.'
+      : 'Type ONBOARD PRODUCTION to confirm production onboarding.';
+  static String get zatcaSerialHelp => _ar
+      ? 'الصيغة: 1-الحل|2-الإصدار|3-الرقم'
+      : 'Format: 1-solution|2-model|3-serial';
+  static String get zatcaWarning =>
+      _ar ? 'تحذيرات التحقق' : 'Validation warnings';
+  static String get zatcaErrors => _ar ? 'أخطاء التحقق' : 'Validation errors';
+  static String get zatcaDownloadPdf =>
+      _ar ? 'فتح الفاتورة الآمنة' : 'Open signed PDF';
+  static String get zatcaRetry => _ar ? 'إعادة محاولة آمنة' : 'Safe retry';
+  static String get zatcaInvoiceManagement =>
+      _ar ? 'المستندات المرسلة' : 'Submitted documents';
+  static String get zatcaPending => _ar ? 'قيد الإرسال' : 'Pending';
+  static String get zatcaReported => _ar ? 'تم الإبلاغ' : 'Reported';
+  static String get zatcaCleared => _ar ? 'تمت الموافقة' : 'Cleared';
+  static String get zatcaNeedsReview => _ar ? 'تحتاج مراجعة' : 'Needs review';
+  static String get zatcaNoInvoices =>
+      _ar ? 'لا توجد فواتير مرحّلة حتى الآن.' : 'No submitted invoices yet.';
+  static String get zatcaSubscriptionsTitle =>
+      _ar ? 'فوترة الاشتراكات' : 'Subscription invoicing';
+  static String get zatcaSubscriptionsHelp => _ar
+      ? 'أضف سياسة ضريبية لكل فرع وبيئة ونوع حدث. لا يصدر النظام فاتورة مدفوعة قبل اعتماد المالك ومرجع المراجع الضريبي.'
+      : 'Set a tax policy for each branch, environment and event. Paid cycles stay blocked until the owner approves it with a tax-adviser reference.';
+  static String get zatcaSubscriptionAddPolicy =>
+      _ar ? 'إضافة سياسة اشتراك' : 'Add subscription policy';
+  static String get zatcaSubscriptionPlan => _ar ? 'الباقة' : 'Plan';
+  static String get zatcaSubscriptionEvent => _ar ? 'الحدث' : 'Event';
+  static String get zatcaSubscriptionCategory =>
+      _ar ? 'فئة الضريبة' : 'Tax category';
+  static String get zatcaSubscriptionRate => _ar ? 'النسبة' : 'Rate';
+  static String get zatcaSubscriptionIncluded =>
+      _ar ? 'السعر يشمل الضريبة' : 'Price includes tax';
+  static String get zatcaSubscriptionExclusive =>
+      _ar ? 'السعر قبل الضريبة' : 'Price excludes tax';
+  static String get zatcaSubscriptionReasonCode =>
+      _ar ? 'رمز سبب المعاملة' : 'Tax reason code';
+  static String get zatcaSubscriptionReasonText =>
+      _ar ? 'وصف سبب المعاملة' : 'Tax reason description';
+  static String get zatcaSubscriptionSaveDraft =>
+      _ar ? 'حفظ كمسودة' : 'Save draft';
+  static String get zatcaSubscriptionAdvisorReference =>
+      _ar ? 'مرجع اعتماد المستشار الضريبي' : 'Tax-adviser approval reference';
+  static String get zatcaSubscriptionApprove =>
+      _ar ? 'اعتماد المالك' : 'Owner approve';
+  static String get zatcaSubscriptionApprovalNeeded => _ar
+      ? 'يلزم اعتماد المالك مع مرجع المراجع الضريبي.'
+      : 'Owner approval and a tax-adviser reference are required.';
+  static String get zatcaSubscriptionEvents =>
+      _ar ? 'أحداث الفوترة' : 'Fiscal events';
+  static String get zatcaSubscriptionRetry =>
+      _ar ? 'إعادة فحص الحدث' : 'Recheck event';
+  static String get zatcaSubscriptionNoPlans =>
+      _ar ? 'لا توجد باقات اشتراك نشطة.' : 'No active subscription plans.';
+  static String get zatcaSubscriptionLoadFailed => _ar
+      ? 'تعذر تحميل إعدادات فواتير الاشتراك.'
+      : 'Could not load subscription invoice setup.';
+  static String get zatcaSubscriptionActionFailed => _ar
+      ? 'تعذر تنفيذ العملية. تحقق من صلاحيات الفرع والبيانات.'
+      : 'Action failed. Check branch permissions and the entered values.';
+  static String get zatcaOnboarded =>
+      _ar ? 'اكتمل الربط' : 'Onboarding complete';
+  static String get zatcaCompliance => _ar ? 'الامتثال' : 'Compliance';
+  static String get zatcaCompliancePending =>
+      _ar ? 'فحوص الامتثال جارية' : 'Compliance checks running';
+  static String get zatcaRejected => _ar ? 'مرفوض' : 'Rejected';
+  static String get zatcaRenewalDue => _ar ? 'تجديد مطلوب' : 'Renewal due';
+  static String get zatcaCertificateValid => _ar ? 'سارية' : 'Valid';
+  static String get zatcaCertificateExpiring =>
+      _ar ? 'تنتهي قريبًا' : 'Expiring soon';
+  static String get zatcaCertificateExpired => _ar ? 'منتهية' : 'Expired';
+  static String get zatcaCertificateMissing =>
+      _ar ? 'لا توجد شهادة' : 'No certificate';
+  static String get zatcaOpenXml =>
+      _ar ? 'عرض XML المؤرشف' : 'View archived XML';
+  static String get zatcaHistory =>
+      _ar ? 'سجل التدقيق والإرسال' : 'Submission and audit history';
+  static String get zatcaNoHistory =>
+      _ar ? 'لا توجد أحداث مسجلة.' : 'No events recorded.';
+  static String get zatcaAuditEvent => _ar ? 'حدث' : 'Event';
+  static String get zatcaOtpInvalid =>
+      _ar ? 'أدخل رمزًا من ستة أرقام.' : 'Enter a six-digit OTP.';
+  static String get zatcaInvalidCr => _ar
+      ? 'أدخل رقم سجل تجاري من عشرة أرقام.'
+      : 'Enter a ten-digit commercial registration number.';
+  static String get zatcaXmlUnavailable =>
+      _ar ? 'ملف XML غير متاح بعد.' : 'The XML archive is not available yet.';
+  static String get zatcaCreditNote => _ar ? 'إشعار دائن' : 'Credit note';
+  static String get zatcaDebitNote => _ar ? 'إشعار مدين' : 'Debit note';
+  static String get zatcaIssueDebitNote =>
+      _ar ? 'إصدار إشعار مدين' : 'Issue debit note';
+  static String get zatcaDebitNoteHelp => _ar
+      ? 'أدخل الإجمالي شامل الضريبة ومبلغ الضريبة الذي اعتمده المحاسب. يدعم الإصدار الحالي الفواتير القياسية بنسبة ١٥٪ وبعملة الريال السعودي.'
+      : 'Enter the gross amount and accountant-confirmed VAT. Current issuance supports standard-rated 15% SAR invoices.';
+  static String get zatcaGrossAmount =>
+      _ar ? 'الإجمالي شامل الضريبة' : 'Gross amount including VAT';
+  static String get zatcaVatAmount =>
+      _ar ? 'مبلغ ضريبة القيمة المضافة' : 'VAT amount';
+  static String get zatcaInvalidAmount => _ar
+      ? 'أدخل مبلغًا موجبًا بحد أقصى منزلتين عشريتين.'
+      : 'Enter a positive amount with at most two decimal places.';
+  static String get zatcaDebitNoteIssued =>
+      _ar ? 'تم إنشاء الإشعار المدين' : 'Debit note created';
+  static String get zatcaStandardInvoice =>
+      _ar ? 'فاتورة ضريبية' : 'Standard tax invoice';
+  static String get zatcaRevoked => _ar ? 'ملغاة' : 'Revoked';
+  static String get zatcaNotConfigured => _ar ? 'غير مهيأ' : 'Not configured';
+  static String get zatcaSending => _ar ? 'جارٍ الإرسال' : 'Sending';
+  static String get zatcaReview => _ar ? 'مراجعة مطلوبة' : 'Review required';
+  static String get zatcaMissing => _ar ? 'غير مضاف' : 'Not provided';
+  static String get zatcaNever =>
+      _ar ? 'لم يتصل بعد' : 'No successful connection yet';
+  static String get zatcaLoadFailed =>
+      _ar ? 'تعذر تحميل بيانات ربط زاتكا.' : 'Could not load ZATCA workspace.';
+  static String get zatcaNoBranches => _ar
+      ? 'لا توجد فروع ضمن صلاحياتك.'
+      : 'No branches are available in your scope.';
+  static String get zatcaOnboardingFailed => _ar
+      ? 'تعذر إكمال الربط. راجع بيانات الوحدة وصلاحياتها.'
+      : 'Onboarding failed. Check the unit configuration and permissions.';
+  static String get zatcaSaveFailed =>
+      _ar ? 'تعذر حفظ بيانات الفرع.' : 'Could not save branch profile.';
+  static String get companyPending => _ar
+      ? 'تم تسجيل البيع. انتظر اعتماد الفاتورة ثم أعد محاولة الطباعة دون تكرار البيع.'
+      : 'Sale recorded. Retry printing after clearance without repeating the sale.';
+  static String get invoiceTestOnly => _ar ? 'اختبار فقط' : 'Test only';
+  static String get companyName =>
+      _ar ? 'اسم الشركة القانوني' : 'Registered company name';
+  static String get companyStreet => _ar ? 'الشارع' : 'Street';
+  static String get companyDistrict => _ar ? 'الحي' : 'District';
+  static String get companyCity => _ar ? 'المدينة' : 'City';
+  static String get companyBuilding => _ar ? 'رقم المبنى' : 'Building number';
+  static String get companyExtra => _ar ? 'الرقم الإضافي' : 'Additional number';
+  static String get companyPostal => _ar ? 'الرمز البريدي' : 'Postal code';
+  static String get companyAddress =>
+      _ar ? 'العنوان الوطني السعودي' : 'Saudi national address';
+  static String get companyRequired => _ar ? 'هذا الحقل مطلوب' : 'Required';
+  static String get companyInvalidVat => _ar
+      ? 'أدخل 15 رقمًا تبدأ وتنتهي بـ 3'
+      : 'Enter 15 digits starting and ending in 3';
+  static String companyDigits(int n) =>
+      _ar ? 'أدخل $n أرقام' : 'Enter $n digits';
+  static String get companyRemove => _ar ? 'إزالة الشركة' : 'Remove company';
   static String get posTaxInvoiceTitle =>
       _ar ? 'فاتورة ضريبية مبسطة' : 'Simplified tax invoice';
   static String get posTaxInvoiceTitleAlt =>
@@ -8610,6 +9344,21 @@ class S {
 
   static String get visualEditorThemeScales => _ar ? 'المقاييس' : 'Scales';
 
+  static String get studioNameAndLogo =>
+      _ar ? 'الاسم والشعار' : 'Name and logo';
+  static String get studioAppColors => _ar ? 'ألوان التطبيق' : 'App colors';
+  static String get studioPresets => _ar ? 'المظاهر' : 'Presets';
+  static String get screenPalette => _ar ? 'ألوان الشاشة' : 'Screen colors';
+  static String get screenPaletteHint => _ar
+      ? 'تُحفظ مع الصفحة. انشر هذه الشاشة لتطبيق ألوانها، أو أعد ضبطها لاستخدام ألوان الهوية.'
+      : 'Saved with the page. Publish this screen to apply its colors or reset to inherit the brand colors.';
+  static String get shortcutPreview =>
+      _ar ? 'معاينة اختصار Android' : 'Android shortcut preview';
+  static String get useLogoLink => _ar ? 'استخدام رابط' : 'Use a link';
+  static String get hideLogoLink => _ar ? 'إخفاء الرابط' : 'Hide link';
+  static String get brandShortcutHint => _ar
+      ? 'يستخدم اختصار Android الاسم والشعار بعد النشر والمزامنة. يضيفه العميل مرة من الإعدادات. يُفضّل شعار مربع بصيغة PNG أو JPG. تظل أيقونة التطبيق المثبّت واسمه كما هما.'
+      : 'The Android home shortcut syncs this name and logo after publishing. Customers add it once in Settings. A square PNG or JPG works best. The installed app icon and label stay unchanged.';
   static String get visualEditorBrand => _ar ? 'هوية التطبيق' : 'App brand';
 
   static String get visualEditorBrandNameAr =>

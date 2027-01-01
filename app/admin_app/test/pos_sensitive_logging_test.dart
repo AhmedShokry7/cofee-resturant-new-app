@@ -26,7 +26,11 @@ void main() {
       'https://pos.test',
       'publishable-test-key',
       httpClient: MockClient((request) async {
-        expect(request.url.path, endsWith('/admin_pos_place_table_order'));
+        expect(
+          request.url.path,
+          endsWith('/admin_pos_place_table_order_for_egs'),
+        );
+        expect(request.body, contains('pos-device-safe-id'));
         return http.Response(
           jsonEncode(<String, Object?>{
             'order_id': 'order-private-7007',
@@ -42,18 +46,22 @@ void main() {
     );
     addTearDown(client.dispose);
 
-    final result = await AdminPosRepository(client).placeOrder(
-      branchId: branchId,
-      lines: const <Map<String, Object?>>[
-        {'product_id': 'product-private-8008', 'quantity': 2},
-      ],
-      fulfillmentType: 'table',
-      paymentMethodId: paymentMethodId,
-      idempotencyKey: idempotencyKey,
-      tableId: tableId,
-      customerId: customerId,
-      note: 'private customer note',
-    );
+    final result =
+        await AdminPosRepository(
+          client,
+          () async => 'pos-device-safe-id',
+        ).placeOrder(
+          branchId: branchId,
+          lines: const <Map<String, Object?>>[
+            {'product_id': 'product-private-8008', 'quantity': 2},
+          ],
+          fulfillmentType: 'table',
+          paymentMethodId: paymentMethodId,
+          idempotencyKey: idempotencyKey,
+          tableId: tableId,
+          customerId: customerId,
+          note: 'private customer note',
+        );
 
     expect(result.orderNumber, orderNumber);
     expect(result.grandTotal, 1234.56);

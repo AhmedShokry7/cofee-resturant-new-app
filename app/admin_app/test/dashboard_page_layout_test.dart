@@ -22,6 +22,7 @@ import 'package:admin_app/features/dashboard/presentation/widgets/dashboard_chan
 import 'package:admin_app/features/dashboard/presentation/widgets/dashboard_growth_banner.dart';
 import 'package:admin_app/features/dashboard/presentation/widgets/dashboard_metrics_cards.dart';
 import 'package:admin_app/features/dashboard/presentation/widgets/dashboard_page_body.dart';
+import 'package:admin_app/features/dashboard/presentation/widgets/dashboard_board_panels.dart';
 import 'package:admin_app/features/dashboard/presentation/widgets/dashboard_recent_orders_card.dart';
 import 'package:admin_app/features/dashboard/presentation/widgets/dashboard_sales_overview_card.dart';
 import 'package:admin_app/features/dashboard/presentation/widgets/dashboard_setup_card.dart';
@@ -197,6 +198,31 @@ void main() {
   tearDown(() => AppLocale.instance.debugSet(AppLanguage.english));
 
   group('dashboard page body', () {
+    testWidgets('header rebuild reuses panels until their inputs change', (
+      tester,
+    ) async {
+      _setViewport(tester, 1500);
+      void range(int days) {}
+      void edit() {}
+      Future<void> show({String search = '', String? error}) => _pumpBody(
+        tester,
+        search: search,
+        errorMessage: error,
+        onRangeChanged: range,
+        onEditTarget: edit,
+      );
+      DashboardBoardPanels panels() => tester.widget<DashboardBoardPanels>(
+        find.byType(DashboardBoardPanels),
+      );
+      await show();
+      final first = panels();
+      await show(error: 'Refresh failed');
+      expect(panels(), same(first));
+      expect(find.text('Refresh failed'), findsOneWidget);
+      await show(search: 'coffee');
+      expect(panels(), isNot(same(first)));
+    });
+
     testWidgets('every panel the database fills is on the board', (
       tester,
     ) async {

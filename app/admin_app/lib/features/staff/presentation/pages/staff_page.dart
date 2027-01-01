@@ -33,6 +33,15 @@ class StaffPage extends StatefulWidget {
     this.canWriteEmployeeFiles = false,
     this.canReadEmployeeDocuments,
     this.canManageEmployeeDocuments,
+    this.canReadEmployeeHistory = false,
+    this.canReadEmployeeOrganization = false,
+    this.canReadEmployeeAttendance = false,
+    this.canReadEmployeeLeave = false,
+    this.canReadEmployeeFinance = false,
+    this.canReadEmployeeCases = false,
+    this.canReadEmployeeOperations = false,
+    this.canManageEmployeeOperations = false,
+    this.canApproveEmployeeContracts = false,
   });
 
   static const String routeName = '/staff';
@@ -44,6 +53,15 @@ class StaffPage extends StatefulWidget {
   final bool canWriteEmployeeFiles;
   final bool? canReadEmployeeDocuments;
   final bool? canManageEmployeeDocuments;
+  final bool canReadEmployeeHistory;
+  final bool canReadEmployeeOrganization;
+  final bool canReadEmployeeAttendance;
+  final bool canReadEmployeeLeave;
+  final bool canReadEmployeeFinance;
+  final bool canReadEmployeeCases;
+  final bool canReadEmployeeOperations;
+  final bool canManageEmployeeOperations;
+  final bool canApproveEmployeeContracts;
 
   @override
   State<StaffPage> createState() => _StaffPageState();
@@ -147,6 +165,15 @@ class _StaffPageState extends State<StaffPage> {
           widget.canReadEmployeeDocuments ?? widget.canReadEmployeeFiles,
       canManageDocuments:
           widget.canManageEmployeeDocuments ?? widget.canWriteEmployeeFiles,
+      canReadHistory: widget.canReadEmployeeHistory,
+      canReadOrganization: widget.canReadEmployeeOrganization,
+      canReadAttendance: widget.canReadEmployeeAttendance,
+      canReadLeave: widget.canReadEmployeeLeave,
+      canReadFinance: widget.canReadEmployeeFinance,
+      canReadCases: widget.canReadEmployeeCases,
+      canReadOperations: widget.canReadEmployeeOperations,
+      canManageOperations: widget.canManageEmployeeOperations,
+      canApproveContracts: widget.canApproveEmployeeContracts,
     );
     if (saved != true || !context.mounted) return;
     ScaffoldMessenger.of(context)

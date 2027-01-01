@@ -4,8 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:new_coffee/features/home/data/model/banner_model.dart';
 import 'package:new_coffee/features/home/presentation/manager/banner/banner_cubit.dart';
 import 'package:new_coffee/features/home/presentation/manager/home/home_cubit.dart';
-import 'package:new_coffee/features/home/presentation/views/banner_details_page.dart';
-import 'package:new_coffee/features/home/presentation/views/banner_opener.dart';
+import 'package:new_coffee/features/home/presentation/views/widgets/banner_tap.dart';
 import 'package:new_coffee/features/home/presentation/views/widgets/banner_dots.dart';
 import 'package:new_coffee/features/home/presentation/views/widgets/banner_image.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
@@ -153,18 +152,10 @@ class _BannerCarouselState extends State<_BannerCarousel> {
                   label: banner.title,
                   child: Material(
                     color: AppColor.transparent,
-                    child: InkWell(
-                      // The banner's own target - category, product, bundle,
-                      // address - and the banner page for a row that points at
-                      // nothing the app can open.
-                      onTap: () => openBanner(
-                        context,
-                        banner,
-                        fallback: () => Navigator.of(context).pushNamed(
-                          BannerDetailsPage.routeName,
-                          arguments: banner,
-                        ),
-                      ),
+                    child: BannerTap(
+                      key: ObjectKey(banner),
+                      banner: banner,
+                      radius: widget.radius,
                       child: BannerImage(
                         banner: banner,
                         borderRadius: widget.radius,

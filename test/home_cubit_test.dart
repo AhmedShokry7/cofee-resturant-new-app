@@ -327,6 +327,33 @@ void main() {
     },
   );
 
+  test(
+    'banner taps reuse pending and ready reads only in the same branch',
+    () async {
+      final catalog = _DelayedTargetCatalog();
+      final cubit = HomeCubit(repository: catalog);
+      addTearDown(cubit.close);
+      await loadFinished(cubit);
+      const banner = BannerModel(
+        id: 'pb',
+        image: '',
+        target: BannerTarget.product,
+        targetId: '2',
+      );
+      cubit.prepareTarget(banner);
+      expect(catalog.reads, 1);
+      final tap = cubit.resolveTarget(banner);
+      expect(catalog.reads, 1);
+      catalog.ready.complete();
+      expect((await tap).targetProduct?.id, '2');
+      expect((await cubit.resolveTarget(banner)).targetProduct?.id, '2');
+      expect(catalog.reads, 1);
+      await cubit.setBranch('other');
+      await cubit.resolveTarget(banner);
+      expect(catalog.reads, 2);
+    },
+  );
+
   test('a bundle banner is given its bundle', () async {
     final cubit = HomeCubit(repository: _CountingBannersCatalog());
     await loadFinished(cubit);
@@ -487,6 +514,18 @@ class _StalledCoreCatalog extends _ForwardingCatalog {
 }
 
 /// The mock catalogue, counting how often the banner query ran.
+class _DelayedTargetCatalog extends _ForwardingCatalog {
+  final ready = Completer<void>();
+  int reads = 0;
+
+  @override
+  Future<ProductModel?> getById(String id, {String? branchId}) async {
+    reads++;
+    await ready.future;
+    return super.getById(id, branchId: branchId);
+  }
+}
+
 class _CountingBannersCatalog extends _ForwardingCatalog {
   int bannerReads = 0;
 

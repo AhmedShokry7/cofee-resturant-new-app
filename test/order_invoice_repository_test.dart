@@ -110,4 +110,34 @@ void main() {
     expect(invoice.isIssued, isTrue);
     expect(invoice.secureDocumentUri, isNull);
   });
+
+  test('customer invoice payload retains submitted credit note references', () {
+    final invoice = OrderInvoice.fromJson({
+      'invoice_id': 'invoice-1',
+      'invoice_number': 'INV-1',
+      'invoice_type': 'simplified',
+      'status': 'issued',
+      'issued_at': '2026-11-24T10:00:00Z',
+      'currency_code': 'SAR',
+      'snapshot': const <String, dynamic>{},
+      'adjustments': [
+        {
+          'adjustment_id': 'credit-1',
+          'adjustment_number': 'CN-1',
+          'document_type': 'credit_note',
+          'status': 'reported',
+          'issued_at': '2026-11-25T10:00:00Z',
+          'amount': 11.5,
+          'currency_code': 'SAR',
+          'document_status': 'pending',
+        },
+      ],
+    });
+
+    expect(invoice.adjustments, hasLength(1));
+    expect(invoice.adjustments.single.adjustmentId, 'credit-1');
+    expect(invoice.adjustments.single.documentType, 'credit_note');
+    expect(invoice.adjustments.single.amount, 11.5);
+    expect(invoice.adjustments.single.secureDocumentUri, isNull);
+  });
 }

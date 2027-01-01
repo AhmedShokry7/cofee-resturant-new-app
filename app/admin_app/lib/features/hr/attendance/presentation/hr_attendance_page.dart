@@ -103,68 +103,93 @@ class _HrAttendancePageState extends State<HrAttendancePage> {
             onRetry: _cubit.load,
           );
         }
-        return AdminPageFrame(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              AdminPageHeader(
-                title: S.hrAttendance,
-                subtitle: S.hrAttendanceOverviewSubtitle,
-                actions: [
-                  if (widget.canReview)
-                    AdminCreateButton(
-                      label: S.hrAttendanceEntryTitle,
-                      icon: AppIcons.calendarAdd01,
-                      busy: state.requestingAttendance,
-                      tooltip: state.attendanceStaff.isEmpty
-                          ? state.attendanceEntryFailure ==
-                                    'database_update_required'
-                                ? S.hrAttendanceEntryServiceUnavailable
-                                : state.attendanceEntryFailure != null
-                                ? S.hrAttendanceEntryStaffLoadFailed
-                                : S.hrAttendanceNoStaffAvailable
-                          : null,
-                      onPressed:
-                          state.attendanceStaff.isEmpty ||
-                              state.attendanceEntryFailure != null
-                          ? null
-                          : () => _addAttendance(state),
-                    ),
-                  AdminRefreshAction(
-                    busy: state.status == HrAttendanceStatus.loading,
-                    onRefresh: _cubit.load,
-                  ),
-                ],
-              ),
-              if (state.error != null)
-                AdminInlineError(
-                  message: state.error == 'hr_date_range_invalid'
-                      ? S.hrDateRangeInvalid
-                      : state.error!,
-                  onRetry: state.status == HrAttendanceStatus.failure
-                      ? _cubit.load
+        final largeText = MediaQuery.textScalerOf(context).scale(1) >= 1.8;
+        final pageChildren = <Widget>[
+          AdminPageHeader(
+            title: S.hrAttendance,
+            subtitle: S.hrAttendanceOverviewSubtitle,
+            subtitleColor: Theme.of(context).brightness == Brightness.dark
+                ? AppColor.darkTextSecondary
+                : AppColor.greyColor,
+            actions: [
+              if (widget.canReview)
+                AdminCreateButton(
+                  label: S.hrAttendanceEntryTitle,
+                  icon: AppIcons.calendarAdd01,
+                  minHeight: 48,
+                  busy: state.requestingAttendance,
+                  tooltip: state.attendanceStaff.isEmpty
+                      ? state.attendanceEntryFailure ==
+                                'database_update_required'
+                            ? S.hrAttendanceEntryServiceUnavailable
+                            : state.attendanceEntryFailure != null
+                            ? S.hrAttendanceEntryStaffLoadFailed
+                            : S.hrAttendanceNoStaffAvailable
                       : null,
+                  onPressed:
+                      state.attendanceStaff.isEmpty ||
+                          state.attendanceEntryFailure != null
+                      ? null
+                      : () => _addAttendance(state),
                 ),
-              if (widget.canReview && state.attendanceEntryFailure != null)
-                _AttendanceEntryServiceNotice(
-                  unavailable:
-                      state.attendanceEntryFailure ==
-                      'database_update_required',
-                ),
-              const SizedBox(height: AppSpacing.md),
-              Expanded(
-                child: _AttendanceContent(
-                  state: state,
-                  cubit: _cubit,
-                  canReview: widget.canReview,
-                  search: _search,
-                  onPickDateRange: () => _pickDateRange(state),
-                  onBranchChanged: _cubit.setBranch,
-                  branchNameById: (id) => _branchNameById(state.branches, id),
-                ),
+              AdminRefreshAction(
+                busy: state.status == HrAttendanceStatus.loading,
+                onRefresh: _cubit.load,
               ),
             ],
           ),
+          if (state.error != null)
+            AdminInlineError(
+              message: state.error == 'hr_date_range_invalid'
+                  ? S.hrDateRangeInvalid
+                  : state.error!,
+              onRetry: state.status == HrAttendanceStatus.failure
+                  ? _cubit.load
+                  : null,
+            ),
+          if (widget.canReview && state.attendanceEntryFailure != null)
+            _AttendanceEntryServiceNotice(
+              unavailable:
+                  state.attendanceEntryFailure == 'database_update_required',
+            ),
+          const SizedBox(height: AppSpacing.md),
+          if (largeText)
+            SizedBox(
+              height: (MediaQuery.sizeOf(context).height * .72).clamp(
+                560.0,
+                720.0,
+              ),
+              child: _AttendanceContent(
+                state: state,
+                cubit: _cubit,
+                canReview: widget.canReview,
+                search: _search,
+                onPickDateRange: () => _pickDateRange(state),
+                onBranchChanged: _cubit.setBranch,
+                branchNameById: (id) => _branchNameById(state.branches, id),
+              ),
+            )
+          else
+            Expanded(
+              child: _AttendanceContent(
+                state: state,
+                cubit: _cubit,
+                canReview: widget.canReview,
+                search: _search,
+                onPickDateRange: () => _pickDateRange(state),
+                onBranchChanged: _cubit.setBranch,
+                branchNameById: (id) => _branchNameById(state.branches, id),
+              ),
+            ),
+        ];
+        final pageColumn = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: pageChildren,
+        );
+        return AdminPageFrame(
+          child: largeText
+              ? SingleChildScrollView(child: pageColumn)
+              : pageColumn,
         );
       },
     ),
@@ -446,8 +471,11 @@ class _SessionFilters extends StatelessWidget {
           const SizedBox(height: AppSpacing.xs),
           Text(
             S.hrAttendanceFiltersHelp,
-            style: Theme.of(context).textTheme.bodySmall
-                ?.copyWith(color: AppColor.adminMuted),
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: Theme.of(context).brightness == Brightness.dark
+                  ? AppColor.darkTextSecondary
+                  : AppColor.greyColor,
+            ),
           ),
           const SizedBox(height: AppSpacing.sm),
           Wrap(
@@ -456,18 +484,21 @@ class _SessionFilters extends StatelessWidget {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               SizedBox(
-                height: AppDimensions.toolbarActionHeight,
+                height: 48,
                 child: AdminToolbarButton(
                   label:
                       '${S.hrAttendanceRange}: ${localizeDigits(_date(from))} – ${localizeDigits(_date(to))}',
                   icon: AppIcons.calendar01,
+                  minHeight: 48,
                   onPressed: onPickDateRange,
                 ),
               ),
               if (state.branches.isNotEmpty)
                 SizedBox(
-                  height: AppDimensions.toolbarActionHeight,
+                  height: 48,
                   child: AdminFilterButton<String?>(
+                    minHeight: 48,
+                    clearButtonSize: 48,
                     filter: state.branchId,
                     allLabel: S.hrAllBranches,
                     allValue: null,
@@ -730,6 +761,10 @@ class _SessionTableHeader extends StatelessWidget {
           Expanded(flex: 2, child: _cell(context, S.hrClockIn, dark)),
           Expanded(flex: 2, child: _cell(context, S.hrClockOut, dark)),
           Expanded(flex: 2, child: _cell(context, S.hrWorkedHours, dark)),
+          Expanded(
+            flex: 2,
+            child: _cell(context, S.hrActualBreakSegmentsTitle, dark),
+          ),
           Expanded(flex: 2, child: _cell(context, S.hrLateMinutes, dark)),
           Expanded(flex: 2, child: _cell(context, S.hrEarlyMinutes, dark)),
           Expanded(flex: 2, child: _cell(context, S.status, dark)),
@@ -764,6 +799,7 @@ class _SessionRow extends StatelessWidget {
     final subtle = dark ? AppColor.darkTextSecondary : AppColor.adminSubtle;
     final lateMinutes = _asInt(row['late_minutes']);
     final earlyMinutes = _asInt(row['early_minutes']);
+    final breakSegments = _attendanceBreakSegments(row);
     return Container(
       height: 56,
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
@@ -817,6 +853,33 @@ class _SessionRow extends StatelessWidget {
               color: body,
               bold: true,
             ),
+          ),
+          Expanded(
+            flex: 2,
+            child: breakSegments.isEmpty
+                ? _text(context, '—', color: subtle)
+                : Tooltip(
+                    key: ValueKey('hr-break-summary-${row['id']}'),
+                    message: [
+                      for (final segment in breakSegments)
+                        '${S.hrSelfBreakSegment(segment.segmentNo, segment.start, segment.end)} · '
+                            '${segment.workerFree == true
+                                ? S.hrActualBreakFreedomYes
+                                : segment.workerFree == false
+                                ? S.hrActualBreakFreedomNo
+                                : S.hrActualBreakFreedomUnknown}',
+                    ].join('\n'),
+                    child: _text(
+                      context,
+                      S.hrActualBreakCount(breakSegments.length),
+                      color:
+                          breakSegments.any(
+                            (segment) => segment.workerFree != true,
+                          )
+                          ? AppColor.adminWarning
+                          : body,
+                    ),
+                  ),
           ),
           Expanded(
             flex: 2,
@@ -948,6 +1011,36 @@ class _SessionCard extends StatelessWidget {
               ),
             ],
           ),
+          if (_attendanceBreakSegments(row).isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.md),
+            Text(
+              S.hrActualBreakSegmentsTitle,
+              style: Theme.of(context).textTheme.labelLarge,
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            for (final segment in _attendanceBreakSegments(row)) ...[
+              Text(
+                S.hrSelfBreakSegment(
+                  segment.segmentNo,
+                  segment.start,
+                  segment.end,
+                ),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              Text(
+                segment.workerFree == true
+                    ? S.hrActualBreakFreedomYes
+                    : segment.workerFree == false
+                    ? S.hrActualBreakFreedomNo
+                    : S.hrActualBreakFreedomUnknown,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: segment.workerFree == false
+                      ? AppColor.errorColor
+                      : AppColor.adminMuted,
+                ),
+              ),
+            ],
+          ],
         ],
       ),
     );
@@ -1305,6 +1398,46 @@ String _minutes(Object? raw) {
   return localizeDigits(
     '${minutes ~/ 60}:${(minutes % 60).toString().padLeft(2, '0')}',
   );
+}
+
+List<_AttendanceBreakSegment> _attendanceBreakSegments(
+  Map<String, dynamic> row,
+) {
+  final raw = row['actual_break_segments'] ?? row['break_segments'];
+  if (raw is! List) return const [];
+  return [
+    for (final value in raw.whereType<Map>())
+      _AttendanceBreakSegment(
+        segmentNo: int.tryParse('${value['segment_no'] ?? 0}') ?? 0,
+        start: _attendanceTime(value['started_at_local']?.toString()),
+        end: value['ended_at_local'] == null
+            ? S.hrSelfBreakOpen
+            : _attendanceTime(value['ended_at_local']?.toString()),
+        workerFree: value['worker_free_attested'] is bool
+            ? value['worker_free_attested'] as bool
+            : null,
+      ),
+  ];
+}
+
+String _attendanceTime(String? value) {
+  final text = value?.trim() ?? '';
+  if (text.length < 5) return _displayValue(text);
+  return localizeDigits(text.substring(text.length - 5));
+}
+
+class _AttendanceBreakSegment {
+  const _AttendanceBreakSegment({
+    required this.segmentNo,
+    required this.start,
+    required this.end,
+    required this.workerFree,
+  });
+
+  final int segmentNo;
+  final String start;
+  final String end;
+  final bool? workerFree;
 }
 
 String _branchName(Map<String, dynamic> row) {

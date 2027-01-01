@@ -34,6 +34,12 @@ $old$;
 $new$;
   v_old_reason text := '''reason'', ''no compensation covering the period''';
 begin
+  -- Zurich already has the intended missing-employment branch. This exact
+  -- live-definition guard records the migration without replacing that body.
+  -- A different definition still goes through the old-source guard below.
+  if md5(v_definition) = '2b68bfe45b3a2d744b56bfbfddf968bf' then
+    return;
+  end if;
   if position(v_old in v_definition) = 0 then
     raise exception
       'admin_hr_preview_payroll missing-data query differs from migration expectation';
@@ -54,8 +60,7 @@ end;
 $migration$;
 
 comment on function public.admin_hr_preview_payroll(integer, integer) is
-  'Read-only payroll preview. Active staff missing an HR employment record or '
-  'period-covering compensation are returned in missing_data with a reason; '
-  'they remain excluded from payroll generation.';
+  'Permission-scoped preview; active staff without an employment record are '
+  'listed as missing data and remain ineligible.';
 
 notify pgrst, 'reload schema';

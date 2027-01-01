@@ -264,6 +264,13 @@ try {
         break
       }
     }
+    if ($CapturedHostedStateFixture -and $file.Name -eq '20261229103000_zurich_pre_cutover_service_routing.sql') {
+      if (-not (Invoke-Script (Join-Path $PSScriptRoot 'zurich_pre_cutover_captured_fixture.sql') 'fixture/captured_zurich_inert_cron_jobs')) {
+        $chainFailed = $true
+        Add-Line "STOP before $($file.Name); captured Zurich cron fixture failed."
+        break
+      }
+    }
     if ($file.Name -eq '20261220165037_ai_eval_isolated_fixture.sql') {
       if (-not (Invoke-Script (Join-Path $PSScriptRoot 'ai_eval_synthetic_branch_fixture.sql') 'fixture/ai_eval_synthetic_branches')) {
         $chainFailed = $true
@@ -287,6 +294,13 @@ try {
     }
     $version = $file.Name -replace '^([0-9]+[a-z]?)_.*$', '$1'
     & $psql -d postgres -c "insert into supabase_migrations.schema_migrations (version, name, statements) values ('$version', '$($file.Name)', '{}') on conflict (version) do nothing" 2>&1 | Out-Null
+    if ($CapturedHostedStateFixture -and $file.Name -eq '20261229105000_zurich_remove_unavailable_source_design_asset.sql') {
+      if (-not (Invoke-Script (Join-Path $PSScriptRoot 'zurich_post_cutover_captured_fixture_cleanup.sql') 'fixture/cleanup_captured_zurich_design_settings')) {
+        $chainFailed = $true
+        Add-Line "STOP after $($file.Name); captured Zurich design fixture cleanup failed."
+        break
+      }
+    }
     if ($file.Name -eq '305_delivery_status_security_completion.sql') {
       if (-not (Invoke-Script (Join-Path $repo 'supabase\tests\delivery_status_authorization_contract_test.sql') 'tests/delivery_status_authorization_contract_test.sql')) {
         $chainFailed = $true
@@ -352,6 +366,7 @@ try {
     'public_bundle_view_security_test.sql',
     'pickup_schedule_availability_test.sql',
     'checkout_coupon_quote_test.sql',
+    'automatic_bundle_cart_pricing_test.sql',
     'app_settings_rpc_only_access_test.sql',
     'app_design_test.sql',
     'app_design_version_history_pagination_test.sql',
@@ -415,6 +430,7 @@ try {
     'hr_settlement_workflow_test.sql',
     'hr_workforce_test.sql',
     'hr_current_rpc_contracts_test.sql',
+    'hr_talent_workflows_test.sql',
     'hr_self_service_request_history_test.sql',
     'hr_self_service_missing_attendance_branch_test.sql',
     'hr_schedule_templates_test.sql',

@@ -10,6 +10,7 @@ import 'package:new_coffee/core/observability/safe_diagnostics.dart';
 import 'package:new_coffee/core/services/supabase_service.dart';
 import 'package:new_coffee/features/notifications/data/model/notification_model.dart';
 import 'package:new_coffee/features/notifications/data/model/notification_preferences.dart';
+import 'package:new_coffee/features/notifications/data/model/push_marketing_consents.dart';
 import 'package:new_coffee/features/notifications/data/repositories/notification_repository.dart';
 import 'package:new_coffee/features/notifications/data/repositories/push_repository.dart';
 import 'package:new_coffee/features/notifications/data/services/push_service.dart';
@@ -130,6 +131,9 @@ class NotificationsCubit extends Cubit<NotificationsState> {
         preferences: const NotificationPreferences(),
         preferencesRead: false,
         preferencesLoadFailed: false,
+        pushMarketingConsents: const PushMarketingConsents(),
+        pushMarketingConsentsRead: false,
+        pushMarketingConsentsLoadFailed: false,
         // Only the first page belongs to an account, and a page still being
         // read for the previous customer must not append to the new list.
         hasMore: false,
@@ -387,22 +391,29 @@ class NotificationsCubit extends Cubit<NotificationsState> {
 
   /// The push switches of the signed-in customer.
   ///
-  /// [NotificationsState.preferencesRead] is set by both answers, including the
-  /// failed one: a customer who is not signed in has no switches to wait for,
-  /// and the screen must not keep the banner off forever because a read never
-  /// came back.
+  /// Preference switches and marketing permissions are read independently.
+  /// Each read settles on its own success or failure, so a notification
+  /// service issue cannot hide consent controls and vice versa.
   Future<void> loadPushState() async {
     if (!isClosed) {
       emit(
-        state.copyWith(preferencesRead: false, preferencesLoadFailed: false),
+        state.copyWith(
+          preferencesRead: false,
+          preferencesLoadFailed: false,
+          pushMarketingConsentsRead: false,
+          pushMarketingConsentsLoadFailed: false,
+        ),
       );
     }
+    // The OS permission can already be granted from the first-launch prompt or
+    // the phone's app settings. Adopt it before rendering the switch when the
+    // sync is available, while keeping consent reads independent of that call.
     try {
-      // The OS permission can already be granted from the first-launch prompt
-      // or the phone's app settings. Register this device and adopt that grant
-      // before rendering the switch; explicit in-app opt-outs remain respected.
       await PushService.syncGrantedPermission(_pushRepository);
-      if (isClosed) return;
+    } catch (_) {}
+    if (isClosed) return;
+
+    try {
       final switches = await _pushRepository.preferences();
       if (isClosed) return;
       emit(
@@ -415,6 +426,26 @@ class NotificationsCubit extends Cubit<NotificationsState> {
     } catch (_) {
       if (isClosed) return;
       emit(state.copyWith(preferencesRead: true, preferencesLoadFailed: true));
+    }
+
+    try {
+      final consents = await _pushRepository.marketingConsents();
+      if (isClosed) return;
+      emit(
+        state.copyWith(
+          pushMarketingConsents: consents,
+          pushMarketingConsentsRead: true,
+          pushMarketingConsentsLoadFailed: false,
+        ),
+      );
+    } catch (_) {
+      if (isClosed) return;
+      emit(
+        state.copyWith(
+          pushMarketingConsentsRead: true,
+          pushMarketingConsentsLoadFailed: true,
+        ),
+      );
     }
   }
 
@@ -482,6 +513,37 @@ class NotificationsCubit extends Cubit<NotificationsState> {
       if (isClosed) return false;
       emit(state.copyWith(preferences: saved));
       return saved.valueOf(key) == enabled;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Grants or revokes one explicit marketing permission for push.
+  Future<bool> setPushMarketingConsent({
+    required PushMarketingPurpose purpose,
+    required bool granted,
+  }) async {
+    try {
+      final saved = await _pushRepository.setPushMarketingConsent(
+        purpose: purpose,
+        granted: granted,
+      );
+      if (isClosed || !saved) return false;
+      emit(
+        state.copyWith(
+          pushMarketingConsents: state.pushMarketingConsents.copyWith(
+            promotions: purpose == PushMarketingPurpose.promotions
+                ? granted
+                : null,
+            loyaltyMarketing: purpose == PushMarketingPurpose.loyaltyMarketing
+                ? granted
+                : null,
+          ),
+          pushMarketingConsentsRead: true,
+          pushMarketingConsentsLoadFailed: false,
+        ),
+      );
+      return true;
     } catch (_) {
       return false;
     }

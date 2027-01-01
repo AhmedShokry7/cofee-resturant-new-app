@@ -7,13 +7,38 @@ import 'package:material_ui/material_ui.dart' show CircularProgressIndicator;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
-import 'package:new_coffee/core/startup/app_bootstrap.dart' show StartupTarget;
+import 'package:new_coffee/core/startup/app_bootstrap.dart'
+    show StartupTarget, waitForStartupBackend;
 import 'package:new_coffee/core/startup/backend_health_check.dart';
 import 'package:new_coffee/features/design/data/model/published_design.dart';
 import 'package:new_coffee/features/splash/presentation/views/widgets/splash_brand_mark.dart';
 import 'package:new_coffee/main.dart';
 
 void main() {
+  testWidgets('a late session restore succeeds without a manual retry', (
+    tester,
+  ) async {
+    final client = Completer<bool>();
+    final result = waitForStartupBackend(
+      reachable: Future.value(true),
+      initialization: client.future,
+      clientReady: () => false,
+    );
+    await tester.pump(const Duration(seconds: 9));
+    client.complete(true);
+    expect(await result, isTrue);
+  });
+
+  testWidgets('offline startup skips the session extension', (tester) async {
+    final result = waitForStartupBackend(
+      reachable: Future.value(false),
+      initialization: Completer<bool>().future,
+      clientReady: () => false,
+    );
+    await tester.pump(const Duration(seconds: 8));
+    expect(await result, isFalse);
+  });
+
   test(
     'backend probe sends no credentials and treats gateway errors as reachable',
     () async {

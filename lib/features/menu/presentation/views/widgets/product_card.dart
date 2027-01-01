@@ -1,3 +1,4 @@
+import 'package:new_coffee/features/design/presentation/design_screen_theme.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -201,7 +202,8 @@ class ProductCard extends StatelessWidget {
           width: width,
           height: cardHeight,
           child: Material(
-            color: AppColor.cardSurface,
+            color:
+                (DesignScreenTheme.surfaceOf(context) ?? AppColor.cardSurface),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(
                 editorial ? AppRadius.r24 : AppRadius.r18,
@@ -296,9 +298,10 @@ class ProductCard extends StatelessWidget {
                                     vertical: AppSpacing.xxs,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: AppColor.primaryColor.withValues(
-                                      alpha: 0.08,
-                                    ),
+                                    color:
+                                        (DesignScreenTheme.primaryOf(context) ??
+                                                AppColor.primaryColor)
+                                            .withValues(alpha: 0.08),
                                     borderRadius: BorderRadius.circular(
                                       AppRadius.r8,
                                     ),
@@ -309,16 +312,25 @@ class ProductCard extends StatelessWidget {
                                       Icon(
                                         AppIcons.star,
                                         size: AppSizes.px12,
-                                        color: AppColor.primaryColor,
+                                        color:
+                                            (DesignScreenTheme.primaryOf(
+                                              context,
+                                            ) ??
+                                            AppColor.primaryColor),
                                       ),
                                       SizedBox(width: AppSizes.px2),
                                       Text(
                                         product.averageRating.toStringAsFixed(
                                           1,
                                         ),
-                                        style: AppFonts.medium12(
-                                          context,
-                                        ).copyWith(color: AppColor.textPrimary),
+                                        style: AppFonts.medium12(context)
+                                            .copyWith(
+                                              color:
+                                                  (DesignScreenTheme.textOf(
+                                                    context,
+                                                  ) ??
+                                                  AppColor.textPrimary),
+                                            ),
                                       ),
                                     ],
                                   ),
@@ -475,7 +487,7 @@ class ProductCard extends StatelessWidget {
         margin: EdgeInsets.only(bottom: AppSpacing.md * spacingFactor),
         padding: EdgeInsets.all(AppSpacing.md * spacingFactor),
         decoration: BoxDecoration(
-          color: AppColor.cardSurface,
+          color: (DesignScreenTheme.surfaceOf(context) ?? AppColor.cardSurface),
           borderRadius: BorderRadius.circular(cardRadius),
           border: Border.all(color: AppColor.borderColor),
         ),
@@ -528,9 +540,14 @@ class ProductCard extends StatelessWidget {
                           alignment: AlignmentDirectional.centerStart,
                           child: PriceLabel(
                             amount: (unitPrice ?? product.price) * quantity!,
-                            style: AppFonts.semiBold14(context)
-                                .copyWith(color: AppColor.primaryColor),
-                            iconColor: AppColor.primaryColor,
+                            style: AppFonts.semiBold14(context).copyWith(
+                              color:
+                                  (DesignScreenTheme.primaryOf(context) ??
+                                  AppColor.primaryColor),
+                            ),
+                            iconColor:
+                                (DesignScreenTheme.primaryOf(context) ??
+                                AppColor.primaryColor),
                           ),
                         ),
                       ),
@@ -681,7 +698,9 @@ class _StepButton extends StatelessWidget {
               child: Icon(
                 icon,
                 size: AppSpacing.lg,
-                color: AppColor.primaryColor,
+                color:
+                    (DesignScreenTheme.primaryOf(context) ??
+                    AppColor.primaryColor),
               ),
             ),
           ),

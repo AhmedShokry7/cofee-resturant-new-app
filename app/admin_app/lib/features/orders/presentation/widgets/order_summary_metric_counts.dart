@@ -2,26 +2,46 @@ import 'package:admin_app/features/orders/domain/entities/admin_order.dart';
 import 'package:admin_app/core/models/order_status_codes.dart';
 
 class OrderSummaryMetricCounts {
-  static bool inRange(AdminOrder order, DateTime from, DateTime to) =>
-      order.placedAt != null &&
-      !order.placedAt!.isBefore(from) &&
-      order.placedAt!.isBefore(to);
+  int length = 0;
+  int shipped = 0;
+  double paid = 0;
+  int awaiting = 0;
+  int newToday = 0;
 
-  static double paid(Iterable<AdminOrder> orders) => orders
-      .where((order) => order.paymentStatus == 'paid')
-      .fold<double>(0, (sum, order) => sum + order.grandTotal);
+  void _add(AdminOrder order) {
+    length++;
+    if (order.paymentStatus == 'paid') paid += order.grandTotal;
+    if (order.status == OrderStatusCodes.outForDelivery) shipped++;
+  }
 
-  static int shipped(Iterable<AdminOrder> orders) => orders
-      .where((order) => order.status == OrderStatusCodes.outForDelivery)
-      .length;
-
-  static int awaiting(Iterable<AdminOrder> orders) =>
-      orders.where(_awaiting).length;
-
-  static int newToday(Iterable<AdminOrder> orders, DateTime now) => orders
-      .where(_awaiting)
-      .where((order) => _isToday(order.placedAt?.toLocal(), now))
-      .length;
+  static ({
+    OrderSummaryMetricCounts scoped,
+    OrderSummaryMetricCounts current,
+    OrderSummaryMetricCounts previous,
+  })
+  summarize(Iterable<AdminOrder> orders, String branchId, DateTime now) {
+    final scoped = OrderSummaryMetricCounts();
+    final current = OrderSummaryMetricCounts();
+    final previous = OrderSummaryMetricCounts();
+    final currentStart = now.subtract(const Duration(days: 30));
+    final previousStart = now.subtract(const Duration(days: 60));
+    for (final order in orders) {
+      if (branchId.isNotEmpty && order.branchId != branchId) continue;
+      scoped._add(order);
+      final placed = order.placedAt;
+      if (_awaiting(order)) {
+        scoped.awaiting++;
+        if (_isToday(placed?.toLocal(), now)) scoped.newToday++;
+      }
+      if (placed == null ||
+          !placed.isBefore(now) ||
+          placed.isBefore(previousStart)) {
+        continue;
+      }
+      (placed.isBefore(currentStart) ? previous : current)._add(order);
+    }
+    return (scoped: scoped, current: current, previous: previous);
+  }
 
   static bool _awaiting(AdminOrder order) => const {
     OrderStatusCodes.pending,

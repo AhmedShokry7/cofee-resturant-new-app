@@ -1,3 +1,6 @@
+import 'package:admin_app/features/visual_editor/presentation/widgets/source_editor_dialog.dart';
+import 'package:admin_app/features/visual_editor/presentation/widgets/visual_editor_toolbar.dart';
+import 'package:admin_app/features/visual_editor/presentation/widgets/studio_dialog_widgets.dart';
 import 'package:admin_app/features/visual_editor/data/visual_editor_repository.dart';
 import 'package:admin_app/features/visual_editor/domain/design_contract.dart';
 import 'package:admin_app/features/visual_editor/domain/visual_editor_models.dart';
@@ -16,6 +19,7 @@ class _RejectingRepository extends VisualEditorRepository {
   _RejectingRepository(this.error);
 
   final String error;
+  final versions = <PublishedVersionInfo>[];
   final Map<String, Map<String, dynamic>> templates = {};
   final Map<String, DesignThemePresetInfo> themePresets = {};
   final List<String> restoredVersionIds = [];
@@ -51,7 +55,7 @@ class _RejectingRepository extends VisualEditorRepository {
 
   @override
   Future<List<PublishedVersionInfo>> listVersions({int limit = 30}) async =>
-      const [];
+      versions;
 
   @override
   Future<Map<String, dynamic>?> getVersionDocument(String versionId) async =>
@@ -177,6 +181,101 @@ Future<void> pumpEditor(
 }
 
 void main() {
+  testWidgets('device upload needs no URL and cancelling preserves the logo', (
+    tester,
+  ) async {
+    final cubit = VisualEditorCubit(
+      repository: _RejectingRepository('page_key'),
+    );
+    addTearDown(cubit.close);
+    const url = 'https://example.com/logo.png';
+    var picks = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showDialog<void>(
+                context: context,
+                builder: (_) => ThemeStudioDialog(
+                  initialTheme: cubit.theme,
+                  cubit: cubit,
+                  pickLogo: () async => ++picks == 1 ? url : null,
+                ),
+              ),
+              child: const Text('Open'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    expect(find.text(S.visualEditorBrandLogoUrl), findsNothing);
+    final upload = find.byKey(const ValueKey('brand-upload-device'));
+    expect(find.text(S.uploadFromDevice).hitTestable(), findsOneWidget);
+    await tester.tap(upload);
+    await tester.pumpAndSettle();
+    expect(cubit.theme.logoUrl, url);
+    await tester.tap(upload);
+    await tester.pumpAndSettle();
+    expect(picks, 2);
+    expect(cubit.theme.logoUrl, url);
+    await tester.tap(find.byKey(const ValueKey('brand-url-toggle')));
+    await tester.pumpAndSettle();
+    expect(find.text(url), findsOneWidget);
+  });
+  testWidgets('identity starts with the logo and compact editable color rows', (
+    tester,
+  ) async {
+    final cubit = VisualEditorCubit(
+      repository: _RejectingRepository('page_key'),
+    );
+    addTearDown(cubit.close);
+    tester.view.physicalSize = const Size(681, 991);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        debugShowCheckedModeBanner: false,
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showDialog<void>(
+                context: context,
+                builder: (_) =>
+                    ThemeStudioDialog(initialTheme: cubit.theme, cubit: cubit),
+              ),
+              child: const Text('Open'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    final first = find.byKey(const ValueKey('studio-role-primary'));
+    expect(find.text(S.visualEditorBrandNameAr).hitTestable(), findsOneWidget);
+    expect(tester.getSize(first).height, lessThan(100));
+    await tester.tap(find.text(S.studioAppColors).first);
+    await tester.pumpAndSettle();
+    expect(first.hitTestable(), findsOneWidget);
+    await tester.tap(first);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('admin-color-hex')),
+      '#457ABC',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(S.visualEditorColorConfirm));
+    await tester.pumpAndSettle();
+    expect(cubit.theme.colors[DesignColorRole.primary], '#457ABC');
+    expect(
+      find.descendant(of: first, matching: find.text('#457ABC')),
+      findsOneWidget,
+    );
+  });
+
   test('version restore delegates to the secured publish RPC', () async {
     final repository = _RejectingRepository('page_key');
     final cubit = VisualEditorCubit(repository: repository);
@@ -237,6 +336,93 @@ void main() {
   });
 
   group('حوارات المحرر', () {
+    testWidgets('templates and versions filter names and notes', (
+      tester,
+    ) async {
+      final repo = _RejectingRepository('page_key');
+      repo.templates['first'] = {'name': 'Autumn', 'schema_version': 1};
+      repo.templates['second'] = {'name': 'Spring', 'schema_version': 1};
+      repo.versions.addAll([
+        PublishedVersionInfo(
+          id: 'one',
+          versionNumber: 1,
+          publishedAt: DateTime(2026),
+          schemaVersion: 1,
+          name: 'Winter',
+          note: 'Holiday',
+        ),
+        PublishedVersionInfo(
+          id: 'two',
+          versionNumber: 2,
+          publishedAt: DateTime(2026),
+          schemaVersion: 1,
+          name: 'Summer',
+        ),
+      ]);
+      final cubit = VisualEditorCubit(repository: repo);
+      await pumpEditor(tester, cubit);
+      final context = tester.element(find.byType(VisualEditorPage));
+      showVisualEditorTemplates(context, cubit);
+      await tester.pumpAndSettle();
+      final search = find.descendant(
+        of: find.byType(StudioSearch),
+        matching: find.byType(TextField),
+      );
+      await tester.enterText(search, 'SPR');
+      await tester.pumpAndSettle();
+      expect(find.text('Spring'), findsOneWidget);
+      expect(find.text('Autumn'), findsNothing);
+      Navigator.pop(tester.element(find.byType(VisualEditorPage)));
+      await tester.pumpAndSettle();
+      showVisualEditorVersions(
+        tester.element(find.byType(VisualEditorPage)),
+        cubit,
+        canPublish: false,
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(search, 'holiday');
+      await tester.pumpAndSettle();
+      expect(find.text('Winter'), findsOneWidget);
+      expect(find.text('Summer'), findsNothing);
+    });
+    testWidgets(
+      'JSON formatting and cancelling discard leave the draft intact',
+      (tester) async {
+        final cubit = VisualEditorCubit(
+          repository: _RejectingRepository('page_key'),
+        );
+        await pumpEditor(tester, cubit);
+        final context = tester.element(find.byType(VisualEditorPage));
+        final original = cubit.currentDesignDocument;
+        showVisualEditorJsonEditor(context, cubit);
+        await tester.pumpAndSettle();
+        final field = find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byType(TextField),
+        );
+        await tester.enterText(field, '{\n]');
+        await tester.tap(find.text(S.studioFormat));
+        await tester.pumpAndSettle();
+        expect(find.text(S.studioJsonLine(2)), findsOneWidget);
+        await tester.enterText(field, '{"a":1}');
+        await tester.tap(find.text(S.studioFormat));
+        await tester.pumpAndSettle();
+        expect(
+          tester.widget<TextField>(field).controller!.text,
+          contains('  "a": 1'),
+        );
+        await tester.tap(find.text(S.cancel));
+        await tester.pumpAndSettle();
+        confirmVisualEditorDiscard(
+          tester.element(find.byType(VisualEditorPage)),
+          cubit,
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(S.cancel));
+        await tester.pumpAndSettle();
+        expect(cubit.currentDesignDocument, original);
+      },
+    );
     testWidgets('فتح القوالب لا يسقط بغياب المزوّد في مسار الحوار', (
       tester,
     ) async {
@@ -268,6 +454,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(ThemeStudioDialog), findsOneWidget);
+      await tester.tap(find.text(S.studioPresets).first);
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Classic').first);
       await tester.pumpAndSettle();
       expect(find.text('Modern'), findsOneWidget);
@@ -310,7 +498,7 @@ void main() {
         await tester.tap(find.text('Open'));
         await tester.pumpAndSettle();
         await tester.ensureVisible(
-          find.byKey(const ValueKey('theme-color-grid')),
+          find.byKey(const ValueKey('studio-role-primary')),
         );
         await tester.pumpAndSettle();
 
@@ -322,7 +510,7 @@ void main() {
         expect(grid.left, greaterThanOrEqualTo(dialog.left));
         expect(grid.right, lessThanOrEqualTo(dialog.right));
         expect(
-          find.byKey(const ValueKey('theme-color-grid')).hitTestable(),
+          find.byKey(const ValueKey('studio-role-primary')).hitTestable(),
           findsOneWidget,
         );
       },
@@ -380,6 +568,22 @@ void main() {
         await tester.tap(find.text('Modern').last);
         await tester.pumpAndSettle();
 
+        final background = find.byKey(
+          const ValueKey('page-color-home-screenBackground'),
+        );
+        await tester.ensureVisible(background);
+        await tester.pumpAndSettle();
+        await tester.tap(background);
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byKey(const ValueKey('admin-color-hex')),
+          '#F0EEDD',
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(S.visualEditorColorConfirm));
+        await tester.pumpAndSettle();
+        expect(cubit.screenColors('home')['screenBackground'], '#F0EEDD');
+        expect(cubit.screenColors('checkout'), isEmpty);
         expect(cubit.theme.screenPresets['home'], DesignPreset.modern);
         expect(cubit.theme.presetForScreen('home'), DesignPreset.modern);
         expect(cubit.theme.presetForScreen('checkout'), cubit.theme.preset);

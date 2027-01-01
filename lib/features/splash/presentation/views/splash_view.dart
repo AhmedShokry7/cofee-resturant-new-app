@@ -1,3 +1,5 @@
+import 'package:new_coffee/features/design/presentation/design_screen_theme.dart';
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -119,10 +121,12 @@ class _SplashViewState extends State<SplashView> {
         builder: (context, state) {
           final settings = _settings(state);
           return Scaffold(
-            backgroundColor: SplashSettings.colorFromHex(
-              settings.backgroundColor,
-              fallback: AppColor.background,
-            ),
+            backgroundColor:
+                DesignScreenTheme.backgroundOf(context) ??
+                SplashSettings.colorFromHex(
+                  settings.backgroundColor,
+                  fallback: AppColor.background,
+                ),
             body: SafeArea(
               child: LayoutBuilder(
                 builder: (context, constraints) => SingleChildScrollView(

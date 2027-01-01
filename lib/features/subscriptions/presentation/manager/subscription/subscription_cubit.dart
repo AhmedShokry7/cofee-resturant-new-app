@@ -217,12 +217,14 @@ class SubscriptionCubit extends Cubit<SubscriptionState> {
     SubscriptionPlan plan, {
     required bool autoRenew,
   }) async {
-    if (state.isMutating) return null;
+    final branchId = _selectedBranchId;
+    if (state.isMutating || branchId == null || branchId.isEmpty) return null;
     emit(state.copyWith(isMutating: true, clearActionError: true));
     final intent = 'subscribe:${plan.id}';
     try {
       final subscription = await _repository.subscribe(
         planId: plan.id,
+        branchId: branchId,
         idempotencyKey: _keyFor(intent),
         autoRenew: autoRenew,
       );
@@ -256,13 +258,15 @@ class SubscriptionCubit extends Cubit<SubscriptionState> {
   /// would pay off a cycle that is already spent.
   Future<CustomerSubscription?> renew() async {
     final current = state.subscription;
-    if (current == null) return null;
+    final branchId = _selectedBranchId;
+    if (current == null || branchId == null || branchId.isEmpty) return null;
     if (state.isMutating) return null;
     emit(state.copyWith(isMutating: true, clearActionError: true));
     final intent = 'renew:${current.id}';
     try {
       final subscription = await _repository.renew(
         subscriptionId: current.id,
+        branchId: branchId,
         paymentReference: 'pending-payment',
         idempotencyKey: _keyFor(intent),
       );
@@ -280,6 +284,51 @@ class SubscriptionCubit extends Cubit<SubscriptionState> {
         ),
       );
       return subscription;
+    } catch (error, stackTrace) {
+      if (isClosed) return null;
+      emit(state.copyWith(isMutating: false, actionError: _failureMarker));
+      addError(error, stackTrace);
+      return null;
+    }
+  }
+
+  Future<CustomerSubscription?> changePlan(
+    SubscriptionPlan plan, {
+    required String eventKind,
+  }) async {
+    final current = state.subscription;
+    final branchId = _selectedBranchId;
+    if (current == null ||
+        branchId == null ||
+        branchId.isEmpty ||
+        (eventKind != 'upgrade' && eventKind != 'downgrade') ||
+        state.isMutating) {
+      return null;
+    }
+    emit(state.copyWith(isMutating: true, clearActionError: true));
+    final intent = '$eventKind:${current.id}:${plan.id}';
+    try {
+      final changed = await _repository.changePlan(
+        subscriptionId: current.id,
+        planId: plan.id,
+        branchId: branchId,
+        eventKind: eventKind,
+        idempotencyKey: _keyFor(intent),
+      );
+      _idempotencyKeys.remove(intent);
+      if (isClosed) return null;
+      emit(
+        state.copyWith(
+          isMutating: false,
+          subscription: changed,
+          subscriptions: [
+            changed,
+            ...state.subscriptions.where((item) => item.id != changed.id),
+          ],
+          clearQr: true,
+        ),
+      );
+      return changed;
     } catch (error, stackTrace) {
       if (isClosed) return null;
       emit(state.copyWith(isMutating: false, actionError: _failureMarker));

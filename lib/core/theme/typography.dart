@@ -6,13 +6,39 @@ import 'package:material_ui/material_ui.dart';
 /// takes a style from [AppFonts] or from `Theme.of(context).textTheme`, and
 /// `copyWith` is the only way to bend one.
 
-/// The family registered in `pubspec.yaml`, spelled in exactly one place.
+/// Font families the customer app can use. [family] matches the family name
+/// registered in `pubspec.yaml`.
+enum CustomerFontFamily {
+  plex('IBM Plex Sans Arabic'),
+  cairo('Cairo'),
+  tajawal('Tajawal'),
+  alexandria('Alexandria'),
+  poppins('Poppins');
+
+  const CustomerFontFamily(this.family);
+
+  final String family;
+
+  static CustomerFontFamily fromName(String? name) =>
+      CustomerFontFamily.values.firstWhere(
+        (value) => value.name == name,
+        orElse: () => CustomerFontFamily.plex,
+      );
+}
+
+/// The active font family for the customer app, defaulting to IBM Plex Sans Arabic.
 ///
-/// IBM Plex Sans Arabic carries the Latin glyphs too, so the single family
-/// serves both languages; the theme no longer switches family per locale.
+/// IBM Plex Sans Arabic carries the Latin glyphs too, and every bundled font
+/// renders offline from the first launch.
 abstract final class AppFontFamily {
-  /// Registered with the 400, 500, 600 and 700 weight files.
-  static const String primary = 'IBM Plex Sans Arabic';
+  static CustomerFontFamily current = CustomerFontFamily.plex;
+
+  /// Active font family name read by [AppFonts], [buildTextTheme], and [ThemeClass].
+  static String get primary => current.family;
+
+  static void setFont(CustomerFontFamily font) {
+    current = font;
+  }
 }
 
 /// The weights the app bundled a file for - nothing else is drawn.

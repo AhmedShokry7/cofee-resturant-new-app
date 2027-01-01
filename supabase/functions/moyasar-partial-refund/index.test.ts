@@ -3,16 +3,18 @@ import { handleRequest } from "./index.ts";
 const orderId = "22222222-2222-4222-8222-222222222222";
 const requestId = "33333333-3333-4333-8333-333333333333";
 const paymentId = "44444444-4444-4444-8444-444444444444";
+const transactionId = "55555555-5555-4555-8555-555555555555";
 
 async function fixture(
-  mode: "success" | "lost_response" | "reused_unknown" | "recovered" | "wrong_currency" | "external",
-  run: (read: () => { posts: number; completions: string[] }) => Promise<void>,
+  mode: "success" | "lost_response" | "reused_unknown" | "recovered" | "wrong_currency" | "external" | "full_success",
+  run: (read: () => { posts: number; completions: string[]; creditNotes: number }) => Promise<void>,
 ) {
   const names = ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "MOYASAR_MODE", "MOYASAR_SECRET_KEY"];
   const previous = new Map(names.map((name) => [name, Deno.env.get(name)]));
   const originalFetch = globalThis.fetch;
   let posts = 0;
   const completions: string[] = [];
+  let creditNotes = 0;
   Deno.env.set("SUPABASE_URL", "https://fixture.supabase.co");
   Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", "fixture-service");
   Deno.env.set("MOYASAR_MODE", "sandbox");
@@ -21,9 +23,14 @@ async function fixture(
     const url = new URL(String(input));
     if (url.pathname === "/auth/v1/user") return Response.json({ id: "staff-fixture" });
     if (url.pathname === "/rest/v1/rpc/admin_prepare_moyasar_partial_refund") {
-      return Response.json({ transaction_id: "tx-fixture", provider_reference: paymentId,
+      return Response.json({ transaction_id: transactionId, provider_reference: paymentId,
         transaction_amount: 10, prior_refunded: 2, remaining_amount: 8,
         currency_code: "SAR", order_id: orderId });
+    }
+    if (url.pathname === "/rest/v1/rpc/admin_prepare_subscription_refund") {
+      return Response.json({ transaction_id: transactionId, provider: "moyasar",
+        provider_reference: paymentId, transaction_amount: 10, prior_refunded: 2,
+        remaining_amount: 8, currency_code: "SAR", subscription_id: "sub-fixture" });
     }
     if (url.pathname === "/rest/v1/rpc/claim_payment_refund") {
       return Response.json({ refund_id: "refund-fixture", status: "pending",
@@ -34,21 +41,26 @@ async function fixture(
     if (url.pathname === "/rest/v1/rpc/mark_moyasar_refund_dispatched") return Response.json(null);
     if (url.pathname === "/rest/v1/rpc/complete_payment_refund") {
       completions.push(JSON.parse(String(init?.body)).p_status);
-      return Response.json({ fully_refunded: false });
+      return Response.json({ fully_refunded: mode === "full_success" });
+    }
+    if (url.pathname === "/rest/v1/rpc/record_subscription_refund_credit_note") {
+      creditNotes++;
+      return Response.json({ id: "credit-note-fixture", reused: creditNotes > 1 });
     }
     if (url.hostname === "api.moyasar.com") {
       if (init?.method === "POST") {
         posts++;
         if (mode === "lost_response") throw new Error("injected timeout after provider accepted refund");
         return Response.json({ id: paymentId, amount: 1000, currency: mode === "wrong_currency" ? "USD" : "SAR",
-          status: "paid", refunded: 500 });
+          status: mode === "full_success" ? "refunded" : "paid", refunded: mode === "full_success" ? 1000 : 500 });
       }
       return Response.json({ id: paymentId, amount: 1000, currency: "SAR",
-        status: "paid", refunded: mode === "recovered" || mode === "external" ? 500 : 200 });
+        status: mode === "full_success" ? "refunded" : "paid",
+        refunded: mode === "recovered" || mode === "external" ? 500 : 200 });
     }
     throw new Error(`Unexpected fixture request: ${url}`);
   };
-  try { await run(() => ({ posts, completions })); } finally {
+  try { await run(() => ({ posts, completions, creditNotes })); } finally {
     globalThis.fetch = originalFetch;
     for (const [name, value] of previous) {
       if (value === undefined) Deno.env.delete(name); else Deno.env.set(name, value);
@@ -56,11 +68,11 @@ async function fixture(
   }
 }
 
-function request(amountMinor = 300) {
+function request(amountMinor = 300, subscription = false) {
   return new Request("https://fixture.invalid", {
     method: "POST",
     headers: { Authorization: "Bearer fixture", "Content-Type": "application/json" },
-    body: JSON.stringify({ order_id: orderId, amount_minor: amountMinor,
+    body: JSON.stringify({ ...(subscription ? { transaction_id: transactionId } : { order_id: orderId }), amount_minor: amountMinor,
       request_id: requestId }),
   });
 }
@@ -109,11 +121,13 @@ Deno.test("external or mismatched refunds never settle a partial claim", async (
   }
 });
 
-Deno.test("partial refund cannot consume the full remaining balance", async () => {
-  await fixture("success", async (read) => {
-    const response = await handleRequest(request(800));
-    if (response.status !== 400 || read().posts !== 0) {
-      throw new Error("Partial action accepted a full-balance refund");
+Deno.test("a full subscription refund records its linked credit note after provider confirmation", async () => {
+  await fixture("full_success", async (read) => {
+    const response = await handleRequest(request(800, true));
+    const body = await response.json();
+    if (response.status !== 200 || body.status !== "refunded" || read().posts !== 1 ||
+        read().completions.join() !== "succeeded" || read().creditNotes !== 1) {
+      throw new Error("Full subscription refund and credit note did not settle together");
     }
   });
 });

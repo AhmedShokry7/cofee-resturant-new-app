@@ -118,6 +118,7 @@ class HomeCubit extends Cubit<HomeState> {
 
   Future<void> _loadInternal({bool forceRefresh = false}) async {
     final generation = ++_loadGeneration;
+    _preparedTargets.clear();
     final selectedBranch = branchId;
     final scope = '${AppLocale.instance.language.code}|${branchId ?? 'base'}';
     final cacheEpoch = _persistentCache.epoch;
@@ -755,6 +756,49 @@ class HomeCubit extends Cubit<HomeState> {
     return load();
   }
 
+  final _preparedTargets =
+      <
+        BannerModel,
+        ({DateTime expires, Future<BannerModel> result, String? branch})
+      >{};
+
+  void prepareTarget(BannerModel banner) {
+    if (banner.targetId == null ||
+        !(banner.target == BannerTarget.product &&
+                banner.targetProduct == null ||
+            banner.target == BannerTarget.bundle &&
+                banner.targetBundle == null)) {
+      return;
+    }
+    if (_preparedTarget(banner) != null) return;
+    final result = _readTarget(banner);
+    _preparedTargets[banner] = (
+      expires: DateTime.now().add(const Duration(seconds: 30)),
+      result: result,
+      branch: branchId,
+    );
+    result.then((resolved) {
+      if (resolved.targetProduct == null &&
+          resolved.targetBundle == null &&
+          _preparedTargets[banner]?.result == result) {
+        _preparedTargets.remove(banner);
+      }
+    });
+  }
+
+  Future<BannerModel>? _preparedTarget(BannerModel banner) {
+    final entry = _preparedTargets[banner];
+    if (entry == null ||
+        entry.branch != branchId ||
+        !DateTime.now().isBefore(entry.expires)) {
+      return null;
+    }
+    return entry.result;
+  }
+
+  Future<BannerModel> resolveTarget(BannerModel banner) =>
+      _preparedTarget(banner) ?? _readTarget(banner);
+
   /// The banner with the row its target points at, ready to be opened.
   ///
   /// A banner row carries the *id* of the product or bundle it is about, while
@@ -765,7 +809,7 @@ class HomeCubit extends Cubit<HomeState> {
   /// A row that cannot be read - unpublished between the list and the tap, or
   /// the network down - leaves the banner exactly as it came in, and the caller
   /// opens the banner page instead of an empty one.
-  Future<BannerModel> resolveTarget(BannerModel banner) async {
+  Future<BannerModel> _readTarget(BannerModel banner) async {
     final id = banner.targetId;
     if (id == null) return banner;
     try {
@@ -781,7 +825,7 @@ class HomeCubit extends Cubit<HomeState> {
         );
       }
     } catch (error, stackTrace) {
-      addError(error, stackTrace);
+      if (!isClosed) addError(error, stackTrace);
     }
     return banner;
   }

@@ -12,6 +12,7 @@ import 'package:new_coffee/features/subscriptions/data/repositories/subscription
 import 'package:new_coffee/features/subscriptions/presentation/manager/subscription/subscription_cubit.dart';
 import 'package:new_coffee/features/subscriptions/presentation/views/subscription_plan_details_page.dart';
 import 'package:new_coffee/features/subscriptions/presentation/views/subscription_renewal_choice.dart';
+import 'package:new_coffee/features/subscriptions/presentation/views/subscription_invoice_buyer_dialog.dart';
 import 'package:new_coffee/features/subscriptions/presentation/views/widgets/subscription_plan_card.dart';
 import 'package:new_coffee/shared/widgets/auth_guard.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
@@ -63,8 +64,15 @@ class SubscriptionPlansPage extends StatelessWidget {
   }
 }
 
-class _SubscriptionPlansView extends StatelessWidget {
+class _SubscriptionPlansView extends StatefulWidget {
   const _SubscriptionPlansView();
+
+  @override
+  State<_SubscriptionPlansView> createState() => _SubscriptionPlansViewState();
+}
+
+class _SubscriptionPlansViewState extends State<_SubscriptionPlansView> {
+  bool _purchaseFlowActive = false;
 
   @override
   Widget build(BuildContext context) {
@@ -123,12 +131,15 @@ class _SubscriptionPlansView extends StatelessWidget {
                   plan: plan,
                   onTap: () => Navigator.of(context).pushNamed(
                     SubscriptionPlanDetailsPage.routeName,
-                    arguments: plan,
+                    arguments: SubscriptionPlanDetailsArgs(
+                      plan: plan,
+                      branchId: context.read<BranchCubit>().state.selected?.id,
+                    ),
                   ),
                   // A write in flight makes this cell's answer unknown: a
                   // second tap could open a payment for a subscription the
                   // first one is still creating.
-                  busy: state.isMutating,
+                  busy: state.isMutating || _purchaseFlowActive,
                   onSubscribe: () => _subscribe(context, plan),
                 ),
               );
@@ -148,27 +159,60 @@ class _SubscriptionPlansView extends StatelessWidget {
   Future<void> _subscribe(BuildContext context, SubscriptionPlan plan) async {
     final cubit = context.read<SubscriptionCubit>();
     final messenger = ScaffoldMessenger.of(context);
-    final autoRenew = await chooseSubscriptionRenewal(context, plan);
-    if (autoRenew == null) return;
-    final subscription = await cubit.subscribe(plan, autoRenew: autoRenew);
-    if (subscription == null) {
-      messenger.showAppToast(
-        SnackBar(
-          content: DesignText(
-            S.couldNotStartSubscription,
-            page: 'subscription_plans',
-            label: 'couldNotStartSubscription',
+    if (_purchaseFlowActive || cubit.state.isMutating) return;
+    setState(() => _purchaseFlowActive = true);
+    try {
+      final autoRenew = await chooseSubscriptionRenewal(context, plan);
+      if (autoRenew == null || !context.mounted) return;
+      final buyerChoice = await chooseSubscriptionInvoiceBuyer(context);
+      if (buyerChoice == null || !context.mounted) return;
+      final subscription = await cubit.subscribe(plan, autoRenew: autoRenew);
+      if (subscription == null) {
+        messenger.showAppToast(
+          SnackBar(
+            content: DesignText(
+              S.couldNotStartSubscription,
+              page: 'subscription_plans',
+              label: 'couldNotStartSubscription',
+            ),
           ),
-        ),
+        );
+        return;
+      }
+      if (!context.mounted) return;
+      final repository = context.read<SubscriptionRepository>();
+      await repository.setInvoiceBuyer(
+        subscriptionId: subscription.id,
+        buyer: buyerChoice['kind'] == 'business' ? buyerChoice : null,
       );
-      return;
+      final quote = await repository.paymentQuote(
+        subscriptionId: subscription.id,
+      );
+      if (quote['ready'] != true || quote['environment'] != 'production') {
+        messenger.showAppToast(
+          SnackBar(content: Text(S.subscriptionInvoiceConfigurationPending)),
+        );
+        return;
+      }
+      final amount = double.tryParse('${quote['amount']}');
+      final currency = '${quote['currency_code'] ?? ''}';
+      if (amount == null || amount <= 0 || currency.isEmpty) {
+        throw StateError('Subscription payment quote is invalid.');
+      }
+      if (!context.mounted) return;
+      CardPaymentPage.pushForSubscription(
+        context,
+        subscriptionId: subscription.id,
+        amount: amount,
+        currency: currency,
+      );
+    } catch (_) {
+      if (!context.mounted) return;
+      messenger.showAppToast(
+        SnackBar(content: Text(S.subscriptionInvoiceConfigurationPending)),
+      );
+    } finally {
+      if (mounted) setState(() => _purchaseFlowActive = false);
     }
-    if (!context.mounted) return;
-    CardPaymentPage.pushForSubscription(
-      context,
-      subscriptionId: subscription.id,
-      amount: plan.price,
-      currency: plan.currencyCode,
-    );
   }
 }

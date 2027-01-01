@@ -62,6 +62,13 @@ foreach ($line in Get-Content -LiteralPath $envPath) {
 
 $url = $values['SUPABASE_URL']
 $key = $values['SUPABASE_PUBLISHABLE_KEY']
+$approvedProjectUrl = 'https://rvmrcmxktkfjaknohopv.supabase.co'
+if ($url -and $url -cne $approvedProjectUrl) {
+  throw 'SUPABASE_URL does not match the verified New Coffee project. Build configuration was not written.'
+}
+if ($values['SUPABASE_READ_URL'] -and $values['SUPABASE_READ_URL'] -cne $approvedProjectUrl) {
+  throw 'SUPABASE_READ_URL does not match the verified New Coffee project. Build configuration was not written.'
+}
 if ($MigrationTargetRef -and $url -cne "https://$MigrationTargetRef.supabase.co") {
   throw 'Production migration URL does not match MigrationTargetRef.'
 }

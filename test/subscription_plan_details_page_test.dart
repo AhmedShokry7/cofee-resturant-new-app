@@ -50,6 +50,7 @@ class _FakeRepository implements SubscriptionRepository {
   int subscribeCalls = 0;
   int productsCalls = 0;
   String? lastProductsPlanId;
+  Map<String, dynamic>? savedBuyer;
 
   @override
   Future<List<SubscriptionPlanProduct>> planProducts(String planId) async {
@@ -63,6 +64,7 @@ class _FakeRepository implements SubscriptionRepository {
   @override
   Future<CustomerSubscription> subscribe({
     required String planId,
+    required String branchId,
     required bool autoRenew,
     required String idempotencyKey,
   }) async {
@@ -77,6 +79,24 @@ class _FakeRepository implements SubscriptionRepository {
       autoRenew: autoRenew,
     );
   }
+
+  @override
+  Future<void> setInvoiceBuyer({
+    required String subscriptionId,
+    required Map<String, dynamic>? buyer,
+  }) async {
+    savedBuyer = buyer;
+  }
+
+  @override
+  Future<Map<String, dynamic>> paymentQuote({
+    required String subscriptionId,
+  }) async => {
+    'ready': true,
+    'environment': 'production',
+    'amount': 149,
+    'currency_code': 'SAR',
+  };
 
   @override
   dynamic noSuchMethod(Invocation invocation) => null;
@@ -137,7 +157,11 @@ Future<void> _pumpPage(
           create: (_) => SavedCardsCubit(
             repository: savedCardsRepository ?? EmptySavedCardsRepository(),
           ),
-          child: MaterialApp(home: SubscriptionPlanDetailsPage(plan: plan)),
+          child: MaterialApp(
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
+            supportedLocales: const [Locale('en'), Locale('ar')],
+            home: SubscriptionPlanDetailsPage(plan: plan, branchId: 'branch-1'),
+          ),
         ),
       ),
     ),
@@ -279,6 +303,9 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, S.subscribeNow));
     await tester.pumpAndSettle();
 
+    await tester.tap(find.text(S.subscriptionBuyerIndividual));
+    await tester.pumpAndSettle();
+
     expect(find.text(S.morePaymentOptions), findsOneWidget);
     expect(find.text('Credit or debit card'), findsOneWidget);
     await tester.tap(find.text('Credit or debit card'));
@@ -327,6 +354,9 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, S.subscribeNow));
     await tester.pumpAndSettle();
 
+    await tester.tap(find.text(S.subscriptionBuyerIndividual));
+    await tester.pumpAndSettle();
+
     expect(find.textContaining('**** **** **** 4242'), findsOneWidget);
     expect(find.byType(CardPaymentPage), findsNothing);
     await tester.tap(find.textContaining('**** **** **** 4242'));
@@ -343,6 +373,70 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
   });
 
+  testWidgets(
+    'company invoice details are validated and saved before payment',
+    (tester) async {
+      _setSurface(tester);
+      final repository = _FakeRepository();
+
+      await _pumpPage(tester, repository, _plan);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, S.subscribeNow));
+      await tester.pumpAndSettle();
+
+      final fields = find.byType(TextFormField);
+      await tester.enterText(fields.at(0), 'Synthetic Company');
+      await tester.enterText(fields.at(1), '310122393500013');
+      await tester.enterText(fields.at(2), 'Test Street');
+      await tester.enterText(fields.at(3), 'Test District');
+      await tester.enterText(fields.at(4), 'Riyadh');
+      await tester.enterText(fields.at(5), '1234');
+      await tester.enterText(fields.at(6), '5678');
+      await tester.enterText(fields.at(7), '12345');
+      await tester.tap(find.text(S.subscriptionBuyerContinue));
+      await tester.pumpAndSettle();
+
+      expect(repository.savedBuyer, {
+        'kind': 'business',
+        'name': 'Synthetic Company',
+        'vatNumber': '310122393500013',
+        'address': {
+          'street': 'Test Street',
+          'district': 'Test District',
+          'city': 'Riyadh',
+          'buildingNumber': '1234',
+          'additionalNumber': '5678',
+          'postalCode': '12345',
+          'country': 'SA',
+        },
+      });
+      expect(repository.subscribeCalls, 1);
+      expect(find.text(S.morePaymentOptions), findsOneWidget);
+    },
+  );
+
+  testWidgets('invalid business VAT does not create a subscription', (
+    tester,
+  ) async {
+    _setSurface(tester);
+    final repository = _FakeRepository();
+
+    await _pumpPage(tester, repository, _plan);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, S.subscribeNow));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byType(TextFormField).at(1),
+      'not-a-vat-number',
+    );
+    await tester.tap(find.text(S.subscriptionBuyerContinue));
+    await tester.pumpAndSettle();
+
+    expect(find.text(S.subscriptionBuyerVatInvalid), findsOneWidget);
+    expect(repository.subscribeCalls, 0);
+    expect(find.byType(SubscriptionPlanDetailsPage), findsOneWidget);
+  });
+
   testWidgets('a refused subscribe opens no payment', (tester) async {
     _setSurface(tester);
     final repository = _FakeRepository()
@@ -352,6 +446,8 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.tap(find.widgetWithText(FilledButton, S.subscribeNow));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(S.subscriptionBuyerIndividual));
     await tester.pumpAndSettle();
 
     expect(find.text(S.couldNotStartSubscription), findsOneWidget);
@@ -373,6 +469,8 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.tap(find.widgetWithText(FilledButton, S.subscribeNow));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(S.subscriptionBuyerIndividual));
     await tester.pump();
 
     final button = tester.widget<FilledButton>(

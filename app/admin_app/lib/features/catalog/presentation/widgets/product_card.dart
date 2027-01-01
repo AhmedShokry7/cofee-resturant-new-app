@@ -70,7 +70,19 @@ class ProductCard extends StatefulWidget {
 /// The narrowest the menu of a card may be, so its items stay readable.
 const double _minMenuWidth = 120.0;
 
-class _ProductCardState extends State<ProductCard> {
+class _ProductCardState extends State<ProductCard>
+    with AutomaticKeepAliveClientMixin {
+  bool _edited = false;
+
+  @override
+  bool get wantKeepAlive => _edited;
+
+  void _keepDraft() {
+    if (_edited) return;
+    _edited = true;
+    updateKeepAlive();
+  }
+
   late final TextEditingController _nameController;
   late final TextEditingController _priceController;
 
@@ -131,6 +143,10 @@ class _ProductCardState extends State<ProductCard> {
       _draft = product;
       _categoryId = product.categoryId;
       _fillControllers();
+      if (_edited) {
+        _edited = false;
+        updateKeepAlive();
+      }
     }
   }
 
@@ -157,6 +173,7 @@ class _ProductCardState extends State<ProductCard> {
   /// Keeps the draft in step with what the admin typed.
   void _syncDraft() {
     if (_isFilling) return;
+    _keepDraft();
     final language = _language;
     final name = _nameController.text;
     final draft = _draft;
@@ -176,7 +193,9 @@ class _ProductCardState extends State<ProductCard> {
   void _applyLanguage(AppLanguage language) {
     if (language == _language) return;
     _language = language;
+    _isFilling = true;
     _nameController.text = _draft.nameFor(language);
+    _isFilling = false;
   }
 
   String _formatAmount(double value) {
@@ -208,6 +227,7 @@ class _ProductCardState extends State<ProductCard> {
     );
     if (selected == null || !mounted) return;
 
+    _keepDraft();
     setState(() {
       _categoryId = selected.id;
       _draft = _draft.copyWith(
@@ -233,6 +253,7 @@ class _ProductCardState extends State<ProductCard> {
     );
     if (category == null || !mounted) return;
 
+    _keepDraft();
     setState(() {
       _categoryId = category.id;
       _draft = _draft.copyWith(
@@ -393,6 +414,7 @@ class _ProductCardState extends State<ProductCard> {
     );
     if (edited == null || !mounted) return;
 
+    _keepDraft();
     setState(() {
       _draft = edited;
       _categoryId = edited.categoryId;
@@ -439,6 +461,7 @@ class _ProductCardState extends State<ProductCard> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     // The card listens to the language of the panel, so every text it shows
     // follows the switch as soon as the admin presses the language button.
     return ListenableBuilder(

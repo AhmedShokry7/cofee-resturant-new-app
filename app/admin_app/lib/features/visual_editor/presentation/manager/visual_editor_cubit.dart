@@ -430,6 +430,26 @@ class VisualEditorCubit extends Cubit<VisualEditorState> {
   // ---------- تحديث طبقة الشكل ----------
 
   /// تحديث طبقة الشكل كاملة — لون أو مقياس. أثر التراجع يسبق التطبيق.
+  Map<String, String> screenColors(String pageId) =>
+      DesignDocumentCodec.screenColorsOf(
+        state.componentsByPage[pageId] ?? const [],
+      );
+  void setScreenColors(String pageId, Map<String, String> colors) {
+    final items = state.componentsByPage[pageId];
+    if (items == null || items.isEmpty) return;
+    final safe = DesignDocumentCodec.readScreenColors(colors);
+    if (safe.length != colors.length ||
+        jsonEncode(safe) == jsonEncode(screenColors(pageId))) {
+      return;
+    }
+    _pushUndo();
+    _updatePage(pageId, [
+      for (final item in items) item.copyWith(screenColors: safe),
+    ], keepColors: false);
+    _markEdited(pageId);
+    _syncPreview();
+  }
+
   void updateTheme(DesignTheme theme, {bool recordUndo = true}) {
     if (jsonEncode(_theme.toJson()) == jsonEncode(theme.toJson())) return;
     if (recordUndo || !(_themePreviewDebounce?.isActive ?? false)) _pushUndo();
@@ -1627,7 +1647,17 @@ class VisualEditorCubit extends Cubit<VisualEditorState> {
 
   // ---------- الأدوات الداخلية ----------
 
-  void _updatePage(String pageId, List<EditableComponent> components) {
+  void _updatePage(
+    String pageId,
+    List<EditableComponent> components, {
+    bool keepColors = true,
+  }) {
+    if (keepColors) {
+      final palette = screenColors(pageId);
+      components = [
+        for (final item in components) item.copyWith(screenColors: palette),
+      ];
+    }
     final pages = {...state.componentsByPage, pageId: components};
     final selected = _selectedIn(pages);
     emit(

@@ -166,6 +166,8 @@ enum ComponentClassification {
 
 /// Represents a component that can be edited in the Visual Editor
 class EditableComponent {
+  /// Page-level overrides travel with the page snapshot, never as widget props.
+  final Map<String, String> screenColors;
   final String componentId;
   final String componentType;
   final String pageId;
@@ -179,6 +181,7 @@ class EditableComponent {
   final int version;
 
   const EditableComponent({
+    this.screenColors = const {},
     required this.componentId,
     required this.componentType,
     required this.pageId,
@@ -222,6 +225,7 @@ class EditableComponent {
   }
 
   EditableComponent copyWith({
+    Map<String, String>? screenColors,
     String? componentId,
     String? componentType,
     String? pageId,
@@ -234,6 +238,7 @@ class EditableComponent {
     List<String>? allowedOperations,
     int? version,
   }) => EditableComponent(
+    screenColors: screenColors ?? this.screenColors,
     componentId: componentId ?? this.componentId,
     componentType: componentType ?? this.componentType,
     pageId: pageId ?? this.pageId,

@@ -11,7 +11,29 @@ import 'package:new_coffee/shared/widgets/custom_btn.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class MoyasarRecoveryBanner extends StatefulWidget {
-  const MoyasarRecoveryBanner({super.key, this.repository});
+  const MoyasarRecoveryBanner({
+    super.key,
+    this.repository,
+    this.blockedAttempts,
+  });
+
+  final List<MoyasarRecoverableAttempt>? blockedAttempts;
+
+  static Future<void> showBlocked(
+    BuildContext context,
+    MoyasarRecoveryRepository repository,
+    List<MoyasarRecoverableAttempt> attempts,
+  ) => showDialog<void>(
+    context: context,
+    builder: (context) => AlertDialog(
+      scrollable: true,
+      content: MoyasarRecoveryBanner(
+        repository: repository,
+        blockedAttempts: attempts,
+      ),
+      actions: [CloseButton(onPressed: () => Navigator.pop(context))],
+    ),
+  );
 
   final MoyasarRecoveryRepository? repository;
 
@@ -35,7 +57,12 @@ class _MoyasarRecoveryBannerState extends State<MoyasarRecoveryBanner>
                 SupabaseService.isSignedIn
             ? MoyasarRecoveryRepository()
             : null);
-    _reload();
+    final initial = widget.blockedAttempts;
+    if (initial == null) {
+      _reload();
+    } else {
+      _recovery = Future.value(initial);
+    }
   }
 
   @override
@@ -67,7 +94,18 @@ class _MoyasarRecoveryBannerState extends State<MoyasarRecoveryBanner>
             child: Text(S.paymentRecoveryChecking),
           );
         }
-        final attempts = snapshot.data ?? const <MoyasarRecoverableAttempt>[];
+        final blocked = widget.blockedAttempts;
+        final attempts = (snapshot.data ?? const <MoyasarRecoverableAttempt>[])
+            .where(
+              (item) =>
+                  blocked == null ||
+                  blocked.any(
+                    (old) =>
+                        old.paymentId == item.paymentId &&
+                        old.kind == item.kind,
+                  ),
+            )
+            .toList();
         final unresolved = attempts.where((item) => item.isUnresolved).toList();
         final recovered = attempts
             .where((item) => item.status == 'finalized')
@@ -79,6 +117,14 @@ class _MoyasarRecoveryBannerState extends State<MoyasarRecoveryBanner>
                     '',
               );
         if (unresolved.isEmpty && recovered.isEmpty && !snapshot.hasError) {
+          if (blocked != null) {
+            final failed =
+                attempts.length == blocked.length &&
+                attempts.every((a) => a.status == 'failed');
+            return Text(
+              failed ? S.previousPaymentFailed : S.paymentRecoveryUnavailable,
+            );
+          }
           return const SizedBox.shrink();
         }
         return Container(

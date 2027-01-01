@@ -1,3 +1,4 @@
+import 'package:admin_app/features/visual_editor/presentation/widgets/studio_dialog_widgets.dart';
 import 'package:admin_app/core/feedback/admin_toastification.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -30,6 +31,7 @@ class _TemplatesDialogState extends State<TemplatesDialog> {
   List<DesignTemplateInfo>? _templates;
   String? _error;
   bool _saving = false;
+  String _query = '';
 
   @override
   void initState() {
@@ -53,9 +55,13 @@ class _TemplatesDialogState extends State<TemplatesDialog> {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final muted = dark ? AppColor.darkTextSecondary : AppColor.adminMuted;
     return AlertDialog(
-      title: Text(S.visualEditorTemplatesTitle),
+      insetPadding: const EdgeInsets.all(AppSpacing.lg),
+      title: StudioDialogHeading(
+        AppIcons.folder01,
+        S.visualEditorTemplatesTitle,
+      ),
       content: SizedBox(
-        width: 420,
+        width: AppDimensions.dialogPanelWidth,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -67,6 +73,10 @@ class _TemplatesDialogState extends State<TemplatesDialog> {
               onSave: _saveAsTemplate,
             ),
             const SizedBox(height: AppSpacing.md),
+            if ((_templates?.isNotEmpty ?? false)) ...[
+              StudioSearch((value) => setState(() => _query = value)),
+              const SizedBox(height: AppSpacing.sm),
+            ],
             Flexible(child: _buildList(dark, muted)),
           ],
         ),
@@ -81,7 +91,9 @@ class _TemplatesDialogState extends State<TemplatesDialog> {
   }
 
   Widget _buildList(bool dark, Color muted) {
-    final templates = _templates;
+    final templates = _templates
+        ?.where((t) => t.name.toLowerCase().contains(_query))
+        .toList();
     if (_error != null) {
       return Padding(
         padding: const EdgeInsets.all(AppSpacing.lg),
@@ -101,6 +113,12 @@ class _TemplatesDialogState extends State<TemplatesDialog> {
         child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
       );
     }
+    if (templates.isEmpty && _query.isNotEmpty) {
+      return Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Text(S.studioNoMatches),
+      );
+    }
     if (templates.isEmpty) {
       return Padding(
         padding: const EdgeInsets.all(AppSpacing.lg),
@@ -111,7 +129,8 @@ class _TemplatesDialogState extends State<TemplatesDialog> {
         ),
       );
     }
-    return ListView.builder(
+    return ListView.separated(
+      separatorBuilder: (_, _) => const Divider(height: 1),
       shrinkWrap: true,
       itemCount: templates.length,
       itemBuilder: (context, index) {
@@ -125,6 +144,8 @@ class _TemplatesDialogState extends State<TemplatesDialog> {
           ),
           title: Text(
             template.name,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontSize: AppFontSizes.size13,
               color: dark ? AppColor.darkText : AppColor.adminBody,

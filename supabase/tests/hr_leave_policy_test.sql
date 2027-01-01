@@ -62,6 +62,8 @@ begin
 
   perform set_config('request.jwt.claims',
     '{"sub":"5d700000-0000-4000-8000-000000000001","role":"authenticated","aud":"authenticated"}', true);
+  perform public.admin_hr_save_schedule_work_hour_policy(
+    'daily', 'HR schedule fixture baseline', date '2020-01-01');
   v_policy := public.admin_hr_save_leave_policy_draft(
     null, v_type, date '2026-01-01', date '2026-12-31', 24,
     'service_day_prorated', 3, 'published_workdays',
@@ -121,16 +123,16 @@ begin
   end if;
 
   insert into hr.work_schedules (
-    staff_id, branch_id, scheduled_start, scheduled_end, status, created_by
+    staff_id, branch_id, scheduled_start, scheduled_end, break_minutes, status, created_by
   ) values
     ('6d700000-0000-4000-8000-000000000003', '4d700000-0000-4000-8000-000000000001',
-     timestamptz '2026-11-02 09:00:00+03', timestamptz '2026-11-02 17:00:00+03', 'published',
+     timestamptz '2026-11-02 09:00:00+03', timestamptz '2026-11-02 17:00:00+03', 30, 'published',
      '6d700000-0000-4000-8000-000000000002'),
     ('6d700000-0000-4000-8000-000000000003', '4d700000-0000-4000-8000-000000000001',
-     timestamptz '2026-11-04 09:00:00+03', timestamptz '2026-11-04 17:00:00+03', 'published',
+     timestamptz '2026-11-04 09:00:00+03', timestamptz '2026-11-04 17:00:00+03', 30, 'published',
      '6d700000-0000-4000-8000-000000000002'),
     ('6d700000-0000-4000-8000-000000000004', '4d700000-0000-4000-8000-000000000001',
-     timestamptz '2026-12-31 09:00:00+03', timestamptz '2026-12-31 17:00:00+03', 'published',
+     timestamptz '2026-12-31 09:00:00+03', timestamptz '2026-12-31 17:00:00+03', 30, 'published',
      '6d700000-0000-4000-8000-000000000002');
 
   perform set_config('request.jwt.claims',

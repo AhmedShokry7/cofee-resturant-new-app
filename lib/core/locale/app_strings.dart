@@ -28,6 +28,9 @@ class S {
       _ar ? 'جارٍ التحقق من المدفوعات السابقة…' : 'Checking previous payments…';
   static String get paymentContinueAuthentication =>
       _ar ? 'متابعة التحقق البنكي' : 'Continue bank authentication';
+  static String get previousPaymentFailed => _ar
+      ? 'لم تنجح عملية الدفع السابقة. أغلق النافذة واختر طريقة الدفع من جديد.'
+      : 'The previous payment failed. Close this window and choose a payment method again.';
   static String get paymentRecoveryPending => _ar
       ? 'هناك عملية دفع لم تُحسم بعد. لا تبدأ دفعًا جديدًا حتى تظهر نتيجتها.'
       : 'A payment is still unresolved. Wait for its result before starting another charge.';
@@ -122,6 +125,14 @@ class S {
 
   static bool get _ar => AppLocale.instance.isArabic;
 
+  static String get brandShortcut =>
+      _ar ? 'إضافة اختصار للشاشة الرئيسية' : 'Add home screen shortcut';
+  static String get shortcutRequested => _ar
+      ? 'تم إرسال طلب الاختصار إلى الجهاز'
+      : 'Shortcut request sent to your device';
+  static String get shortcutFailed => _ar
+      ? 'تعذّر تحديث الاختصار. حاول لاحقًا.'
+      : 'Could not update the shortcut. Try again later.';
   static String get appName => _ar ? 'غيم وسحب' : 'Ghem & Sohob';
   static String get productAllergens => _ar ? 'مسببات الحساسية' : 'Allergens';
 
@@ -163,6 +174,22 @@ class S {
       _ar ? 'المبلغ الخاضع للضريبة' : 'Taxable amount';
   static String get invoiceNumber => _ar ? 'رقم الفاتورة' : 'Invoice number';
   static String get invoiceStatus => _ar ? 'حالة الفاتورة' : 'Invoice status';
+  static String get invoiceDeliveryHistory =>
+      _ar ? 'سجل الوصول للمستند' : 'Document access history';
+  static String get invoiceDeliveryView => _ar ? 'عرض' : 'View';
+  static String get invoiceDeliveryDownload => _ar ? 'تنزيل' : 'Download';
+  static String get invoiceDeliveryShare => _ar ? 'مشاركة' : 'Share';
+  static String get invoiceDeliveryPrint => _ar ? 'طباعة' : 'Print';
+  static String get invoiceDeliveryAuthorized =>
+      _ar ? 'تم إصدار رابط وصول مؤقت' : 'Temporary access link issued';
+  static String get invoicePrint => _ar ? 'طباعة الفاتورة' : 'Print invoice';
+  static String get viewInvoiceDocument =>
+      _ar ? 'عرض الفاتورة' : 'View invoice';
+  static String get invoiceDownloadXml => _ar ? 'تنزيل XML' : 'Download XML';
+  static String get invoiceCreditNote => _ar ? 'إشعار دائن' : 'Credit note';
+  static String get invoiceDebitNote => _ar ? 'إشعار مدين' : 'Debit note';
+  static String get invoiceAdjustments =>
+      _ar ? 'الإشعارات المرتبطة' : 'Related adjustment notes';
   static String invoiceStateLabel(String value) =>
       switch (value.trim().toLowerCase()) {
         'issued' => _ar ? 'تم الإصدار' : 'Issued',
@@ -1346,6 +1373,11 @@ class S {
   static String get settingsSectionPreferencesSupport =>
       _ar ? 'التفضيلات والدعم' : 'Preferences & Support';
   static String get appearance => _ar ? 'المظهر' : 'Theme';
+  static String get colorMode => _ar ? 'وضع الألوان' : 'Color mode';
+  static String get font => _ar ? 'الخط' : 'Font';
+  static String get fontDialogTitle => _ar ? 'نوع الخط' : 'Font family';
+  static String get fontSample =>
+      _ar ? 'أهلاً بك في قهوتنا المختصة' : 'Specialty coffee crafted daily';
   static String get lightTheme => _ar ? 'فاتح' : 'Light';
   static String get darkTheme => _ar ? 'داكن' : 'Dark';
   static String get settingsHintProfile =>
@@ -1570,6 +1602,27 @@ class S {
   static String get preferenceNotSaved => _ar
       ? 'لم يُحفظ التغيير. تحقّق من الاتصال وحاول مجددًا.'
       : 'The change was not saved. Check the connection and try again.';
+  static String get pushMarketingConsentTitle => _ar
+      ? 'موافقات التسويق عبر الإشعارات'
+      : 'Marketing permission for push notifications';
+  static String get pushMarketingConsentHint => _ar
+      ? 'تحتاج العروض التسويقية وإعلانات الولاء إلى موافقة منفصلة. يمكنك سحبها في أي وقت.'
+      : 'Offers and loyalty campaigns need separate permission. You can withdraw it at any time.';
+  static String get pushMarketingPromotions =>
+      _ar ? 'موافقة العروض التسويقية' : 'Marketing offers permission';
+  static String get pushMarketingPromotionsHint => _ar
+      ? 'السماح بإرسال العروض والكوبونات التسويقية إلى هاتفك'
+      : 'Allow promotional offers and coupons to reach your phone';
+  static String get pushMarketingLoyalty =>
+      _ar ? 'موافقة حملات الولاء' : 'Loyalty campaign permission';
+  static String get pushMarketingLoyaltyHint => _ar
+      ? 'السماح بإرسال الحملات التسويقية المتعلقة بالولاء'
+      : 'Allow marketing campaigns about the loyalty program';
+  static String get pushMarketingConsentUnavailable => _ar
+      ? 'تعذّر تحميل موافقات التسويق من حسابك.'
+      : 'Could not load marketing permissions from your account.';
+  static String get pushMarketingConsentRetry =>
+      _ar ? 'إعادة المحاولة' : 'Try again';
 
   /// The bell in the app bar offers this when a row still waits.
   static String get notificationMarkAllRead =>
@@ -2327,21 +2380,23 @@ class S {
     return switch (status) {
       'pending' =>
         _ar
-            ? '$request وصل للفرع وبانتظار بدء التحضير.'
+            ? 'استلم الفرع $request وهو بانتظار التحضير.'
             : '$request was received by the branch and is waiting to be prepared.',
       'preparing' =>
         _ar
-            ? 'بدأ الفرع تجهيز $request.'
+            ? 'بدأنا تحضير $request بعناية.'
             : 'The branch started preparing $request.',
       'ready' =>
-        _ar ? '$request جاهز للاستلام.' : '$request is ready for pickup.',
+        _ar
+            ? 'بانتظارك في الفرع! $request جاهز للاستلام.'
+            : '$request is ready for pickup.',
       'completed' =>
         _ar
-            ? 'تم استلام $request وخصم المنتجات من رصيدك.'
+            ? 'استلمت $request وخصمنا المنتجات من رصيدك. بالهناء والشفاء!'
             : '$request was collected and the items were deducted from your credits.',
       'cancelled' =>
         _ar
-            ? 'تم إلغاء $request وإعادة الرصيد المحجوز.'
+            ? 'أُلغي $request وأعدنا الرصيد المحجوز إلى اشتراكك.'
             : '$request was cancelled and the reserved credits were released.',
       _ => null,
     };
@@ -2534,6 +2589,8 @@ class S {
       _ar ? 'اطلب مسبقًا من اشتراكك' : 'Order ahead with your subscription';
   static String get mySubscriptionsBack =>
       _ar ? 'العودة إلى اشتراكاتي' : 'Back to my subscriptions';
+  static String get subscriptionFiscalInvoices =>
+      _ar ? 'فواتير الاشتراك والإشعارات' : 'Subscription invoices and notes';
   static String get subscriptionPreorderIntro => _ar
       ? 'اختر منتجات الباقة والفرع وموعد الاستلام. سيُحجز الرصيد عند تأكيد الطلب، ويُستهلك عند استلامه.'
       : 'Choose included products, a branch, and a pickup time. Balance is reserved when you place the order and consumed when you collect it.';
@@ -2644,6 +2701,41 @@ class S {
   static String get couldNotRenewSubscription => _ar
       ? 'تعذر تجديد الاشتراك. حاول مرة أخرى.'
       : 'Could not renew the subscription. Try again.';
+  static String get subscriptionInvoiceConfigurationPending => _ar
+      ? 'إعداد الفاتورة والضريبة لهذا الاشتراك غير معتمد أو غير مفعّل بعد. لن يبدأ الدفع حتى يكتمل إعداد الفرع.'
+      : 'Subscription invoice tax setup is not approved or active yet. Payment stays blocked until the branch setup is complete.';
+  static String get subscriptionBuyerTitle =>
+      _ar ? 'بيانات فاتورة الاشتراك' : 'Subscription invoice details';
+  static String get subscriptionBuyerDescription => _ar
+      ? 'اختر فاتورة فردية أو أدخل بيانات الشركة لإصدار فاتورة ضريبية باسمها.'
+      : 'Choose an individual invoice or enter company details for a standard tax invoice.';
+  static String get subscriptionBuyerIndividual =>
+      _ar ? 'فاتورة فردية' : 'Individual invoice';
+  static String get subscriptionBuyerBusiness =>
+      _ar ? 'بيانات الشركة' : 'Company details';
+  static String get subscriptionBuyerContinue =>
+      _ar ? 'حفظ ومتابعة' : 'Save and continue';
+  static String get subscriptionBuyerName =>
+      _ar ? 'اسم الشركة' : 'Company name';
+  static String get subscriptionBuyerVat =>
+      _ar ? 'الرقم الضريبي' : 'VAT registration number';
+  static String get subscriptionBuyerStreet => _ar ? 'الشارع' : 'Street';
+  static String get subscriptionBuyerDistrict => _ar ? 'الحي' : 'District';
+  static String get subscriptionBuyerCity => _ar ? 'المدينة' : 'City';
+  static String get subscriptionBuyerBuilding =>
+      _ar ? 'رقم المبنى (4 أرقام)' : 'Building number (4 digits)';
+  static String get subscriptionBuyerAdditional =>
+      _ar ? 'الرقم الإضافي (4 أرقام)' : 'Additional number (4 digits)';
+  static String get subscriptionBuyerPostal =>
+      _ar ? 'الرمز البريدي (5 أرقام)' : 'Postal code (5 digits)';
+  static String get subscriptionBuyerRequired =>
+      _ar ? 'هذا الحقل مطلوب.' : 'This field is required.';
+  static String get subscriptionBuyerVatInvalid => _ar
+      ? 'أدخل رقم تسجيل ضريبي سعودي صحيحاً من 15 رقماً.'
+      : 'Enter a valid 15-digit Saudi VAT registration number.';
+  static String get subscriptionBuyerAddressInvalid => _ar
+      ? 'تحقق من عدد الأرقام في العنوان الوطني.'
+      : 'Check the digit count in the national address field.';
   static String get couldNotCancelSubscription => _ar
       ? 'تعذر إلغاء الاشتراك. حاول مرة أخرى.'
       : 'Could not cancel the subscription. Try again.';

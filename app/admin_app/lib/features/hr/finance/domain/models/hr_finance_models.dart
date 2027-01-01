@@ -42,6 +42,24 @@ class HrAdjustment {
     required this.status,
     required this.sourceType,
     required this.claimed,
+    this.writtenConsentDocumentId,
+    this.writtenConsentDocumentTitle,
+    this.overtimeWorkerConsentEventId,
+    this.overtimeWorkerConsentEventAt,
+    this.overtimeAssignmentId,
+    this.overtimeAssignmentWorkDate,
+    this.appealId,
+    this.appealStatus,
+    this.appealReason,
+    this.courtJudgmentId,
+    this.courtJudgmentDate,
+    this.courtAwardAmount,
+    this.courtAmountWithheld,
+    this.courtRefundDue,
+    this.courtRefundPaid,
+    this.courtRefundDeadline,
+    this.courtRefundOverdue = false,
+    this.courtJudgmentNote,
     this.reviewNote,
   });
   final String id,
@@ -54,6 +72,20 @@ class HrAdjustment {
       sourceType;
   final double amount;
   final bool claimed;
+  final String? writtenConsentDocumentId;
+  final String? writtenConsentDocumentTitle;
+  final String? overtimeWorkerConsentEventId;
+  final String? overtimeWorkerConsentEventAt;
+  final String? overtimeAssignmentId;
+  final String? overtimeAssignmentWorkDate;
+  final String? appealId, appealStatus, appealReason;
+  final String? courtJudgmentId, courtJudgmentDate, courtRefundDeadline;
+  final String? courtJudgmentNote;
+  final double? courtAwardAmount,
+      courtAmountWithheld,
+      courtRefundDue,
+      courtRefundPaid;
+  final bool courtRefundOverdue;
   final String? reviewNote;
   factory HrAdjustment.fromJson(Map<String, dynamic> j) => HrAdjustment(
     id: '${j['id'] ?? ''}',
@@ -66,6 +98,24 @@ class HrAdjustment {
     status: '${j['status'] ?? ''}',
     sourceType: '${j['source_type'] ?? ''}',
     claimed: j['claimed'] == true,
+    writtenConsentDocumentId: _opt(j['written_consent_document_id']),
+    writtenConsentDocumentTitle: _opt(j['written_consent_document_title']),
+    overtimeWorkerConsentEventId: _opt(j['overtime_worker_consent_event_id']),
+    overtimeWorkerConsentEventAt: _opt(j['overtime_worker_consent_event_at']),
+    overtimeAssignmentId: _opt(j['overtime_assignment_id']),
+    overtimeAssignmentWorkDate: _opt(j['overtime_assignment_work_date']),
+    appealId: _opt(j['appeal_id']),
+    appealStatus: _opt(j['appeal_status']),
+    appealReason: _opt(j['appeal_reason']),
+    courtJudgmentId: _opt(j['court_judgment_id']),
+    courtJudgmentDate: _opt(j['court_judgment_date']),
+    courtAwardAmount: _nullableNum(j['court_award_amount']),
+    courtAmountWithheld: _nullableNum(j['court_amount_withheld']),
+    courtRefundDue: _nullableNum(j['court_refund_due']),
+    courtRefundPaid: _nullableNum(j['court_refund_paid']),
+    courtRefundDeadline: _opt(j['court_refund_deadline']),
+    courtRefundOverdue: j['court_refund_overdue'] == true,
+    courtJudgmentNote: _opt(j['court_judgment_note']),
     reviewNote: _opt(j['review_note']),
   );
 }
@@ -142,6 +192,9 @@ class HrFinanceEmployee {
 
 double _num(Object? value) =>
     value is num ? value.toDouble() : double.tryParse('$value') ?? 0;
+double? _nullableNum(Object? value) => value == null
+    ? null
+    : (value is num ? value.toDouble() : double.tryParse('$value'));
 String? _opt(Object? value) {
   final s = value?.toString().trim();
   return s == null || s.isEmpty ? null : s;

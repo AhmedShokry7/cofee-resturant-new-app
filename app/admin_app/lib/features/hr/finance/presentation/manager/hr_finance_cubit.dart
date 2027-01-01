@@ -92,15 +92,98 @@ class HrFinanceCubit extends Cubit<HrFinanceState> {
     String kind,
     double amount,
     String reason,
-    String? date,
-  ) => _perform(
+    String? date, {
+    String? consentDocumentId,
+    String? overtimeWorkerConsentEventId,
+    String? overtimeAssignmentId,
+    double? quantity,
+  }) => _perform(
     'create-adjustment',
-    () => _repository.createAdjustment(staffId, kind, amount, reason, date),
+    () => _repository.createAdjustment(
+      staffId,
+      kind,
+      amount,
+      reason,
+      date,
+      consentDocumentId: consentDocumentId,
+      overtimeWorkerConsentEventId: overtimeWorkerConsentEventId,
+      overtimeAssignmentId: overtimeAssignmentId,
+      quantity: quantity,
+    ),
   );
+  Future<List<Map<String, dynamic>>> loadDeductionConsentDocuments(
+    String staffId,
+  ) => _repository.loadDeductionConsentDocuments(staffId);
+  Future<List<Map<String, dynamic>>> loadDamageEvidenceDocuments(
+    String staffId,
+  ) => _repository.loadDamageEvidenceDocuments(staffId);
+  Future<List<Map<String, dynamic>>> loadArticle91NoticeDocuments(
+    String staffId,
+  ) => _repository.loadArticle91NoticeDocuments(staffId);
+  Future<List<Map<String, dynamic>>> loadCourtJudgmentDocuments(
+    String staffId,
+  ) => _repository.loadCourtJudgmentDocuments(staffId);
+  Future<List<Map<String, dynamic>>> loadRefundPaymentDocuments(
+    String staffId,
+  ) => _repository.loadRefundPaymentDocuments(staffId);
+  Future<Map<String, dynamic>> loadOvertimeBasis(String staffId, String date) =>
+      _repository.loadOvertimeBasis(staffId, date);
+  Future<Map<String, dynamic>> loadOvertimeAnnualUsage(
+    String staffId,
+    int year,
+  ) => _repository.loadOvertimeAnnualUsage(staffId, year);
+  Future<List<Map<String, dynamic>>> loadOvertimeConsentDocuments(
+    String staffId,
+    String date,
+  ) => _repository.loadOvertimeConsentDocuments(staffId, date);
+  Future<List<Map<String, dynamic>>> loadOvertimeAssignments(
+    String staffId,
+    String date,
+  ) => _repository.loadOvertimeAssignments(staffId, date);
   Future<bool> reviewAdjustment(HrAdjustment a, bool approve, String? note) =>
       _perform(a.id, () => _repository.reviewAdjustment(a.id, approve, note));
   Future<bool> reverseAdjustment(HrAdjustment a, String reason) =>
       _perform(a.id, () => _repository.reverseAdjustment(a.id, reason));
+  Future<bool> reviewDamageDeductionAppeal(
+    HrAdjustment adjustment,
+    String note,
+  ) => _perform(
+    adjustment.id,
+    () => _repository.reviewDamageDeductionAppeal(adjustment.appealId!, note),
+  );
+  Future<bool> recordDamageCourtJudgment({
+    required HrAdjustment adjustment,
+    required String judgmentDate,
+    required double employerAwardAmount,
+    required String judgmentDocumentId,
+    required String note,
+  }) => _perform(
+    adjustment.id,
+    () => _repository.recordDamageCourtJudgment(
+      adjustmentId: adjustment.id,
+      judgmentDate: judgmentDate,
+      employerAwardAmount: employerAwardAmount,
+      judgmentDocumentId: judgmentDocumentId,
+      note: note,
+    ),
+  );
+  Future<bool> recordDamageRefundPayment({
+    required HrAdjustment adjustment,
+    required String judgmentId,
+    required double amount,
+    required String paidOn,
+    required String paymentDocumentId,
+    required String note,
+  }) => _perform(
+    adjustment.id,
+    () => _repository.recordDamageRefundPayment(
+      judgmentId: judgmentId,
+      amount: amount,
+      paidOn: paidOn,
+      paymentDocumentId: paymentDocumentId,
+      note: note,
+    ),
+  );
   Future<bool> reviewDiscrepancy(
     HrDiscrepancy d,
     String action, {
@@ -108,6 +191,11 @@ class HrFinanceCubit extends Cubit<HrFinanceState> {
     String? evidence,
     String? attributedStaffId,
     double? deductionAmount,
+    String? liabilityDocumentId,
+    String? liabilityBasis,
+    bool? thirdPartyFault,
+    bool? forceMajeure,
+    String? workerNotifiedAt,
   }) => _perform(
     d.id,
     () => _repository.reviewDiscrepancy(
@@ -117,6 +205,26 @@ class HrFinanceCubit extends Cubit<HrFinanceState> {
       evidence: evidence,
       attributedStaffId: attributedStaffId,
       deductionAmount: deductionAmount,
+      liabilityDocumentId: liabilityDocumentId,
+      liabilityBasis: liabilityBasis,
+      thirdPartyFault: thirdPartyFault,
+      forceMajeure: forceMajeure,
+      workerNotifiedAt: workerNotifiedAt,
+    ),
+  );
+
+  Future<bool> recordArticle91NoticeEvidence(
+    HrDiscrepancy discrepancy, {
+    required String notifiedAt,
+    required String deliveryMethod,
+    required String deliveryDocumentId,
+  }) => _perform(
+    discrepancy.id,
+    () => _repository.recordArticle91NoticeEvidence(
+      discrepancyId: discrepancy.id,
+      notifiedAt: notifiedAt,
+      deliveryMethod: deliveryMethod,
+      deliveryDocumentId: deliveryDocumentId,
     ),
   );
 }

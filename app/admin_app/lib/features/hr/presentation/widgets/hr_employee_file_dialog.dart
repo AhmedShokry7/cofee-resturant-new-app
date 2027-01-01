@@ -11,6 +11,7 @@ import 'package:admin_app/features/hr/domain/entities/hr_employment_draft.dart';
 import 'package:admin_app/features/hr/documents/hr_employee_documents_panel.dart';
 import 'package:admin_app/features/hr/employee_cases/hr_employee_cases_panel.dart';
 import 'package:admin_app/features/hr/employment_history/hr_employment_history_panel.dart';
+import 'package:admin_app/features/hr/operations/hr_employee_operations_panel.dart';
 import 'package:admin_app/features/hr/domain/repositories/hr_employee_repository.dart';
 import 'package:admin_app/features/hr/presentation/manager/hr_employee_cubit.dart';
 import 'package:admin_app/features/hr/presentation/manager/hr_employee_state.dart';
@@ -27,6 +28,15 @@ Future<bool?> showHrEmployeeFileDialog({
   required bool canWrite,
   bool canReadDocuments = true,
   bool canManageDocuments = false,
+  bool canReadHistory = true,
+  bool canReadOrganization = true,
+  bool canReadAttendance = true,
+  bool canReadLeave = true,
+  bool canReadFinance = true,
+  bool canReadCases = true,
+  bool canReadOperations = true,
+  bool canManageOperations = false,
+  bool canApproveContracts = false,
   HrEmployeeRepository? repository,
 }) => showDialog<bool>(
   context: context,
@@ -35,6 +45,15 @@ Future<bool?> showHrEmployeeFileDialog({
     canWrite: canWrite,
     canReadDocuments: canReadDocuments,
     canManageDocuments: canManageDocuments,
+    canReadHistory: canReadHistory,
+    canReadOrganization: canReadOrganization,
+    canReadAttendance: canReadAttendance,
+    canReadLeave: canReadLeave,
+    canReadFinance: canReadFinance,
+    canReadCases: canReadCases,
+    canReadOperations: canReadOperations,
+    canManageOperations: canManageOperations,
+    canApproveContracts: canApproveContracts,
     repository: repository,
   ),
 );
@@ -46,6 +65,15 @@ class HrEmployeeFileDialog extends StatefulWidget {
     required this.canWrite,
     this.canReadDocuments = true,
     this.canManageDocuments = false,
+    this.canReadHistory = true,
+    this.canReadOrganization = true,
+    this.canReadAttendance = true,
+    this.canReadLeave = true,
+    this.canReadFinance = true,
+    this.canReadCases = true,
+    this.canReadOperations = true,
+    this.canManageOperations = false,
+    this.canApproveContracts = false,
     this.repository,
     this.cubit,
   });
@@ -54,6 +82,15 @@ class HrEmployeeFileDialog extends StatefulWidget {
   final bool canWrite;
   final bool canReadDocuments;
   final bool canManageDocuments;
+  final bool canReadHistory;
+  final bool canReadOrganization;
+  final bool canReadAttendance;
+  final bool canReadLeave;
+  final bool canReadFinance;
+  final bool canReadCases;
+  final bool canReadOperations;
+  final bool canManageOperations;
+  final bool canApproveContracts;
   final HrEmployeeRepository? repository;
   final HrEmployeeCubit? cubit;
 
@@ -139,6 +176,15 @@ class _HrEmployeeFileDialogState extends State<HrEmployeeFileDialog> {
                         canWrite: widget.canWrite,
                         canReadDocuments: widget.canReadDocuments,
                         canManageDocuments: widget.canManageDocuments,
+                        canReadHistory: widget.canReadHistory,
+                        canReadOrganization: widget.canReadOrganization,
+                        canReadAttendance: widget.canReadAttendance,
+                        canReadLeave: widget.canReadLeave,
+                        canReadFinance: widget.canReadFinance,
+                        canReadCases: widget.canReadCases,
+                        canReadOperations: widget.canReadOperations,
+                        canManageOperations: widget.canManageOperations,
+                        canApproveContracts: widget.canApproveContracts,
                         onEdit: () => setState(() => _editing = true),
                         errorMessage: state.errorMessage,
                       ),
@@ -164,6 +210,15 @@ class _EmployeeTabs extends StatelessWidget {
     required this.canWrite,
     required this.canReadDocuments,
     required this.canManageDocuments,
+    required this.canReadHistory,
+    required this.canReadOrganization,
+    required this.canReadAttendance,
+    required this.canReadLeave,
+    required this.canReadFinance,
+    required this.canReadCases,
+    required this.canReadOperations,
+    required this.canManageOperations,
+    required this.canApproveContracts,
     required this.onEdit,
     required this.errorMessage,
   });
@@ -172,13 +227,77 @@ class _EmployeeTabs extends StatelessWidget {
   final bool canWrite;
   final bool canReadDocuments;
   final bool canManageDocuments;
+  final bool canReadHistory;
+  final bool canReadOrganization;
+  final bool canReadAttendance;
+  final bool canReadLeave;
+  final bool canReadFinance;
+  final bool canReadCases;
+  final bool canReadOperations;
+  final bool canManageOperations;
+  final bool canApproveContracts;
   final VoidCallback onEdit;
   final String? errorMessage;
 
   @override
   Widget build(BuildContext context) {
+    final tabs = <Widget>[
+      Tab(text: HrEmployeeStrings.overview),
+      Tab(text: HrEmployeeStrings.employment),
+    ];
+    final pages = <Widget>[
+      _overview(employee),
+      _employment(employee, canWrite, onEdit),
+    ];
+    if (canReadHistory) {
+      tabs.add(Tab(text: HrEmployeeStrings.employmentHistory));
+      pages.add(HrEmploymentHistoryPanel(staffId: employee.staffId));
+    }
+    if (canReadOrganization) {
+      tabs.add(Tab(text: HrEmployeeStrings.organization));
+      pages.add(_organization(employee, canWrite, onEdit));
+    }
+    if (canReadAttendance) {
+      tabs.add(Tab(text: HrEmployeeStrings.attendance));
+      pages.add(_records(employee.attendance, HrEmployeeStrings.attendance));
+    }
+    if (canReadLeave) {
+      tabs.add(Tab(text: HrEmployeeStrings.leave));
+      pages.add(_records(employee.leave, HrEmployeeStrings.leave));
+    }
+    if (canReadFinance) {
+      tabs.add(Tab(text: HrEmployeeStrings.payAndFinance));
+      pages.add(_payAndFinance(employee));
+    }
+    if (canReadCases) {
+      tabs.add(Tab(text: HrEmployeeStrings.performanceAndRelations));
+      pages.add(
+        HrEmployeeCasesPanel(staffId: employee.staffId, canWrite: canWrite),
+      );
+    }
+    if (canReadDocuments) {
+      tabs.add(Tab(text: HrEmployeeStrings.documents));
+      pages.add(
+        HrEmployeeDocumentsPanel(
+          staffId: employee.staffId,
+          canRead: canReadDocuments,
+          canWrite: canManageDocuments,
+        ),
+      );
+    }
+    if (canReadOperations) {
+      tabs.add(Tab(text: HrEmployeeStrings.operations));
+      pages.add(
+        HrEmployeeOperationsPanel(
+          staffId: employee.staffId,
+          branches: employee.branches,
+          canManage: canManageOperations,
+          canApproveContracts: canApproveContracts,
+        ),
+      );
+    }
     return DefaultTabController(
-      length: 9,
+      length: tabs.length,
       child: Column(
         children: [
           if (errorMessage != null)
@@ -195,40 +314,9 @@ class _EmployeeTabs extends StatelessWidget {
             isScrollable: true,
             tabAlignment: TabAlignment.start,
             labelColor: AppColor.adminAccent,
-            tabs: [
-              Tab(text: HrEmployeeStrings.overview),
-              Tab(text: HrEmployeeStrings.employment),
-              Tab(text: HrEmployeeStrings.employmentHistory),
-              Tab(text: HrEmployeeStrings.organization),
-              Tab(text: HrEmployeeStrings.attendance),
-              Tab(text: HrEmployeeStrings.leave),
-              Tab(text: HrEmployeeStrings.payAndFinance),
-              Tab(text: HrEmployeeStrings.performanceAndRelations),
-              Tab(text: HrEmployeeStrings.documents),
-            ],
+            tabs: tabs,
           ),
-          Expanded(
-            child: TabBarView(
-              children: [
-                _overview(employee),
-                _employment(employee, canWrite, onEdit),
-                HrEmploymentHistoryPanel(staffId: employee.staffId),
-                _organization(employee, canWrite, onEdit),
-                _records(employee.attendance, HrEmployeeStrings.attendance),
-                _records(employee.leave, HrEmployeeStrings.leave),
-                _payAndFinance(employee),
-                HrEmployeeCasesPanel(
-                  staffId: employee.staffId,
-                  canWrite: canWrite,
-                ),
-                HrEmployeeDocumentsPanel(
-                  staffId: employee.staffId,
-                  canRead: canReadDocuments,
-                  canWrite: canManageDocuments,
-                ),
-              ],
-            ),
-          ),
+          Expanded(child: TabBarView(children: pages)),
         ],
       ),
     );

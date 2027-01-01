@@ -183,12 +183,44 @@ void main() {
     await cubit.load();
     await cubit.selectEmployee('staff-1');
     await tester.pumpWidget(
-      hrCompactRtlTestApp(HrCompensationPage(canManage: true, cubit: cubit)),
+      hrCompactRtlTestApp(
+        HrCompensationPage(canManage: true, cubit: cubit),
+        textScaler: const TextScaler.linear(2),
+      ),
     );
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
     expect(find.text(S.hrCurrentCompensation), findsOneWidget);
     await cubit.close();
+  });
+
+  testWidgets('compensation page meets contrast and touch target guidelines', (
+    tester,
+  ) async {
+    useHrCompactViewport(tester);
+    AppLocale.instance.debugSet(AppLanguage.arabic);
+    final semantics = tester.ensureSemantics();
+    final cubit = HrCompensationCubit(
+      repository: _FakeCompensationRepository(),
+    );
+    try {
+      await cubit.load();
+      await cubit.selectEmployee('staff-1');
+      await tester.pumpWidget(
+        hrCompactRtlTestApp(
+          HrCompensationPage(canManage: true, cubit: cubit),
+          textScaler: const TextScaler.linear(2),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await expectLater(tester, meetsGuideline(textContrastGuideline));
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+    } finally {
+      semantics.dispose();
+      await cubit.close();
+    }
   });
 }

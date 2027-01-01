@@ -7,6 +7,7 @@ import 'package:admin_app/features/hr/settings/hr_settings_cubit.dart';
 import 'package:admin_app/features/hr/settings/hr_leave_policy_strings.dart';
 import 'package:admin_app/features/hr/settings/hr_settings_page.dart';
 import 'package:admin_app/features/hr/settings/hr_settings_repository.dart';
+import 'package:admin_app/features/hr/presentation/strings/hr_employee_strings.dart';
 
 import 'hr_compact_layout_support.dart';
 
@@ -28,6 +29,13 @@ class _FakeHrSettingsRepository implements HrSettingsRepository {
   var settlementDrafts = 0;
   var approvedSettlementPolicyId = '';
   List<HrSettlementPolicyVersion> settlementPolicies = const [];
+  String? savedWorkHourBasis;
+  String? savedWorkHourReference;
+  DateTime? savedWorkHourEffectiveOn;
+  String? savedArticle99StaffId;
+  int? savedArticle99Limit;
+  List<Map<String, dynamic>> article99Employees = const [];
+  List<Map<String, dynamic>> article99Policies = const [];
 
   @override
   Future<HrPayrollProrationHistory> loadProrationPolicies() async {
@@ -125,7 +133,45 @@ class _FakeHrSettingsRepository implements HrSettingsRepository {
   @override
   Future<Map<String, dynamic>> load() async {
     loads++;
-    return const {};
+    return {
+      'standard_work_hour_basis': 'daily',
+      'article99_employees': article99Employees,
+      'article99_employee_work_hour_policies': article99Policies,
+    };
+  }
+
+  @override
+  Future<void> saveScheduleWorkHourPolicy({
+    required String basis,
+    required String sourceReference,
+    required DateTime effectiveOn,
+  }) async {
+    savedWorkHourBasis = basis;
+    savedWorkHourReference = sourceReference;
+    savedWorkHourEffectiveOn = effectiveOn;
+  }
+
+  @override
+  Future<void> saveArticle99EmployeeWorkHourPolicy({
+    required String staffId,
+    required int dailyWorkLimitMinutes,
+    required String jobTitle,
+    required String establishmentActivity,
+    required String sourceReference,
+    required DateTime effectiveFrom,
+  }) async {
+    savedArticle99StaffId = staffId;
+    savedArticle99Limit = dailyWorkLimitMinutes;
+    article99Policies = [
+      {
+        'staff_id': staffId,
+        'staff_name': 'Worker One',
+        'job_title': jobTitle,
+        'establishment_activity': establishmentActivity,
+        'daily_work_limit_minutes': dailyWorkLimitMinutes,
+        'source_reference': sourceReference,
+      },
+    ];
   }
 
   @override
@@ -195,6 +241,103 @@ void main() {
     expect(repository.prorationDrafts, 1);
     expect(repository.policyLoads, greaterThanOrEqualTo(2));
     expect(cubit.state.prorationError, isNull);
+  });
+
+  testWidgets('saves the establishment daily or weekly work-hour basis', (
+    tester,
+  ) async {
+    final repository = _FakeHrSettingsRepository();
+    final cubit = HrSettingsCubit(repository: repository);
+    addTearDown(cubit.close);
+    await tester.pumpWidget(
+      ToastificationWrapper(
+        child: MaterialApp(
+          home: Scaffold(body: HrSettingsPage(canManage: true, cubit: cubit)),
+        ),
+      ),
+    );
+    await cubit.load();
+    await tester.pumpAndSettle();
+
+    expect(find.text(S.hrStandardWorkHourPolicy), findsNWidgets(2));
+    await tester.tap(find.byKey(const ValueKey('hrStandardWorkHourBasis')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(S.hrWorkHourWeekly).last);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('hrStandardWorkHourReference')),
+      'HR-WORK-HOURS-2027',
+    );
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('hrSaveStandardWorkHourPolicy')),
+    );
+    await tester.tap(
+      find.byKey(const ValueKey('hrSaveStandardWorkHourPolicy')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(repository.savedWorkHourBasis, 'weekly');
+    expect(repository.savedWorkHourReference, 'HR-WORK-HOURS-2027');
+    expect(repository.savedWorkHourEffectiveOn, isNotNull);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('saves a reviewed Article 99 limit for one employee', (
+    tester,
+  ) async {
+    final repository = _FakeHrSettingsRepository()
+      ..article99Employees = const [
+        {
+          'staff_id': 'worker-1',
+          'full_name': 'Worker One',
+          'job_title': 'Barista',
+        },
+      ];
+    final cubit = HrSettingsCubit(repository: repository);
+    addTearDown(cubit.close);
+    await tester.pumpWidget(
+      ToastificationWrapper(
+        child: MaterialApp(
+          home: Scaffold(body: HrSettingsPage(canManage: true, cubit: cubit)),
+        ),
+      ),
+    );
+    await cubit.load();
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('hrArticle99Employee')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('hrArticle99Employee')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Worker One').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('hrArticle99Activity')),
+      'Licensed cafe activity',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('hrArticle99Source')),
+      'NCAR 1/836; license review HR-42',
+    );
+    await tester.tap(find.text(HrEmployeeStrings.article99ConfirmActivity));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(HrEmployeeStrings.article99ConfirmJob));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('hrSaveArticle99EmployeePolicy')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('hrSaveArticle99EmployeePolicy')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(repository.savedArticle99StaffId, 'worker-1');
+    expect(repository.savedArticle99Limit, 540);
+    expect(find.text('Worker One · 9 hours'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('policy preparer cannot approve their own draft in the UI', (
@@ -499,6 +642,7 @@ void main() {
       ToastificationWrapper(
         child: hrCompactRtlTestApp(
           HrSettingsPage(canManage: true, cubit: cubit),
+          textScaler: const TextScaler.linear(2),
         ),
       ),
     );
@@ -507,5 +651,33 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text(S.hrSettings), findsOneWidget);
     await cubit.close();
+  });
+
+  testWidgets('settings page meets contrast and touch target guidelines', (
+    tester,
+  ) async {
+    useHrCompactViewport(tester);
+    AppLocale.instance.debugSet(AppLanguage.arabic);
+    final semantics = tester.ensureSemantics();
+    final cubit = HrSettingsCubit(repository: _FakeHrSettingsRepository());
+    try {
+      await cubit.load();
+      await tester.pumpWidget(
+        ToastificationWrapper(
+          child: hrCompactRtlTestApp(
+            HrSettingsPage(canManage: true, cubit: cubit),
+            textScaler: const TextScaler.linear(2),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await expectLater(tester, meetsGuideline(textContrastGuideline));
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+    } finally {
+      semantics.dispose();
+      await cubit.close();
+    }
   });
 }

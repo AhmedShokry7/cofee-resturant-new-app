@@ -24,12 +24,19 @@ class _RecoveryFixture extends MoyasarRecoveryRepository {
       );
 
   final String url;
+  bool failed = false;
 
   @override
-  Future<List<MoyasarRecoverableAttempt>> recover() async => const [
+  Future<List<MoyasarRecoverableAttempt>> recover() async => [
+    if (failed)
+      const MoyasarRecoverableAttempt(
+        paymentId: 'other',
+        status: 'finalized',
+        kind: 'checkout',
+      ),
     MoyasarRecoverableAttempt(
       paymentId: '55555555-5555-4555-8555-555555555555',
-      status: 'pending',
+      status: failed ? 'failed' : 'pending',
       kind: 'checkout',
     ),
   ];
@@ -39,6 +46,29 @@ class _RecoveryFixture extends MoyasarRecoveryRepository {
 }
 
 void main() {
+  testWidgets(
+    'blocked checkout rechecks without charging or showing unrelated orders',
+    (tester) async {
+      final repo = _RecoveryFixture('');
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: MoyasarRecoveryBanner(
+              repository: repo,
+              blockedAttempts: await repo.recover(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(S.paymentRecoveryPending), findsOneWidget);
+      repo.failed = true;
+      await tester.tap(find.text(S.retry));
+      await tester.pumpAndSettle();
+      expect(find.text(S.previousPaymentFailed), findsOneWidget);
+      expect(find.text(S.paymentRecoveryCompleted), findsNothing);
+    },
+  );
   setUp(resetToastificationForTest);
   tearDown(resetToastificationForTest);
 

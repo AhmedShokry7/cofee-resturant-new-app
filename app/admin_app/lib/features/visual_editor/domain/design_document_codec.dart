@@ -15,6 +15,31 @@ import 'package:admin_app/features/visual_editor/domain/design_contract.dart';
 import 'package:admin_app/features/visual_editor/domain/visual_editor_models.dart';
 
 class DesignDocumentCodec {
+  static const screenRoles = {
+    'screenBackground',
+    'screenPrimary',
+    'screenSurface',
+    'screenText',
+  };
+  static Map<String, String> screenColorsOf(
+    List<EditableComponent> components,
+  ) {
+    for (final item in components) {
+      if (item.screenColors.isNotEmpty) return item.screenColors;
+    }
+    return const {};
+  }
+
+  static Map<String, String> readScreenColors(Object? props) {
+    if (props is! Map) return const {};
+    return Map.unmodifiable(<String, String>{
+      for (final key in screenRoles)
+        if (props[key] case final String hex
+            when RegExp(r'^#[0-9a-fA-F]{6}$').hasMatch(hex))
+          key: hex,
+    });
+  }
+
   DesignDocumentCodec._();
 
   /// مفاتيح المحرّر الداخلية → مفاتيح العقد كما يرسمها الهاتف.
@@ -171,6 +196,8 @@ class DesignDocumentCodec {
     'root': {
       // الجذر عقدة كاملة لدى المدقق الحي: بمعرفّ فريد عبر المستند.
       'id': 'root_$pageId',
+      if (screenColorsOf(components).isNotEmpty)
+        'properties': screenColorsOf(components),
       'type': DesignContract.pageHome,
       'children': _topLevelNodes(components),
     },
@@ -296,7 +323,11 @@ class DesignDocumentCodec {
       if (pageId is! String) continue;
       final root = page['root'];
       if (root is! Map) continue;
-      result[pageId] = parsePage(pageId, root['children']);
+      final colors = readScreenColors(root['properties']);
+      final items = parsePage(pageId, root['children']);
+      result[pageId] = colors.isEmpty
+          ? items
+          : [for (final item in items) item.copyWith(screenColors: colors)];
     }
     return result;
   }

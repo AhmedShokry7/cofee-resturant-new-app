@@ -6,6 +6,62 @@ import 'helpers/stub_supabase_client.dart';
 
 void main() {
   test(
+    'records authenticated worker overtime consent and withdrawal',
+    () async {
+      final client = StubSupabaseFunctions(
+        responses: {
+          'hr_my_overtime_consent': {
+            'calendar_year': 2027,
+            'used_hours': 720,
+            'remaining_hours': 0,
+            'consented': false,
+          },
+        },
+      );
+      final repository = SupabaseHrSelfServiceRepository(client: client);
+
+      final status = await repository.loadMyOvertimeConsent();
+      await repository.acceptOvertimeAbove720();
+      await repository.revokeOvertimeAbove720Consent();
+
+      expect(status['used_hours'], 720);
+      expect(client.events, [
+        'rpc:hr_my_overtime_consent',
+        'rpc:hr_accept_overtime_above_720',
+        'rpc:hr_revoke_overtime_above_720_consent',
+      ]);
+      expect(client.params['hr_my_overtime_consent'], {'p_year': null});
+      expect(client.params['hr_accept_overtime_above_720'], {'p_year': null});
+      expect(client.params['hr_revoke_overtime_above_720_consent'], {
+        'p_year': null,
+      });
+    },
+  );
+
+  test('loads and acknowledges a worker-scoped overtime assignment', () async {
+    final client = StubSupabaseFunctions(
+      responses: {
+        'hr_my_overtime_assignments': [
+          {'id': 'assignment-1', 'work_date': '2027-01-03', 'received': false},
+        ],
+      },
+    );
+    final repository = SupabaseHrSelfServiceRepository(client: client);
+
+    final assignments = await repository.loadMyOvertimeAssignments();
+    await repository.acknowledgeOvertimeAssignment('assignment-1');
+
+    expect(assignments.single['id'], 'assignment-1');
+    expect(client.events, [
+      'rpc:hr_my_overtime_assignments',
+      'rpc:hr_acknowledge_overtime_assignment',
+    ]);
+    expect(client.params['hr_acknowledge_overtime_assignment'], {
+      'p_assignment_id': 'assignment-1',
+    });
+  });
+
+  test(
     'loads branches, leave types and business time zone in one call',
     () async {
       final client = StubSupabaseFunctions(
@@ -61,6 +117,40 @@ void main() {
     ]);
   });
 
+  test(
+    'shows the recorded Article 91 delivery method on the worker notice',
+    () async {
+      final client = StubSupabaseFunctions(
+        responses: {
+          'hr_my_damage_deductions': [
+            {'source_id': 'notice-1', 'adjustment_id': 'adjustment-1'},
+          ],
+          'hr_my_damage_court_refunds': null,
+          'hr_my_article91_notices': [
+            {
+              'discrepancy_id': 'notice-1',
+              'delivery_method': 'In-person signed receipt',
+              'acknowledged_at': null,
+            },
+          ],
+        },
+      );
+      final repository = SupabaseHrSelfServiceRepository(client: client);
+
+      final deductions = await repository.loadMyDamageDeductions();
+
+      expect(
+        deductions.single['notice_delivery_method'],
+        'In-person signed receipt',
+      );
+      expect(client.events, [
+        'rpc:hr_my_damage_deductions',
+        'rpc:hr_my_damage_court_refunds',
+        'rpc:hr_my_article91_notices',
+      ]);
+    },
+  );
+
   test('treats an empty request history response as an empty list', () async {
     final repository = SupabaseHrSelfServiceRepository(
       client: StubSupabaseFunctions(responses: {'hr_my_requests': null}),
@@ -87,6 +177,20 @@ void main() {
       expect(branches.single['id'], 'branch-1');
     },
   );
+
+  test('records the worker break freedom response with the end RPC', () async {
+    final client = StubSupabaseFunctions(
+      responses: {
+        'hr_break_end': {'id': 'session-1'},
+      },
+    );
+    final repository = SupabaseHrSelfServiceRepository(client: client);
+
+    await repository.endBreak(workerFree: false);
+
+    expect(client.events, ['rpc:hr_break_end']);
+    expect(client.params['hr_break_end'], {'p_worker_free': false});
+  });
 
   test(
     'submits self correction as UTC using the configured business zone',

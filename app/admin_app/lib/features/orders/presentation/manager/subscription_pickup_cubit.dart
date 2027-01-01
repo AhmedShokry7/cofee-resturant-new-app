@@ -79,10 +79,12 @@ class AdminSubscriptionPickupCubit extends Cubit<AdminSubscriptionPickupState> {
       );
       try {
         final branch = branchId, filter = status;
-        final data = await repository.list(branchId: branch, status: filter);
-        final all = filter == null
-            ? data
-            : await repository.list(branchId: branch);
+        final pages = await Future.wait([
+          repository.list(branchId: branch, status: filter),
+          if (filter != null) repository.list(branchId: branch),
+        ]);
+        final data = pages.first;
+        final all = pages.last;
         if (isClosed) return;
         if (generation == _filterGeneration) {
           emit(

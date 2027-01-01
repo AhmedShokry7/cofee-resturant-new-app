@@ -268,11 +268,11 @@ Deno.test("each eligible method uses the server price and reopens only an unsubm
   });
 });
 
-Deno.test("subscription uses JSON plan pricing and captured reservations verify without charging", async () => {
+Deno.test("subscription uses approved server tax quotes and captured reservations verify without charging", async () => {
   let status = "captured";
   let reservations = 0;
   let providerCalls = 0;
-  await withMocks(async (input) => {
+  await withMocks(async (input, init) => {
     const url = new URL(String(input));
     const path = url.pathname;
     if (path === "/auth/v1/user") return Response.json(user);
@@ -302,6 +302,22 @@ Deno.test("subscription uses JSON plan pricing and captured reservations verify 
         status: "pending_payment",
         plan: { price: 12.34, currency_code: "SAR" },
       }]);
+    }
+    if (path.endsWith("/rpc/subscription_payment_quote")) {
+      return Response.json({ ready: true, amount: 12.34, currency_code: "SAR", environment: "production" });
+    }
+    if (path.endsWith("/reserve_moyasar_subscription_attempt")) {
+      const body = JSON.parse(String(init?.body ?? "{}"));
+      assert(body.p_zatca_environment === "production", "subscription reservation lost its production environment");
+      reservations++;
+      return Response.json({
+        payment_id: paymentId,
+        same_price: true,
+        amount: 12.34,
+        currency_code: "SAR",
+        status,
+        reused: true,
+      });
     }
     if (path.endsWith("/reserve_moyasar_target_attempt")) {
       reservations++;
@@ -343,6 +359,57 @@ Deno.test("subscription uses JSON plan pricing and captured reservations verify 
       providerCalls === 0 && reservations === 4,
       "attempted new or stale charge",
     );
+  });
+});
+
+Deno.test("subscription payment refuses unapproved tax policies and non-production routes", async () => {
+  let quote: Record<string, unknown> = {
+    ready: false,
+    reason: "subscription_tax_policy_pending",
+    amount: 12.34,
+    currency_code: "SAR",
+  };
+  let reservations = 0;
+  let providerCalls = 0;
+  await withMocks(async (input) => {
+    const url = new URL(String(input));
+    const path = url.pathname;
+    if (path === "/auth/v1/user") return Response.json(user);
+    if (path.endsWith("/require_customer_verification")) return Response.json({ ok: true });
+    if (path.endsWith("/payment_methods")) return Response.json([{ is_active: true, is_online: true }]);
+    if (path.endsWith("/saved_card_provider")) return Response.json([{
+      id: "fixture", user_id: user.id, provider: "moyasar", is_active: true,
+      moyasar_token_id: "fixture",
+    }]);
+    if (path.endsWith("/subscriptions")) return Response.json([{
+      id: subscriptionId, user_id: user.id, status: "pending_payment",
+      plan: { price: 12.34, currency_code: "SAR" },
+    }]);
+    if (path.endsWith("/rpc/subscription_payment_quote")) return Response.json(quote);
+    if (path.endsWith("/reserve_moyasar_target_attempt")) {
+      reservations++;
+      return Response.json({ payment_id: paymentId, same_price: true, amount: 12.34,
+        currency_code: "SAR", status: "pending", reused: false });
+    }
+    if (url.hostname === "api.moyasar.com") providerCalls++;
+    throw new Error(`Unexpected fixture request: ${url}`);
+  }, async () => {
+    for (const handler of [handleRequest, chargeSaved]) {
+      for (quote of [
+        { ready: false, reason: "subscription_tax_policy_pending", amount: 12.34, currency_code: "SAR" },
+        { ready: true, amount: 12.34, currency_code: "SAR", environment: "sandbox" },
+      ]) {
+        const response = await handler(request({
+          subscriptionId,
+          savedCardId: "fixture",
+          expected_total: 12.34,
+          expected_currency: "SAR",
+        }));
+        assert(response.status === 409, "blocked subscription payment was accepted");
+      }
+    }
+    assert(reservations === 0 && providerCalls === 0,
+      "a blocked subscription quote reached reservation or provider");
   });
 });
 

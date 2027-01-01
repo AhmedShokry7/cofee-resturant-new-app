@@ -90,6 +90,7 @@ enum AdminNotificationAudience {
 enum AdminNotificationPushState {
   none('none'),
   sent('sent'),
+  partial('partial'),
   failed('failed'),
   skipped('skipped');
 
@@ -195,17 +196,26 @@ class AdminNotificationPush {
 
   bool get hasAttempts => total > 0;
 
-  factory AdminNotificationPush.fromJson(Map<String, dynamic> json) =>
-      AdminNotificationPush(
-        state: AdminNotificationPushState.fromValue(json['state']),
-        total: notificationInt(json['total']),
-        sent: notificationInt(json['sent']),
-        failed: notificationInt(json['failed']),
-        invalidToken: notificationInt(json['invalid_token']),
-        skipped: notificationInt(json['skipped']),
-        lastAt: notificationDate(json['last_at']),
-        lastError: notificationErrorCode(json['last_error']),
-      );
+  factory AdminNotificationPush.fromJson(Map<String, dynamic> json) {
+    final sent = notificationInt(json['sent']);
+    final failed = notificationInt(json['failed']);
+    final invalidToken = notificationInt(json['invalid_token']);
+    final skipped = notificationInt(json['skipped']);
+    final other = failed + invalidToken + skipped;
+    final reportedState = AdminNotificationPushState.fromValue(json['state']);
+    return AdminNotificationPush(
+      state: sent > 0 && other > 0
+          ? AdminNotificationPushState.partial
+          : reportedState,
+      total: notificationInt(json['total']),
+      sent: sent,
+      failed: failed,
+      invalidToken: invalidToken,
+      skipped: skipped,
+      lastAt: notificationDate(json['last_at']),
+      lastError: notificationErrorCode(json['last_error']),
+    );
+  }
 }
 
 class AdminNotification {

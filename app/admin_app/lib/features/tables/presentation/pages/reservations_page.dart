@@ -35,7 +35,13 @@ enum _EventsSection { upcoming, archive }
 
 /// One review center for customer table/room bookings and event requests.
 class ReservationsPage extends StatefulWidget {
-  const ReservationsPage({super.key, this.cubit, this.canManage = false});
+  const ReservationsPage({
+    super.key,
+    this.cubit,
+    this.canManage = false,
+    this.isShown = true,
+  });
+  final bool isShown;
 
   static const String routeName = '/reservations';
 
@@ -61,7 +67,19 @@ class _ReservationsPageState extends State<ReservationsPage> {
     super.initState();
     _ownsCubit = widget.cubit == null;
     _cubit = widget.cubit ?? DiningTablesCubit();
-    if (_ownsCubit) {
+    if (widget.isShown) _startPolling(initial: true);
+  }
+
+  @override
+  void didUpdateWidget(covariant ReservationsPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.isShown == widget.isShown) return;
+    _refreshTimer?.cancel();
+    if (widget.isShown) _startPolling(initial: false);
+  }
+
+  void _startPolling({required bool initial}) {
+    if (_ownsCubit && initial) {
       _cubit.load();
     } else {
       _cubit.refresh();

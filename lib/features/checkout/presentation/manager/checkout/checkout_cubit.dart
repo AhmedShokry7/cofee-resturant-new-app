@@ -288,6 +288,10 @@ class CheckoutCubit extends Cubit<CheckoutState> {
           .map((s) => s.startsAt)
           .toList(growable: false);
       final scheduled = state.scheduledPickup;
+      final initialScheduledPickup =
+          state.pickupScheduleSelected && scheduled == null && times.isNotEmpty
+          ? times.first
+          : null;
       emit(
         state.copyWith(
           pickupDaysLoading: false,
@@ -296,6 +300,7 @@ class CheckoutCubit extends Cubit<CheckoutState> {
           pickupSlotsLoadFailed: false,
           pickupAvailableDays: [today.serviceDate],
           pickupSlots: times,
+          scheduledPickup: initialScheduledPickup,
           clearScheduledPickup:
               scheduled != null &&
               !times.any((s) => s.isAtSameMomentAs(scheduled)),

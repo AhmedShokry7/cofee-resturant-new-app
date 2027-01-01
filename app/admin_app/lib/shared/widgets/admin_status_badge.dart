@@ -10,10 +10,16 @@ import 'package:admin_app/shared/widgets/admin_surface.dart';
 /// The label is always shown, so the badge never relies on colour alone, and
 /// the pale background keeps it readable on both a light and a dark surface.
 class AdminStatusBadge extends StatelessWidget {
-  const AdminStatusBadge({super.key, required this.label, required this.color});
+  const AdminStatusBadge({
+    super.key,
+    required this.label,
+    required this.color,
+    this.labelColor,
+  });
 
   final String label;
   final Color color;
+  final Color? labelColor;
 
   @override
   Widget build(BuildContext context) {
@@ -44,7 +50,7 @@ class AdminStatusBadge extends StatelessWidget {
               label,
               maxLines: 1,
               style: TextStyle(
-                color: foreground,
+                color: labelColor ?? foreground,
                 fontSize: AppFontSizes.size9_5,
                 fontWeight: AppFontWeights.semiBold,
                 height: AppTextHeights.line1_5,

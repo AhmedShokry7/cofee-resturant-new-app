@@ -471,6 +471,20 @@ void main() {
     },
   );
 
+  testWidgets('returning to the displayed search cancels pending work', (
+    tester,
+  ) async {
+    final repository = _FakeProductRepository(products: const [_product]);
+    final cubit = AdminProductCubit(repository: repository);
+    addTearDown(cubit.close);
+    await cubit.load();
+    await cubit.search('First');
+    await cubit.search('');
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(repository.searches, ['']);
+    expect(cubit.state.search, '');
+  });
+
   test('the search runs on the database and starts a new list', () async {
     final repository = _FakeProductRepository(
       products: const <AdminProduct>[_product],

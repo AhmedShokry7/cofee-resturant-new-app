@@ -1,3 +1,5 @@
+import 'package:admin_app/shared/widgets/admin_color_picker.dart';
+import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/shared/widgets/admin_directory_panel.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -81,6 +83,15 @@ class _DevGalleryAppState extends State<DevGalleryApp> {
               _surface(_typography()),
               const _Section('Colors · الألوان الدلالية'),
               _surface(_colors()),
+              Builder(
+                builder: (context) => TextButton(
+                  onPressed: () => showAdminColorPicker(
+                    context: context,
+                    initialColor: AppColor.primaryColor,
+                  ),
+                  child: Text(S.visualEditorPickColor),
+                ),
+              ),
               const _Section('Icons · الأيقونات (16–20px)'),
               _surface(_icons()),
               const _Section('Buttons · الأزرار'),

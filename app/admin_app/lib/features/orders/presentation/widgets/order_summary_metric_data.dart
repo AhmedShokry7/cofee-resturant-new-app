@@ -12,65 +12,45 @@ class OrderSummaryMetricDataBuilder {
     List<AdminOrder> orders,
     String branchId,
   ) {
-    final scoped = branchId.isEmpty
-        ? orders
-        : orders.where((order) => order.branchId == branchId).toList();
-    final now = DateTime.now();
-    final currentStart = now.subtract(const Duration(days: 30));
-    final previousStart = now.subtract(const Duration(days: 60));
-    final current = scoped
-        .where((o) => OrderSummaryMetricCounts.inRange(o, currentStart, now))
-        .toList();
-    final previous = scoped
-        .where(
-          (o) =>
-              OrderSummaryMetricCounts.inRange(o, previousStart, currentStart),
-        )
-        .toList();
+    final (:scoped, :current, :previous) = OrderSummaryMetricCounts.summarize(
+      orders,
+      branchId,
+      DateTime.now(),
+    );
     return [
       OrderSummaryMetric(
         label: S.orderRevenue,
-        value: OrderSummaryMetricFormat.money(
-          OrderSummaryMetricCounts.paid(scoped),
-        ),
+        value: OrderSummaryMetricFormat.money(scoped.paid),
         icon: AppIcons.money01,
         iconBackground: AppColor.tintVioletSurface,
         iconColor: AppColor.tintIrisInk,
         changeLabel: OrderSummaryMetricFormat.percent(
-          OrderSummaryMetricCounts.paid(current),
-          OrderSummaryMetricCounts.paid(previous),
+          current.paid,
+          previous.paid,
         ),
-        isPositive:
-            OrderSummaryMetricCounts.paid(current) >=
-            OrderSummaryMetricCounts.paid(previous),
+        isPositive: current.paid >= previous.paid,
         isMoney: true,
       ),
       OrderSummaryMetric(
         label: S.orderShipped,
-        value: OrderSummaryMetricFormat.count(
-          OrderSummaryMetricCounts.shipped(scoped),
-        ),
+        value: OrderSummaryMetricFormat.count(scoped.shipped),
         icon: AppIcons.deliveryTruck01,
         iconBackground: AppColor.tintSteelSurface,
         iconColor: AppColor.tintSteelInk,
         changeLabel: OrderSummaryMetricFormat.percent(
-          OrderSummaryMetricCounts.shipped(current).toDouble(),
-          OrderSummaryMetricCounts.shipped(previous).toDouble(),
+          current.shipped.toDouble(),
+          previous.shipped.toDouble(),
         ),
-        isPositive:
-            OrderSummaryMetricCounts.shipped(current) >=
-            OrderSummaryMetricCounts.shipped(previous),
+        isPositive: current.shipped >= previous.shipped,
       ),
       OrderSummaryMetric(
         label: S.orderWaitingPreparation,
-        value: OrderSummaryMetricFormat.count(
-          OrderSummaryMetricCounts.awaiting(scoped),
-        ),
+        value: OrderSummaryMetricFormat.count(scoped.awaiting),
         icon: AppIcons.clock01,
         iconBackground: AppColor.adminWarningSurface,
         iconColor: AppColor.tintHoneyInk,
         changeLabel:
-            '${OrderSummaryMetricFormat.count(OrderSummaryMetricCounts.newToday(scoped, now))} ${S.orderNewOrders}',
+            '${OrderSummaryMetricFormat.count(scoped.newToday)} ${S.orderNewOrders}',
         isPositive: true,
       ),
       OrderSummaryMetric(

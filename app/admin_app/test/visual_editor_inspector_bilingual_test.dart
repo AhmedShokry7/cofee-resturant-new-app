@@ -80,6 +80,41 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('banner preview is wide and target ID is only shown on demand', (
+    tester,
+  ) async {
+    await pumpPanel(
+      tester,
+      onKeyChanged: (_) {},
+      onReset: (_) {},
+      panelComponent: component.copyWith(
+        componentId: 'home_bannerCarousel_0',
+        componentType: 'bannerCarousel',
+        pageId: 'home',
+        properties: {
+          'bannerDraftCount': 1,
+          'bannerDraft_0_targetType': 'product',
+          'bannerDraft_0_targetId': 'product-123',
+        },
+      ),
+    );
+    final preview = find.byKey(const ValueKey('banner-preview-0'));
+    if (preview.evaluate().isEmpty) await openSection(tester, 'banners');
+    final size = tester.getSize(preview);
+    expect(size.width, greaterThan(200));
+    expect(size.aspectRatio, closeTo(16 / 9, 0.01));
+    expect(find.text('product-123'), findsNothing);
+    final manual = find.byTooltip(S.manualBannerTarget);
+    await tester.ensureVisible(manual);
+    await tester.pumpAndSettle();
+    await tester.tap(manual);
+    await tester.pumpAndSettle();
+    expect(find.text('product-123'), findsOneWidget);
+    await tester.tap(find.text(S.cancel));
+    await tester.pumpAndSettle();
+    expect(find.text('product-123'), findsNothing);
+  });
+
   testWidgets('general color properties open the full color picker', (
     tester,
   ) async {

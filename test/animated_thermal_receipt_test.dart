@@ -44,7 +44,18 @@ class _FakeOrders implements OrdersRepository, OrderInvoiceRepository {
   final OrderInvoice? invoice;
 
   @override
-  Future<OrderInvoice?> invoiceForOrder(String orderId) async => invoice;
+  Future<OrderInvoice?> invoiceForOrder(
+    String orderId, {
+    String intent = 'view',
+    String artifact = 'pdfa3_xml',
+  }) async => invoice;
+
+  @override
+  Future<OrderInvoiceAdjustment?> invoiceAdjustmentDocument(
+    OrderInvoiceAdjustment adjustment, {
+    String intent = 'view',
+    String artifact = 'pdfa3_xml',
+  }) async => adjustment;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError();

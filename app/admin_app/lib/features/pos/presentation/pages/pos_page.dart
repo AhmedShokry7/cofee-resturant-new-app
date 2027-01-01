@@ -173,8 +173,8 @@ class _PosPageState extends State<PosPage> {
     _cubit.discardHeldOrder(id);
   }
 
-  Future<PosCheckoutOutcome> _placeOrder() async {
-    final outcome = await _cubit.placeOrder();
+  Future<PosCheckoutOutcome> _placeOrder(Map<String, dynamic>? buyer) async {
+    final outcome = await _cubit.placeOrder(companyBuyer: buyer);
     if (!mounted) return outcome;
     if (outcome == PosCheckoutOutcome.success ||
         outcome == PosCheckoutOutcome.busy) {
@@ -263,6 +263,7 @@ class _PosPageState extends State<PosPage> {
 
   Future<void> _openCheckout({BuildContext? sheetContext}) async {
     if (_cubit.state.isCartEmpty || _cubit.state.isPlacingOrder) return;
+    Map<String, dynamic>? company;
     final outcome = await showDialog<PosCheckoutOutcome>(
       context: context,
       barrierDismissible: false,
@@ -277,8 +278,9 @@ class _PosPageState extends State<PosPage> {
             onPaymentModeChanged: _cubit.selectPaymentMode,
             onCashReceivedChanged: _cubit.setCashReceived,
             onSplitCashChanged: _cubit.setSplitCash,
+            onBuyerChanged: (value) => company = value,
             onCheckout: () async {
-              final result = await _placeOrder();
+              final result = await _placeOrder(company);
               if (result == PosCheckoutOutcome.success &&
                   dialogContext.mounted) {
                 Navigator.of(dialogContext).pop(result);

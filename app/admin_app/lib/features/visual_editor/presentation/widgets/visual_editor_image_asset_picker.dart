@@ -1,3 +1,5 @@
+import 'package:admin_app/features/visual_editor/presentation/widgets/studio_dialog_widgets.dart';
+import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/feedback/admin_toastification.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
@@ -6,7 +8,6 @@ import 'package:admin_app/core/image_compression/image_compression_policy.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/core/error/admin_error_message.dart';
 import 'package:admin_app/core/services/admin_image_picker.dart';
-import 'package:admin_app/core/theme/app_color.dart';
 import 'package:admin_app/core/theme/app_icons.dart';
 import 'package:admin_app/features/visual_editor/data/visual_editor_image_asset_repository.dart';
 import 'package:admin_app/shared/widgets/category_image_dialog.dart';
@@ -80,9 +81,13 @@ class _ImageAssetPickerDialogState extends State<_ImageAssetPickerDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: Text(S.visualEditorImageLibraryTitle),
+      insetPadding: const EdgeInsets.all(AppSpacing.md),
+      title: StudioDialogHeading(
+        AppIcons.image01,
+        S.visualEditorImageLibraryTitle,
+      ),
       content: SizedBox(
-        width: 680,
+        width: AppDimensions.dialogSheetWidth,
         height: 560,
         child: Column(
           children: [
@@ -131,9 +136,15 @@ class _ImageAssetPickerDialogState extends State<_ImageAssetPickerDialog> {
                   if (assets.isEmpty) {
                     return Center(child: Text(S.visualEditorImageLibraryEmpty));
                   }
-                  return ListView.separated(
+                  return GridView.builder(
+                    gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                      maxCrossAxisExtent: 260,
+                      mainAxisExtent:
+                          152 + 44 * MediaQuery.textScalerOf(context).scale(1),
+                      crossAxisSpacing: AppSpacing.md,
+                      mainAxisSpacing: AppSpacing.md,
+                    ),
                     itemCount: assets.length,
-                    separatorBuilder: (_, _) => const Divider(height: 1),
                     itemBuilder: (context, index) => _assetTile(assets[index]),
                   );
                 },
@@ -152,47 +163,93 @@ class _ImageAssetPickerDialogState extends State<_ImageAssetPickerDialog> {
   }
 
   Widget _assetTile(VisualEditorImageAsset asset) {
-    return ListTile(
-      leading: ClipRRect(
-        borderRadius: BorderRadius.circular(8),
-        child: SizedBox(
-          width: 56,
-          height: 48,
-          child: CachedNetworkImage(
-            imageUrl: asset.imageUrl,
-            fit: BoxFit.cover,
-            errorWidget: (_, _, _) => const ColoredBox(
-              color: AppColor.recordCellBackground,
-              child: Icon(AppIcons.image01),
+    final theme = Theme.of(context);
+    return Material(
+      color: theme.colorScheme.surface,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        side: BorderSide(color: theme.dividerColor),
+      ),
+      child: InkWell(
+        onTap: () => Navigator.of(context).pop(asset.imageUrl),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: ColoredBox(
+                color: theme.colorScheme.surfaceContainerLow,
+                child: CachedNetworkImage(
+                  imageUrl: asset.imageUrl,
+                  fit: BoxFit.contain,
+                  memCacheWidth: 640,
+                  placeholder: (_, _) => const Center(
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                  errorWidget: (_, _, _) => const Icon(AppIcons.image01),
+                ),
+              ),
             ),
-          ),
+            Padding(
+              padding: const EdgeInsetsDirectional.only(
+                start: AppSpacing.md,
+                end: AppSpacing.xs,
+                top: AppSpacing.sm,
+                bottom: AppSpacing.sm,
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Tooltip(
+                          message: asset.label,
+                          child: Text(
+                            asset.label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.labelLarge,
+                          ),
+                        ),
+                        Text(
+                          _kindName(asset.kind),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (_canManage(asset))
+                    PopupMenuButton<_AssetAction>(
+                      tooltip: S.visualEditorImageManage,
+                      onSelected: (action) => _manage(asset, action),
+                      itemBuilder: (context) => [
+                        PopupMenuItem(
+                          value: _AssetAction.replace,
+                          child: ListTile(
+                            leading: const Icon(AppIcons.imageAdd01),
+                            title: Text(S.replaceImage),
+                          ),
+                        ),
+                        PopupMenuItem(
+                          value: _AssetAction.remove,
+                          child: ListTile(
+                            leading: const Icon(AppIcons.delete01),
+                            title: Text(S.deleteImage),
+                          ),
+                        ),
+                      ],
+                    ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
-      title: Text(asset.label, maxLines: 1, overflow: TextOverflow.ellipsis),
-      subtitle: Text(_kindName(asset.kind)),
-      onTap: () => Navigator.of(context).pop(asset.imageUrl),
-      trailing: _canManage(asset)
-          ? PopupMenuButton<_AssetAction>(
-              tooltip: S.visualEditorImageManage,
-              onSelected: (action) => _manage(asset, action),
-              itemBuilder: (context) => [
-                PopupMenuItem(
-                  value: _AssetAction.replace,
-                  child: ListTile(
-                    leading: const Icon(AppIcons.imageAdd01),
-                    title: Text(S.replaceImage),
-                  ),
-                ),
-                PopupMenuItem(
-                  value: _AssetAction.remove,
-                  child: ListTile(
-                    leading: const Icon(AppIcons.delete01),
-                    title: Text(S.deleteImage),
-                  ),
-                ),
-              ],
-            )
-          : const Icon(Icons.chevron_right),
     );
   }
 

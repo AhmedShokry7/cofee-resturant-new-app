@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -34,6 +36,33 @@ Future<void>? _firebaseInitialization;
 Future<void> _ensureFirebaseInitialized() =>
     _firebaseInitialization ??= _initFirebase();
 
+/// Give a slow session restore one bounded extension on a reachable network.
+/// Reuse the original initialization so auth storage is only opened once.
+Future<bool> waitForStartupBackend({
+  required Future<bool> reachable,
+  required Future<bool> initialization,
+  required bool Function() clientReady,
+}) async {
+  final results = await Future.wait<bool>([
+    reachable,
+    initialization.timeout(
+      const Duration(seconds: 8),
+      onTimeout: () async {
+        if (clientReady()) return true;
+        if (!await reachable) return false;
+        return initialization.timeout(
+          const Duration(seconds: 4),
+          onTimeout: () {
+            if (clientReady()) return true;
+            throw TimeoutException('Supabase client initialization');
+          },
+        );
+      },
+    ),
+  ]);
+  return results.every((ready) => ready);
+}
+
 /// Loads only the local state and backend client needed to compose the app.
 ///
 /// Every step is guarded: none of them may stop the app from starting, because
@@ -67,13 +96,11 @@ Future<StartupTarget> bootstrapApp({
   // error screen instead of remaining on the native white launch surface.
   var backendReady = false;
   await runGuarded('Supabase.init', () async {
-    // Supabase.initialize may restore an expired session and wait on token
-    // refresh. Bound it while the unauthenticated health probe runs in parallel.
-    final results = await Future.wait<Object?>([
-      reachable,
-      SupabaseService.init().timeout(const Duration(seconds: 8)),
-    ]);
-    backendReady = results[0] == true && results[1] != null;
+    backendReady = await waitForStartupBackend(
+      reachable: reachable,
+      initialization: SupabaseService.init().then((client) => client != null),
+      clientReady: () => SupabaseService.isReady,
+    );
   });
 
   final target = await _readSavedSession(

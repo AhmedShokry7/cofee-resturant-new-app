@@ -1,5 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/services.dart';
+
+import 'dart:ui' show Tristate;
 
 import 'package:admin_app/core/auth/admin_role_scope.dart';
 import 'package:admin_app/core/auth/admin_session.dart';
@@ -233,7 +236,11 @@ void main() {
         'hrOffboarding',
         'hrFinance',
         'hrCompensation',
+        'hrObligations',
+        'hrEmployeeCosts',
+        'hrHousing',
         'hrSettings',
+        'hrTalent',
         'roles',
         'auditLog',
         'branches',
@@ -271,7 +278,11 @@ void main() {
       'hrOffboarding',
       'hrFinance',
       'hrCompensation',
+      'hrObligations',
+      'hrEmployeeCosts',
+      'hrHousing',
       'hrSettings',
+      'hrTalent',
     ]) {
       expect(
         adminDestinations
@@ -294,6 +305,20 @@ void main() {
     }
   });
 
+  test('HR dashboard entry includes permissions with dashboard summaries', () {
+    final dashboard = adminDestinations.singleWhere(
+      (destination) => destination.id == 'hrDashboard',
+    );
+
+    expect(dashboard.anyPermissions, contains('hr.obligation.read'));
+    expect(dashboard.anyPermissions, contains('hr.attendance.read'));
+    expect(dashboard.anyPermissions, contains('hr.schedule.read'));
+    expect(dashboard.anyPermissions, isNot(contains('hr.cost.read')));
+    expect(dashboard.anyPermissions, isNot(contains('hr.housing.read')));
+    expect(dashboard.anyPermissions, isNot(contains('hr.settings.manage')));
+    expect(dashboard.anyPermissions, isNot(contains('hr.compensation.manage')));
+  });
+
   test('preserves the exact HR navigation destination inventory', () {
     final hrDestinations = adminDestinations
         .where((destination) => destination.section == S.sectionHr)
@@ -314,9 +339,27 @@ void main() {
         'hrOffboarding',
         'hrFinance',
         'hrCompensation',
+        'hrObligations',
+        'hrEmployeeCosts',
+        'hrHousing',
         'hrSettings',
+        'hrTalent',
       ]),
     );
+  });
+
+  test('self-service is available without administrative HR permissions', () {
+    final selfService = adminDestinations.singleWhere(
+      (destination) => destination.id == 'hrSelfService',
+    );
+    expect(selfService.permission, isNull);
+    expect(selfService.anyPermissions, isEmpty);
+    expect(selfService.requiredPermissions, isEmpty);
+
+    final payroll = adminDestinations.singleWhere(
+      (destination) => destination.id == 'hrPayroll',
+    );
+    expect(payroll.permission, 'hr.payroll.read');
   });
 
   testWidgets('sidebar fits a narrow viewport', (tester) async {
@@ -337,5 +380,78 @@ void main() {
 
     expect(find.text(S.orders), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('compact HR destination is announced and keyboard actionable', (
+    tester,
+  ) async {
+    _setViewport(tester, 360);
+    final destination = adminDestinations.firstWhere(
+      (item) => item.id == 'hrObligations',
+    );
+    var activations = 0;
+
+    await tester.pumpWidget(
+      _wrap(
+        AdminSidebarItem(
+          destination: destination,
+          isSelected: true,
+          onTap: () => activations++,
+          compact: true,
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.bySemanticsLabel(destination.label), findsOneWidget);
+    final data = tester
+        .getSemantics(find.bySemanticsLabel(destination.label))
+        .getSemanticsData();
+    expect(data.label, destination.label);
+    expect(data.flagsCollection.isButton, isTrue);
+    expect(data.flagsCollection.isSelected, Tristate.isTrue);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    expect(FocusManager.instance.primaryFocus?.hasFocus, isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    expect(activations, 1);
+  });
+
+  testWidgets('wide HR destination exposes selection and accepts keyboard', (
+    tester,
+  ) async {
+    _setViewport(tester, 1280);
+    final destination = adminDestinations.firstWhere(
+      (item) => item.id == 'hrPayroll',
+    );
+    var activations = 0;
+
+    await tester.pumpWidget(
+      _wrap(
+        AdminSidebarItem(
+          destination: destination,
+          isSelected: true,
+          onTap: () => activations++,
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.bySemanticsLabel(destination.label), findsOneWidget);
+    final data = tester
+        .getSemantics(find.bySemanticsLabel(destination.label))
+        .getSemanticsData();
+    expect(data.label, destination.label);
+    expect(data.flagsCollection.isButton, isTrue);
+    expect(data.flagsCollection.isSelected, Tristate.isTrue);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    expect(FocusManager.instance.primaryFocus?.hasFocus, isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    expect(activations, 1);
   });
 }

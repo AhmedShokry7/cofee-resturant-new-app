@@ -186,7 +186,21 @@ class SupabaseOrdersRepository
   }
 
   @override
-  Future<OrderInvoice?> invoiceForOrder(String orderId) async {
+  Future<OrderInvoice?> invoiceForOrder(
+    String orderId, {
+    String intent = 'view',
+    String artifact = 'pdfa3_xml',
+  }) async {
+    if (!const {'view', 'download', 'share', 'print'}.contains(intent)) {
+      throw ArgumentError.value(intent, 'intent', 'Unsupported invoice action');
+    }
+    if (!const {'pdfa3', 'xml', 'pdfa3_xml'}.contains(artifact)) {
+      throw ArgumentError.value(
+        artifact,
+        'artifact',
+        'Unsupported invoice artifact',
+      );
+    }
     _requireUserId();
     final id = Db.uuidOrNull(orderId);
     if (id == null) return null;
@@ -212,7 +226,11 @@ class SupabaseOrdersRepository
       try {
         final document = await _client.functions.invoke(
           'invoice-documents',
-          body: {'invoice_id': invoiceId},
+          body: {
+            'invoice_id': invoiceId,
+            'intent': intent,
+            'artifact': artifact,
+          },
         );
         if (document.data is Map && document.data['status'] == 'ready') {
           final signed = Uri.tryParse(
@@ -225,9 +243,25 @@ class SupabaseOrdersRepository
               signed.host == project.host) {
             invoiceJson['document_url'] = signed.toString();
           }
+          final signedXml = Uri.tryParse(
+            document.data['xml_signed_url']?.toString() ?? '',
+          );
+          if (signedXml != null &&
+              project != null &&
+              signedXml.scheme == 'https' &&
+              signedXml.host == project.host) {
+            invoiceJson['xml_document_url'] = signedXml.toString();
+          }
         }
         if (document.data is Map) {
           invoiceJson['document_status'] = document.data['status'];
+          final delivery = document.data['delivery'];
+          if (delivery is Map) {
+            final history = document.data['history'];
+            invoiceJson['delivery_history'] = history is List
+                ? history
+                : [Map<String, dynamic>.from(delivery)];
+          }
         }
       } catch (_) {
         // An unavailable PDF must not hide the issued invoice or receipt.
@@ -250,6 +284,55 @@ class SupabaseOrdersRepository
       }
     }
     return OrderInvoice.fromJson(invoiceJson);
+  }
+
+  @override
+  Future<OrderInvoiceAdjustment?> invoiceAdjustmentDocument(
+    OrderInvoiceAdjustment adjustment, {
+    String intent = 'view',
+    String artifact = 'pdfa3_xml',
+  }) async {
+    _requireUserId();
+    if (adjustment.adjustmentId.isEmpty ||
+        !const {'view', 'download', 'share', 'print'}.contains(intent) ||
+        !const {'pdfa3', 'xml', 'pdfa3_xml'}.contains(artifact)) {
+      return null;
+    }
+    final response = await _client.functions.invoke(
+      'invoice-documents',
+      body: {
+        'adjustment_id': adjustment.adjustmentId,
+        'intent': intent,
+        'artifact': artifact,
+      },
+    );
+    if (response.data is! Map) return null;
+    final data = Map<String, dynamic>.from(response.data as Map);
+    final project = Uri.tryParse(AppConfig.supabaseUrl);
+    Uri? trustedUrl(String key) {
+      final uri = Uri.tryParse(data[key]?.toString() ?? '');
+      if (uri == null ||
+          project == null ||
+          uri.scheme != 'https' ||
+          uri.host != project.host) {
+        return null;
+      }
+      return uri;
+    }
+
+    final signed = trustedUrl('signed_url');
+    final signedXml = trustedUrl('xml_signed_url');
+    final rawHistory = data['history'];
+    final history = (rawHistory is List ? rawHistory : const <dynamic>[])
+        .whereType<Map>()
+        .map((event) => Map<String, dynamic>.from(event))
+        .toList(growable: false);
+    return adjustment.withDocument(
+      documentStatus: data['status']?.toString() ?? adjustment.documentStatus,
+      documentUrl: signed?.toString(),
+      xmlDocumentUrl: signedXml?.toString(),
+      deliveryHistory: history,
+    );
   }
 
   @override

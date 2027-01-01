@@ -7,6 +7,7 @@ import 'package:admin_app/core/services/admin_avatar_links.dart';
 import 'package:admin_app/core/services/supabase_service.dart';
 import 'package:admin_app/features/notifications/data/campaign_push_image.dart';
 import 'package:admin_app/features/notifications/domain/entities/admin_notification.dart';
+import 'package:admin_app/features/notifications/domain/entities/admin_notification_delivery.dart';
 import 'package:admin_app/features/notifications/domain/entities/admin_notification_bulk_delete.dart';
 import 'package:admin_app/features/notifications/domain/entities/admin_notification_composer.dart';
 import 'package:admin_app/features/notifications/domain/entities/admin_notification_metrics.dart';
@@ -71,6 +72,33 @@ class AdminNotificationsRepository implements NotificationsRepository {
       );
     }
     return const AdminNotificationPage();
+  }
+
+  @override
+  Future<AdminNotificationDeliveryPage> loadCampaignDeliveries({
+    required String campaignId,
+    String? search,
+    int offset = 0,
+    int limit = 25,
+  }) async {
+    final response = await AdminAvatarLinks.signTree(
+      await _supabase.rpc(
+        'admin_notification_campaign_deliveries',
+        params: {
+          'p_campaign_id': campaignId,
+          'p_search': _blankToNull(search),
+          'p_limit': limit,
+          'p_offset': offset,
+        },
+      ),
+      client: _supabase,
+    );
+    if (response is Map) {
+      return AdminNotificationDeliveryPage.fromJson(
+        Map<String, dynamic>.from(response),
+      );
+    }
+    return const AdminNotificationDeliveryPage();
   }
 
   @override

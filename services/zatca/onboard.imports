@@ -1,0 +1,2 @@
+import {createClient} from "npm:@supabase/supabase-js@2.57.4";
+import {FatooraClient,onboard,sampleSeller,certificateFromToken,readCertificate,buildCsr,generatePrivateKey,runSamples,submitDocument,documentTypeFor} from "npm:@rawasi/zatca@0.35.0";

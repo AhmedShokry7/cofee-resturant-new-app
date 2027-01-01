@@ -37,6 +37,20 @@ select sm.id, r.id, b.branch_id
   join identity.roles r on r.code = 'cashier';
 
 -- Migration 212 creates each employment row from the staff insert trigger.
+update hr.employment_records e
+   set department = case
+     when e.staff_id in (
+       'a5300000-0000-4000-8000-000000000001',
+       'a5300000-0000-4000-8000-000000000002'
+     ) then 'HR Dash Branch A'
+     else 'HR Dash Branch B'
+   end
+ where e.staff_id in (
+   'a5300000-0000-4000-8000-000000000001',
+   'a5300000-0000-4000-8000-000000000002',
+   'a5300000-0000-4000-8000-000000000003',
+   'a5300000-0000-4000-8000-000000000004'
+ );
 
 set local role authenticated;
 
@@ -52,6 +66,11 @@ begin
   result := public.admin_hr_dashboard(null);
   if result #>> '{headcount,total}' IS DISTINCT FROM '2' then
     raise exception 'FAIL: branch-scoped headcount expected 2, got %', result #> '{headcount,total}';
+  end if;
+  result := public.admin_hr_reference();
+  if not (result->'departments' @> '["HR Dash Branch A"]'::jsonb)
+     or result->'departments' @> '["HR Dash Branch B"]'::jsonb then
+    raise exception 'FAIL: HR reference exposed departments outside the caller branch: %', result->'departments';
   end if;
   begin
     perform public.admin_hr_dashboard('a5100000-0000-4000-8000-000000000002'::uuid);

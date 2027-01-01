@@ -1,4 +1,7 @@
 import 'package:flutter/services.dart';
+
+import 'pos_company_dialog.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'package:admin_app/core/constants/app_dimensions.dart';
@@ -22,9 +25,11 @@ class PosCheckoutDialog extends StatefulWidget {
     required this.onCashReceivedChanged,
     required this.onSplitCashChanged,
     required this.onCheckout,
+    this.onBuyerChanged,
   });
 
   final PosState state;
+  final ValueChanged<Map<String, dynamic>?>? onBuyerChanged;
   final VoidCallback? onClose;
   final ValueChanged<PosPaymentMode> onPaymentModeChanged;
   final ValueChanged<double> onCashReceivedChanged;
@@ -39,6 +44,7 @@ class _PosCheckoutDialogState extends State<PosCheckoutDialog> {
   late final FocusNode _keyboardFocus;
   String _amountText = '';
   String? _error;
+  Map<String, dynamic>? _buyer;
 
   PosState get _state => widget.state;
 
@@ -185,6 +191,16 @@ class _PosCheckoutDialogState extends State<PosCheckoutDialog> {
         amountText: localizeDigits(_amountText),
         error: _error,
         onClose: widget.onClose,
+        companyName: _buyer?['name'] as String?,
+        onCompany: widget.onBuyerChanged == null
+            ? null
+            : () async {
+                final result = await showCompanyDialog(context, _buyer);
+                if (!mounted || result == null) return;
+                setState(() => _buyer = result.isEmpty ? null : result);
+                widget.onBuyerChanged!(_buyer);
+                _keyboardFocus.requestFocus();
+              },
         onModeChanged: (mode) {
           setState(() => _error = null);
           widget.onPaymentModeChanged(mode);

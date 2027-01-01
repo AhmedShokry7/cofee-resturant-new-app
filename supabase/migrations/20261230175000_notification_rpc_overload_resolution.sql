@@ -3,7 +3,7 @@
 -- contracts, but make the seven-argument form require its complete argument
 -- list so the customer's existing partial updates resolve to the six-arg RPC.
 
-drop function public.set_push_preferences(
+drop function if exists public.set_push_preferences(
   boolean, boolean, boolean, boolean, boolean, boolean, boolean
 );
 

@@ -5,6 +5,7 @@ import 'package:admin_app/features/hr/offboarding/domain/offboarding_models.dart
 import 'package:admin_app/features/hr/offboarding/domain/offboarding_repository.dart';
 import 'package:admin_app/features/hr/offboarding/presentation/hr_offboarding_page.dart';
 import 'package:admin_app/features/hr/offboarding/presentation/hr_offboarding_strings.dart';
+
 import 'hr_compact_layout_support.dart';
 
 void main() {
@@ -185,6 +186,7 @@ void main() {
             canPay: false,
             repository: repository,
           ),
+          textScaler: const TextScaler.linear(2),
         ),
       ),
     );
@@ -192,6 +194,38 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.text(HrOffboardingStrings.title), findsOneWidget);
+  });
+
+  testWidgets('offboarding page meets contrast and touch target guidelines', (
+    tester,
+  ) async {
+    useHrCompactViewport(tester);
+    final semantics = tester.ensureSemantics();
+    try {
+      final repository = _FakeOffboardingRepository([
+        _case('open-1', 'Open employee', 'open', accessStatus: 'pending'),
+      ]);
+      await tester.pumpWidget(
+        ToastificationWrapper(
+          child: hrCompactRtlTestApp(
+            HrOffboardingPage(
+              canRead: true,
+              canWrite: true,
+              canPay: false,
+              repository: repository,
+            ),
+            textScaler: const TextScaler.linear(2),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await expectLater(tester, meetsGuideline(textContrastGuideline));
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+    } finally {
+      semantics.dispose();
+    }
   });
 }
 

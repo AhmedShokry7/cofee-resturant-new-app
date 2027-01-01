@@ -1,6 +1,7 @@
 import 'package:new_coffee/core/data/db_values.dart';
 import 'package:new_coffee/core/services/supabase_service.dart';
 import 'package:new_coffee/features/notifications/data/model/notification_preferences.dart';
+import 'package:new_coffee/features/notifications/data/model/push_marketing_consents.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show SupabaseClient;
 
 /// Thrown when a push operation needs a signed-in customer and there is none.
@@ -49,6 +50,15 @@ abstract class PushRepository {
     bool? promo,
     bool? loyalty,
     bool? system,
+  });
+
+  /// Reads explicit push consent for marketing purposes.
+  Future<PushMarketingConsents> marketingConsents();
+
+  /// Records or revokes one explicit push marketing consent.
+  Future<bool> setPushMarketingConsent({
+    required PushMarketingPurpose purpose,
+    required bool granted,
   });
 }
 
@@ -148,5 +158,29 @@ class PushRepositoryImpl implements PushRepository {
       return NotificationPreferences.fromJson(Db.asMap(result));
     }
     return const NotificationPreferences();
+  }
+
+  @override
+  Future<PushMarketingConsents> marketingConsents() async {
+    final client = _requireClient();
+    final result = await client.rpc('my_marketing_consents');
+    return PushMarketingConsents.fromRows(result);
+  }
+
+  @override
+  Future<bool> setPushMarketingConsent({
+    required PushMarketingPurpose purpose,
+    required bool granted,
+  }) async {
+    final client = _requireClient();
+    final result = await client.rpc(
+      'set_my_marketing_consent',
+      params: <String, Object?>{
+        'p_channel': 'push',
+        'p_purpose': purpose.value,
+        'p_granted': granted,
+      },
+    );
+    return result != null;
   }
 }

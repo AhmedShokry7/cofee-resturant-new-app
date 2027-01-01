@@ -44,15 +44,27 @@ on conflict (staff_id) do update set hired_on = excluded.hired_on;
 
 select set_config('request.jwt.claims',
   '{"sub":"5d300000-0000-4000-8000-000000000001","role":"authenticated","aud":"authenticated"}', true);
+select public.admin_hr_save_schedule_work_hour_policy(
+  'daily', 'HR schedule fixture baseline', '2020-01-01');
 
 select public.admin_hr_set_compensation(
   '6d300000-0000-4000-8000-000000000002', 6000, 500, 0, 0, '2026-01-01', 'راتب');
+insert into hr.employee_documents (
+  id, staff_id, document_key, version_no, title, file_name, content_type,
+  size_bytes, storage_path, uploaded_by
+) values (
+  '7d300000-0000-4000-8000-000000000001',
+  '6d300000-0000-4000-8000-000000000002',
+  'deduction_consent', 1, 'Signed deduction consent', 'consent.pdf',
+  'application/pdf', 128, 'payroll-workflow/consent.pdf',
+  '6d300000-0000-4000-8000-000000000001'
+);
 -- Ghost has employment but no compensation: the preview must name him.
 
 -- A published past shift with no clock-in: one absence day at 100.
 select public.admin_hr_save_schedule(
   '6d300000-0000-4000-8000-000000000002', '4d300000-0000-4000-8000-000000000001',
-  '2026-11-03T08:00:00Z', '2026-11-03T16:00:00Z', 0, 'published', 'وردية');
+  '2026-11-03T08:00:00Z', '2026-11-03T16:00:00Z', 30, 'published', 'وردية');
 select public.admin_hr_update_settings(p_absence_day_rate := 100);
 
 -- ---------------------------------------------------------------------------
@@ -200,6 +212,8 @@ begin
   perform set_config('test.empty_approve_refused', 'true', true);
 end $$;
 
+select public.admin_hr_record_payroll_attendance_review(
+  2026, 11, 'Reviewed the monthly attendance snapshot for payroll.');
 select public.admin_hr_approve_payroll(current_setting('test.run')::uuid, 'اعتماد');
 select public.admin_hr_pay_payroll(current_setting('test.run')::uuid, 'صرف');
 
@@ -563,12 +577,14 @@ begin
   end if;
 end $$;
 
-select public.admin_hr_create_adjustment(
+select public.admin_hr_create_adjustment_with_consent(
   '6d300000-0000-4000-8000-000000000002',
-  'deduction', 5000, 'خصم ضمن صافي الراتب المتاح', '2026-12-01', null);
-select public.admin_hr_create_adjustment(
+  'deduction', 3000, 'خصم ضمن صافي الراتب المتاح', '2026-12-01', null,
+  '7d300000-0000-4000-8000-000000000001');
+select public.admin_hr_create_adjustment_with_consent(
   '6d300000-0000-4000-8000-000000000002',
-  'deduction', 7000, 'خصم يتجاوز صافي الراتب المتاح', '2026-12-02', null);
+  'deduction', 7000, 'خصم يتجاوز صافي الراتب المتاح', '2026-12-02', null,
+  '7d300000-0000-4000-8000-000000000001');
 do $$
 declare
   v_adjustment_id uuid;
@@ -600,9 +616,9 @@ begin
    where value ->> 'staff_id' = '6d300000-0000-4000-8000-000000000002';
   if (v_preview_employee ->> 'gross')::numeric is distinct from 6500::numeric
      or (v_preview_employee ->> 'additions_total')::numeric is distinct from 200::numeric
-     or (v_preview_employee ->> 'other_deductions')::numeric is distinct from 5000::numeric
-     or (v_preview_employee ->> 'net_preview')::numeric is distinct from 1700::numeric then
-    raise exception 'FAIL 7 preview: expected gross/additions/deductions/net 6500/200/5000/1700; got %/%/%/%',
+     or (v_preview_employee ->> 'other_deductions')::numeric is distinct from 3000::numeric
+     or (v_preview_employee ->> 'net_preview')::numeric is distinct from 3700::numeric then
+    raise exception 'FAIL 7 preview: expected gross/additions/deductions/net 6500/200/3000/3700; got %/%/%/%',
       v_preview_employee ->> 'gross',
       v_preview_employee ->> 'additions_total',
       v_preview_employee ->> 'other_deductions',
@@ -619,9 +635,9 @@ begin
 
   if v_gross is distinct from 6700::numeric
      or v_additions is distinct from 200::numeric
-     or v_deductions is distinct from 5000::numeric
-     or v_net is distinct from 1700::numeric then
-    raise exception 'FAIL 7: expected gross/additions/deductions/net 6700/200/5000/1700; got %/%/%/%',
+     or v_deductions is distinct from 3000::numeric
+     or v_net is distinct from 3700::numeric then
+    raise exception 'FAIL 7: expected gross/additions/deductions/net 6700/200/3000/3700; got %/%/%/%',
       v_gross, v_additions, v_deductions, v_net;
   end if;
   if (select count(*) from hr.payroll_statements
@@ -631,6 +647,13 @@ begin
            '6d300000-0000-4000-8000-000000000005',
            '6d300000-0000-4000-8000-000000000006')) is distinct from 3 then
     raise exception 'FAIL 7a: generated statements omitted an employee with service days';
+  end if;
+  if exists (
+    select 1 from hr.payroll_statements
+     where run_id = v_run_id
+       and staff_id = '6d300000-0000-4000-8000-000000000007'
+  ) then
+    raise exception 'FAIL 7a: null-hire employee terminated before the period received a statement';
   end if;
   select gross into v_gross from hr.payroll_statements
    where run_id = v_run_id and staff_id = '6d300000-0000-4000-8000-000000000004';
@@ -656,7 +679,7 @@ begin
          and l.source_type = 'adjustment'
          and l.source_id = v_adjustment_id
          and l.kind = 'deduction'
-         and l.amount = 5000) is distinct from 1 then
+         and l.amount = 3000) is distinct from 1 then
     raise exception 'FAIL 7c: accepted deduction needs exactly one statement ledger line';
   end if;
   if (select count(*) from hr.adjustments a

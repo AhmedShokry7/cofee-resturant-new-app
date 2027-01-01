@@ -13,7 +13,30 @@ export function expectedObjectPath(
   if (!isInvoiceId(invoiceId) || !HASH_RE.test(snapshotHash)) {
     throw new Error("invalid_invoice_identity");
   }
-  return `invoices/${invoiceId}/${snapshotHash}.pdf`;
+  return `invoices/${invoiceId}/${snapshotHash}-pdfa3.pdf`;
+}
+
+export function expectedAdjustmentObjectPath(
+  adjustmentId: string,
+  snapshotHash: string,
+): string {
+  if (!isInvoiceId(adjustmentId) || !HASH_RE.test(snapshotHash)) {
+    throw new Error("invalid_invoice_identity");
+  }
+  return `adjustments/${adjustmentId}/${snapshotHash}-pdfa3.pdf`;
+}
+
+export function expectedXmlObjectPath(
+  documentId: string,
+  snapshotHash: string,
+  adjustment = false,
+): string {
+  if (!isInvoiceId(documentId) || !HASH_RE.test(snapshotHash)) {
+    throw new Error("invalid_invoice_identity");
+  }
+  return `${
+    adjustment ? "adjustments" : "invoices"
+  }/${documentId}/${snapshotHash}.xml`;
 }
 
 export function validateInvoiceSnapshot(
@@ -77,11 +100,19 @@ export function validateInvoiceSnapshot(
   ) {
     throw new Error("invalid_invoice_type");
   }
+  if (invoiceType !== "receipt") checkAmounts(snapshot);
+}
+
+function checkAmounts(snapshot: Record<string, unknown>) {
+  const gross = decimal(snapshot.grand_total);
+  const vat = decimal(snapshot.vat_amount);
+  if (Number(vat) > Number(gross)) throw new Error("invalid_invoice_amount");
 }
 
 export function buildZatcaPhaseOneQrPayload(
   snapshot: Record<string, any>,
 ): string {
+  checkAmounts(snapshot);
   const seller = snapshot.seller ?? {};
   if (snapshot.test_only === true && snapshot.test_qr_structure_only === true) {
     const issuedAt = new Date(snapshot.issued_at);
@@ -126,6 +157,10 @@ function encodeTlv(fields: [number, string][]): string {
 }
 
 function decimal(value: unknown): string {
+  if (
+    (typeof value !== "number" && typeof value !== "string") ||
+    !/^\d{1,10}(?:\.\d{1,2})?$/.test(String(value))
+  ) throw new Error("invalid_invoice_amount");
   const parsed = Number(value);
   if (!Number.isFinite(parsed) || parsed < 0) {
     throw new Error("invalid_invoice_amount");

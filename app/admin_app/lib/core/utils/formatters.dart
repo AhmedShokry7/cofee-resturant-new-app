@@ -6,10 +6,13 @@ import 'package:admin_app/core/utils/localized_digits.dart';
 /// without a currency code attached to it.
 String formatAmount(num value) {
   final fixed = value.toDouble().toStringAsFixed(2);
-  final parts = fixed.split('.');
-  final whole = _groupDigits(parts.first);
-  final fraction = parts.length > 1 ? parts[1] : '00';
-  return localizeDigits('$whole.$fraction');
+  final point = fixed.indexOf('.');
+  if (point < 0) return localizeDigits('${_groupDigits(fixed)}.00');
+  if (point <= 3 || (point == 4 && fixed.startsWith('-'))) {
+    return localizeDigits(fixed);
+  }
+  final whole = _groupDigits(fixed.substring(0, point));
+  return localizeDigits('$whole${fixed.substring(point)}');
 }
 
 String formatCount(int value) => localizeDigits(_groupDigits('$value'));
@@ -42,15 +45,15 @@ String formatDateTime(DateTime? value) {
 
 String _groupDigits(String digits) {
   final negative = digits.startsWith('-');
-  final body = negative ? digits.substring(1) : digits;
-  final buffer = StringBuffer();
-  for (var i = 0; i < body.length; i++) {
-    if (i > 0 && (body.length - i) % 3 == 0) {
-      buffer.write(',');
-    }
-    buffer.write(body[i]);
+  final length = digits.length - (negative ? 1 : 0);
+  if (length <= 3) return digits;
+  final first = digits.length - ((length - 1) ~/ 3) * 3;
+  final buffer = StringBuffer(digits.substring(0, first));
+  for (var i = first; i < digits.length; i += 3) {
+    buffer.write(',');
+    buffer.write(digits.substring(i, i + 3));
   }
-  return negative ? '-${buffer.toString()}' : buffer.toString();
+  return buffer.toString();
 }
 
 String _two(int value) => value.toString().padLeft(2, '0');

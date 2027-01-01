@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:admin_app/core/locale/app_locale.dart';
+import 'package:admin_app/core/theme/theme_class.dart';
 import 'package:admin_app/features/hr/employee_cases/hr_employee_case.dart';
 import 'package:admin_app/features/hr/employee_cases/hr_employee_case_repository.dart';
 import 'package:admin_app/features/hr/employee_cases/hr_employee_cases_cubit.dart';
@@ -205,5 +207,97 @@ void main() {
 
     expect(repository.createCalls, 1);
     expect(repository.createdType, 'performance');
+  });
+
+  testWidgets('employee case form remains accessible in compact RTL at 200%', (
+    tester,
+  ) async {
+    AppLocale.instance.debugSet(AppLanguage.arabic);
+    addTearDown(() => AppLocale.instance.debugSet(AppLanguage.english));
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final semantics = tester.ensureSemantics();
+
+    final cubit = HrEmployeeCasesCubit(
+      repository: _FakeEmployeeCaseRepository(),
+    );
+    addTearDown(cubit.close);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeClass.light(),
+        locale: const Locale('ar'),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: const TextScaler.linear(2)),
+          child: Directionality(
+            textDirection: TextDirection.rtl,
+            child: child!,
+          ),
+        ),
+        home: Scaffold(
+          body: HrEmployeeCasesPanel(
+            staffId: 'employee-1',
+            canWrite: true,
+            cubit: cubit,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('hrEmployeeCaseTitle')), findsOneWidget);
+    await expectLater(tester, meetsGuideline(textContrastGuideline));
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+    expect(tester.takeException(), isNull);
+    semantics.dispose();
+  });
+
+  testWidgets('employee cases meet dark-theme accessibility guidance', (
+    tester,
+  ) async {
+    AppLocale.instance.debugSet(AppLanguage.arabic);
+    addTearDown(() => AppLocale.instance.debugSet(AppLanguage.english));
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final semantics = tester.ensureSemantics();
+
+    final cubit = HrEmployeeCasesCubit(
+      repository: _FakeEmployeeCaseRepository(),
+    );
+    addTearDown(cubit.close);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeClass.dark(),
+        locale: const Locale('ar'),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: const TextScaler.linear(2)),
+          child: Directionality(
+            textDirection: TextDirection.rtl,
+            child: child!,
+          ),
+        ),
+        home: Scaffold(
+          body: HrEmployeeCasesPanel(
+            staffId: 'employee-1',
+            canWrite: true,
+            cubit: cubit,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('hrEmployeeCaseTitle')), findsOneWidget);
+    await expectLater(tester, meetsGuideline(textContrastGuideline));
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+    expect(tester.takeException(), isNull);
+    semantics.dispose();
   });
 }

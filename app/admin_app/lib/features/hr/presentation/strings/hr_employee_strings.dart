@@ -18,6 +18,7 @@ abstract final class HrEmployeeStrings {
   static String get performanceAndRelations =>
       _ar ? 'الأداء والعلاقات' : 'Performance & relations';
   static String get documents => _ar ? 'المستندات' : 'Documents';
+  static String get operations => _ar ? 'العقود والعهد' : 'Contracts & assets';
   static String get documentsPrivateHelp => _ar
       ? 'مستندات خاصة بصلاحيات وصول محددة. الملفات المتاحة PDF أو JPEG أو PNG حتى 20 ميغابايت.'
       : 'Private documents with scoped access. PDF, JPEG or PNG files up to 20 MB.';
@@ -30,6 +31,18 @@ abstract final class HrEmployeeStrings {
   static String get documentType => _ar ? 'نوع المستند' : 'Document type';
   static String get documentContract => _ar ? 'عقد عمل' : 'Employment contract';
   static String get documentIdentity => _ar ? 'هوية' : 'Identity';
+  static String get documentDeductionConsent =>
+      _ar ? 'موافقة خطية على خصم' : 'Written deduction consent';
+  static String get documentOvertimeConsent =>
+      _ar ? 'موافقة العامل على ساعات إضافية' : 'Worker overtime consent';
+  static String get documentDamageEvidence =>
+      _ar ? 'دليل واقعة أو ضرر' : 'Incident or damage evidence';
+  static String get documentArticle91NoticeDelivery =>
+      _ar ? 'إثبات تسليم إشعار المادة 91' : 'Article 91 notice delivery proof';
+  static String get documentCourtJudgment =>
+      _ar ? 'حكم المحكمة العمالية' : 'Labor Court judgment';
+  static String get documentRefundPayment =>
+      _ar ? 'إثبات استرداد خصم' : 'Deduction refund payment proof';
   static String get documentQualification => _ar ? 'مؤهل' : 'Qualification';
   static String get documentMedical => _ar ? 'مستند طبي' : 'Medical document';
   static String get documentOther => _ar ? 'مستند آخر' : 'Other document';
@@ -83,6 +96,42 @@ abstract final class HrEmployeeStrings {
       : 'No employment record is available for this account';
   static String get noValue => _ar ? 'غير محدد' : 'Not set';
   static String get noRows => _ar ? 'لا توجد سجلات' : 'No records';
+  static String get article99Title =>
+      _ar ? 'مراجعة ساعات العمل حسب المادة 99' : 'Article 99 work-hour reviews';
+  static String get article99Help => _ar
+      ? 'لا يتغير حد الموظف إلا بعد توثيق نشاط المنشأة ومهمة الموظف ومصدر المراجعة. هذا سجل مراجعة إداري ولا يثبت الأهلية القانونية بذاته.'
+      : 'A worker limit changes only after the establishment activity, employee job and review source are recorded. This is an HR review record, not independent proof of legal eligibility.';
+  static String get article99Employee => _ar ? 'الموظف' : 'Employee';
+  static String get article99DailyLimit => _ar ? 'الحد اليومي' : 'Daily limit';
+  static String get article99SevenHours => _ar ? '7 ساعات' : '7 hours';
+  static String get article99EightHours =>
+      _ar ? '8 ساعات (الحد الأساسي)' : '8 hours (baseline)';
+  static String get article99CurrentlyApplies =>
+      _ar ? 'ساري على الوظيفة الحالية' : 'Applies to current job';
+  static String get article99NeedsReview =>
+      _ar ? 'تغيّر المسمى ويحتاج مراجعة' : 'Job title changed; review required';
+  static String get article99NineHours => _ar ? '9 ساعات' : '9 hours';
+  static String get article99JobTitle =>
+      _ar ? 'المسمى الوظيفي الحالي' : 'Current job title';
+  static String get article99EstablishmentActivity =>
+      _ar ? 'النشاط المرخص للمنشأة' : 'Licensed establishment activity';
+  static String get article99Source => _ar ? 'مصدر المراجعة' : 'Review source';
+  static String get article99ConfirmActivity => _ar
+      ? 'راجعت النشاط المرخص للمنشأة ومصدره'
+      : 'I reviewed the licensed activity and its source';
+  static String get article99ConfirmJob => _ar
+      ? 'راجعت وظيفة الموظف ومصدر تصنيفه'
+      : 'I reviewed the employee job and its classification source';
+  static String get article99Save =>
+      _ar ? 'حفظ مراجعة الموظف' : 'Save employee review';
+  static String get article99Saved =>
+      _ar ? 'تم حفظ مراجعة المادة 99' : 'Article 99 review saved';
+  static String get article99Required => _ar
+      ? 'اختر موظفًا وأكمل المسمى والنشاط والمصدر والتأكيدين'
+      : 'Choose an employee and complete the job, activity, source and both confirmations';
+  static String get article99NoEmployees => _ar
+      ? 'لا يوجد موظفون ضمن نطاق صلاحيتك'
+      : 'No employees are available in your access scope';
   static String get restricted => _ar
       ? 'لا تملك صلاحية عرض هذه البيانات'
       : 'You do not have permission to view this data';

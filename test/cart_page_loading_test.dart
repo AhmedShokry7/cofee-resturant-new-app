@@ -6,6 +6,7 @@
 // a customer who genuinely has nothing must not be left staring at a skeleton.
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -14,6 +15,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:toastification/toastification.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
+import 'package:new_coffee/core/locale/app_locale.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
 import 'package:new_coffee/features/cart/data/repositories/local_cart_repository.dart';
 import 'package:new_coffee/features/cart/data/repositories/cart_repository.dart';
@@ -98,6 +100,42 @@ void main() {
     await tester.pump();
     return cubit;
   }
+
+  testWidgets(
+    'the studio publication changes the title and preserves the cart items',
+    (tester) async {
+      final locale = AppLocale.instance;
+      final previous = locale.language;
+      addTearDown(() => locale.debugSet(previous));
+      locale.debugSet(AppLanguage.arabic);
+      SharedPreferences.setMockInitialValues({
+        'cart_v1_guest': jsonEncode([
+          {'productId': '1', 'quantity': 2},
+        ]),
+      });
+      // The Admin UI test compares the entire publish payload to this fixture.
+      final file = File('app/admin_app/test/fixtures/published_cart.json');
+      final design = DesignCubit(
+        repository: FakeDesignRepository(
+          PublishedDesign.fromJson(jsonDecode(file.readAsStringSync())),
+        ),
+      );
+      addTearDown(design.close);
+      await design.initialLoad;
+      final cart = await pumpCart(
+        tester,
+        const MockProductRepository(),
+        design: design,
+      );
+      await cart.settled;
+      await tester.pumpAndSettle();
+      expect(find.text('سلة الطلبات'), findsOneWidget);
+      expect(find.text(S.cart), findsNothing);
+      expect(find.text('Espresso'), findsOneWidget);
+      expect(find.byType(ProductCard), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('a cart still on its way is not announced as empty', (
     tester,

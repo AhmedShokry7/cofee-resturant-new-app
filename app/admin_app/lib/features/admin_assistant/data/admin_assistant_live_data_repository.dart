@@ -95,6 +95,63 @@ class AdminAssistantLiveDataRepository {
     }
   }
 
+  /// Resolves only reviewed read capabilities to the same existing data
+  /// loaders used by the assistant. Periods are a closed enum; no model text,
+  /// branch ID, table name, RPC name, or SQL is forwarded to the backend.
+  Future<AdminAssistantBusinessData?> loadTool(
+    String capability, {
+    String? period,
+  }) async {
+    final window = _windowForPeriod(period);
+    switch (capability) {
+      case 'orders':
+        return _loadOperational(
+          AdminAssistantOperationalReadRepository(
+            client: _db,
+            session: session,
+          ).loadOrders(from: window.$1, until: window.$2),
+        );
+      case 'sales':
+        return _loadDashboard('sales');
+      case 'payments':
+        return _loadOperational(
+          AdminAssistantOperationalReadRepository(
+            client: _db,
+            session: session,
+          ).loadPayments(from: window.$1, until: window.$2),
+        );
+      case 'inventory':
+        return _loadInventory('');
+      case 'inventory_movements':
+        return _loadOperational(
+          AdminAssistantOperationalReadRepository(
+            client: _db,
+            session: session,
+          ).loadInventoryMovements(
+            period: switch (period) {
+              'today' => 'today',
+              'week' => 'week',
+              'month' => 'month',
+              _ => null,
+            },
+          ),
+        );
+      case 'products':
+        return _loadProductCatalog('', 'product_catalog');
+      case 'coupons':
+        return _loadDiscounts('');
+      case 'dining':
+        return _loadOperational(
+          AdminAssistantOperationalReadRepository(
+            client: _db,
+            session: session,
+          ).loadDining(),
+        );
+      default:
+        return null;
+    }
+  }
+
   Future<AdminAssistantBusinessData> _loadOperational(
     Future<AdminAssistantOperationalRead> pending,
   ) async {
@@ -114,27 +171,47 @@ class AdminAssistantLiveDataRepository {
   }
 
   (DateTime?, DateTime?) _requestedWindow(String normalizedQuery) {
-    final now = DateTime.now();
     if (normalizedQuery.contains('امبارح') ||
         normalizedQuery.contains('امس') ||
         normalizedQuery.contains('yesterday')) {
-      final end = DateTime(now.year, now.month, now.day);
-      return (end.subtract(const Duration(days: 1)), end);
+      return _windowForPeriod('yesterday');
     }
     if (normalizedQuery.contains('النهارده') ||
         normalizedQuery.contains('النهاردة') ||
         normalizedQuery.contains('اليوم') ||
         normalizedQuery.contains('today')) {
-      final start = DateTime(now.year, now.month, now.day);
-      return (start, start.add(const Duration(days: 1)));
+      return _windowForPeriod('today');
     }
     if (normalizedQuery.contains('من اول الشهر') ||
         normalizedQuery.contains('بداية الشهر') ||
         normalizedQuery.contains('this month') ||
         normalizedQuery.contains('month to date')) {
-      return (DateTime(now.year, now.month), now);
+      return _windowForPeriod('month');
     }
-    return (null, null); // The server reports its bounded 30-day default.
+    return _windowForPeriod(
+      null,
+    ); // The server reports its bounded 30-day default.
+  }
+
+  (DateTime?, DateTime?) _windowForPeriod(String? period) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    return switch (period) {
+      'today' => (today, today.add(const Duration(days: 1))),
+      'yesterday' => (today.subtract(const Duration(days: 1)), today),
+      'week' => (today.subtract(const Duration(days: 6)), now),
+      'previous_week' => (
+        today.subtract(const Duration(days: 13)),
+        today.subtract(const Duration(days: 6)),
+      ),
+      'month' => (DateTime(now.year, now.month), now),
+      'previous_month' => (
+        DateTime(now.year, now.month - 1),
+        DateTime(now.year, now.month),
+      ),
+      'last_30_days' => (now.subtract(const Duration(days: 30)), now),
+      _ => (null, null),
+    };
   }
 
   Future<AdminAssistantBusinessData> _loadOrder(String query) async {

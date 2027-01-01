@@ -56,6 +56,29 @@ class _FakeCustomerRepository extends AdminCustomerRepository {
 }
 
 void main() {
+  test(
+    'returning to a pending customer page uses its first response',
+    () async {
+      final repository = _OutOfOrderCustomerRepository();
+      final cubit = AdminCustomerCubit(repository: repository);
+      addTearDown(cubit.close);
+      final first = cubit.load(page: 0);
+      final second = cubit.load(page: 1);
+      final back = cubit.load(page: 0);
+      expect(repository.customers, hasLength(2));
+      repository.metrics.single.complete(AdminCustomerMetrics.empty);
+      const page = AdminCustomerPage(rows: [], total: 12);
+      repository.customers.first.complete(page);
+      await Future.wait([first, back]);
+      final readyOnFirstResponse =
+          cubit.state.status == AdminCustomerStatus.ready;
+      repository.customers.last.complete(page);
+      await second;
+      expect(readyOnFirstResponse, isTrue);
+      expect(cubit.state.page, 0);
+    },
+  );
+
   test('a stale customer refresh cannot replace the newest result', () async {
     final repository = _OutOfOrderCustomerRepository();
     final cubit = AdminCustomerCubit(repository: repository);

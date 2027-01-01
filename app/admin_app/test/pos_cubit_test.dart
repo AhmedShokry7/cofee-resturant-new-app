@@ -284,6 +284,7 @@ class _FakePosRepository extends AdminPosRepository {
   String? lastTableId;
   String? lastNote;
   String? lastCustomerId;
+  Map<String, dynamic>? lastCompany;
   List<Map<String, Object?>>? lastLines;
   Completer<void>? orderGate;
 
@@ -411,6 +412,7 @@ class _FakePosRepository extends AdminPosRepository {
     String? tableId,
     String? note,
     String? customerId,
+    Map<String, dynamic>? companyBuyer,
     List<Map<String, Object?>>? payments,
   }) async {
     orderCalls += 1;
@@ -421,6 +423,7 @@ class _FakePosRepository extends AdminPosRepository {
     lastTableId = tableId;
     lastNote = note;
     lastCustomerId = customerId;
+    lastCompany = companyBuyer;
     lastKey = idempotencyKey;
     lastLines = lines;
     keys.add(idempotencyKey);
@@ -613,6 +616,24 @@ const _vanilla = PosOptionValue(
 
 void main() {
   group('PosCubit load', () {
+    testWidgets('tables and shift share one network round trip', (
+      tester,
+    ) async {
+      final repository = _FakePosRepository()
+        ..tablesGate = Completer<void>()
+        ..shiftGate = Completer<void>();
+      final cubit = _createCubit(repository);
+      final loading = cubit.load();
+      await tester.pump();
+      expect(repository.tableCalls, 1);
+      final concurrent = repository.shiftCalls;
+      repository.tablesGate!.complete();
+      repository.shiftGate!.complete();
+      await tester.pump();
+      await loading;
+      expect(concurrent, 1);
+    });
+
     test('prepares the branch, cash payment and the menu', () async {
       final repository = _FakePosRepository();
       final cubit = _createCubit(repository);
@@ -910,6 +931,24 @@ void main() {
       expect(await cubit.placeOrder(), PosCheckoutOutcome.success);
       expect(repository.orderCalls, 1);
       await _settle();
+    });
+
+    test('company buyer is sent only for the selected sale', () async {
+      final repository = _FakePosRepository();
+      final cubit = _createCubit(repository);
+      await cubit.load();
+      const buyer = {'name': 'شركة اختبار', 'vatNumber': '310000000000003'};
+      for (final company in [buyer, null]) {
+        cubit.addToCart(cubit.state.productById('p-latte')!);
+        cubit.setCashReceived(cubit.state.cartTotal);
+        expect(
+          await cubit.placeOrder(companyBuyer: company),
+          PosCheckoutOutcome.success,
+        );
+        expect(repository.lastCompany, company);
+        await _settle();
+        cubit.dismissReceipt();
+      }
     });
 
     test('an open drawer loads its live totals with the menu', () async {

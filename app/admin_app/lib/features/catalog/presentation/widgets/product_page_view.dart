@@ -110,28 +110,20 @@ class ProductPageBody extends StatelessWidget {
                 Expanded(child: footer ?? const SizedBox.shrink()),
               ],
             )
-          : SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  header,
-                  const SizedBox(height: AppSpacing.lg),
-                  ProductRecords(
-                    products: products,
-                    categories: categories,
-                    savingProductId: savingProductId,
-                    onCreateCategory: onCreateCategory,
-                    onToggleFeatured: onToggleFeatured,
-                    onDelete: onDelete,
-                    onSave: onSave,
-                    onOpenImages: onOpenImages,
-                    onOpenOptions: onOpenOptions,
-                    onSelect: onSelect,
-                    selectedIds: selectedIds,
-                    footer: footer,
-                  ),
-                ],
-              ),
+          : ProductRecords(
+              header: header,
+              products: products,
+              categories: categories,
+              savingProductId: savingProductId,
+              onCreateCategory: onCreateCategory,
+              onToggleFeatured: onToggleFeatured,
+              onDelete: onDelete,
+              onSave: onSave,
+              onOpenImages: onOpenImages,
+              onOpenOptions: onOpenOptions,
+              onSelect: onSelect,
+              selectedIds: selectedIds,
+              footer: footer,
             ),
     );
   }

@@ -1,3 +1,5 @@
+import '../domain/hr_payroll_models.dart';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:admin_app/core/error/admin_error_message.dart';
 
@@ -9,6 +11,51 @@ class HrPayrollCubit extends Cubit<HrPayrollState> {
   HrPayrollCubit({HrPayrollRepository? repository})
     : _repository = repository ?? SupabaseHrPayrollRepository(),
       super(_initial());
+  Future<HrJson> exportRun(String id) => _repository.exportRun(id);
+  Future<HrJson> loadWpsReadiness(String id) =>
+      _repository.loadWpsReadiness(id);
+  Future<HrJson> generateWpsFile({
+    required String runId,
+    required String fileReference,
+    required DateTime valueDate,
+  }) => _repository.generateWpsFile(
+    runId: runId,
+    fileReference: fileReference,
+    valueDate: valueDate,
+  );
+  Future<HrJson?> loadWpsEmployeeProfile(String staffId) =>
+      _repository.loadWpsEmployeeProfile(staffId);
+  Future<HrJson?> loadWpsEstablishmentProfile() =>
+      _repository.loadWpsEstablishmentProfile();
+  Future<void> saveWpsEmployeeProfile({
+    required String staffId,
+    required String bankCode,
+    required String bankName,
+    required String iban,
+    required String legalName,
+    required String idKind,
+    required String idNumber,
+  }) => _repository.saveWpsEmployeeProfile(
+    staffId: staffId,
+    bankCode: bankCode,
+    bankName: bankName,
+    iban: iban,
+    legalName: legalName,
+    idKind: idKind,
+    idNumber: idNumber,
+  );
+  Future<void> saveWpsEstablishmentProfile({
+    required String bankDestinationCode,
+    required String establishmentBankId,
+    required String molEstablishmentId,
+    required String bankIban,
+  }) => _repository.saveWpsEstablishmentProfile(
+    bankDestinationCode: bankDestinationCode,
+    establishmentBankId: establishmentBankId,
+    molEstablishmentId: molEstablishmentId,
+    bankIban: bankIban,
+  );
+
   final HrPayrollRepository _repository;
 
   static HrPayrollState _initial() {
@@ -44,10 +91,16 @@ class HrPayrollCubit extends Cubit<HrPayrollState> {
     }
   }
 
-  Future<void> loadRun(String id) async {
+  Future<void> loadRun(
+    String id, {
+    bool includeAttendanceReview = false,
+  }) async {
     emit(state.copyWith(actionBusy: true, clearError: true));
     try {
-      final detail = await _repository.loadRun(id);
+      final detail = await _repository.loadRun(
+        id,
+        includeAttendanceReview: includeAttendanceReview,
+      );
       if (!isClosed) emit(state.copyWith(detail: detail, actionBusy: false));
     } catch (error) {
       if (!isClosed) {
@@ -58,12 +111,17 @@ class HrPayrollCubit extends Cubit<HrPayrollState> {
     }
   }
 
-  Future<void> loadPreview() async {
+  Future<void> loadPreview({
+    bool includeAttendanceData = true,
+    bool includeAttendanceReview = true,
+  }) async {
     emit(state.copyWith(actionBusy: true, clearError: true));
     try {
       final preview = await _repository.preview(
         state.selectedYear,
         state.selectedMonth,
+        includeAttendanceData: includeAttendanceData,
+        includeAttendanceReview: includeAttendanceReview,
       );
       if (!isClosed) emit(state.copyWith(preview: preview, actionBusy: false));
     } catch (error) {
@@ -72,6 +130,31 @@ class HrPayrollCubit extends Cubit<HrPayrollState> {
           state.copyWith(actionBusy: false, error: adminErrorMessage(error)),
         );
       }
+    }
+  }
+
+  Future<bool> recordAttendanceReview(String note) async {
+    final preview = state.preview;
+    if (preview == null) return false;
+    emit(state.copyWith(actionBusy: true, clearError: true));
+    try {
+      await _repository.recordAttendanceReview(
+        preview.year,
+        preview.month,
+        note,
+      );
+      final refreshed = await _repository.preview(preview.year, preview.month);
+      if (!isClosed) {
+        emit(state.copyWith(preview: refreshed, actionBusy: false));
+      }
+      return true;
+    } catch (error) {
+      if (!isClosed) {
+        emit(
+          state.copyWith(actionBusy: false, error: adminErrorMessage(error)),
+        );
+      }
+      return false;
     }
   }
 

@@ -125,7 +125,13 @@ List<({String route, Object arguments})> customerAuditArgumentRoutes() {
     ),
     (route: ProductDetailsPage.routeName, arguments: product),
     (route: BundleDetailsPage.routeName, arguments: bundle),
-    (route: SubscriptionPlanDetailsPage.routeName, arguments: plan),
+    (
+      route: SubscriptionPlanDetailsPage.routeName,
+      arguments: SubscriptionPlanDetailsArgs(
+        plan: plan,
+        branchId: 'audit-branch',
+      ),
+    ),
     (route: OrderDetailsPage.routeName, arguments: activeOrder),
     (route: BannerDetailsPage.routeName, arguments: banner),
     (

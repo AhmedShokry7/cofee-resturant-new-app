@@ -344,8 +344,18 @@ async function preparePayment(req: Request): Promise<Response> {
       return json({ error: "Subscription is not pending payment" }, 409);
     }
     const plan = isRecord(subscription.plan) ? subscription.plan : {};
-    amount = plan.price;
-    currency = String(plan.currency_code ?? "").toUpperCase();
+    const quote = await serviceFetch("/rpc/subscription_payment_quote", {
+      method: "POST",
+      body: JSON.stringify({ p_subscription_id: subscriptionId }),
+    });
+    if (!isRecord(quote) || quote.ready !== true) {
+      return json({ error: "Subscription tax configuration is not ready", code: "subscription_tax_policy_pending" }, 409);
+    }
+    if (quote.environment !== "production") {
+      return json({ error: "Subscription provider payments require an authorized production route", code: "subscription_environment_blocked" }, 409);
+    }
+    amount = quote.amount;
+    currency = String(quote.currency_code ?? plan.currency_code ?? "").toUpperCase();
     targetId = subscriptionId;
   }
 
@@ -381,16 +391,21 @@ async function preparePayment(req: Request): Promise<Response> {
       )
       : json({ error: "Payment availability cannot be verified" }, 503);
   }
-  const reserved = await serviceFetch("/rpc/reserve_moyasar_target_attempt", {
+  const reservation = {
+    p_user_id: user.id,
+    p_payment_id: crypto.randomUUID(),
+    p_order_id: orderId || null,
+    p_subscription_id: subscriptionId || null,
+    p_amount: amount,
+    p_currency_code: currency,
+  } as Record<string, unknown>;
+  const reservationPath = subscriptionId
+    ? "/rpc/reserve_moyasar_subscription_attempt"
+    : "/rpc/reserve_moyasar_target_attempt";
+  if (subscriptionId) reservation.p_zatca_environment = "production";
+  const reserved = await serviceFetch(reservationPath, {
     method: "POST",
-    body: JSON.stringify({
-      p_user_id: user.id,
-      p_payment_id: crypto.randomUUID(),
-      p_order_id: orderId || null,
-      p_subscription_id: subscriptionId || null,
-      p_amount: amount,
-      p_currency_code: currency,
-    }),
+    body: JSON.stringify(reservation),
   });
   if (reserved?.same_price !== true ||
       !reservationMatchesPrice(reserved, minorAmount, currency) ||

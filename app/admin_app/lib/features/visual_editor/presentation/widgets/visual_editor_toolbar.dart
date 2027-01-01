@@ -1,3 +1,4 @@
+import 'package:admin_app/features/visual_editor/presentation/widgets/studio_dialog_widgets.dart';
 import 'package:admin_app/core/feedback/admin_toastification.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -506,14 +507,25 @@ Future<void> confirmVisualEditorDiscard(
   final confirmed = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: Text(S.visualEditorDiscardTitle),
-      content: Text(S.visualEditorDiscardConfirm),
+      title: StudioDialogHeading(
+        AppIcons.alert01,
+        S.visualEditorDiscardTitle,
+        destructive: true,
+      ),
+      content: SizedBox(
+        width: AppDimensions.dialogFormWidth,
+        child: Text(S.visualEditorDiscardConfirm),
+      ),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(ctx).pop(false),
           child: Text(S.cancel),
         ),
         FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: Theme.of(ctx).colorScheme.error,
+            foregroundColor: Theme.of(ctx).colorScheme.onError,
+          ),
           onPressed: () => Navigator.of(ctx).pop(true),
           child: Text(S.visualEditorDiscard),
         ),
@@ -544,6 +556,7 @@ class _VersionsDialog extends StatefulWidget {
 }
 
 class _VersionsDialogState extends State<_VersionsDialog> {
+  String _query = '';
   late List<PublishedVersionInfo> _versions;
   late int? _nextBeforeVersion;
   late bool _hasMore;
@@ -615,10 +628,21 @@ class _VersionsDialogState extends State<_VersionsDialog> {
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
+    final visible = _versions
+        .where(
+          (v) => [
+            _names[v.id]?.text,
+            _notes[v.id]?.text,
+            v.versionNumber.toString(),
+            v.publishedAt.toString(),
+          ].any((value) => value?.toLowerCase().contains(_query) ?? false),
+        )
+        .toList();
     return AlertDialog(
-      title: Text(S.visualEditorVersionsTitle),
+      insetPadding: const EdgeInsets.all(AppSpacing.lg),
+      title: StudioDialogHeading(AppIcons.time01, S.visualEditorVersionsTitle),
       content: SizedBox(
-        width: 620,
+        width: AppDimensions.dialogWideWidth,
         height: 520,
         child: _versions.isEmpty
             ? Padding(
@@ -633,114 +657,132 @@ class _VersionsDialogState extends State<_VersionsDialog> {
                   ),
                 ),
               )
-            : ListView.builder(
-                itemCount: _versions.length + (_hasMore ? 1 : 0),
-                itemBuilder: (context, index) {
-                  if (index == _versions.length) {
-                    return Center(
-                      child: _loadingMore
-                          ? const CircularProgressIndicator()
-                          : TextButton(
-                              onPressed: _loadMore,
-                              child: Text(
-                                _loadMoreFailed ? S.retry : S.posShiftLoadMore,
-                              ),
-                            ),
-                    );
-                  }
-                  final version = _versions[index];
-                  final when = version.publishedAt;
-                  final busy = _busy.contains(version.id);
-                  return Card(
-                    margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-                    child: Padding(
-                      padding: const EdgeInsets.all(AppSpacing.md),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: TextField(
-                                  controller: _names[version.id],
-                                  maxLength: 120,
-                                  decoration: InputDecoration(
-                                    isDense: true,
-                                    labelText: S.visualEditorVersionName,
-                                    counterText: '',
+            : Column(
+                children: [
+                  StudioSearch((value) => setState(() => _query = value)),
+                  const SizedBox(height: AppSpacing.md),
+                  if (visible.isEmpty) Text(S.studioNoMatches),
+                  Expanded(
+                    child: ListView.builder(
+                      itemCount: visible.length + (_hasMore ? 1 : 0),
+                      itemBuilder: (context, index) {
+                        if (index == visible.length) {
+                          return Center(
+                            child: _loadingMore
+                                ? const CircularProgressIndicator()
+                                : TextButton(
+                                    onPressed: _loadMore,
+                                    child: Text(
+                                      _loadMoreFailed
+                                          ? S.retry
+                                          : S.posShiftLoadMore,
+                                    ),
                                   ),
-                                ),
-                              ),
-                              TextButton(
-                                onPressed: widget.canPublish
-                                    ? () => _preview(context, version)
-                                    : null,
-                                child: Text(S.visualEditorVersionPreview),
-                              ),
-                              IconButton(
-                                tooltip: S.visualEditorRestore,
-                                onPressed: widget.canPublish && !busy
-                                    ? () => _confirmRestore(context, version)
-                                    : null,
-                                icon: const Icon(Icons.restore_outlined),
-                              ),
-                              IconButton(
-                                tooltip: S.visualEditorDeleteVersion,
-                                onPressed: widget.canPublish && !busy
-                                    ? () => _delete(context, version)
-                                    : null,
-                                icon: const Icon(Icons.delete_outline),
-                              ),
-                            ],
-                          ),
-                          Text(
-                            '${when.year}-${when.month.toString().padLeft(2, '0')}-'
-                            '${when.day.toString().padLeft(2, '0')} '
-                            '${when.hour.toString().padLeft(2, '0')}:'
-                            '${when.minute.toString().padLeft(2, '0')}',
-                            style: TextStyle(fontSize: AppFontSizes.size11),
-                          ),
-                          const SizedBox(height: AppSpacing.sm),
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(
-                                child: TextField(
-                                  controller: _notes[version.id],
-                                  maxLength: 500,
-                                  minLines: 1,
-                                  maxLines: 2,
-                                  decoration: InputDecoration(
-                                    isDense: true,
-                                    labelText: S.visualEditorVersionNote,
-                                    hintText: S.visualEditorVersionNoteHint,
-                                    counterText: '',
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: AppSpacing.sm),
-                              IconButton(
-                                tooltip: S.save,
-                                onPressed: busy
-                                    ? null
-                                    : () => _saveNote(version),
-                                icon: busy
-                                    ? const SizedBox(
-                                        width: 18,
-                                        height: 18,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2,
+                          );
+                        }
+                        final version = visible[index];
+                        final when = version.publishedAt;
+                        final busy = _busy.contains(version.id);
+                        return Card(
+                          key: ValueKey(version.id),
+                          margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+                          child: Padding(
+                            padding: const EdgeInsets.all(AppSpacing.md),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: TextField(
+                                        controller: _names[version.id],
+                                        maxLength: 120,
+                                        decoration: InputDecoration(
+                                          isDense: true,
+                                          labelText: S.visualEditorVersionName,
+                                          counterText: '',
                                         ),
-                                      )
-                                    : const Icon(Icons.save_outlined),
-                              ),
-                            ],
+                                      ),
+                                    ),
+                                    TextButton(
+                                      onPressed: widget.canPublish
+                                          ? () => _preview(context, version)
+                                          : null,
+                                      child: Text(S.visualEditorVersionPreview),
+                                    ),
+                                    IconButton(
+                                      tooltip: S.visualEditorRestore,
+                                      onPressed: widget.canPublish && !busy
+                                          ? () => _confirmRestore(
+                                              context,
+                                              version,
+                                            )
+                                          : null,
+                                      icon: const Icon(Icons.restore_outlined),
+                                    ),
+                                    IconButton(
+                                      tooltip: S.visualEditorDeleteVersion,
+                                      onPressed: widget.canPublish && !busy
+                                          ? () => _delete(context, version)
+                                          : null,
+                                      icon: const Icon(Icons.delete_outline),
+                                    ),
+                                  ],
+                                ),
+                                Text(
+                                  '${when.year}-${when.month.toString().padLeft(2, '0')}-'
+                                  '${when.day.toString().padLeft(2, '0')} '
+                                  '${when.hour.toString().padLeft(2, '0')}:'
+                                  '${when.minute.toString().padLeft(2, '0')}',
+                                  style: TextStyle(
+                                    fontSize: AppFontSizes.size11,
+                                  ),
+                                ),
+                                const SizedBox(height: AppSpacing.sm),
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Expanded(
+                                      child: TextField(
+                                        controller: _notes[version.id],
+                                        maxLength: 500,
+                                        minLines: 1,
+                                        maxLines: 2,
+                                        decoration: InputDecoration(
+                                          isDense: true,
+                                          labelText: S.visualEditorVersionNote,
+                                          hintText:
+                                              S.visualEditorVersionNoteHint,
+                                          counterText: '',
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: AppSpacing.sm),
+                                    IconButton(
+                                      tooltip: S.save,
+                                      onPressed: busy
+                                          ? null
+                                          : () => _saveNote(version),
+                                      icon: busy
+                                          ? const SizedBox(
+                                              width: 18,
+                                              height: 18,
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 2,
+                                              ),
+                                            )
+                                          : const Icon(Icons.save_outlined),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
                           ),
-                        ],
-                      ),
+                        );
+                      },
                     ),
-                  );
-                },
+                  ),
+                ],
               ),
       ),
       actions: [

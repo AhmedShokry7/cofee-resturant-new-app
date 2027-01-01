@@ -193,7 +193,7 @@ class _PushCard extends StatelessWidget {
                   ),
                   const SizedBox(height: AppSizes.px2),
                   Text(
-                    S.notificationsDeliveryFailure,
+                    notificationDeliveryReasonLabel(push.lastError),
                     style: TextStyle(
                       color: adminFlagForeground(theme, AppColor.trendNegative),
                       fontSize: AppFontSizes.size9,

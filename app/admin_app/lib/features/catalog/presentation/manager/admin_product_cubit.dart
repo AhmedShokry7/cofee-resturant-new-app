@@ -54,6 +54,7 @@ class AdminProductCubit extends Cubit<AdminProductState> {
   final Duration searchDebounce;
 
   Timer? _searchTimer;
+  int? _searchGeneration;
   int _catalogGeneration = 0;
   final PostgresChangesFeed? _liveFeed;
   bool _liveStarted = false;
@@ -246,10 +247,15 @@ class AdminProductCubit extends Cubit<AdminProductState> {
     if (isClosed) return;
     final term = query.trim();
     if (term == state.search && state.status == AdminProductStatus.ready) {
+      if (_searchGeneration == _catalogGeneration) {
+        _searchTimer?.cancel();
+        _catalogGeneration++;
+      }
       return;
     }
 
     final generation = ++_catalogGeneration;
+    _searchGeneration = generation;
     emit(state.copyWith(clearLoadingMore: true, clearError: true));
     _searchTimer?.cancel();
     if (term.isEmpty) {
@@ -280,6 +286,8 @@ class AdminProductCubit extends Cubit<AdminProductState> {
     } catch (error) {
       if (isClosed || generation != _catalogGeneration) return;
       emit(state.copyWith(errorMessage: _writeMessage(error)));
+    } finally {
+      if (_searchGeneration == generation) _searchGeneration = null;
     }
   }
 

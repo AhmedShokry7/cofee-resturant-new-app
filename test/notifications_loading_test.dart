@@ -7,6 +7,7 @@ import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/features/notifications/data/model/notification_model.dart';
 import 'package:new_coffee/features/notifications/data/model/notification_preferences.dart';
+import 'package:new_coffee/features/notifications/data/model/push_marketing_consents.dart';
 import 'package:new_coffee/features/notifications/data/repositories/notification_repository.dart';
 import 'package:new_coffee/features/notifications/data/repositories/push_repository.dart';
 import 'package:new_coffee/features/notifications/presentation/manager/notifications/notifications_cubit.dart';
@@ -91,6 +92,7 @@ class _FakePushRepository implements PushRepository {
   _FakePushRepository({this.row = const NotificationPreferences()});
 
   NotificationPreferences row;
+  PushMarketingConsents marketing = const PushMarketingConsents();
 
   @override
   Future<NotificationPreferences> preferences() async => row;
@@ -132,6 +134,15 @@ class _FakePushRepository implements PushRepository {
 
   @override
   Future<bool> unregisterToken(String token) async => true;
+
+  @override
+  Future<PushMarketingConsents> marketingConsents() async => marketing;
+
+  @override
+  Future<bool> setPushMarketingConsent({
+    required PushMarketingPurpose purpose,
+    required bool granted,
+  }) async => true;
 }
 
 /// Noon of the day `daysAgo` counts back from today.

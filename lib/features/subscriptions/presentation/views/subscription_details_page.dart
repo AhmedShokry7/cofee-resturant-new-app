@@ -6,6 +6,8 @@ import 'package:new_coffee/shared/widgets/custom_btn.dart';
 import 'package:new_coffee/shared/widgets/design_text.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/services/supabase_service.dart';
@@ -669,6 +671,16 @@ class _SubscriptionBody extends StatelessWidget {
             SizedBox(height: AppSpacing.lg),
             _SubscriptionFacts(subscription: subscription),
             SizedBox(height: AppSpacing.md),
+            if (context.read<SubscriptionRepository>()
+                is SubscriptionFiscalInvoiceDelivery) ...[
+              _SubscriptionFiscalInvoices(
+                subscriptionId: subscription.id,
+                repository:
+                    context.read<SubscriptionRepository>()
+                        as SubscriptionFiscalInvoiceDelivery,
+              ),
+              SizedBox(height: AppSpacing.lg),
+            ],
             Card(
               margin: EdgeInsets.zero,
               elevation: 0,
@@ -833,12 +845,34 @@ class _SubscriptionBody extends StatelessWidget {
       return;
     }
     if (!context.mounted) return;
-    CardPaymentPage.pushForSubscription(
-      context,
-      subscriptionId: renewed.id,
-      amount: plan.price,
-      currency: plan.currencyCode,
-    );
+    try {
+      final quote = await context.read<SubscriptionRepository>().paymentQuote(
+        subscriptionId: renewed.id,
+      );
+      if (quote['ready'] != true || quote['environment'] != 'production') {
+        messenger.showAppToast(
+          SnackBar(content: Text(S.subscriptionInvoiceConfigurationPending)),
+        );
+        return;
+      }
+      final amount = double.tryParse('${quote['amount']}');
+      final currency = '${quote['currency_code'] ?? ''}';
+      if (amount == null || amount <= 0 || currency.isEmpty) {
+        throw StateError('Subscription payment quote is invalid.');
+      }
+      if (!context.mounted) return;
+      CardPaymentPage.pushForSubscription(
+        context,
+        subscriptionId: renewed.id,
+        amount: amount,
+        currency: currency,
+      );
+    } catch (_) {
+      if (!context.mounted) return;
+      messenger.showAppToast(
+        SnackBar(content: Text(S.subscriptionInvoiceConfigurationPending)),
+      );
+    }
   }
 
   Future<void> _cancel(BuildContext context) async {
@@ -853,6 +887,293 @@ class _SubscriptionBody extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+class _SubscriptionFiscalInvoices extends StatefulWidget {
+  const _SubscriptionFiscalInvoices({
+    required this.subscriptionId,
+    required this.repository,
+  });
+
+  final String subscriptionId;
+  final SubscriptionFiscalInvoiceDelivery repository;
+
+  @override
+  State<_SubscriptionFiscalInvoices> createState() =>
+      _SubscriptionFiscalInvoicesState();
+}
+
+class _SubscriptionFiscalInvoicesState
+    extends State<_SubscriptionFiscalInvoices> {
+  late Future<List<Map<String, dynamic>>> _invoices;
+  String? _busyDocument;
+
+  @override
+  void initState() {
+    super.initState();
+    _invoices = widget.repository.fiscalInvoices(widget.subscriptionId);
+  }
+
+  @override
+  void didUpdateWidget(covariant _SubscriptionFiscalInvoices oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.subscriptionId != widget.subscriptionId ||
+        oldWidget.repository != widget.repository) {
+      _invoices = widget.repository.fiscalInvoices(widget.subscriptionId);
+    }
+  }
+
+  Future<void> _deliver(
+    String documentId, {
+    required bool adjustment,
+    required String intent,
+    String artifact = 'pdfa3_xml',
+    String? documentNumber,
+  }) async {
+    if (_busyDocument != null) return;
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _busyDocument = documentId);
+    try {
+      final document = await widget.repository.fiscalDocument(
+        documentId,
+        adjustment: adjustment,
+        intent: intent,
+        artifact: artifact,
+      );
+      if (!mounted) return;
+      final url = document == null
+          ? null
+          : artifact == 'xml'
+          ? document['xml_signed_url']?.toString()
+          : document['signed_url']?.toString();
+      final uri = url == null ? null : Uri.tryParse(url);
+      if (document == null || document['status'] != 'ready' || uri == null) {
+        messenger.showAppToast(
+          SnackBar(content: Text(S.invoiceDocumentUnavailable)),
+        );
+        return;
+      }
+      if (intent == 'share') {
+        await SharePlus.instance.share(
+          ShareParams(
+            uri: uri,
+            title: documentNumber ?? S.subscriptionFiscalInvoices,
+            text: documentNumber,
+          ),
+        );
+      } else if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+        if (!mounted) return;
+        messenger.showAppToast(
+          SnackBar(content: Text(S.invoiceDownloadFailed)),
+        );
+      }
+      if (document['history'] is List && mounted) {
+        setState(() {
+          _invoices = widget.repository.fiscalInvoices(widget.subscriptionId);
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        messenger.showAppToast(
+          SnackBar(content: Text(S.invoiceDownloadFailed)),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busyDocument = null);
+    }
+  }
+
+  @override
+  Widget build(
+    BuildContext context,
+  ) => FutureBuilder<List<Map<String, dynamic>>>(
+    future: _invoices,
+    builder: (context, snapshot) {
+      return Card(
+        margin: EdgeInsets.zero,
+        elevation: 0,
+        color: AppColor.cardSurface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.r16),
+          side: BorderSide(color: AppColor.borderColor),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                S.subscriptionFiscalInvoices,
+                style: AppFonts.semiBold16(context),
+              ),
+              SizedBox(height: AppSpacing.xs),
+              if (snapshot.connectionState != ConnectionState.done)
+                const LinearProgressIndicator()
+              else if (snapshot.hasError)
+                Row(
+                  children: [
+                    Expanded(child: Text(S.invoiceLoadFailed)),
+                    CustomTextButton(
+                      onPressed: () => setState(() {
+                        _invoices = widget.repository.fiscalInvoices(
+                          widget.subscriptionId,
+                        );
+                      }),
+                      child: Text(S.retry),
+                    ),
+                  ],
+                )
+              else if (snapshot.data?.isEmpty ?? true)
+                Text(S.invoicePending)
+              else
+                for (final invoice in snapshot.data!) ...[
+                  _documentRow(
+                    id: '${invoice['invoice_id'] ?? ''}',
+                    number: '${invoice['invoice_number'] ?? ''}',
+                    type: S.invoiceNumber,
+                    status: '${invoice['document_status'] ?? 'pending'}',
+                    adjustment: false,
+                    history: _history(invoice['delivery_history']),
+                  ),
+                  for (final rawAdjustment
+                      in (invoice['adjustments'] is List
+                          ? invoice['adjustments'] as List
+                          : const []))
+                    if (rawAdjustment is Map)
+                      _documentRow(
+                        id: '${rawAdjustment['adjustment_id'] ?? ''}',
+                        number: '${rawAdjustment['adjustment_number'] ?? ''}',
+                        type: _adjustmentLabel(
+                          '${rawAdjustment['document_type'] ?? ''}',
+                        ),
+                        status:
+                            '${rawAdjustment['document_status'] ?? 'pending'}',
+                        adjustment: true,
+                        history: _history(rawAdjustment['delivery_history']),
+                      ),
+                  Divider(color: AppColor.borderColor),
+                ],
+            ],
+          ),
+        ),
+      );
+    },
+  );
+
+  Widget _documentRow({
+    required String id,
+    required String number,
+    required String type,
+    required String status,
+    required bool adjustment,
+    required List<Map<String, dynamic>> history,
+  }) => Padding(
+    padding: EdgeInsets.symmetric(vertical: AppSpacing.xs),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('$type · $number'),
+        Text('${S.invoiceDocumentStatus}: ${S.invoiceStateLabel(status)}'),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            CustomTextButton(
+              onPressed: _busyDocument == null
+                  ? () => _deliver(
+                      id,
+                      adjustment: adjustment,
+                      intent: 'view',
+                      documentNumber: number,
+                    )
+                  : null,
+              child: Text(S.viewInvoiceDocument),
+            ),
+            CustomTextButton(
+              onPressed: _busyDocument == null
+                  ? () => _deliver(
+                      id,
+                      adjustment: adjustment,
+                      intent: 'download',
+                      documentNumber: number,
+                    )
+                  : null,
+              child: Text(S.downloadInvoice),
+            ),
+            CustomTextButton(
+              onPressed: _busyDocument == null
+                  ? () => _deliver(
+                      id,
+                      adjustment: adjustment,
+                      intent: 'share',
+                      documentNumber: number,
+                    )
+                  : null,
+              child: Text(S.shareReceipt),
+            ),
+            CustomTextButton(
+              onPressed: _busyDocument == null
+                  ? () => _deliver(
+                      id,
+                      adjustment: adjustment,
+                      intent: 'print',
+                      documentNumber: number,
+                    )
+                  : null,
+              child: Text(S.invoicePrint),
+            ),
+            CustomTextButton(
+              onPressed: _busyDocument == null
+                  ? () => _deliver(
+                      id,
+                      adjustment: adjustment,
+                      intent: 'download',
+                      artifact: 'xml',
+                      documentNumber: number,
+                    )
+                  : null,
+              child: Text(S.invoiceDownloadXml),
+            ),
+          ],
+        ),
+        if (history.isNotEmpty) ...[
+          SizedBox(height: AppSpacing.xs),
+          Text(S.invoiceDeliveryHistory),
+          for (final event in history.take(2)) Text(_deliveryEventLabel(event)),
+        ],
+      ],
+    ),
+  );
+
+  String _adjustmentLabel(String value) => switch (value.toLowerCase()) {
+    'credit_note' => S.invoiceCreditNote,
+    'debit_note' => S.invoiceDebitNote,
+    _ => value,
+  };
+
+  List<Map<String, dynamic>> _history(dynamic raw) =>
+      (raw is List ? raw : const [])
+          .whereType<Map>()
+          .map((event) => Map<String, dynamic>.from(event))
+          .toList(growable: false);
+
+  String _deliveryEventLabel(Map<String, dynamic> event) {
+    final intent = switch (event['intent']) {
+      'download' => S.invoiceDeliveryDownload,
+      'share' => S.invoiceDeliveryShare,
+      'print' => S.invoiceDeliveryPrint,
+      _ => S.invoiceDeliveryView,
+    };
+    final date = DateTime.tryParse('${event['created_at'] ?? ''}');
+    final timestamp = date == null
+        ? ''
+        : date
+              .toLocal()
+              .toIso8601String()
+              .replaceFirst('T', ' ')
+              .substring(0, 16);
+    return '$intent · ${S.invoiceDeliveryAuthorized}${timestamp.isEmpty ? '' : ' · $timestamp'}';
   }
 }
 

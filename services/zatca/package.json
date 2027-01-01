@@ -1,0 +1,13 @@
+{
+  "private": true,
+  "type": "module",
+  "name": "coffee-zatca",
+  "dependencies": {
+    "@rawasi/zatca": "0.35.0",
+    "pg": "8.16.3"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.4",
+    "prettier": "3.10.3"
+  }
+}

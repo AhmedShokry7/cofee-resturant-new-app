@@ -1,3 +1,5 @@
+import 'package:new_coffee/features/design/presentation/design_screen_theme.dart';
+
 import 'dart:async';
 
 import 'package:new_coffee/core/theme/app_color.dart';
@@ -133,7 +135,9 @@ class _MainScaffoldState extends State<MainScaffold>
     final previousBranchId = branches.state.selected?.id;
     unawaited(
       branches.load().then((_) {
-        if (!mounted || shell.index < 0 || shell.index >= MainTab.values.length) {
+        if (!mounted ||
+            shell.index < 0 ||
+            shell.index >= MainTab.values.length) {
           return;
         }
         // A changed selection already invalidates the branch-aware Cubits.
@@ -172,6 +176,13 @@ class _MainScaffoldState extends State<MainScaffold>
     }
   }
 
+  static const _pageIds = [
+    'home',
+    'categories',
+    'cart',
+    'favourites',
+    'settings',
+  ];
   Widget _scaffold(
     BuildContext context,
     MainState state,
@@ -183,13 +194,18 @@ class _MainScaffoldState extends State<MainScaffold>
       index: state.index,
       children: [
         for (var i = 0; i < tabs.length; i++)
-          state.isBuilt(i) ? tabs[i].page : const SizedBox.shrink(),
+          state.isBuilt(i)
+              ? DesignScreenTheme(pageId: _pageIds[i], child: tabs[i].page)
+              : const SizedBox.shrink(),
       ],
     ),
-    bottomNavigationBar: MainBottomBar(
-      tabs: tabs,
-      currentIndex: state.index,
-      onTap: (index) => context.read<MainCubit>().changeTab(index),
+    bottomNavigationBar: DesignScreenTheme(
+      pageId: _pageIds[state.index],
+      child: MainBottomBar(
+        tabs: tabs,
+        currentIndex: state.index,
+        onTap: (index) => context.read<MainCubit>().changeTab(index),
+      ),
     ),
   );
 

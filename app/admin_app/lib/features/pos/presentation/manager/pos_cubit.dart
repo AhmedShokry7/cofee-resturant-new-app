@@ -688,7 +688,9 @@ class PosCubit extends Cubit<PosState> {
     ];
   }
 
-  Future<PosCheckoutOutcome> placeOrder() async {
+  Future<PosCheckoutOutcome> placeOrder({
+    Map<String, dynamic>? companyBuyer,
+  }) async {
     if (state.isPlacingOrder) return PosCheckoutOutcome.busy;
     if (state.cart.isEmpty) return PosCheckoutOutcome.emptyCart;
 
@@ -738,6 +740,7 @@ class PosCubit extends Cubit<PosState> {
         note: state.orderNote,
         customerId: state.customer?.id,
         payments: payments,
+        companyBuyer: companyBuyer,
       );
       if (isClosed) return PosCheckoutOutcome.success;
 
@@ -1195,7 +1198,24 @@ class PosCubit extends Cubit<PosState> {
 
       var tables = state.tables;
       PosTablesFailure? tablesFailure;
+      var shift = state.shift;
+      var shiftKnown = state.shiftKnown;
+      PosShiftFailure? shiftFailure;
+
+      Future<void> readShift(String branch) async {
+        try {
+          shift = await _loadOpenShift(branch);
+          shiftKnown = true;
+        } on PosShiftException catch (error) {
+          shiftFailure = error.failure;
+        } catch (_) {
+          shiftFailure = PosShiftFailure.failed;
+        }
+      }
+
       if (resolvedBranch != null && resolvedBranch.isNotEmpty) {
+        final shiftRequest = ++_shiftRequestId;
+        final pendingShift = readShift(resolvedBranch);
         try {
           tables = await _loadTables(resolvedBranch);
         } on PosTablesException catch (error) {
@@ -1203,35 +1223,20 @@ class PosCubit extends Cubit<PosState> {
         } catch (_) {
           tablesFailure = PosTablesFailure.failed;
         }
+        await pendingShift;
         if (isClosed ||
             request != _requestId ||
             tablesRequest != _tablesRequestId) {
           return;
         }
-      }
-
-      var shift = state.shift;
-      var shiftKnown = state.shiftKnown;
-      PosShiftFailure? shiftFailure;
-      if (resolvedBranch == null || resolvedBranch.isEmpty) {
-        shift = null;
-        shiftKnown = false;
-      } else {
-        final shiftRequest = ++_shiftRequestId;
-        try {
-          shift = await _loadOpenShift(resolvedBranch);
-          shiftKnown = true;
-        } on PosShiftException catch (error) {
-          shiftFailure = error.failure;
-        } catch (_) {
-          shiftFailure = PosShiftFailure.failed;
-        }
-        if (isClosed || request != _requestId) return;
         if (shiftRequest != _shiftRequestId) {
           shift = state.shift;
           shiftKnown = state.shiftKnown;
           shiftFailure = state.shiftFailure;
         }
+      } else {
+        shift = null;
+        shiftKnown = false;
       }
 
       final selectedId = state.selectedTableId;

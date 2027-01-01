@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/constants/app_dimensions.dart';
 import '../../../core/locale/app_locale.dart';
 import '../../../core/locale/app_strings.dart';
+import '../../../core/theme/app_color.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../shared/widgets/admin_directory_panel.dart';
 import '../../../shared/widgets/admin_inline_error.dart';
@@ -16,6 +17,7 @@ import 'hr_settings_cubit.dart';
 import 'hr_leave_policy_strings.dart';
 import 'hr_settlement_policy_strings.dart';
 import 'hr_settings_repository.dart';
+import '../presentation/strings/hr_employee_strings.dart';
 
 class HrSettingsPage extends StatefulWidget {
   const HrSettingsPage({super.key, required this.canManage, this.cubit});
@@ -47,8 +49,19 @@ class _HrSettingsPageState extends State<HrSettingsPage> {
   final _settlementCurrency = TextEditingController();
   final _settlementRule = TextEditingController();
   final _settlementSource = TextEditingController();
+  final _workHourPolicyReference = TextEditingController();
+  final _article99JobTitle = TextEditingController();
+  final _article99Activity = TextEditingController();
+  final _article99Source = TextEditingController();
   bool _cashierDeductions = false;
   bool _seeded = false;
+  String? _workHourBasis;
+  String? _article99StaffId;
+  int _article99DailyLimitMinutes = 540;
+  bool _article99ActivityVerified = false;
+  bool _article99JobVerified = false;
+  DateTime _article99EffectiveFrom = DateTime.now();
+  DateTime _workHourPolicyEffectiveOn = DateTime.now();
   DateTime _prorationStart = _nextMonth();
   DateTime? _prorationEnd;
   String _prorationMethod = 'calendar_days';
@@ -94,6 +107,10 @@ class _HrSettingsPageState extends State<HrSettingsPage> {
     _settlementCurrency.dispose();
     _settlementRule.dispose();
     _settlementSource.dispose();
+    _workHourPolicyReference.dispose();
+    _article99JobTitle.dispose();
+    _article99Activity.dispose();
+    _article99Source.dispose();
     super.dispose();
   }
 
@@ -127,6 +144,9 @@ class _HrSettingsPageState extends State<HrSettingsPage> {
               AdminPageHeader(
                 title: S.hrSettings,
                 subtitle: S.hrHiddenPolicyKeep,
+                subtitleColor: Theme.of(context).brightness == Brightness.dark
+                    ? AppColor.darkTextSecondary
+                    : AppColor.greyColor,
                 actions: [
                   FilledButton.icon(
                     onPressed: state.saving ? null : _save,
@@ -153,6 +173,10 @@ class _HrSettingsPageState extends State<HrSettingsPage> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
+                              _workHourPolicyPanel(state),
+                              const SizedBox(height: AppSpacing.md),
+                              _article99EmployeePolicyPanel(state),
+                              const SizedBox(height: AppSpacing.md),
                               AdminDirectoryPanel(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -256,6 +280,16 @@ class _HrSettingsPageState extends State<HrSettingsPage> {
       _timeZone.text = values['business_time_zone']?.toString() ?? '';
       _grace.text = values['late_grace_minutes']?.toString() ?? '0';
       _cashierDeductions = values['cashier_deduction_allowed'] == true;
+      final basis = values['standard_work_hour_basis']?.toString();
+      _workHourBasis = basis == 'daily' || basis == 'weekly' ? basis : null;
+      _workHourPolicyReference.text =
+          values['standard_work_hour_reference']?.toString() ?? '';
+      final effectiveOn = DateTime.tryParse(
+        values['standard_work_hour_effective_on']?.toString() ?? '',
+      );
+      if (effectiveOn != null) {
+        _workHourPolicyEffectiveOn = effectiveOn;
+      }
     }
     _setMasked(_late, values['late_minute_rate']);
     _setMasked(_early, values['early_minute_rate']);
@@ -265,6 +299,359 @@ class _HrSettingsPageState extends State<HrSettingsPage> {
     if (!onlyHiddenRates) {
       _seeded = true;
       if (mounted) setState(() {});
+    }
+  }
+
+  Widget _workHourPolicyPanel(HrSettingsState state) => AdminDirectoryPanel(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _section(S.hrStandardWorkHourPolicy),
+        Padding(
+          padding: const EdgeInsets.only(bottom: AppSpacing.md),
+          child: Text(
+            S.hrStandardWorkHourPolicyHelp,
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
+        ),
+        DropdownButtonFormField<String>(
+          key: const ValueKey('hrStandardWorkHourBasis'),
+          initialValue: _workHourBasis,
+          isExpanded: true,
+          decoration: InputDecoration(
+            labelText: S.hrStandardWorkHourPolicy,
+            border: const OutlineInputBorder(),
+          ),
+          items: [
+            DropdownMenuItem(value: 'daily', child: Text(S.hrWorkHourDaily)),
+            DropdownMenuItem(value: 'weekly', child: Text(S.hrWorkHourWeekly)),
+          ],
+          onChanged: state.saving
+              ? null
+              : (value) => setState(() => _workHourBasis = value),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        TextField(
+          key: const ValueKey('hrStandardWorkHourReference'),
+          controller: _workHourPolicyReference,
+          enabled: !state.saving,
+          decoration: InputDecoration(
+            labelText: S.hrWorkHourPolicyReference,
+            border: const OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        OutlinedButton.icon(
+          key: const ValueKey('hrStandardWorkHourEffectiveOn'),
+          onPressed: state.saving ? null : _chooseWorkHourPolicyDate,
+          icon: const Icon(Icons.event_outlined),
+          label: Text(
+            '${S.hrWorkHourPolicyEffectiveOn}: ${MaterialLocalizations.of(context).formatMediumDate(_workHourPolicyEffectiveOn)}',
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: FilledButton.icon(
+            key: const ValueKey('hrSaveStandardWorkHourPolicy'),
+            onPressed: state.saving ? null : _saveWorkHourPolicy,
+            icon: state.saving
+                ? const SizedBox.square(
+                    dimension: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const AppIcon(AppIcons.checkmarkCircle01, size: 17),
+            label: Text(S.hrWorkHourPolicySave),
+          ),
+        ),
+      ],
+    ),
+  );
+
+  Future<void> _chooseWorkHourPolicyDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _workHourPolicyEffectiveOn,
+      firstDate: DateTime(2000),
+      lastDate: DateTime.now(),
+    );
+    if (picked != null && mounted) {
+      setState(() => _workHourPolicyEffectiveOn = picked);
+    }
+  }
+
+  Future<void> _saveWorkHourPolicy() async {
+    if (!widget.canManage) return;
+    final reference = _workHourPolicyReference.text.trim();
+    if (_workHourBasis == null ||
+        reference.length < 3 ||
+        reference.length > 200) {
+      ScaffoldMessenger.of(context)
+          .showAppToast(SnackBar(content: Text(S.hrWorkHourPolicyRequired)));
+      return;
+    }
+    final saved = await _cubit.saveScheduleWorkHourPolicy(
+      basis: _workHourBasis!,
+      sourceReference: reference,
+      effectiveOn: _workHourPolicyEffectiveOn,
+    );
+    if (saved && mounted) {
+      ScaffoldMessenger.of(context)
+          .showAppToast(SnackBar(content: Text(S.hrWorkHourPolicySaved)));
+    }
+  }
+
+  Widget _article99EmployeePolicyPanel(HrSettingsState state) {
+    final employees = (state.values['article99_employees'] as List? ?? const [])
+        .whereType<Map>()
+        .map((row) => Map<String, dynamic>.from(row))
+        .where((row) => (row['staff_id']?.toString() ?? '').isNotEmpty)
+        .toList(growable: false);
+    final policies =
+        (state.values['article99_employee_work_hour_policies'] as List? ??
+                const [])
+            .whereType<Map>()
+            .map((row) => Map<String, dynamic>.from(row))
+            .toList(growable: false);
+    final selectedExists = employees.any(
+      (row) => row['staff_id']?.toString() == _article99StaffId,
+    );
+    return AdminDirectoryPanel(
+      child: Material(
+        type: MaterialType.transparency,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _section(HrEmployeeStrings.article99Title),
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.md),
+              child: Text(
+                HrEmployeeStrings.article99Help,
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+            ),
+            if (_workHourBasis != 'daily')
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                child: Text(S.hrArticle99RequiresDailyBasis),
+              ),
+            DropdownButtonFormField<String>(
+              key: const ValueKey('hrArticle99Employee'),
+              initialValue: selectedExists ? _article99StaffId : null,
+              isExpanded: true,
+              decoration: InputDecoration(
+                labelText: HrEmployeeStrings.article99Employee,
+                border: const OutlineInputBorder(),
+              ),
+              items: employees
+                  .map(
+                    (employee) => DropdownMenuItem(
+                      value: employee['staff_id'].toString(),
+                      child: Text(
+                        employee['full_name']?.toString() ??
+                            employee['email']?.toString() ??
+                            HrEmployeeStrings.noValue,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  )
+                  .toList(growable: false),
+              onChanged: state.saving || _workHourBasis != 'daily'
+                  ? null
+                  : (value) => setState(() {
+                      _article99StaffId = value;
+                      final employee = employees
+                          .where((row) => row['staff_id']?.toString() == value)
+                          .firstOrNull;
+                      _article99JobTitle.text =
+                          employee?['job_title']?.toString() ?? '';
+                    }),
+            ),
+            if (employees.isEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: AppSpacing.xs),
+                child: Text(HrEmployeeStrings.article99NoEmployees),
+              ),
+            const SizedBox(height: AppSpacing.sm),
+            DropdownButtonFormField<int>(
+              key: const ValueKey('hrArticle99DailyLimit'),
+              initialValue: _article99DailyLimitMinutes,
+              isExpanded: true,
+              decoration: InputDecoration(
+                labelText: HrEmployeeStrings.article99DailyLimit,
+                border: const OutlineInputBorder(),
+              ),
+              items: [
+                DropdownMenuItem(
+                  value: 480,
+                  child: Text(HrEmployeeStrings.article99EightHours),
+                ),
+                DropdownMenuItem(
+                  value: 540,
+                  child: Text(HrEmployeeStrings.article99NineHours),
+                ),
+                DropdownMenuItem(
+                  value: 420,
+                  child: Text(HrEmployeeStrings.article99SevenHours),
+                ),
+              ],
+              onChanged: state.saving || _workHourBasis != 'daily'
+                  ? null
+                  : (value) {
+                      if (value != null) {
+                        setState(() => _article99DailyLimitMinutes = value);
+                      }
+                    },
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            TextField(
+              key: const ValueKey('hrArticle99JobTitle'),
+              controller: _article99JobTitle,
+              enabled: !state.saving && _workHourBasis == 'daily',
+              decoration: InputDecoration(
+                labelText: HrEmployeeStrings.article99JobTitle,
+                border: const OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            TextField(
+              key: const ValueKey('hrArticle99Activity'),
+              controller: _article99Activity,
+              enabled: !state.saving && _workHourBasis == 'daily',
+              decoration: InputDecoration(
+                labelText: HrEmployeeStrings.article99EstablishmentActivity,
+                border: const OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            TextField(
+              key: const ValueKey('hrArticle99Source'),
+              controller: _article99Source,
+              enabled: !state.saving && _workHourBasis == 'daily',
+              decoration: InputDecoration(
+                labelText: HrEmployeeStrings.article99Source,
+                border: const OutlineInputBorder(),
+              ),
+            ),
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              value: _article99ActivityVerified,
+              onChanged: state.saving || _workHourBasis != 'daily'
+                  ? null
+                  : (value) => setState(
+                      () => _article99ActivityVerified = value ?? false,
+                    ),
+              title: Text(HrEmployeeStrings.article99ConfirmActivity),
+            ),
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              value: _article99JobVerified,
+              onChanged: state.saving || _workHourBasis != 'daily'
+                  ? null
+                  : (value) =>
+                        setState(() => _article99JobVerified = value ?? false),
+              title: Text(HrEmployeeStrings.article99ConfirmJob),
+            ),
+            OutlinedButton.icon(
+              key: const ValueKey('hrArticle99EffectiveFrom'),
+              onPressed: state.saving || _workHourBasis != 'daily'
+                  ? null
+                  : _chooseArticle99EffectiveDate,
+              icon: const Icon(Icons.event_outlined),
+              label: Text(
+                '${S.hrWorkHourPolicyEffectiveOn}: ${MaterialLocalizations.of(context).formatMediumDate(_article99EffectiveFrom)}',
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: FilledButton.icon(
+                key: const ValueKey('hrSaveArticle99EmployeePolicy'),
+                onPressed: state.saving || _workHourBasis != 'daily'
+                    ? null
+                    : _saveArticle99EmployeePolicy,
+                icon: state.saving
+                    ? const SizedBox.square(
+                        dimension: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const AppIcon(AppIcons.checkmarkCircle01, size: 17),
+                label: Text(HrEmployeeStrings.article99Save),
+              ),
+            ),
+            if (policies.isNotEmpty) ...[
+              const Divider(height: AppSpacing.lg),
+              for (final policy in policies)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(
+                    '${policy['staff_name'] ?? HrEmployeeStrings.noValue} · ${switch (policy['daily_work_limit_minutes']) {
+                      420 => HrEmployeeStrings.article99SevenHours,
+                      480 => HrEmployeeStrings.article99EightHours,
+                      _ => HrEmployeeStrings.article99NineHours,
+                    }}',
+                  ),
+                  subtitle: Text(
+                    '${policy['job_title'] ?? ''} · ${policy['establishment_activity'] ?? ''}\n${policy['source_reference'] ?? ''}\n${policy['currently_applies'] == true ? HrEmployeeStrings.article99CurrentlyApplies : HrEmployeeStrings.article99NeedsReview}',
+                  ),
+                  isThreeLine: true,
+                ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _chooseArticle99EffectiveDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _article99EffectiveFrom,
+      firstDate: DateTime(2000),
+      lastDate: DateTime.now(),
+    );
+    if (picked != null && mounted) {
+      setState(() => _article99EffectiveFrom = picked);
+    }
+  }
+
+  Future<void> _saveArticle99EmployeePolicy() async {
+    if (!widget.canManage) return;
+    final staffId = _article99StaffId;
+    final jobTitle = _article99JobTitle.text.trim();
+    final activity = _article99Activity.text.trim();
+    final source = _article99Source.text.trim();
+    if (staffId == null ||
+        jobTitle.length < 2 ||
+        activity.length < 2 ||
+        source.length < 3 ||
+        !_article99ActivityVerified ||
+        !_article99JobVerified) {
+      ScaffoldMessenger.of(context).showAppToast(
+        SnackBar(content: Text(HrEmployeeStrings.article99Required)),
+      );
+      return;
+    }
+    final saved = await _cubit.saveArticle99EmployeeWorkHourPolicy(
+      staffId: staffId,
+      dailyWorkLimitMinutes: _article99DailyLimitMinutes,
+      jobTitle: jobTitle,
+      establishmentActivity: activity,
+      sourceReference: source,
+      effectiveFrom: _article99EffectiveFrom,
+    );
+    if (saved && mounted) {
+      _article99JobTitle.clear();
+      _article99Activity.clear();
+      _article99Source.clear();
+      setState(() {
+        _article99ActivityVerified = false;
+        _article99JobVerified = false;
+      });
+      ScaffoldMessenger.of(
+        context,
+      ).showAppToast(SnackBar(content: Text(HrEmployeeStrings.article99Saved)));
     }
   }
 
@@ -353,6 +740,8 @@ class _HrSettingsPageState extends State<HrSettingsPage> {
           decoration: InputDecoration(
             labelText: S.hrPolicySourceReference,
             helperText: S.hrPolicySourceHelp,
+            helperStyle: Theme.of(context).textTheme.bodySmall
+                ?.copyWith(color: AppColor.greyColor),
             border: const OutlineInputBorder(),
           ),
         ),
@@ -667,6 +1056,8 @@ class _HrSettingsPageState extends State<HrSettingsPage> {
               decoration: InputDecoration(
                 labelText: HrLeavePolicyStrings.sourceReference,
                 helperText: HrLeavePolicyStrings.sourceHelp,
+                helperStyle: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: AppColor.greyColor),
                 border: const OutlineInputBorder(),
               ),
             ),
@@ -1306,6 +1697,8 @@ class _HrSettingsPageState extends State<HrSettingsPage> {
         helperText: decimal && controller.text.isEmpty
             ? S.hrHiddenPolicyKeep
             : null,
+        helperStyle: Theme.of(context).textTheme.bodySmall
+            ?.copyWith(color: AppColor.greyColor),
         border: const OutlineInputBorder(),
       ),
       validator: (value) {

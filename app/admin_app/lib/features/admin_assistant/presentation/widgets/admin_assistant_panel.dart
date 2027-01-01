@@ -1,3 +1,6 @@
+import 'package:admin_app/features/admin_assistant/presentation/widgets/local_settings.dart';
+import 'package:admin_app/features/admin_assistant/local/controller.dart';
+import 'package:admin_app/features/admin_assistant/local/models.dart';
 import 'package:admin_app/core/feedback/admin_toastification.dart';
 import 'package:admin_app/core/theme/typography.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -148,7 +151,13 @@ class _AdminAssistantPanelState extends State<AdminAssistantPanel> {
                         _executionReceiptCard(receipt, theme),
                     ],
                   ),
-                if (state.isSending) _typing(theme),
+                if (state.isSending)
+                  StreamBuilder<Phase>(
+                    stream: LocalAi.instance.stream,
+                    initialData: LocalAi.instance.state,
+                    builder: (context, snapshot) =>
+                        _typing(theme, snapshot.data ?? Phase.idle, isArabic),
+                  ),
                 if (state.hasError) _error(theme, state.failure),
               ],
             );
@@ -366,6 +375,7 @@ class _AdminAssistantPanelState extends State<AdminAssistantPanel> {
             ],
           ),
         ),
+        const DeviceSettingsButton(),
         if (widget.onExpand != null)
           IconButton(
             tooltip: widget.isExpanded
@@ -2048,7 +2058,7 @@ class _AdminAssistantPanelState extends State<AdminAssistantPanel> {
     ),
   );
 
-  Widget _typing(ThemeData theme) => Align(
+  Widget _typing(ThemeData theme, Phase phase, bool isArabic) => Align(
     alignment: AlignmentDirectional.centerStart,
     child: Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
@@ -2072,6 +2082,29 @@ class _AdminAssistantPanelState extends State<AdminAssistantPanel> {
               color: theme.colorScheme.primary,
             ),
           ),
+          if (phase != Phase.idle) ...[
+            const SizedBox(width: AppSpacing.sm),
+            Text(switch (phase) {
+              Phase.loading =>
+                isArabic ? 'تحميل النموذج المحلي' : 'Loading local model',
+              Phase.running => isArabic ? 'فهم الطلب' : 'Understanding request',
+              Phase.waiting =>
+                isArabic ? 'قراءة بيانات مصرّح بها' : 'Reading authorized data',
+              Phase.generating =>
+                isArabic ? 'صياغة إجابة موثقة' : 'Preparing grounded answer',
+              Phase.cancelling => isArabic ? 'جارٍ الإلغاء' : 'Cancelling',
+              Phase.disposing =>
+                isArabic ? 'تحرير موارد النموذج' : 'Releasing model resources',
+              Phase.downloading =>
+                isArabic ? 'تنزيل النموذج' : 'Downloading model',
+              Phase.ready => isArabic ? 'النموذج جاهز' : 'Model ready',
+              Phase.uninstalled =>
+                isArabic ? 'النموذج غير مثبت' : 'Model not installed',
+              Phase.error =>
+                isArabic ? 'تعذر التشغيل' : 'Unable to run locally',
+              Phase.idle => '',
+            }, style: theme.textTheme.bodySmall),
+          ],
         ],
       ),
     ),

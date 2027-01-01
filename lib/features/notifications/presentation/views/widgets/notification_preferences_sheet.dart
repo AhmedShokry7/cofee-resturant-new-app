@@ -6,9 +6,11 @@ import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/features/notifications/data/model/notification_preferences.dart';
+import 'package:new_coffee/features/notifications/data/model/push_marketing_consents.dart';
 import 'package:new_coffee/features/notifications/presentation/manager/notifications/notifications_cubit.dart';
 import 'package:new_coffee/features/notifications/presentation/views/widgets/notification_push_switch.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
+import 'package:new_coffee/shared/widgets/custom_btn.dart';
 
 /// Opens the switches of the signed-in customer: the mail channel and the four
 /// kinds.
@@ -58,7 +60,13 @@ class NotificationPreferencesPanel extends StatelessWidget {
             BlocBuilder<NotificationsCubit, NotificationsState>(
               buildWhen: (previous, current) =>
                   previous.preferences != current.preferences ||
-                  previous.pushEnabled != current.pushEnabled,
+                  previous.pushEnabled != current.pushEnabled ||
+                  previous.pushMarketingConsents !=
+                      current.pushMarketingConsents ||
+                  previous.pushMarketingConsentsRead !=
+                      current.pushMarketingConsentsRead ||
+                  previous.pushMarketingConsentsLoadFailed !=
+                      current.pushMarketingConsentsLoadFailed,
               builder: (context, state) => Column(
                 children: [
                   const _PushSwitchRow(),
@@ -68,6 +76,59 @@ class NotificationPreferencesPanel extends StatelessWidget {
                       preference: preference,
                       value: state.preferences.valueOf(preference),
                     ),
+                  SizedBox(height: AppSpacing.md),
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text(
+                      S.pushMarketingConsentTitle,
+                      style: AppFonts.semiBold16(context),
+                    ),
+                  ),
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Padding(
+                      padding: EdgeInsets.only(top: AppSpacing.xs),
+                      child: Text(
+                        S.pushMarketingConsentHint,
+                        style: AppFonts.regular14(context)
+                            .copyWith(color: AppColor.greyColor),
+                      ),
+                    ),
+                  ),
+                  if (state.pushMarketingConsentsLoadFailed) ...[
+                    Padding(
+                      padding: EdgeInsets.only(top: AppSpacing.sm),
+                      child: Text(
+                        S.pushMarketingConsentUnavailable,
+                        style: AppFonts.regular14(context)
+                            .copyWith(color: AppColor.greyColor),
+                      ),
+                    ),
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: CustomTextButton(
+                        onPressed: context
+                            .read<NotificationsCubit>()
+                            .loadPushState,
+                        child: Text(S.pushMarketingConsentRetry),
+                      ),
+                    ),
+                  ] else ...[
+                    _MarketingConsentRow(
+                      purpose: PushMarketingPurpose.promotions,
+                      title: S.pushMarketingPromotions,
+                      subtitle: S.pushMarketingPromotionsHint,
+                      value: state.pushMarketingConsents.promotions,
+                      enabled: state.pushMarketingConsentsRead,
+                    ),
+                    _MarketingConsentRow(
+                      purpose: PushMarketingPurpose.loyaltyMarketing,
+                      title: S.pushMarketingLoyalty,
+                      subtitle: S.pushMarketingLoyaltyHint,
+                      value: state.pushMarketingConsents.loyaltyMarketing,
+                      enabled: state.pushMarketingConsentsRead,
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -76,6 +137,54 @@ class NotificationPreferencesPanel extends StatelessWidget {
       ),
     );
   }
+}
+
+class _MarketingConsentRow extends StatefulWidget {
+  const _MarketingConsentRow({
+    required this.purpose,
+    required this.title,
+    required this.subtitle,
+    required this.value,
+    required this.enabled,
+  });
+
+  final PushMarketingPurpose purpose;
+  final String title;
+  final String subtitle;
+  final bool value;
+  final bool enabled;
+
+  @override
+  State<_MarketingConsentRow> createState() => _MarketingConsentRowState();
+}
+
+class _MarketingConsentRowState extends State<_MarketingConsentRow> {
+  bool _saving = false;
+
+  Future<void> _save(bool granted) async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    final saved = await context
+        .read<NotificationsCubit>()
+        .setPushMarketingConsent(purpose: widget.purpose, granted: granted);
+    if (!mounted) return;
+    setState(() => _saving = false);
+    if (saved) return;
+    ScaffoldMessenger.of(context)
+        .showAppToast(SnackBar(content: Text(S.preferenceNotSaved)));
+  }
+
+  @override
+  Widget build(BuildContext context) => SwitchListTile(
+    value: widget.value,
+    onChanged: widget.enabled && !_saving ? _save : null,
+    title: Text(widget.title, style: AppFonts.semiBold16(context)),
+    subtitle: Text(
+      widget.subtitle,
+      style: AppFonts.regular14(context).copyWith(color: AppColor.greyColor),
+    ),
+    contentPadding: EdgeInsets.zero,
+  );
 }
 
 class _PushSwitchRow extends StatelessWidget {

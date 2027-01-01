@@ -1,7 +1,551 @@
 # Project resume
+## Windows Admin performance · 2027-01-01
+
+Measured real saved-session launches, seven destinations, search and matched scrolling on Windows Profile. See [ADMIN_PERFORMANCE.md](ADMIN_PERFORMANCE.md). Retained lazy product rows with draft keep-alive, single search debounce and dashboard panel reuse. Dropped the destination cache and image sizing trials. Final focused tests 130/130. Built and opened the normal Windows Profile entry point. No deployment or deliberate record mutations. Minimal compilation and design token repairs in concurrently edited HR talent/operations files.
+
+## Admin performance follow-up · 2027-01-01
+
+See [ADMIN_PERFORMANCE.md](ADMIN_PERFORMANCE.md) for Windows Profile timing and local request tests. Normal Windows Profile entry point rebuilt after benchmarking. Focused 119 passed. Full rerun 2224 passed, 7 skipped, 1 dialog-width audit failure in concurrently edited HR talent. Replaced three literal widths with equal constants, then both token suites and HR talent tests passed 20/20. Full suite not rerun after width substitution. Analysis reported eight diagnostics confined to HR talent. No deployment.
+
+## Admin performance · 2027-01-01
+
+Local changes to shared digit rendering, hidden page tickers, POS independent reads and startup. Simulated locale/theme/link delays of 40/1/60 ms completed in 101 ms before and 60 ms after. Focused Flutter tests passed 117/117 and Admin analysis was clean. See PROJECT_STATE and TASK_BACKLOG for benchmark scope and next device checks. No production deployment.
+
+## Admin dashboard refresh · 2027-01-01
+
+Coalesced live callbacks during an outstanding metrics read. Ten simulated callbacks reduced repository reads from 11 to 2. Dashboard and design token tests passed (69), Admin analysis clean. Local only. Next measure opening and tab return in profile mode on representative hardware.
+
+## Article 101 legal correction · 2027-01-01
+
+- Rechecked HRSD's current Arabic Article 101 page: the workplace-presence ceiling is 12 hours/day. The prior local 11-hour conclusion was incorrect. Added forward migration `20270101161000_hr_article101_twelve_hour_presence_correction.sql`, restored server and form thresholds to 720 minutes, and aligned the schedule, audit and migration-history contracts. Corrected-chain verification passed: contracts 3/3, schedule UI 20/20, all HR contracts 40/40, and captured replay 693/693 plus schema assertions, selected branch test, concurrency and rollback (0 failures). No production changes.
+
+## HR reference-data branch scope · 2027-01-01
+
+- Fixed `admin_hr_reference()` returning department names from all branches. The new forward migration filters department values through `hr.can_access_staff`; the existing payroll/dashboard branch fixture now asserts a branch manager sees their branch department and not the other branch's department.
+- Captured-hosted isolated replay applied **692** migrations, passed schema assertions and this **1/1** selected SQL behavior test, then passed configured concurrency and rollback suites with **Failures: 0**, exit **0**. The full HR Deno contract sweep also passed **40/40**. The guarded live read-only preflight confirms `admin_hr_reference()` exists with the expected signature but its hosted body still differs from the scoped local body. Live ledger **616 through 320**, **202** local migration versions absent, **69/136** HR RPC names absent. No production change.
+
+## HR permission-aware dashboard entry · 2027-01-01
+
+- Kept the HR dashboard shortcut for roles whose permissions produce dashboard sections (employee, attendance, schedule, leave, payroll, finance and obligations). Cost, housing, compensation and settings readers now open their authorized page from More instead of landing on an empty dashboard.
+- Focused shell/sidebar access tests passed **30/30**; full Admin passed **2212 / 7 skipped**; analysis found no issues (**12.5s**); Web Release built in **72.9s** with Wasm dry run success. No backend or production changes.
+
+## HR obligation and housing due-date UX · 2027-01-01
+
+- Employee obligations now pair each localized due date with a clear countdown/overdue label; paid, verified and cancelled items show the date without a false overdue warning. Date-only calculations use UTC calendar arithmetic to avoid DST day drift.
+- Housing cards now state the recurring rent day, lease end/open-ended status and localized occupancy start date. Updated and visually inspected obligation/housing goldens.
+- Focused summary/obligation/housing tests passed **28/28**. Goldens were visually reviewed. No production change.
+
+## Earlier full captured-state behavior replay and fixture alignment · 2027-01-01
+
+- Replayed all **691** migrations in a fresh isolated PostgreSQL 17.12 instance using the captured hosted-state fixture. Migration ledger and schema assertions passed; the focused behavior filter ran **23** tests, all passing, followed by the configured multi-session transaction and rollback checks. Final report: **Failures: 0**, process exit **0**.
+- Re-ran the complete Admin Flutter regression in the current worktree: **2208 passed, 7 skipped**, `All tests passed!`; `flutter analyze --no-pub` reported **No issues found** in **103.2s**.
+- Admin Web Release built successfully in **78.7s**; Flutter's Wasm dry run succeeded.
+- Revalidated `hr_migration_313_contract.ts`, `hr_migration_314_contract.ts`, the six-case staff branch-scope contract and the Article 29 overtime-assignment contract; all four scripts exited **0**. Refreshed read-only production checks still show 313/314 unledgered with exact definition/comment/ACL parity and 67/136 HR RPC names present. They do not establish live employee-role assignment behavior.
+- Updated existing leave, payroll and workforce SQL fixtures to configure the establishment work-hour policy before publishing schedules. Payroll approval fixtures record a current attendance review after the last calculation and before approval. Existing fixture changes were preserved.
+- At this checkpoint HR production remained **NO-GO**: the later refreshed read-only inventory now reports 202 local migration versions absent from the production ledger and 69 of 136 local HR RPC names absent, including the five assignment/finance RPCs. Migrations 313/314 remain unledgered. No production migration, deployment or write occurred. Employer-specific legal/WPS/bank acceptance and live branch identity validation also remain open.
+
+## HR Article 99 employee-specific work-hour review · 2027-01-01
+
+- Added local migrations `20270101151000` and `20270101152000`. HR can record a 7/8/9-hour daily limit for an individual employee with reviewed job title, establishment activity, source reference, effective date and explicit activity/job confirmations. The RPC requires `hr.settings.manage`, `hr.employee.read` and employee scope; rows are audited and not directly client-writable. A future published shift above the selected limit blocks the save. Schedule and actual-hours audit use the same dated employee threshold; weekly basis stays 48 hours. Changed job titles stop future schedule use and appear as needing review.
+- Added bilingual HR settings UI and policy history. Article 99 evidence is a recorded HR review, not proof of license activity or legal applicability. No employee's actual eligibility data has been entered.
+- The new Article 99, actual-work audit and existing Article 98 PGlite contracts passed; all **39/39** HR contracts passed. HR Flutter passed **225/225 across 33 files**; full Admin passed **2203 passed / 7 skipped**; analysis was clean (**65.3s**); Web Release built (**77.4s**, Wasm dry run succeeded). No production change.
+
+## HR overtime regulation source and assignment workflow · 2027-01-01
+
+- Rechecked the HRSD official Arabic Implementing Regulations PDF updated February 2025. Article 22 confirms a 720-hour annual default (above-default consent is allowed); Article 29 requires a written/electronic worker-directed assignment stating overtime days and hours. Older English copies that say 27 hours are stale. Sources and the remaining gates are in `docs/hr/HR_COMPLIANCE_SOURCES.md` and `docs/autonomous/TASK_BACKLOG.md`.
+- Added local migrations `20270101153000_hr_overtime_assignment_orders.sql` and `20270101154000_hr_overtime_adjustment_assignment_link.sql`. Manager UI issues scoped worker/day/hour/reason orders; worker UI lists own orders and records receipt only; finance requires a matching assignment and caps recorded hours. Existing 720-hour and worker-consent gates remain separate. Final verification: **40/40** HR contracts, **230/230** HR Flutter tests, Admin **2208 passed / 7 skipped**, analyzer clean, Web Release **79.5s**. No production change. Details and remaining gates follow in the Article 29 end-to-end entry below.
+
+## HR Article 101 and Article 99 legal correction · 2027-01-01
+
+- Checked the official HRSD November 2025 consolidated Labor Law. Article 101 caps daily presence at the workplace at **11 hours**; local schedule and attendance rules were still allowing 12. Added local migration `20270101150000_hr_article101_eleven_hour_presence_cap.sql`, updated template/recurring form validation to 660 minutes, and aligned the actual-attendance audit reason and bilingual UI copy. The contract proves 11:00 accepted and 11:01 denied/flagged. Schedule UI passed **19/19**, all **39/39** HR contracts passed, full Admin passed **2203 / 7 skipped**, analysis found no issues (**65.3s**), and Web Release built (**77.4s**, Wasm dry run succeeded).
+- The official NCAR consolidated Labor Law reproduces Article 99's Ministerial Decision **1/836** (9/9/1427H) and expressly lists work in cafes for the nine-hour daily category. This resolves the source gap and corrects third-party copies that misstate the reference. The establishment's licensed activity and each employee's actual job/assignment still need review, so no blanket nine-hour cap was activated. See `docs/hr/HR_BUSINESS_RULES.md` and `HR_COMPLIANCE_SOURCES.md`.
+- No production change occurred. Source: [HRSD November 2025 Labor Law PDF](https://www.hrsd.gov.sa/sites/default/files/2025-11/labor-law.pdf), [NCAR official consolidated Labor Law](https://ncar.gov.sa/api/index.php/resource/eyJpdiI6IlJlTy9JdUpFcWUybG9BLzlKQ0luTEE9PSIsInZhbHVlIjoiL3lZK0l5M3JVVTZQNlF1WUp3bWswdz09IiwibWFjIjoiNTY3NTFlOTQ5ZGIxMGQ5ODVmN2M4ZmZiNzg5YmRmZTJiOTczNWFmYTdlODQ5ZDkwZTRmOGY5ZDUyY2YyNGZhMCIsInRhZyI6IiJ9/Documents/PrintedAttachPath).
+
+## HR self-service overtime consent and final local verification · 2027-01-01
+
+- Added local migration `20270101143000_hr_overtime_self_service_consent.sql`: authenticated workers can review their own calendar-year usage, explicitly accept the possibility of exceeding the 720-hour annual default, and append a revocation for future assignments. The private event table is append-only and not directly readable/writable by client roles. The overtime guard accepts a current worker event or valid employee-specific consent document, locks/reserves hours, and rechecks consent at adjustment creation/approval. Finance links the exact worker event or document to the adjustment.
+- Employee self-service has an Overtime tab with balance, plain-language consequences, explicit confirmation and future-only withdrawal. Arabic RTL widget interaction and finance linkage are covered. The self-service withdrawal dialog path, finance page/repository and both repositories passed focused suites **44/44**; both overtime PGlite contracts passed; all **39/39** HR PGlite contracts passed.
+- Full Admin regression passed **2203 / 7 skipped**; `flutter analyze --no-pub` reported no issues (**61.6s**); Web Release built successfully (**74.6s**, Wasm dry run succeeded). The seven skips include integration tests that require development-project credentials.
+- Fresh guarded production preflight against `rvmrcmxktkfjaknohopv`: PostgreSQL 17.12, 616 ledger rows through 320, 122 local HR RPC names, 64 present/58 missing, no signature mismatch, 54/63 normalized body matches, no anonymous-executable local RPCs, and no authenticated-execution gaps. Migrations 313/314 remain absent from the ledger despite matching current definitions; 196 local migration versions remain absent overall. No HR migration, deployment or database write occurred.
+- HRSD guidance states the 720-hour annual overtime default may be exceeded with worker consent. The local account event records an authenticated account action; it does not independently prove identity, freedom from coercion, or job-specific legal applicability. Keep legal/company review, real branch-role validation, and the production release gate open.
+
+## HR overtime worker-consent workflow · 2027-01-01
+
+- Added local migration `20270101142000_hr_overtime_worker_consent.sql`: employee-specific active consent documents can authorize annual overtime above 720 hours. A dedicated authenticated RPC atomically inserts the numeric hours and consent ID; the trigger rechecks the annual reservation and consent at approval. Read RPCs return annual hours used/remaining and active consent documents, and the adjustment list exposes the linked consent title. The employee-file upload dialog now includes an overtime-consent document category.
+- Finance UI shows the annual balance and requests a dated active consent file only when the new hours exceed the remaining default. The Arabic RTL dialog was exercised at compact 320×640 and 200% text scale.
+- PGlite worker-consent contract and all **36/36** HR contract scripts passed. Focused finance UI/repository tests passed **17/17**; full Admin passed **2198 / 7 skipped**; full analysis was clean (**60.4s**); Web Release built (**72.8s**, Wasm dry run succeeded). A final RPC-argument correction was verified by the focused suite, analysis and release build.
+- Guarded read-only production RPC preflight still targets `rvmrcmxktkfjaknohopv`: PostgreSQL 17.12, 616 ledger rows through 320, 119 local HR RPC names, 64 present/55 missing, zero signature mismatches, 54/63 normalized body matches, no anon-executable local RPCs, and no authenticated-execution gaps. New overtime RPCs and migrations remain local; no HR production mutation or deployment occurred.
+- HRSD [Overtime Hours](https://www.hrsd.gov.sa/knowledge-centre/articles/313) supports the 720-hour default and worker-consent exception. The file is retained as evidence; the app does not authenticate the signature or decide whether consent is valid in the specific employment context.
+
+## HR Article 99 legal-source check · 2027-01-01
+
+- Superseded Article 99 research note: the official NCAR consolidated Labour Law reproduces Ministerial Decision 1/836 (9/9/1427H) and lists cafes among nine-hour daily activities. The operative establishment license and individual employee job/assignment still need verification, so no blanket exception is active.
+- Source review recorded in `docs/hr/HR_BUSINESS_RULES.md`. HRSD sources: [Labour Law Articles 98–100](https://www.hrsd.gov.sa/%D8%B4%D8%B1%D9%88%D8%B7-%D8%A7%D9%84%D8%B9%D9%85%D9%84-%D9%88%D8%B8%D8%B1%D9%88%D9%81%D9%87), [actual working hours](https://www.hrsd.gov.sa/knowledge-centre/articles/312). The older decision copy is explicitly secondary-hosted evidence and is not treated as sufficient to change live policy.
+
+## HR payroll attendance approval review · 2027-01-01
+
+- Added local migration `20270101140000_hr_payroll_attendance_review.sql`: append-only, note-required payroll attendance reviews store the actor/time and an MD5 fingerprint of the canonical period snapshot. Payroll-run status transition to approved checks that the latest review fingerprint still matches live closed attendance, open-session count and scheduled minutes. Any data change makes the review stale. Review creation remains `hr.payroll.manage` + all-branch; status inspection also supports the separate approver permission; anonymous execution and direct table access are denied.
+- Admin shows review status to payroll preparers and approvers. Preparers can record/re-record a 10–1000 character note; approvers see an explicit current-review requirement and the approval action is hidden until a current review is present. This records a human cross-check and does not convert hours to pay/deductions.
+- New PGlite review contract passed, and all **34/34** HR contracts passed. Payroll UI passed **18/18**; full Admin **2195 passed / 7 skipped**; full analysis had no issues (**10.0s**); Web Release built (**73.6s**, Wasm dry run succeeded).
+- The migration and functions are local only. Latest guarded production inventory: 616 rows through 320, **118** HR RPC names with **64 present / 54 missing**, 63/63 available signatures matching, 54/63 normalized bodies matching, and **193** local migration versions absent; 313/314 are still unledgered. No HR production mutation or deployment.
+
+## HR annual overtime ceiling · 2027-01-01
+
+- Added local migration `20270101141000_hr_overtime_annual_ceiling.sql`: pending and approved overtime reserve hours against each employee's calendar-year 720-hour default. A staff-row lock serializes reservations; missing/non-positive hour quantities are rejected. The overtime form now sends hours in the adjustment `quantity` column, where they can be audited and counted, as well as preserving the calculation details in the reason.
+- Official HRSD guidance confirms Article 107's hourly wage plus 50% of basic hourly wage and Article 22's 720-hour annual default, which may be exceeded with worker consent. Since this UI has no verified worker-consent evidence flow for overtime, local policy blocks exceeding 720; it does not claim that overtime hours are automatically sourced from attendance. The above-limit consent path remains a release gate.
+- The isolated annual-ceiling PGlite contract passed. All **35/35** HR contract scripts passed; focused finance UI/repository tests passed **15/15**; full Admin passed **2195 / 7 skipped** before one additional repository assertion was added, and the focused suite passed again afterward; `flutter analyze --no-pub` reported no issues (**5.7s**). No Web Release was rerun in this stage.
+- No production change occurred. Source: HRSD [Overtime Hours](https://www.hrsd.gov.sa/knowledge-centre/articles/313), which states the formula and 720-hour/worker-consent rule.
+
+## HR monthly payroll attendance cross-check · 2027-01-01
+
+- Added `20270101130000_hr_payroll_attendance_hours.sql`, a read-only monthly actual-versus-scheduled hours report for payroll managers with all-branch scope. It splits closed work and break intervals at local midnight, excludes open sessions from closed-hour totals, but reports open sessions including stale sessions that began before the selected month. Admin payroll preview now shows actual/scheduled hours per employee and warns about open sessions; no hours automatically create overtime pay.
+- Its PGlite contract passed for cross-midnight/break calculation, schedule metrics, stale open session detection, all-branch and manage permission, and anonymous ACL. Payroll UI passed **16/16**, including Arabic compact preview; complete HR contracts passed **33/33**. Full Admin passed **2193 / 7 skipped** and full analysis was clean (**91.0s**). Web Release built successfully (**75.6s**, Wasm dry run succeeded).
+- New live read-only preflight: 616 ledger rows through 320; 116 HR RPC names, 64 present and 52 missing, 63/63 available local signatures match and 54/63 normalized bodies match; **192** local migration versions are absent. The new payroll-hours RPC/migration is local and has not been deployed.
+
+## HR actual attendance-hours review · 2027-01-01
+
+- Added `20270101120000_hr_actual_work_hours_audit.sql`, a permission- and branch-scoped read-only RPC for completed attendance. It splits sessions at local midnight, subtracts every completed break segment, aggregates employee totals on the configured daily/weekly basis and reports only totals above 8/48 hours. The result is expressly limited to records in the caller's branch scope and is not payroll/overtime calculation or proof of compliance.
+- The PGlite contract passed for daily and weekly totals, multiple breaks, cross-midnight splitting, permission, branch scope and anonymous ACL. The schedule UI passes **19/19**, including expanded desktop panel and compact RTL layout.
+- Full HR SQL contracts and Admin/analysis/release results are recorded in the newer payroll-hours checkpoint above. No production change occurred.
+- Repeated guarded production checks confirmed 313/314 remain absent from the ledger, with current bodies/comments/side effects/ACL matching local definitions. No ledger repair was made.
+
+## HR standard schedule-hours continuation · 2027-01-01
+
+- Added an establishment-level, audited Article 98 work-hour basis setting (daily or weekly), its source reference/effective date fields and Arabic/English settings UI. Publication is blocked until configured; daily basis caps each employee at 8 actual scheduled hours per local day, weekly basis at 48 per local week. Effective-date boundary shifts and cross-day/week shifts are rejected. Basis changes validate existing published schedules; future effective dates wait for a versioned policy flow. Branch/employee counters are isolated and concurrent saves lock the HR policy row.
+- The new PGlite contract passed for both bases, missing setup, legacy published-schedule review, per-employee counting, limits, boundary shifts, permission and anonymous ACL. Full Admin passed **2189 with 7 skipped**; the 31 HR PGlite contract scripts passed; final Admin analysis was clean (**36.4s**) and Web Release built (**73.1s**, Wasm dry run succeeded).
+- This guards planned schedules. Article 99 job-specific higher bases, actual-hours-after-punch audit/pay reconciliation, and Article 105/106 automatic exceptions remain gated. No production changes occurred; 188 local migration versions and 48 direct HR RPCs remain unreconciled against the live target.
+
+## HR production RPC and shared-sidebar continuation · 2027-01-01
+
+- Re-ran the guarded RPC inventory after confirming the script only opens `BEGIN READ ONLY` and ends with `ROLLBACK`. Live metadata remains unchanged: PostgreSQL 17.12, 616 ledger rows through 320, 188 local migration versions absent, 64/112 direct HR RPC names present and 48 absent, 63/63 available local argument signatures match, and normalized body parity is 54/63. No HR row data or write operation was involved.
+- Fixed shared desktop sidebar accessibility: the selected destination now exposes one semantic button with its selected state, while retaining keyboard activation. Compact and wide HR cases assert a single label, button role, selected state and Tab/Enter action. Focused sidebar tests passed 12/12; complete Admin passed 2187 with 7 skipped; analyzer and Web Release passed. Physical TalkBack/VoiceOver remains unverified because only Windows/Chrome/Edge devices are available.
+- Production remains NO-GO. HR rollout authorization, the migration dependency gap, missing RPCs, real branch identities, and employer-specific legal/bank/Mudad acceptance remain unresolved. No production migration, deployment, ledger repair or write occurred.
+- Article 105/106 code review confirms approvals and exception files are evidence-only; schedule guards remain active. The HRSD text requires specific Article 105 conditions and sets Article 106 case/hour/year limits, while the implementing regulation specifies an overtime annual default and worker-consent condition. Keep automatic waivers closed until employer policy, evidence and pay handling are reviewed against the official [HRSD Labor Law](https://www.hrsd.gov.sa/%D8%B4%D8%B1%D9%88%D8%B7-%D8%A7%D9%84%D8%B9%D9%85%D9%84-%D9%88%D8%B8%D8%B1%D9%88%D9%81%D9%87) and [Implementing Regulations](https://www.hrsd.gov.sa/sites/default/files/2023-02/The%20Implementing%20Regulations%20of%20Labor%20Law%20and%20its%20Annexes.pdf).
+
+## HR large-text and legal-source continuation · 2027-01-01
+
+- Raised the self-service contrast/touch-target check to 200%; it exposed a clipped heading next to the trailing status badge. Shared section-card headers now stack trailing accessories below the title at large scale and expose a semantic header. The 200% check passes.
+- Full HR tests passed **209/209**, all **30/30** HR SQL contract scripts passed, full Admin passed **2185/2185 with 7 skipped**, and final full Admin analysis reported no issues (**4.7s**). Guarded read-only preflight confirms 313/314 bodies/comments/ACLs match but both are unledgered; 189 local versions are absent and 48 RPC names remain unavailable.
+- Added the current HRSD consolidated Labor Law PDF published November 2025 to the compliance source register. It confirms Article 10's Hijri default (subject to contract/work-regulations override) and Article 91's 15-working-day grievance period. Deadline calculation stays gated by the establishment's approved workday/holiday calendar. No production write or deployment occurred.
+
+## HR large-text responsive UX · 2027-01-01
+
+- A compact RTL audit exposed real overflow issues at 200%. Updated attendance/finance/offboarding to scroll when large text expands the header, made shared dialog content viewport-aware, expanded finance/WPS dropdowns, stacked finance/WPS actions, and converted payroll run details to one scrollable list. The self-service status badge uses a high-contrast body text token. The 200% contrast check exposed a clipped section heading; the shared card header now stacks trailing accessories below the heading, and the 200% contrast check passes.
+- Expanded focused Arabic RTL layout and contrast checks to 200%, including direct employee WPS dialog coverage. Fresh HR suite passed **209/209**; full Admin suite passed **2185/2185 with 7 skipped**; full Admin analysis reported no issues (**4.7s**).
+- Production remains unchanged. Migration ledger, missing RPC, live identity/branch, external bank/Mudad, policy/legal and device assistive-technology gates remain open.
+
+## HR permission/navigation and local acceptance · 2027-01-01
+
+- Verified the More-catalogue path for users holding only an HR obligation, cost or housing read permission: the dashboard and matching read screen are available while payroll stays hidden. Shell/sidebar passed **28/28**.
+- Fresh HR PGlite contract scripts passed **30/30**, HR Flutter passed **207/207 across 33 files**, and full Admin analysis reported no issues (**49.4s**).
+- Production remains unchanged and NO-GO: versions 313/314 are unledgered (314 comment differs), 188 local migration versions are absent, 48/112 direct HR RPC names are missing, and live branch identities remain unverified. Do not repair ledger rows or deploy HR changes under the AI-only authorization.
+
+## HR dashboard permission regression · 2027-01-01
+
+- Rechecked the dashboard headcount gate through the actual later break-segment wrapper. The wrapper preserves the earlier hr.employee.read gate while refreshing self attendance; the new contract verifies an unauthorized employee receives no headcount and still receives their own metrics; an out-of-scope branch is rejected. All **30/30** HR PGlite contracts pass.
+- Corrected the HR page inventory to include obligation, cost and housing read permissions on the dashboard destination. This confirms local behavior; live roles and production branch assignments remain unverified.
+
+## HR employee cost currency display · 2027-01-01
+
+- Corrected the cost page so compensation salary/allowances display the returned currency code; housing rent and renewal reserve remain explicitly SAR, and a non-SAR monthly total remains unavailable. Added English USD and compact Arabic RTL regressions; reviewed and refreshed the desktop English/light golden for the clarified currency note.
+- Focused cost page tests passed **11/11**, including compact Arabic RTL at 200%, contrast/tap/semantic guidelines and reviewed desktop golden. Full HR UI suite passed **207/207 across 33 files**; full Admin analysis found no issues in **4.2s**. No backend or production changes.
+
+## HR payroll and migration-chain continuation · 2027-01-01
+
+- Reconciled the evolving local payroll function shape: migrations 1950, 2010,
+  2020 and 2040 now select the post-314 legacy preview implementation when it
+  exists. The five-day Article 91 ceiling is applied cumulatively per employee
+  run while preserving the 50% aggregate deduction check and leaving blocked
+  adjustments unclaimed. Focused PGlite contracts for the cashier ceiling,
+  worker appeals and written consent pass; all **27/27** HR PGlite contracts
+  pass.
+- Updated the rollback-only payroll workflow SQL fixture for the later legal
+  gates: a long shift has its required 30-minute break; manual deductions link
+  an employee-specific active written-consent document; the sample deduction
+  is within the 50% ceiling. `hr_payroll_workflow_test.sql` passed end-to-end
+  on isolated PostgreSQL 17.12 and rolled back its synthetic rows.
+- Captured-state replay passed HR migrations through 2840, including the
+  corrected 1950/2010/2020/2040/2050 chain, but it is **not a clean full replay**:
+  seven unrelated migrations were explicitly skipped in the temporary runner
+  due to captured cart/cron/design/tax/ZATCA prerequisites. The aggregate
+  schema assertion reported the expected migration-ledger mismatch for those
+  exclusions. No production schema or ledger was changed.
+- Fresh Admin UI verification passed **205/205** across 33 HR test files;
+  full `flutter analyze --no-pub` reported no issues in **47.4s**.
+- The effective-RPC preflight now applies exact dynamic migration replacements
+  and correctly recognizes migration 211500's employee nested-branch filters.
+  All **30/30** HR PGlite contracts pass, including shared-employee branch metadata, leave-type default/audit and branch-scoped cost planning. Fresh read-only body parity is **54/63** (9 differences), with 64 present and 48 absent. Cost planning verifies SAR salary, housing share, renewal reserve, permission denial and ACL.
+- Production release remains **NO-GO**: versions 313/314 are not reconciled in
+  the live ledger, 188 local migration versions are absent, and 48/112 direct
+  HR RPC names are absent. Live branch-role behavior, real Auth/Storage,
+  ePS/Mudad/bank operation and device accessibility still need their release
+  gates.
+
+## HR obligations Article 40 continuation · 2027-01-01
+
+- Expanded the local obligations workflow and contract to cover Article 40 employer-borne cost categories, explicitly scoped in UI copy to applicable non-Saudi workers. The form assigns these categories to the employer and does not allow a review-only payer; its payer metadata never authorizes wage deductions. No official fee amounts are hardcoded. Added official HRSD citation to compliance sources and business/user guidance.
+- Fixed compact dialog dropdown overflow with expanded field width and refreshed/visually inspected the English/light desktop golden. Added Arabic RTL 320×640 at 200% dialog coverage. Focused obligation screen passed **13/13**; full HR Flutter **205/205**; all HR PGlite contracts **27/27**; full Admin **2181/2181** with **7 skipped**; final Admin analysis clean in **89.3s**; Web Release **86.3s** with Wasm dry run. The WPS test fixture now uses the database current date rather than an expired fixed date.
+- No production changes. The guarded read-only target remains at 616 ledger rows through 320, with 188 local versions and 48/112 direct HR RPC names absent. Do not deploy the local HR chain until complete dependency/signature/branch-scope reconciliation and a separately approved release are ready. `HR_RELEASE_REVIEW.md` has the exact details.
+
+## HR RPC surface continuation · 2027-01-01
+
+- Revalidated the destination and ledger in a read-only transaction: `rvmrcmxktkfjaknohopv`, PostgreSQL 17.12, 616 rows through version 320. Confirmed 313 and 314 are absent; 313 body/side effects/ACL still match, and 314 body/ACL match while its function comment differs. No row data was read and no DDL or grant was run.
+- Added and type-checked `tools/testing/hr_rpc_surface_preflight.ts`. Against all 112 direct HR RPC names it found 64 present, 48 absent, exact argument-type parity for 63/63 present functions with local SQL, one hosted-only name without local SQL, and 64/64 present functions owned by postgres with SECURITY DEFINER, authenticated execute and no anon execute. Whitespace-normalized body parity is 52/63; the 11 differences and their migrations are documented for semantic review. Branch isolation is not proven by this catalog pass.
+- Semantic review of the ledgered body differences found null-preserving annual leave defaults remotely and a remote payroll candidate prefilter for null hire date plus pre-period termination. Added the latter edge to the payroll workflow SQL. The employee nested-branch difference was resolved by identifying local migration `20261221150000_hr_employee_branch_metadata_scope.sql`, which applies the same branch guards; the RPC preflight now models its exact dynamic replacements. PostgreSQL 17 is available under `.tools`. The captured-state replay passes the local HR chain through 2840 only with seven unrelated prerequisites skipped; its aggregate schema assertion is not clean.
+- All **30/30** HR PGlite contracts pass, including branch scope, 313/314, leave-type default/audit and cost-planning totals. Read-only RPC preflight reports 64 present, 48 absent, and 54/63 bodies matching after modeling dynamic forward patches. The rollback-only payroll workflow SQL passes on isolated PostgreSQL. Production ledger and authorization gates remain open.
+
+## Admin on-device AI ARM64 readiness · 2026-12-31
+
+- Completed the bounded multi-step local agent, on-demand native lifecycle, strict tool bridge, bilingual safe-read routing, lifecycle instrumentation and Android settings diagnostic. Scoped regression passed **127/127**; scoped Dart analysis and `git diff --check` passed. A real eindows Qwen3-0.6B request passed with per-stage timing; held-out native tool selection passed **136/136** supported requests. A fresh triage set passed **12/12 ambiguous** and **12/12 unsupported** cases with no model preparation.
+- Built signed isolated Android releases with no GGUF weights: ARM64 APK at `app/admin_app/build/app/outputs/flutter-apk/diagnostics/admin_ondevice_ai_arm64_release.apk` (**76,967,393 bytes**) and supported-Android universal APK (**142,725,699 bytes**). The preserved original release was **113,069,285 bytes**; universal package growth is **26.23%** across the same three ABIs. Direct release compilation in the active workspace remains blocked by Flutter's generated integration-test plugin entry; the isolated production-dependency build succeeds.
+- The current x86_64 emulator request hit the unchanged 90-second deadline before tool selection; controller reached idle, but ADB teardown timed out and post-disposal process memory is unavailable. No physical ARM64 device was connected. Do not claim phone/tablet performance until the diagnostic is run on hardware. Full measurements and reproduction notes are in `LOCAL_AI.md`.
+
+## ZATCA buyer document delivery continuation · 2026-12-31
+
+- Extended the private `invoice-documents` path with short-lived, owner-scoped
+  access events for view/download/share/print and XML. Added immutable delivery
+  history, safe idempotent event recording, `.test`-only mock recipient hashes,
+  signed-link expiry records, and buyer credit/debit note references.
+- Restored subscription ownership at both invoice and adjustment access RPCs;
+  the earlier PDF/A migration had narrowed final authorization to order owners.
+  Added subscription invoice/adjustment history and a Customer subscription
+  archive panel using the existing repository and private document function.
+- Focused isolated PGlite delivery contracts passed **3/3**; the complete
+  ZATCA Node/PGlite suite passed **44/44**; invoice-document and Moyasar
+  webhook Edge tests passed **10/10**. Customer invoice/order/receipt and
+  subscription details tests passed **36/36** after adding subscription
+  archive view/XML coverage. Targeted analysis of changed Customer source
+  files reported no issues. Two later analyzer invocations that included the
+  changed test file produced no output and were interrupted (after more than
+  three minutes and one minute); the Flutter test run compiled and passed the
+  changed subscription test.
+- Added the unapplied local migration
+  `20261231260000_zatca_buyer_document_delivery.sql`. No remote migration,
+  Edge deployment, live delivery, financial transaction, or onboarding was
+  performed. Docker, Supabase CLI, `psql`, and PostgreSQL executables are not
+  installed; hosted compatibility and backup/restore remain unverified.
+
+## HR attendance and finance accessibility · 2026-12-31
+
+- Added compact RTL contrast, touch-target and label checks for attendance and
+  finance. Fixed low-contrast attendance subtitle/filter help and finance
+  subtitle/summary labels. Attendance create, date-range, branch-filter and
+  clear-filter actions now meet 48 dp. Added opt-in sizing to shared toolbar
+  and filter components; their defaults are unchanged. Added an optional
+  metric label color for the finance summary.
+- All **162/162** HR Flutter tests and **15/15** shared component golden tests
+  passed. Full Admin analysis had no issues and eeb Release built in
+  **232.0 seconds** with a successful easm dry run. Five HR screens now have
+  compact RTL accessibility checks. No migration or deployment occurred.
+
+## HR branch-scoped obligation dashboard · 2026-12-31
+
+- Added `admin_hr_obligation_dashboard` and dashboard counts for unpaid
+  obligations already overdue and due within 30 days. The RPC uses the HR
+  business timezone, requires `hr.obligation.read`, checks selected branch
+  membership and `hr.can_access_staff`, and is unavailable to anon/public.
+  Unauthorized users do not see zero-valued obligation metrics. The cards
+  open the obligations screen with the branch selection intact. This is an
+  in-app dashboard reminder loaded/refreshed by the user, not background push.
+- The updated PGlite contract verifies date windows, payment states, branch
+  scope, permission denial and ACL. All **22/22** HR SQL contracts and
+  **160/160** Flutter HR tests passed. The dashboard repository/page tests
+  passed **15/15** and the English desktop, Arabic dark and compact Arabic RTL
+  goldens were inspected and updated. Full Admin analysis reported no issues;
+  eeb Release built in **123.5 seconds** with a successful easm dry run. No
+  database migration or deployment occurred.
+
+## HR payroll accessibility refinement · 2026-12-31
+
+- Added compact Arabic RTL accessibility checks for payroll, employee
+  obligations, and schedules. Payroll and obligations exposed **3.15:1** page
+  subtitle contrast; both now use the higher-contrast HR dashboard color for
+  both themes. Contrast, Android target size, and labeled-control checks pass
+  for all three pages.
+- All **158/158** HR Flutter tests passed after these refinements. Full
+  payroll page tests passed **13/13**, the focused dashboard/schedule
+  weekly-rest slice passed **24/24**, targeted analysis found no issues, and
+  formatting was clean. All **22/22** HR PGlite contracts passed. No database
+  migration or deployment occurred. Full Admin analysis reported no issues;
+  Admin eeb Release built in **107.6 seconds** and the easm dry run passed.
+  Remaining review and rollout gates are listed in `HR_RELEASE_REVIEe.md`.
+
+## HR Article 91 notice deadline UX follow-up · 2026-12-31
+
+- Verified the current HRSD Labor Law text: Article 91 starts the worker's
+  grievance period on employer notice, while Article 10 defaults statutory
+  dates/periods to Hijri unless the employment contract or work regulations
+  provide otherwise. The official source does not settle the applicable
+  working-day/holiday calendar or accepted delivery channels for this app.
+- Updated the finance form to state that it does not calculate the deadline,
+  the case-review date is not proof of notice, and the operator must retain
+  evidence of delivery method/date. Focused finance page tests passed **11/11**;
+  targeted analysis and `git diff --check` passed. No database change occurred.
+- Deadline computation, durable notice-delivery evidence workflow, visual
+  accessibility matrix, live branch checks and safe migration reconciliation
+  remain open in `HR_RELEASE_REVIEe.md`.
+
+## HR dashboard visual and accessibility pass · 2026-12-31
+
+- Captured and inspected the HR dashboard at 1280×900 English/light,
+  390×844 Arabic RTL/light at 150%, and 1280×900 Arabic RTL/dark. Fixed the employee-total label
+  crossing the donut hole, improved dashboard subtitle contrast, and set the
+  filter/chart actions to 48 px minimum touch targets. Stable desktop and
+  compact Arabic goldens are in `app/admin_app/test/goldens/`.
+- Flutter contrast, tap-target and labeled-action guidelines passed in light
+  and dark. All HR Flutter tests passed **155/155**, shared filter/golden tests
+  **21/21**, full Admin analysis had no issues and final Admin eeb Release built
+  in 123.8 seconds (easm dry run passed).
+- Every HR screen's complete theme/state/accessibility matrix and device screen
+  reader/keyboard checks are still open. No migration/deployment occurred.
+
+## ZATCA pre-registration implementation continuation · 2026-12-31
+
+- Completed the local subscription event-to-document path in the existing
+  billing and ZATCA modules: initial purchase, renewal, upgrade/downgrade,
+  approved discounts/price adjustment, failed payment state, company/consumer
+  buyer snapshot, full/partial refund credit notes, mixed debit notes, audit,
+  idempotency, branch routing, document queue and archive integration.
+- Quotes now select Production explicitly for customer payments and the
+  server stores that environment with the payment reservation. Captured
+  transactions cannot switch to a later Sandbox/Simulation policy. Local
+  synthetic fixtures select Sandbox through an internal-only path. No
+  synthetic seller data is written to the business profile.
+- Corrected mixed-note allocation validation so PostgreSQL JSON numeric scale
+  such as `115.0000000000000000` preserves cents and is accepted. Subscription
+  tests verify individual and company UBL, mixed debit notes, partial/full
+  refunds, provider confirmation, limits, and idempotent credit notes.
+- Local verification: full ZATCA Node/PGlite **41/41**; focused Moyasar
+  payment/refund Deno **28/28**; full Edge Deno **530/530** using local read
+  permission for PDF font data; Customer subscription focused tests **19/19**;
+  Admin ZATCA workspace/visual tests **4/4**. After correcting the route-audit
+  fixture, full Customer regression passed **2,178 passed / 45 skipped / 0
+  failed**, including the 54-route audit with no render errors. Full Customer
+  and Admin `flutter analyze --no-pub` both report no
+  issues. The serial Admin regression completed **2,121 passed / 7 skipped / 1
+  failed**. JSON rerun and an isolated reproduction identify the sole failure
+  as `test/local_ai_test.dart` expecting the phrase `Specify`; the actual local
+  assistant response says `Clarify`. This is unrelated to ZATCA, and I kept the
+  existing AI implementation untouched.
+  The route audit's 60 missing golden comparisons and 156 pixel differences
+  remain documented; no baseline was regenerated. Synthetic PGlite coverage
+  checks missing, valid, expiring, and expired certificate states plus recorded
+  revocation.
+- All six local ZATCA migrations, including
+  `20261231250000_zatca_subscription_fiscal_events.sql`, remain unapplied.
+  No Edge deployment, remote write, financial transaction, Simulation
+  onboarding, EGS registration, or production submission occurred. The owner
+  still must register the establishment, enter actual legal/branch details,
+  approve tax treatments with a qualified adviser, reconcile runtime
+  configuration and authorize a narrow migration/function release and later
+  Simulation onboarding. Production stays blocked.
+
+## Earlier ZATCA continuation checkpoint · 2026-12-31 (superseded by the latest continuation above)
+
+- Corrected document-level VAT-category rounding and the signed inclusive-price payable rounding in the unified product tax engine. Mixed credit-note category amounts retain their original taxable bases. The synthetic Node/PGlite and UBL suite now passes **34/34**.
+- Pinned every worker dispatch to `ZATCA_UNIT_ID`; invoice selection and counter/hash advancement now target that EGS unit explicitly. Added multiple-unit isolation and wrong-unit rejection tests. The full local ZATCA Node suite passes **34/34**.
+- Full Admin regression ran in four serial shards: shard 0 **559 passed / 1 skipped**, shard 1 **557 / 4**, shard 2 **492 / 1** plus one transient compile failure in `admin_shell_test.dart` while notification files were being edited, and shard 3 **481 passed**. The affected Admin shell file then passed **15/15** in an isolated `--no-test-assets` run. Combined coverage: **2,104 passed, 6 skipped**, no remaining known test failure. Current Admin `flutter analyze --no-pub` reports no issues. Customer full suite remains **2,174 passed, 45 skipped, 0 failed**; Customer analysis passed earlier in this continuation.
+- The ZATCA Admin warning remains because subscription plan payments, renewal, cancellation, and refund still lack an event-to-document path. The subscription payment record has no established issuing branch or company-buyer snapshot; this is still engineering work alongside owner/tax-adviser choices, not an owner-only configuration step.
+- The authorized Zurich Supabase project remains `rvmrcmxktkfjaknohopv`. All five ZATCA migrations are local and unapplied; no remote migration, function deployment, Simulation onboarding, EGS registration, financial transaction, or production submission occurred. Local Supabase CLI/Docker and an authenticated taxpayer tenant were unavailable. Synthetic PDF/A-3b validation passed veraPDF 1.30.4 for six samples; it is not taxpayer acceptance evidence.
+
+## Customer scheduled pickup confirmation · 2026-12-31
+
+- Switching from immediate pickup to scheduled pickup cleared the selected slot, while the UI showed the first available time only as a preview. Checkout and payment confirmation both require a confirmed slot, leaving their buttons disabled. After a successful authoritative pickup-time refresh, the Customer CheckoutCubit now selects the first future slot when scheduling is still active and there is no current selection. A still-valid customer selection is retained; an unavailable slot is cleared and an empty schedule remains blocked.
+- `dart format` reported no changes. Static analysis was started but interrupted after it remained active for over two minutes; tests were not run.
+
+## HR continuation update · 2026-12-31
+
+- Resumed the full HR gate after a concurrent eindows native inference test held the app's native-asset DLL. Copied only Admin app source, test, assets, package metadata, and local Dart package config to `D:\hr_validation_admin` so verification used its own build folder and did not interrupt the other process. Final isolated checks: all **22/22** HR PGlite contracts, all **31/31** `hr_*_test.dart` files, complete Admin `flutter analyze --no-pub` with no issues, and `flutter build web --release --no-pub` passed (233.4 seconds, easm dry run succeeded). A preliminary `--no-test-assets` attempt in the clean copy lacked a Material shader; the final full run built test assets and passed. No production migration, deployment, or live HR write occurred. Remaining non-local gates are detailed in `HR_RELEASE_REVIEe.md`.
+- Follow-up adds an in-app dashboard count/list entry for unreviewed weekly-rest audit items, opens the schedule page from that alert, and counts only unreviewed items visible to the selected branch. Missing rollout/permission RPCs safely add zero; unexpected repository failures remain visible. Added dashboard repository/page coverage and retained a legal-scope note that review is operational acknowledgement, not a legal finding. Initial verification had 22/22 SQL contracts and focused dashboard/repository, obligations, and schedule tests passed. Its first shared-build-directory Flutter rerun could not delete a locked eindows native asset; the final isolated suite result is recorded above.
+- Added `20261231210800_hr_actual_break_segments.sql`: attendance stores ordered break intervals, backfills the previous single interval, exposes each segment in self-service and HR attendance, computes all break minutes for payroll and dashboards, and records the worker's report at break end. The old no-argument RPC remains functional and records freedom as unknown for old clients. A scoped audit distinguishes missing/short/late breaks, continuous work over five hours, presence over twelve hours, missing worker reports, and negative reports. Verification: **21/21** HR PGlite contracts, all **29/29** HR Flutter test files, focused attendance **5/5**, self-service **15/15**, focused and full Admin analysis passed; Admin eeb release build passed. A worker response is evidence of their statement, not independent proof of actual freedom. No production migration was applied.
+- Added `20261231210900_hr_weekly_rest_review_acknowledgement.sql` for one private, audited manager review per employee/week. Schedule or attendance manage permission and staff scope are required; the schedule page records and shows reviewer, time and note without labeling the audit as a legal finding. Added next-cycle planning for paid/verified employee obligations, based on payment date with month-end clamping and a fresh price estimate. Latest full verification: **22/22** HR PGlite contracts, **30/30** HR Flutter files, schedule **11/11**, focused HR analysis clean, and Admin eeb release build passed. Full Admin analysis reported four style infos in an unrelated ZATCA panel. No production migration was applied.
+- A fresh read-only remote preflight verified the target `rvmrcmxktkfjaknohopv`, PostgreSQL 17.12, 616 ledger entries through 320, and **181** local migration files absent from the ledger. Migrations 313/314 remain absent. Migration 313's bodies, comments, and permission-description side effect match local; migration 314's function body has the expected guard/hash but its function comment differs from the local text, so it remains unreconciled. No remote write occurred. The new HR migrations remain local pending isolated reconciliation.
+- Continued Article 101 handling with `20261231210700_hr_actual_break_compliance_audit.sql`: a branch/permission-scoped, read-only attendance audit flags missing, short, late/incomplete breaks, over-five-hour continuous work, and over-twelve-hour presence. The schedule screen shows localized review guidance and explicitly labels flags as non-legal findings. Verification: all **20/20** HR PGlite contracts, **29/29** HR Flutter test files, focused schedule UI **10/10**, and scoped schedule/locale analysis passed. Actual sessions still persist only one break pair; capturing multiple actual breaks and evidence that workers are free during them remain open. No production migration was applied.
+
+- Continued the sequence with ePS bank instructions in local migration `20261231210200_hr_wps_standard_file_export.sql`: an approved unpaid, full-establishment SAR payroll run plus `hr.payroll.read` and `hr.payroll.wps.export` is required. The tagged TAB/CRLF `.txt` has a balanced net total, unique reference, Gregorian value date, hash audit and encrypted cached snapshot for idempotent redownload. Readiness now reports full-establishment access and the UI disables the file action for branch-only scope. Employee and establishment details remain encrypted. This is an employer-to-bank input file, not a bank-certified output or Mudad submission. The HRSD technical format was checked; actual bank acceptance remains unverified.
+- Both ePS bank profile dialogs prevalidate the required four-letter SARIE code before calling the save RPC; focused UI tests confirm invalid codes do not invoke save.
+- Final stage verification after the above: all **17 HR PGlite contracts** passed, the full HR Flutter suite passed **134/134** across 29 files, payroll scoped analysis reported no issues, and `flutter build web --release` passed with the easm dry run. No deployment/live ePS operation occurred. The pre-change remote read-only preflight had 170 local migration files missing from the 616-row live ledger; this new local migration is also pending.
+- Added `20261231210300_hr_weekly_rest_day_guard.sql`: a published shift is blocked if that employee's planned work plus recorded attendance covers every day of an affected local calendar week. The schedule UI explains the Friday default, notice required before substituting it for some workers, and why one full day off is enforced. Article 105/106 exceptions and post-event actual-rest monitoring remain release gates. Its contract and localized schedule tests passed; the final HR regression now passes **18/18 PGlite contracts**, **135/135 Flutter tests**, scoped payroll/schedule analysis, and `flutter build web --release`.
+- Corrected the weekly-rest rule in `20261231210400_hr_weekly_rest_interval_guard.sql`: schedule publication now merges work intervals and requires a real 24-hour gap instead of inferring rest from an untouched date. Its PGlite contract proves seven touched dates with a 24-hour gap are allowed and seven days without one are rejected. Stage verification passed **18/18 HR contracts**, **7/7 schedule UI tests**, and scoped schedule/locale analysis. Actual post-event work alerts and statutory exceptions remain open.
+- Added `20261231210500_hr_weekly_rest_actual_audit.sql`: HR can inspect completed local weeks with no 24-hour actual-attendance gap. The default schedule view includes the previous complete week; open attendance sessions count through week end. It is read-only and scoped to schedule/attendance permissions, staff branch access and the selected branch. Full HR SQL contracts passed **19/19**, schedule UI passed **8/8**, and all **29/29** HR Flutter test files passed; six files that returned nonzero in the first loop passed when rerun individually after locked-DLL warnings. Scoped analysis passed. It is on-demand, so push routing/acknowledgement/deduplication and Articles 105/106 exceptions remain open.
+- Added `20261231210600_hr_schedule_break_interval_plan.sql`: each non-cancelled shift now receives server-generated, explicit break offsets/durations. The engine places each required break after no more than five consecutive actual work hours, enforces a 30-minute minimum per required interval, supports multiple breaks for long shifts, backfills existing schedules and returns intervals from the schedule-list RPC. Editors explain automatic placement and the schedule rows show times. Article 102's worker freedom is explained, but actual attendance still has only one break pair and cannot prove multiple breaks or employer control. After the break-plan stage, **19/19** HR PGlite contracts, **9/9** schedule UI tests and scoped analysis passed.
+
+- At the Article 91 notice checkpoint (superseded by the ePS and weekly-rest entries above): complete `hr_*_test.dart` regression passed **134/134** across 29 files; scoped HR analysis passed with **no issues**; all **17** then-current HR PGlite contracts passed. The latest totals above are **135 Flutter tests and 18 PGlite contracts**.
+- Added local Article 91 worker damage appeal handling in migration `20261231204000_hr_worker_damage_appeals.sql`: employee-only filing/withdrawal, independent finance review, pending-appeal payroll hold and preview notice. Focused self-service/finance tests and the PGlite appeal contract passed. This internal employer workflow is not a Labor Court filing or decision.
+- Added migration `20261231205000_hr_article91_court_refunds.sql` for court outcome and refund tracking. It derives prior withheld sums from paid, source-linked payroll lines; requires an employee-owned active judgment and transfer document; computes the seven-calendar-day due date and refund balance; caps future damage adjustments at the employer award; and checks that cap again at payroll approval/payment. Finance and employee views show the ruling and refund status. Focused finance/self-service tests and the PGlite court contract passed.
+- Added migration `20261231210100_hr_article91_worker_notice_acknowledgement.sql` with a self-scoped employee notice view and idempotent receipt acknowledgement. The deduction list now includes its discrepancy ID to join the notice; the UI displays branch and evidence summary and explicitly says receipt is not agreement or an admission. Its PGlite contract covers mapping, self-scope, repeat acknowledgement, another employee denial, and ACL; HR Flutter passes 134/134, scoped analysis is clean, and eeb release build passed. The regex design-token ratchet passed. AST fixture tests passed, but its full scan stops on unsupported `analyzeQuote` syntax in untracked `features/admin_assistant/local/store.dart` before reaching HR files.
+- Latest read-only production preflight reports authorized project `rvmrcmxktkfjaknohopv`, PostgreSQL 17.12, 616 ledger entries through version 320, and **170 local migration files absent from the ledger**. Versions 313 and 314 remain absent; both 313 function bodies match local and the remote 314 target already includes the missing-employment guard. Functions are authenticated-executable and anon-denied. The duplicate `20261231210000` HR/product version was resolved by assigning the HR acknowledgement migration version `20261231210100`. No production write or deployment occurred; see `HR_RELEASE_REVIEe.md`.
+- HR release gates remain: actual notice delivery, official working-day deadline computation, verified bank/Mudad ePS output, approved Ramadan applicability/exceptions, independent review/evidence of actual break freedom, proactive weekly-rest alerts, exhaustive visual/accessibility matrices and live identity-based branch checks. The official HRSD text confirms the 15-working-day grievance period and seven-day post-judgment refund requirement; the application records receipt separately and does not infer delivery. Court refund payment remains manually transferred outside the app and must be supported by the uploaded receipt. Continue locally where authoritative requirements support the rules; do not infer legal policy or claim production readiness.
+
+## ZATCA management workspace continuation · 2026-12-31
+
+- Later continuation supersedes the tax, archive, and test statements below: ZATCA v1.2 category VAT is rounded on the document-level taxable base; the product engine now apportions cents deterministically and carries any inclusive-price difference into UBL `PayableRoundingAmount`. Mixed credit notes preserve the same signed rounding amount. Full local ZATCA Node/PGlite suite: **32/32**; full Supabase Edge Deno suite: **525/525**. veraPDF 1.30.4 passed six synthetic PDF/A-3b samples. The five ZATCA migrations listed in `ZATCA_RELEASE_CHECKLIST.md` remain local and unapplied.
+- Subscription purchase/renewal payments, cancellation and refunds still have no event-to-document path. No authenticated Admin session or taxpayer Simulation tenant is available. Production remains blocked. Current full Customer regression passed **2,174/2,174**, with **45 skipped** and no failures. The latest full Admin attempt ended after 1,776 tests due to Dart VM out-of-memory, with one failure reported before the crash; current isolated Admin checks and analysis are still running.
+
+- Resolved the Supabase identity discrepancy using repository history and authorized read-only evidence. `rvmrcmxktkfjaknohopv` is the intended Zurich project (`ACTIVE_HEALTHY`, `eu-central-2`, 616 ledger entries through `20261230230000`). `webzzasosevzymftgszn` is historical. `ldnjeyytwenxrteggjry` is inherited from a eindows User `SUPABASE_URL`; it was not contacted or changed. Exact project guards now cover Flutter config generation, ZATCA Edge handlers, and the private worker DB preflight. No remote write occurred.
+- Extended the existing workspace for multiple independent EGS units per branch/environment, one-or-more POS bindings per unit, explicit default routing, per-unit chains/counters/queues/credentials, scoped worker reads, owner default/revoke actions, and certificate status. Ambiguous or unbound routing fails closed. Production registration/onboarding/dispatch is blocked in UI, SQL, Edge and worker.
+- Added immutable credit/debit adjustment records and independent PDF archive lifecycle for both note types. Standard documents remain clearance-gated; simplified documents use reporting. PDFs are regular PDFs with separately archived signed/cleared XML; PDF/A-3 with embedded XML remains unimplemented. Supported tax arithmetic remains limited to the validated homogeneous standard-rated 15% SAR profile.
+- Official Developer Portal evidence: six compliance results and six queued submissions passed across standard/simplified invoices, credit notes, and debit notes. Standard documents were cleared and simplified documents reported with no errors or warnings. Synthetic company/POS scenarios exercised partial credit, duplicate/excess prevention, QR, stable XML/hash retry, network/rejection handling, and environment gates. This was not taxpayer Simulation onboarding.
+- Verification: Admin Flutter ran serially with 2,070 passing, 5 skipped, and one order-dependent HR finance compact-layout failure; that named test passed alone (1/1). Admin `flutter analyze --no-pub` passed. Customer Flutter ran serially with 2,160 passing, 45 skipped, and three failures in the profile password-dialog test, search error-state test, and Settings test loading; the focused rerun passed all Settings tests and reproduced the other two. Customer `flutter analyze --no-pub` passed. Full Edge Deno suite passed 523/523; ZATCA Node/PGlite suite passed 22/22; Flutter project-config regression passed 41/41; focused Admin shell passed 15/15. Supabase CLI and Docker are absent, so no local Supabase stack test was available.
+- ZATCA workspace images at `app/admin_app/test/goldens/zatca_workspace_desktop.png` and `zatca_workspace_mobile_dark.png` are synthetic widget captures, not authenticated Admin screenshots. The Customer route audit recorded 54 routes, 60 missing golden comparisons and 156 pixel differences in `docs/design-system/route-capture-manifest.json`; no baselines were regenerated. No authenticated Admin session or taxpayer tenant was used.
+- The local migration `20261231010000_zatca_management_workspace.sql` remains unapplied. Owner actions still include reconciling the eindows User `SUPABASE_URL`, supplying establishment and branch data plus approved product/subscription tax classifications, explicit Simulation authorization, provisioning server-side keys, completing the guided Simulation onboarding in the Admin UI, choosing the standard buyer XML/PDF-A3 delivery route, and approving a narrow migration/function release with a reviewed rollback plan.
+
+See `services/zatca/README.md` for the architecture and commissioning boundary.
+
+## HR feature continuation · 2026-12-31
+
+- Added the local Saudi overtime basis RPC and finance-dialog calculator. It selects the employee's effective-dated salary, calculates actual hourly wage plus 50% of basic hourly wage, rounds to halalas and records the calculation inputs for audit. Effective currency is displayed from compensation.
+- Verification: overtime PGlite contract passed permission, employee-scope and effective-date cases; calculator passed 3/3 tests; the HR Flutter regression passed 116/116; eight focused HR SQL contracts passed; scoped finance analysis passed. A broad HR Flutter invocation that accidentally included the helper file `hr_compact_layout_support.dart` was discarded and rerun with `hr_*_test.dart`, which passed cleanly.
+- Added encrypted, separately permissioned ePS establishment/employee profiles and a scoped readiness check. This is not a bank-formatted ePS submission or Mudad upload. HR/permissions Flutter tests passed 128/128, the ePS PGlite contract passed, and scoped payroll analysis passed. Compact Arabic run details at 390×844 and 150% text were exercised.
+- Added an explicit Ramadan daily or weekly limit to one-off and recurring shift assignment. The database guard counts all shifts for the selected employee week, inherits an existing standard on later writes, and blocks daily/weekly overages and mixed standards. PGlite contract passed; both dialogs passed compact Arabic RTL at 390×844 with 150% text; the full HR/permissions Flutter suite passed 129/129 and scoped analysis passed.
+- Added local Article 92/93 safeguards to payroll preview and generation: total recorded deductions cannot exceed 50%, and salary-advance recovery cannot exceed 10% of gross wage per monthly run. A PGlite migration contract passed for both guarded routines; the preview UI explains the limits. This does not model court-order exceptions, Article 91 damage rules, or worker written consent.
+- Earlier Article 101 stage added the 12-hour presence cap and aggregate break floor. Migration `20261231210600` later supersedes it with exact server-generated scheduled break intervals and backfill. Actual attendance still lacks multiple break segments and proof that the worker is outside employer control during breaks.
+- Added private employee written-consent document selection for manual wage deductions. Approval requires an active consent-category document for that employee; unconsented legacy deductions are excluded from new payroll runs and flagged in preview. HR finance and employee-document tests passed, as did the PGlite scope/ACL/approval/payroll contract.
+- Added an Article 91 five-day wage monthly ceiling for cashier-damage deductions. Latest verification: all 14 HR PGlite contracts passed; all 29 HR Flutter test files passed (127 tests); scoped HR analyzer passed. File contents and signatures still need human verification; worker-fault evidence, third-party/force-majeure exclusion, notice, appeal and court-order handling remain legal work.
+- HR migration files remain local. The latest read-only preflight observed 616 ledger entries (latest 320), 163 local migration versions absent remotely, 313/314 absent from the ledger, matching live 313 function bodies, and the 314 target already present remotely. Broad push is unsafe. Article 99/100/106/108 exceptions, lunar Ramadan dates, actual break-segment attendance capture, worker freedom during breaks and proactive weekly-rest alert routing remain open. Bank-specific ePS format/submission, authorized live branch tests and interaction-level overtime visual QA remain open. See `docs/autonomous/HR_RELEASE_REVIEe.md`.
+
+- 2026-12-31 Admin ZATCA workspace implemented locally: branch profile, unit onboarding, owner gates, device bindings, status/history, XML, PDF access and safe retry. Simulation is owner-only and blocks live invoice issuance. Credentials use distinct environment wrapping keys and AES-GCM context bound to unit and environment. eorker adjustment access is branch-scoped and the PGlite test rejects cross-branch note reads. Admin ZATCA/payment/POS UI regression tests passed 37/37; ZATCA PGlite/document tests 20/20; Deno edge type check passed. Full Admin analysis remains blocked by errors in the separate untracked `hr/obligations/hr_obligations_page.dart`. Nothing was deployed: `config.toml` names `rvmrcmxktkfjaknohopv` while the configured `SUPABASE_URL` host is `ldnjeyytwenxrteggjry`; Supabase CLI, production DB password and access token are absent, so target identity and ledger could not be verified. The note PDF archive is still pending; invoice PDFs and invoice/adjustment XML are available. See `services/zatca/README.md`.
+
+- POS Saudi business checkout, clearance gates and credit notes tested with developer sandbox and isolated SQL fixtures. Read services/zatca/README.md before commissioning. No external production changes. Owner requested virtual printing only.
+
+- 2026-12-31 follow-up supersedes the initial invoice findings. Read services/zatca/README.md. QR audit 9/9. Developer sandbox accepted both document types and notes through the queue. No taxpayer Simulation, production deployment or live sales.
+
+- 2026-12-31 invoice audit. Reproduce with `deno run --check supabase/tests/invoice_qr_audit.ts`. Four invalid inputs accepted. No live sale, production change or ZATCA submission.
+
+- Admin identity now leads with Upload from device. Manual logo URL entry is optional. An Arabic render was checked. No production file was uploaded.
+
+- Theme Studio now opens on identity and ten compact color rows. Verified Arabic 681 × 991 render and 32 dialog and token tests. No active editor session was restarted.
+
+- Customer screen palettes and Android shortcut support built in app-debug.apk. Admin 119 tests and Customer 70 passed. A separate Theme Studio picker test passed. No install, release, production publish or live shortcut pin was performed.
+
+- Admin editor dialogs and the shared color picker passed 73 tests in one combined run. Flutter analyze --no-pub reported no issues. Arabic light and English dark picker renders were inspected.
+
+- Admin banner inspector uses a full-width 16:9 preview and a keyboard button for manual targeting. All 33 inspector and design token tests passed.
+
+- Emulator home recovered via Retry after Supabase.init timed out. The new startup grace period passed focused tests and awaits a restart of the active IDE session.
+
+- Customer banner taps passed 31 focused tests. Measure tap-to-route latency on physical hardware with cold and warm targets.
+
+- Customer startup skips absent legacy storage migrations and checks client
+  readiness at the deadline. Banner replacements trigger target prefetch.
+  Device timing and runtime checks remain pending.
+
+- Customer Settings passed five page tests and two temporary Arabic renders (390 dp light and 320 dp dark at 150% text). Device verification remains open.
+
+## Visual editor and Customer design rendering · 2026-12-30
+
+- The property inspector opens the first relevant section on each layer.
+  Existing uneven spacing or corner values open separately. A shared value
+  updates all four sides in one edit. The editor's More menu now opens the
+  assistant so the launcher and its tips cannot cover the inspector.
+- Rebuilt the Admin visual editor with a searchable screen picker, layers,
+  device preview and property inspector. Compact layouts keep the preview
+  mounted when switching panes. The existing draft, publish and permission
+  boundaries still apply.
+- The Customer app now renders added sections on all products, product
+  details and onboarding, and reads more native labels and search hints.
+  A partial draft inherits untouched published pages without marking those
+  pages as saved draft changes. Theme edits survive an immediate save.
+- Local Flutter tests, analysis, isolated editor repository checks, and local
+  previews passed before release. GitHub Pages run #40 deployed the current
+  Customer and Admin web builds after the Admin startup timeout fix. The Admin
+  app renders its sign-in page, and the Customer preview renders.
+- A signed-in owner reached the hosted visual editor, but initialization failed
+  on both the first load and Retry. The Customer `/preview/` page uses
+  `main_preview.dart` and an in-memory preview store; it does not prove that a
+  saved Admin property reaches the installed Customer app. The Android
+  emulator remained unchanged. A partial local text-entry attempt was closed
+  without saving. No design draft, published design, migration, or production
+  business data was changed.
+- A read-only anonymous call to `admin_get_app_design` returned `401` with
+  `permission denied`, confirming that the RPC exists and is protected. The
+  hosted UI masks the authenticated failure, so owner `design.edit` access and
+  the exact live RPC failure still need diagnosis before the synthetic
+  save/publish/readback test can be completed.
+
+## Customer typo-tolerant catalogue search · 2026-12-30
+
+- Live `catalog.search_products` still compares a typo against the entire
+  search document with `similarity`; it has no word-level matching. A
+  read-only Zurich check confirmed the deployed body. The existing Edge
+  Function rate limit and service-only RPC boundary remain intact.
+- Added local migration `20261230230000_catalog_search_typo_tolerance.sql`
+  to use `word_similarity` over normalized product documents and aliases for
+  queries of four or more characters, plus a SQL contract test. The migration
+  has not been applied. Remote trigram probes returned 0.75 for a one-letter
+  English typo and 0.625 for an Arabic typo.
+- Search Cubit, debounce, repository, and catalog Edge tests passed 25/25; Edge
+  tests passed 13/13. Deployment to Zurich is still pending owner authorization.
+
+## GitHub Pages app preview refresh · 2026-12-30
+
+- GitHub Pages run #40 completed successfully with the current Admin and
+  Customer web builds. The authorized `refactor/code-audit` workflow checked
+  out source ref `codex/backend-final-closure` and published `/preview/` and
+  `/admin/`.
+- The Customer preview home and Admin sign-in both rendered. The authenticated
+  owner later opened Visual Editor, where initialization failed and Retry did
+  not recover. The preview is memory-only; production property propagation is
+  not verified.
+- No Supabase configuration, production design, schema, or business data was
+  changed. The checked-out Supabase link points at a different project, and the
+  Supabase CLI is unavailable, so no linked migration operation was attempted.
+
+## Customer cart sync between open devices · 2026-12-30
+
+- The server cart was already shared on fresh loads, but a device that stayed
+  open did not listen for changes made from another device. Zurich publishes
+  owner-readable `orders.carts` rows to Realtime. The Customer cart now
+  subscribes to its authenticated user's cart-row changes and reloads through
+  the existing owner-scoped snapshot RPC; auth changes replace the channel,
+  and connection failures retry with backoff.
+- Cart cross-device and mutation/race suites passed 43/43. Static analysis did
+  not finish in the available run. No live cart was modified; no database or
+  Seoul changes were made.
 
 Current live/local/unverified capability matrix: see
 `docs/autonomous/AI_AGENT_CAPABILITY_ASSESSMENT.md`.
+
+## Recurring product orders directory redesign · 2026-12-30
+
+- The recurring-orders tab now follows the paid subscriptions directory
+  composition: page header and refresh action, four summary cards, and an
+  expanded directory panel with search, status/branch/date filters, responsive
+  rows, and shared pagination. Narrow screens use schedule cards. Existing
+  schedule details, status actions, server filtering, and estimate-only labels
+  remain in place.
+- Summary counts describe the currently loaded page to avoid implying global
+  totals from the server-paginated workspace. Added stable Arabic wide and
+  compact goldens and visually inspected them at 1440×920 and 360×920. RTL,
+  dark mode, LTR, and server status-filter behavior are covered by widget tests.
+- Relevant recurring, subscription page, and design-token tests passed 36/36.
+  Full Admin analysis reported no issues. No backend, production data, or
+  deployment changed.
+
+## Admin banner directory recovery · 2026-12-30
+
+- Banner loading fetched the base rows, then required both optional marketing
+  link tables. Missing relations or a stale PostgREST schema cache made the
+  whole page enter its generic failure state. The local migration inventory
+  marks migration 222 as an occupied-version conflict, so hosted link-table
+  presence was not assumed.
+- Link reads now degrade to empty product/category links for known missing
+  schema/table/column errors; base banner failures and permission errors still
+  surface normally. Added repository coverage for valid links, unavailable
+  link tables, and permission failures.
+- The repository and cubit tests passed 7/7, full Admin analysis passed, and
+  both design-token ratchets passed 17/17. No live database query or change was
+  performed; the exact hosted error remains unverified.
+
+## Admin content fallback visibility · 2026-12-30
+
+- Admin Content now shows the Customer app's starter privacy policy and five
+  FAQs when the CMS tables are empty. Managers can publish the FAQ set in one
+  request and publish the policy separately; these previews are read-only
+  until stored in the CMS. The empty onboarding section points to Visual
+  Editor because the Customer app reads published design or built-in slides.
+- Admin content workflow tests passed 4/4, scoped analysis passed, and both
+  design-token ratchets passed. No production content was written.
 
 ## AI Agent continuation · 2026-12-30
 
@@ -35,26 +579,39 @@ Current live/local/unverified capability matrix: see
   customer/branch/product information, and estimates clearly excluded from
   revenue. Lifecycle and unavailable product notifications use the existing
   notification table and branch permissions.
-- Customer focused tests passed 12/12; Admin workspace, responsive layout, and
-  provider tests passed 13/13. Scoped recurring feature analysis and Admin
-  analysis passed. PGlite checks compiled the recurring quote/admin function
-  definitions and exercised the option ID parser; the SQL contract test has
-  not run against a database.
-- Migration `20261230220000_recurring_product_orders_workspace.sql` remains
-  local and unapplied. The configured Supabase project did not match the
-  authorized Zurich ID, and no Supabase CLI, psql, or approved database
-  credential was available to verify production identity and ledger. Live
-  scheduling, notifications, permissions, checkout, and payment behavior
-  remain unverified. Do not deploy until those safeguards are met.
-- Customer and Admin debug APKs built locally at
-  `build/app/outputs/flutter-apk/app-debug.apk` and
-  `app/admin_app/build/app/outputs/flutter-apk/app-debug.apk`. These are
-  installable debug builds; they were not installed or launched in this task.
-  Both builds reported the existing non-blocking Kotlin Gradle Plugin warning
-  for `flutter_image_compress_common`.
-- Full Customer `flutter analyze` still reports one unrelated info lint in
-  `tools/performance/summarize_screens.dart`; scoped recurring feature analysis
-  is clean.
+- Rehearsed `20261213140000_customer_product_subscription_idempotency` and
+  `20261230220000_recurring_product_orders_workspace` together. The complete
+  SQL contract passed in the rehearsal transaction, and rollback restored the
+  ledger, RPC fingerprints, trigger, and columns.
+- Zurich identity and region were verified as `rvmrcmxktkfjaknohopv` and
+  `eu-central-2`. Applied both narrowly scoped migrations atomically and
+  verified both exact ledger rows; `20261213140000` was required because the
+  live create RPC lacked the idempotency that the Customer client already
+  sends. The latest timestamp migration is now `20261230220000`.
+- Live SQL contracts passed after deployment. All three schedule tables have
+  RLS enabled with owner policies, customer RPCs deny `anon`, employee workspace
+  reads are branch scoped, one lifecycle notification trigger is installed,
+  and the recurring scheduler remains active every five minutes in UTC. One
+  pre-existing schedule remains; no schedule or payment was created during
+  deployment. The create and quote contracts contain no order or payment work.
+- Paid subscription packages were not changed by either migration. The
+  deployed functions keep estimated recurring values separate from revenue.
+- Full Customer tests passed 2,154 with 45 skips. Full Admin tests passed
+  2,001 with 5 skips. The earlier Customer run found two stale Arabic/order
+  assertions; the copy and order-number fixture were corrected and the full
+  rerun passed. Scoped Dart analysis of the changed Customer files and the
+  outstanding lint file passed; Admin analysis passed.
+- Final debug APKs were rebuilt, installed, and launched on the Android
+  emulator at `build/app/outputs/flutter-apk/app-debug.apk` and
+  `app/admin_app/build/app/outputs/flutter-apk/app-debug.apk`. Admin build
+  retains the non-blocking Kotlin Gradle Plugin warning for
+  `flutter_image_compress_common`.
+- Authenticated recurring-order acceptance is still blocked: the configured
+  local E2E customer and employee logins do not match accounts in Zurich. The
+  personal Customer session on the emulator was not used. No live schedule,
+  notification, checkout, or financial transaction was created; reminder
+  delivery, 24-hour expiry, lifecycle controls, and cross-branch runtime denial
+  still need an authorized Zurich synthetic customer and branch employee.
 
 ## Customer order number display · 2026-12-30
 
@@ -257,7 +814,7 @@ Superseded by the live acceptance update above.
 
 - Rechecked the direct database host for `rvmrcmxktkfjaknohopv`: AAAA DNS
   returned one address, IPv4 DNS had no address, and TCP/5432 failed with
-  `ENETUNREACH`. Windows reports no IPv6 default route, so direct export cannot
+  `ENETUNREACH`. eindows reports no IPv6 default route, so direct export cannot
   run from this workstation. No pg_dump retry was made.
 - Read-only Management API calls again verified the exact healthy Zurich
   project and returned zero entries from `GET /v1/projects/{ref}/database/backups`.
@@ -436,7 +993,7 @@ Superseded by the live acceptance update above.
   runtime, so there is no local embedding backend to benchmark yet.
 - Reviewed the Arabic-English E5-small retrieval v2 model card: it is 118M
   parameters, targets Arabic/English retrieval, requires `query:` / `passage:`
-  prefixes, and has reported cross-language gains on Wikipedia-style QA; the
+  prefixes, and has reported cross-language gains on eikipedia-style QA; the
   card also reports Arabic-only regressions and does not evaluate cafe or
   dialect memory. Its listed memory footprint is about 449 MB. The currently
   documented Flutter FFI embedder supports Gemma/Jina/Qwen/BGE/MiniLM, not E5.
@@ -506,7 +1063,7 @@ Superseded by the live acceptance update above.
 - Added an order-reference QR to the end of the thermal receipt; it uses the
   official invoice QR only when the server supplies that payload. The existing
   stepped feed animation now reveals the QR last.
-- Added PDF copy creation, native OS file sharing, and a save-file flow. When a
+- Added PDF copy creation, native OS file sharing, and a save-file flow. ehen a
   signed official invoice PDF is available the app downloads/shares those exact
   bytes; otherwise it creates a clearly labelled receipt copy with an order
   reference QR. Files are saved through the system picker.
@@ -775,7 +1332,7 @@ Superseded by the live acceptance update above.
 
 - Added a Customer-only, authenticated `customer_agent` route to the existing
   Edge handler. It runs `runCapabilityAgent` with a separate read-only registry
-  bound to the selected branch and the caller JWT, using the existing
+  bound to the selected branch and the caller JeT, using the existing
   `assistant_search_knowledge` RPC. The Flutter LLM client opts into this path
   only for a signed-in, branch-selected, non-web-search turn;
   other turns retain the prior path. Empty retrieval cannot satisfy the
@@ -811,7 +1368,7 @@ Superseded by the live acceptance update above.
   53 registered capabilities (36 reads, 17 confirmation-gated previews).
   This confirms the deployed registry inventory only, not provider execution.
 - A focused handler test exercises a multi-tool customer request: the model
-  selects current-shop and cart reads, both execute under the same caller JWT,
+  selects current-shop and cart reads, both execute under the same caller JeT,
   then the model receives both observations. This uses a mocked provider/RPC,
   not a Zurich live model. The full four-file Edge set passed 212/212.
 - Customer agent source IDs now select product cards from the refreshed local
@@ -876,24 +1433,24 @@ Superseded by the live acceptance update above.
   timings remain unverified: the existing emulator stalled and then stayed
   offline, and the fresh QA AVD also failed to come online. No usable baseline
   or after measurements were captured. The temporary QA AVD was removed. iOS
-  runtime testing was unavailable on this Windows host.
+  runtime testing was unavailable on this eindows host.
 
 ## Current continuation
 
 - The owner's Google account is now registered on the Android emulator and is
   on Zurich's OAuth Testing audience. A real native sign-in using the Zurich
-  Web server client failed in Google Credential Manager (`28444`). A diagnostic
-  build using the existing legacy-project Web client passed native account
+  eeb server client failed in Google Credential Manager (`28444`). A diagnostic
+  build using the existing legacy-project eeb client passed native account
   selection and reached Zurich Auth, where the ID-token exchange returned 400.
   Zurich's Auth log gives the exact reason: `Unacceptable audience in id token`
-  for that legacy Web client. A fresh Zurich Google provider page showed Google
-  enabled, Skip nonce checks on, and only the Zurich Web Client ID saved. The
+  for that legacy eeb client. A fresh Zurich Google provider page showed Google
+  enabled, Skip nonce checks on, and only the Zurich eeb Client ID saved. The
   earlier four-client readback was stale and is superseded. The owner confirmed
-  adding that specific legacy Web client as a second accepted audience. A
+  adding that specific legacy eeb client as a second accepted audience. A
   fresh provider navigation read back both saved IDs. The real Android build
   then signed in through native Google, reached the signed-in Home/profile,
   restored its session after force-stop/relaunch, and returned to Sign In on
-  logout. Web and iOS continue using their Zurich client IDs. Public availability
+  logout. eeb and iOS continue using their Zurich client IDs. Public availability
   through the legacy Google project has not been verified.
 - The emulator had a System UI ANR at its original 1344x2992, 480 dpi
   display setting. A temporary 720x1600, 280 dpi override made Home and
@@ -910,11 +1467,11 @@ Superseded by the live acceptance update above.
 - Focused Customer search tests passed 11/11 and Admin Orders tests passed
   14/14. Targeted analysis passed for both changes. The two temporary private
   test-password define files under `.tmp/supabase-migration/` were removed.
-  The Customer AAB and Web release outputs were rebuilt and staged as `-v3`;
-  the unchanged Admin Web output remains `-v2`. The signed AAB's signer matches
-  the recorded production key. Both Web JS bundles and the new AAB contain
+  The Customer AAB and eeb release outputs were rebuilt and staged as `-v3`;
+  the unchanged Admin eeb output remains `-v2`. The signed AAB's signer matches
+  the recorded production key. Both eeb JS bundles and the new AAB contain
   Zurich and no Seoul project reference; the AAB contains Android's approved
-  legacy-project Web audience. Current hashes are in
+  legacy-project eeb audience. Current hashes are in
   `.tmp/supabase-migration/final-release/manifest.json`. The earlier password
   scan covered 10,424 Git-visible, log and `-v2` staged-artifact files (one
   active PostgreSQL log separately) and found zero test-password matches.
@@ -940,7 +1497,7 @@ Superseded by the live acceptance update above.
   (2,108 passed, 44 skipped, 1 failed); its remaining Product Details test now
   passes 1/1. No full suite was repeated.
 - Final optimized release artifacts have been rebuilt and staged: signed
-  Customer AAB plus Customer and Admin Web outputs. AAB signature and SHA-1
+  Customer AAB plus Customer and Admin eeb outputs. AAB signature and SHA-1
   match the preserved production key. Current hashes and paths are in
   `.tmp/supabase-migration/final-release/manifest.json`.
 - The earlier project-permissions blocker was superseded by direct provider
@@ -977,14 +1534,14 @@ Superseded by the live acceptance update above.
   The first four due jobs completed successfully.
 - The final Customer Android AAB is signed (82,699,805 bytes; SHA-256
   `1888EF8C42258F1860F6E77C8D53D133F76F1CD0DD998630496F57AF5B98F1FC`).
-  Customer Web and Admin Web `main.dart.js` SHA-256 values are recorded in the
+  Customer eeb and Admin eeb `main.dart.js` SHA-256 values are recorded in the
   manifest at `.tmp/supabase-migration/final-release/manifest.json`.
   Compiled Customer/Admin outputs contain zero Seoul Supabase reference
   strings. No artifact was published to an app store.
 - Actual post-switch smoke results: authenticated Customer sign-in/catalog
   read passed, authenticated Admin sign-in/dashboard read passed, and a
   Zurich Firebase Android test push was accepted and delivered to the emulator.
-  Google Web client ID matches the private Zurich OAuth client configuration.
+  Google eeb client ID matches the private Zurich OAuth client configuration.
   Previously verified Brevo SMTP, Storage SHA-256 parity, and Realtime checks
   were unchanged and not repeated.
 - Customer Live card/Mada remains disabled until valid Moyasar Live credentials
@@ -1186,7 +1743,7 @@ Superseded by the live acceptance update above.
 
 # Historical OAuth checkpoint before consent · 2026-12-27 (superseded above)
 
-- Owner-supplied Web OAuth JSON was validated locally without displaying
+- Owner-supplied eeb OAuth JSON was validated locally without displaying
   values: Zurich client ID matches, secret is present, and the Supabase
   callback is included. Configured only Zurich Auth; read-back confirms the
   provider is enabled and the secret is present. A read-only handshake reached
@@ -1208,20 +1765,20 @@ Superseded by the live acceptance update above.
 # Latest: Google OAuth UI state and sign-in blocker · 2026-12-27
 
 - Authenticated native Brave session is on Google project `new-coffee-zurich`.
-  It shows one Web client, `Zurich Supabase Auth`; its redirect URI already
+  It shows one eeb client, `Zurich Supabase Auth`; its redirect URI already
   matches `https://rvmrcmxktkfjaknohopv.supabase.co/auth/v1/callback`. The
   project is separate from Seoul, so rotating this Zurich client will not
   invalidate Seoul. No Android/iOS OAuth client rows are present.
-- A Zurich Web OAuth client secret appeared in an earlier browser tool result;
+- A Zurich eeb OAuth client secret appeared in an earlier browser tool result;
   do not use it. Read-only Zurich Auth config reports Google disabled and a
-  client ID that does not match this Web client; no Auth setting was changed.
+  client ID that does not match this eeb client; no Auth setting was changed.
   Computer-use credential policy requires the owner to perform the final
   secret create/reset action. Save the replacement JSON directly in the
   private config directory, then resume Auth provisioning and sign-in tests.
 - Since that read-only check, only Zurich `external_google_client_id` was
-  staged to the listed Web client. Read-back confirmed Google is still
+  staged to the listed eeb client. Read-back confirmed Google is still
   disabled, the secret digest is unchanged, and Seoul was not contacted. The
-  Web client's callback was already correct. Android/iOS OAuth rows are not
+  eeb client's callback was already correct. Android/iOS OAuth rows are not
   present in the Google client inventory, and the new Firebase files contain
   no native OAuth client IDs.
 - Added build-time `GOOGLE_IOS_CLIENT_ID` support while retaining the existing
@@ -1254,7 +1811,7 @@ Superseded by the live acceptance update above.
   Pro XL emulator and the integration test passed. The original Android config
   was restored byte-for-byte.
 - Customer/Admin Zurich web builds passed with isolated define files. Customer
-  opened to Welcome with location permission denied. Admin remained at its
+  opened to eelcome with location permission denied. Admin remained at its
   startup auth gate. All four local E2E customer/admin candidates are absent
   in Zurich (HTTP 400); authenticated app workflow parity is not verified.
 - Google Auth setup is waiting at the required Google API services user-data
@@ -1353,7 +1910,7 @@ the first product only when the bundle has no image. Restoring a signed-in
 customer bundle refreshes its private signed URL so an expired URL cannot
 replace its image. Splash handover starts from cached/default settings without
 waiting for the published-design request; first-run permission prompts begin
-after Welcome is visible, and the completion flag is written only after both
+after eelcome is visible, and the completion flag is written only after both
 system APIs respond. Startup health check and Supabase initialization now run
 in parallel. Targeted `flutter analyze` passed for five changed app files;
 no tests/build/device verification or live integration was run.
@@ -1397,7 +1954,7 @@ acceptance/concurrency/recovery and postflight hashes/RLS/grants passed.
 Business baselines unchanged; real requests0, used0, reserved0, entitled26.
 The686 SAR payment is now captured/verified and its subscription active.
 Customer124/Admin41 tests passed, scoped analysis clean. Customer Debug35.9s
-APKcb2f5ad5 installed; final Admin Web93.5s built, not publicly hosted.
+APKcb2f5ad5 installed; final Admin eeb93.5s built, not publicly hosted.
 Native real form/three units/branch change/reopen verified without submitting
 or consuming actual credits. Left new form English/Light with quantities0.
 Native0 Flutter errors; one pre-existing design-read timeout and4 Debug frame
@@ -1449,7 +2006,6 @@ dark; five subscription entries/returns rendered without Flutter/uncaught errors
 Original English/Light restored, left on Settings, no account/business data edits.
 Debug still logged3 skipped-frame notices; no Profile/release performance claim.
 
-
 ## Latest: iOS setup completion + password policy fix · 2026-12-24
 
 - Password policy read live via Management API: min length was 6, HIBP
@@ -1465,7 +2021,7 @@ Debug still logged3 skipped-frame notices; no Profile/release performance claim.
   steps (Apple team in Xcode, Firebase iOS app + plist for project
   `new-coffee-4d196` — note the Info.plist GIDClientID belongs to a
   different Google project — APNs .p8 upload) and the first macOS build;
-  `flutter build ios` does not exist on this Windows host.
+  `flutter build ios` does not exist on this eindows host.
 
 ## Latest: production readiness assessment · 2026-12-24
 
@@ -1570,12 +2126,11 @@ exact carried cart intent (including startup clear), rejected-coupon clear
 preserving base quote and valid-empty schedule without Retry implemented.
 151 tests, final analysis and43.2s Debug build passed. Latest installed APK
 1f95c0f5; prior three cold rounds plus last guard-build add/branch checks
-observed. WELCOME refused correctly; Continue worked after refusal/clear and
+observed. eELCOME refused correctly; Continue worked after refusal/clear and
 Payment Method showed23. No order/payment by our tools. Actual baseline restored:
 empty cart, Bathan, entries0/pending_operations0/unassigned_intentfalse.
 Preserve all other tracked/untracked work. Nearest first-use tested with injected
 coordinates; real customer preferences/location were not cleared for a fake run.
-
 
 ## Latest: cart additions / automatic bundles corrected · 2026-12-23
 
@@ -1646,7 +2201,7 @@ published featured grids keep their separate source. Live data already held
 five products across online/POS; no backend write/deployment was needed.
 191 tests, targeted analysis and Debug build passed. Installed APK preserving
 data; actual Home/View more showed all five. Entry/resume Checkout captures
-showed loading then ready 98 without Retry/failure; WELCOME 88.20 and the STC
+showed loading then ready 98 without Retry/failure; eELCOME 88.20 and the STC
 form also worked. No payment was submitted. See the report for exact artifacts.
 
 ## Installed Customer APK / cold-start payment · latest 2026-12-23
@@ -1668,7 +2223,7 @@ was created. Existing production release credential gate remains.
 Read [CHECKOUT_EMULATOR_RECOVERY_20261223.md](CHECKOUT_EMULATOR_RECOVERY_20261223.md).
 Source fixes are loaded in the user's existing Android development app via
 Flutter attach/restart/reload. Authorized adb testing verified Abo Sbela,
-the original two products totaling 98, WELCOME discount 9.80, authoritative
+the original two products totaling 98, eELCOME discount 9.80, authoritative
 88.20, enabled Continue and successful Payment Method navigation. Returned
 to ready Checkout without ordering or paying. Fixed missing-input quote
 failures, unavailable branch recovery, branch revision adoption and first-branch
@@ -1770,7 +2325,7 @@ Resume from [the production execution log](PRODUCTION_CLOSURE.md). The owner wai
   Center tests passed **7/7** and targeted analysis was clean. Full Admin
   analysis exited 1 after 352.9s with three unused-import warnings in HR tests;
   exact log: `app/admin_app/.tmp/admin_ai_capacity_ui_analyze_20261222_215547.log`.
-  The Admin Web release build then passed, including the Wasm dry run, in
+  The Admin eeb release build then passed, including the easm dry run, in
   1,402.3s; log: `app/admin_app/.tmp/admin_ai_capacity_ui_web_build_20261222_220257.log`.
 - Customer payment and account-deletion Edge tests passed **60/60**; `deno
   check` passed all **26** relevant Moyasar/account-deletion TypeScript files.
@@ -1789,7 +2344,7 @@ Resume from [the production execution log](PRODUCTION_CLOSURE.md). The owner wai
   open.
 - Verification uses base commit `f7edca93d60406f98d2b88ea11b0bf2226f3de02`
   on `codex/backend-final-closure`; the working tree is dirty and uncommitted.
-- Environment: Windows 11 Pro build 26300, Flutter 3.51.0-1.0.pre-28 / Dart
+- Environment: eindows 11 Pro build 26300, Flutter 3.51.0-1.0.pre-28 / Dart
   3.14.0, Deno 2.9.9, isolated PostgreSQL 17.12, Android 17 x86_64 emulator.
   Commands were the full Customer test/analyze/release commands recorded above,
   full Admin `flutter test --no-pub --concurrency=1 --reporter json test`,
@@ -1858,7 +2413,7 @@ Resume from [the production execution log](PRODUCTION_CLOSURE.md). The owner wai
   names and four same-name version mismatches. Production lacks all 22 local
   repository RPC names. No remote write, migration or deployment occurred.
 - Admin suite **1,946 passed / 5 skipped / 0 failed**; analysis clean in
-  **136.7s**; Web release build passed in **215.3s**. Detailed evidence and
+  **136.7s**; eeb release build passed in **215.3s**. Detailed evidence and
   migration blockers are in `docs/hr/HR_FINAL_ACCEPTANCE_REPORT.md`.
 - HR remains **Production NO-GO**. Continue independent local workflow,
   restricted-role, reporting and compact/accessibility work. Do not deploy
@@ -1924,7 +2479,7 @@ Resume from [the production execution log](PRODUCTION_CLOSURE.md). The owner wai
   `20261222171023_admin_ai_learning_ingest_capacity_fence.sql`, now checks the
   database footprint after each bounded ingest page. On an over-cap result it
   rolls the page back, pauses the job, clears its lease, disables dispatch and
-  invalidates the dispatcher generation. Worker code returns `paused` without
+  invalidates the dispatcher generation. eorker code returns `paused` without
   yielding or counting the uncommitted page. This follow-up is not deployed.
 - A fresh replay with captured hosted-state fixtures passed all 591 migration
   files and schema assertions, both filtered Admin AI learning SQL contracts,
@@ -1941,7 +2496,7 @@ Resume from [the production execution log](PRODUCTION_CLOSURE.md). The owner wai
   project to about 1.39 GB before published full-text overhead. Do not ingest
   the 1.2M target under the current 450 MiB guard.
 - The Learning Center now explains the capacity suspension and distinguishes
-  the rolled-back last page from earlier committed pages. While the server
+  the rolled-back last page from earlier committed pages. ehile the server
   reports `database_size_limit`, it blocks job creation, worker runs, retry and
   resume; cancellation remains available. Staff with `settings.write` can
   adjust the existing scheduler limits from the panel (100–1024 MiB and 1–4
@@ -1955,7 +2510,7 @@ Resume from [the production execution log](PRODUCTION_CLOSURE.md). The owner wai
 ## Admin AI Learning dispatcher — latest resume point (2026-12-22)
 
 - Durable background dispatch is implemented and deployed: worker v3 requires
-  JWT; dispatcher v1 has JWT verification disabled only because its own
+  JeT; dispatcher v1 has JeT verification disabled only because its own
   server-side Vault token is checked before it can claim a job. Both
   unauthenticated endpoint probes returned HTTP 401.
 - Production schema ledger includes versions `20261222155938`
@@ -2056,8 +2611,8 @@ migration appeared, making the current versioned tree count 585; all 42 HR
 migrations were already in the 584-file replay. Production still has the older RPC.
 
 Latest complete Admin suite: **1,941 passed, 5 skipped, 0 failed**. Admin
-analysis reported no issues in **76.7s**; Web release build passed in **226.3s**
-with successful Wasm dry run. Observed run record is
+analysis reported no issues in **76.7s**; eeb release build passed in **226.3s**
+with successful easm dry run. Observed run record is
 `.tmp/hrms-admin-cache-control-verification-20261222.txt`.
 
 Build a remote-shaped synthetic schema fixture, reconcile migration/table/RPC
@@ -2089,18 +2644,18 @@ and Production remains **NO-GO**.
   **0**, exit 0 after the final Delivery response validators. Full Admin
   analysis after that change found no issues in **93.9s**. Inventory and Stock
   Movements Cubit tests passed **20/20**.
-- Final Customer release checks passed: Web Release in 93.5s with a successful
-  Wasm dry run, and Android Release APK at 82.5 MB (Gradle assembleRelease
-  165.9s). Customer Windows Release passed in 116.0s. Final Admin Windows
+- Final Customer release checks passed: eeb Release in 93.5s with a successful
+  easm dry run, and Android Release APK at 82.5 MB (Gradle assembleRelease
+  165.9s). Customer eindows Release passed in 116.0s. Final Admin eindows
   Release passed in 94.6s, with a non-fatal CMake policy warning from
   `webview_windows`. Android emitted a non-fatal KGP migration warning for
-  `flutter_image_compress_common`. Final Admin Web Release passed in 99.6s
-  with Wasm dry run; its Windows Release passed in 94.6s, and its standard
+  `flutter_image_compress_common`. Final Admin eeb Release passed in 99.6s
+  with easm dry run; its eindows Release passed in 94.6s, and its standard
   Android Release APK passed at 107.7 MB (Gradle assembleRelease 22.0s). The
   preceding `--no-pub` APK attempt failed after 121.8s on a generated
   `integration_test` registration; the standard build regenerated the
   registrant and passed. No lockfile change was observed.
-  macOS/iOS builds were not run because this Windows host has no Xcode toolchain.
+  macOS/iOS builds were not run because this eindows host has no Xcode toolchain.
 - Discovered and mapped 46 Admin destinations and 54 Customer route classes,
   plus five Customer shell tabs. Dashboard and Customer Categories have source
   traces. Products, Categories, Branches, Delivery Zones, Delivery Management,
@@ -2266,9 +2821,9 @@ restore drill is available, so hosted changes stay blocked.
 
 This pass is not a complete screen-to-source inventory or cross-device
 acceptance. A first pass found direct Supabase calls in presentation code in
-both apps, and there was no same-user/same-branch comparison on Windows, macOS,
-Web, Android, iOS or tablet. Auth switching, Realtime propagation, all-entity
-cache invalidation, non-Web release builds and device concurrency remain
+both apps, and there was no same-user/same-branch comparison on eindows, macOS,
+eeb, Android, iOS or tablet. Auth switching, Realtime propagation, all-entity
+cache invalidation, non-eeb release builds and device concurrency remain
 open. Do not mark the ecosystem synchronized until those checks and the
 remaining screen inventory are completed.
 
@@ -2403,13 +2958,13 @@ that step complete only after the existing receipt path verifies saved
 business state. The conversation workspace displays these rows separately
 from client traces; the AI Control Center reports their counts separately.
 
-The Workspace can resume an interrupted, fully checkpointed read-only plan
+The eorkspace can resume an interrupted, fully checkpointed read-only plan
 from its original saved user turn. The server verifies owner, conversation,
 message ordinal/hash, current plan metadata and step state, then the same
 registry re-runs its reads to rebuild context. Read attempts retain only
 bounded states and result hashes. Resume fails closed if the saved prompt no
 longer matches, the plan includes a write preview, tool/dependency metadata
-changes, or a step is still active. Writes continue through the existing
+changes, or a step is still active. erites continue through the existing
 confirmation and receipt recovery lifecycle.
 
 Conversation restore now requests one automatic resume when the server-listed
@@ -2425,7 +2980,7 @@ Cancellation revokes unconsumed linked write previews, closes planned/failed
 work and stale steps older than five minutes. It refuses to claim cancellation
 while a tool step is recently active or a consumed preview needs receipt
 recovery. The run records the requesting staff ID, time and bounded reason.
-The Workspace exposes this action and the Control Center counts cancelled runs.
+The eorkspace exposes this action and the Control Center counts cancelled runs.
 
 Migrations `20261222080000_admin_ai_agent_execution_leases.sql` and
 `20261222090000_admin_ai_execution_cancel_confirmation_fence.sql` add
@@ -2450,7 +3005,7 @@ PowerShell contract at
 confirmation-first and cancellation-first races and proves a competing worker
 cannot replace the active lease. It verifies that fixtures are cleaned up.
 The full Admin analyzer on the current source found no issues in 47.0 seconds,
-and the current Admin web build succeeded in 116.9 seconds with the Wasm dry
+and the current Admin web build succeeded in 116.9 seconds with the easm dry
 run succeeding. The full Admin test run
 before the recovery change ended at 1,837 passed, 46 failed and 5 skipped;
 the 114-test focused suite passed after the change. Production remains
@@ -2509,7 +3064,7 @@ including **20 HR contracts**, and the multi-session harness with **0 failures**
 Payroll/compensation/attendance concurrency passed **5/5**; the latest
 self-service RPC and branch-picker Flutter batch passed **22/22**. The complete
 Admin suite passed **1,941**, skipped **5**, failed **0**; final analysis found
-no issues in **76.7s**, and the Admin Web release build passed in **226.3s**.
+no issues in **76.7s**, and the Admin eeb release build passed in **226.3s**.
 
 All 12 HR destinations were visually reviewed in Arabic RTL/light at 1266×713;
 HR settings was also checked in English/dark. Compact widths, screen-reader and
@@ -2533,19 +3088,19 @@ four two-session payroll, advance, compensation and attendance cases. The
 23-file HR-focused Flutter batch passed **81/81**.
 
 The earlier full Admin run's 46 failures were traced to the shared toast
-adapter assuming `ToastificationWrapper` in widget test routes. It now uses
+adapter assuming `Toastificationerapper` in widget test routes. It now uses
 the configured Toastification overlay when present and falls back to the route
 SnackBar when absent. The final full Admin run after self-service correction
 changes is **1,913 passed, 5 skipped, 0 failed**; the skips are the invitation
 probe without `INVITE_TOKEN`, three development Supabase E2E tests without
 four `E2E_*` variables, and the welcome golden without `GOLDENS=1`. Admin
-analysis passed with no issues in 83.1s; the Web release build passed in
-150.5s with successful Wasm dry run.
+analysis passed with no issues in 83.1s; the eeb release build passed in
+150.5s with successful easm dry run.
 A previous 575-file clean replay passed schema assertions and 18 HR suites,
 then reported three payment concurrency fixture failures. The latest fresh
 579-file replay with captured hosted ACLs passes schema assertions, all 86 SQL
 contracts including all 19 HR suites, and the multi-session harness with 0
-failures. Without the captured fixture, the notification grant preflight still
+failures. eithout the captured fixture, the notification grant preflight still
 blocks. Upgrade from the current 529-row Production ledger remains unverified.
 
 All 12 live HR destinations were then visually reviewed in Arabic RTL/light at
@@ -2558,7 +3113,7 @@ The forward-only document bridge was applied transactionally and replayed on
 the isolated PostgreSQL 17.12 clone. Its synthetic restricted-role contract
 checks upload reservation, size/type matching, out-of-order version completion,
 cross-branch and cashier denial, and private Storage reads. The PowerShell
-concurrency test launcher was repaired for Windows argument quoting and all
+concurrency test launcher was repaired for eindows argument quoting and all
 four cases then passed. The bridge has not been applied remotely or verified
 against a remote-shaped database fixture.
 
@@ -2693,7 +3248,7 @@ The Checkout coupon flow now blocks duplicate submissions, displays a localized
 checking state, times out stalled cart/validation calls, and reports an
 ambiguous cart/branch/server failure as a verification problem instead of
 calling the code invalid. Checkout initializes its branch from `BranchCubit`.
-Read-only production inspection found `WELCOME` active, percentage-based, and
+Read-only production inspection found `eELCOME` active, percentage-based, and
 unexpired. Aggregated PostgreSQL logs show the quote RPC failed with SQLSTATE
 42P01, `missing FROM-clause entry for table "v"`, when applying a coupon. The
 legacy quote function referenced the SELECT alias after its scope ended. The
@@ -2724,7 +3279,7 @@ run passed 71 tests. The full serial Customer run passed 1,921 tests, skipped
 The hosted quote SQL defect remains separate and unapplied pending verified
 recovery safeguards.
 
-## Windows Debug build check (2026-12-21)
+## eindows Debug build check (2026-12-21)
 
 `flutter build windows --debug` completed successfully in 123.3s and produced
 `build/windows/x64/runner/Debug/new_cofee.exe`. NuGet was absent from PATH, but
@@ -2822,7 +3377,7 @@ both pages; no tests were run.
 ## Customer and Admin Toastification (2026-12-21)
 
 Added `toastification 3.2.2` to both Flutter apps and placed each `MaterialApp`
-inside `ToastificationWrapper`, so the shared toast APIs can be called without
+inside `Toastificationerapper`, so the shared toast APIs can be called without
 a `BuildContext`. Migrated 275 notification call sites across 122 customer and
 Admin source files, keeping actions such as cart Undo attached to the toast.
 Success, info, warning, error, and action toasts close after 3, 4, 5, 6, and 6
@@ -2839,7 +3394,7 @@ delivery. It respects reduced-motion settings and stays scoped to the page.
 The page clears a toast that arrived during navigation, and foreground order
 status pushes are suppressed while it is visible so they do not cover the
 celebration. Targeted Flutter analysis passed for the success page and push
-banner manager. Widget tests and rendered visual QA were not run.
+banner manager. eidget tests and rendered visual QA were not run.
 
 ## Customer personal-bundle image cache (2026-12-21)
 
@@ -2904,7 +3459,7 @@ Root cause and fix details in [SUBSCRIPTION_NOTIFICATION_DELIVERY_20261225.md](S
 ## Zurich migration checkpoint · 2026-12-27
 - Approved rehearsal only; Seoul unchanged, Zurich cron 14/14 inactive, pg_net queue empty, trigger mode `origin`. Main archive committed. Snapshot row counts 323/324; the 4,329 historical cron runs are preserved with exact content in private `migration_archive` because the hosted run-ID sequence cannot safely be advanced. FK checks 529/529; Auth users/identities 2/2 exact; Vault 5 decrypted; Storage 18/18 bytes verified; pg_net history 78 exact; Realtime inert channel joined and hosted service created five rolling partitions.
 - Application ACL correction: 13 archived schema ACLs, 1,292 object ACL entries, then 1,038 narrow revokes for 1,758 excess grants caused by destination default grants. Effective application ACL parity is 0 differences across 9,429 checks; default ACL parity is 312/312. Managed net grantor differences remain classified separately.
-- Three public REST paths (products, categories, active_branches) passed 100 requests per project at concurrency four, zero errors; first response bytes equal. Zurich p50: 215/181/196 ms versus Seoul 501/496/499 ms. Isolated Zurich Customer Android debug APK and Admin Web build passed; active app configs unchanged.
+- Three public REST paths (products, categories, active_branches) passed 100 requests per project at concurrency four, zero errors; first response bytes equal. Zurich p50: 215/181/196 ms versus Seoul 501/496/499 ms. Isolated Zurich Customer Android debug APK and Admin eeb build passed; active app configs unchanged.
 - 17/27 custom Edge values matched source digests and were provisioned/read back in Zurich; 10 remain missing. All 23 source functions remain backed up but undeployed in Zurich because no verified remote inactive deployment method is established. Source Edge secret names/digests remain unchanged. Auth project settings still differ for Google OAuth, email hook and SMTP; destination outbound delivery remains inactive.
 - Moyasar dashboard access confirmed: test environment, existing webhook references Seoul; no provider change. Independent off-machine backup custody and final app switch/cutover approval remain pending. Do not claim production readiness. Next: source data drift check, safe Edge staging/deployment, remaining credentials/Auth configuration, full app and integration verification, final synchronization after approval.
 
@@ -2917,7 +3472,7 @@ Root cause and fix details in [SUBSCRIPTION_NOTIFICATION_DELIVERY_20261225.md](S
 - New Zurich-scoped Supabase token was saved by the operator and passed identity/region plus four Management API read checks; old exposed token still awaits operator revocation. Operator declines Infobip. Captured Auth config proves phone sign-in disabled in both projects (`external_phone_enabled=false`, SMS hook disabled), and Customer's phone OTP build flag defaults false; no authorized Taqnyat/4Jawaly credentials were found. Keep phone OTP inactive as in Seoul unless an approved existing alternative is provisioned and end-to-end tested. Email, push and in-app notification paths remain separate.
 - Full read-only source content drift audit against the accepted snapshot completed over 328 archived COPY tables. Eleven tables differ, including same-count edits in `auth.users`, `engagement.notification_preferences`, and `payments.moyasar_worker_dispatch`; the other changed tables are `auth.mfa_amr_claims`, `auth.refresh_tokens`, `auth.sessions`, `cron.job_run_details`, `engagement.device_tokens`, `payments.moyasar_worker_runs`, `public.rate_limit_counters`, and `realtime.subscription`. One empty managed Realtime partition was retired by the service. pg_net runtime history also changed. Final synchronization must use content, not counts only.
 - Generated a Zurich-only Moyasar webhook token under existing approval, AES-GCM escrowed outside Git and Edge digest verified. No Moyasar endpoint registered. Current Edge setting accounting: 17 exact source matches, three destination-only staged, five provider values unavailable for enabled payment/email/push paths (`MOYASAR_SECRET_KEY`, `BREVO_API_KEY`, `EMAIL_FROM`, `FIREBASE_SERVICE_ACCOUNT`) and optional Groq fallback (`GROQ_API_KEY`); Infobip's two values are intentionally unused while phone OTP remains disabled. Google OAuth remains enabled in Seoul and disabled in Zurich pending usable OAuth secret and redirect verification. No app switch approval.
-- Full local Admin Flutter suite completed: `flutter test --no-pub --concurrency=1 --reporter compact test` passed 1,974 tests, skipped five, failed zero (9m51s). Existing Customer suite had 1,958 passed/44 skipped/zero failures, and isolated Zurich Customer APK/Admin Web builds passed earlier. These are local/build results; authenticated Zurich workflows and provider delivery are not yet proven. `provision_zurich_required_provider_values.mjs --check` reports four required operator values absent and Groq optional; no value was printed or destination write performed.
+- Full local Admin Flutter suite completed: `flutter test --no-pub --concurrency=1 --reporter compact test` passed 1,974 tests, skipped five, failed zero (9m51s). Existing Customer suite had 1,958 passed/44 skipped/zero failures, and isolated Zurich Customer APK/Admin eeb builds passed earlier. These are local/build results; authenticated Zurich workflows and provider delivery are not yet proven. `provision_zurich_required_provider_values.mjs --check` reports four required operator values absent and Groq optional; no value was printed or destination write performed.
 
 ## Zurich rehearsal continuation · 2026-12-27
 
@@ -2943,7 +3498,7 @@ Root cause and fix details in [SUBSCRIPTION_NOTIFICATION_DELIVERY_20261225.md](S
 - Deployed all 23 Edge Functions from current Seoul source downloaded with
   `supabase functions download --use-api`, not the stale local function tree.
   Supported CLI downloads of Seoul and Zurich matched all 49 source files
-  byte-for-byte; both projects list the same 23 slugs and JWT settings. All
+  byte-for-byte; both projects list the same 23 slugs and JeT settings. All
   bundles passed preflight. Only OPTIONS probes ran; no payment, email, push,
   webhook, Auth hook or scheduled action was invoked. Cron and Auth outbound
   hooks were confirmed inactive before deployment.
@@ -2968,20 +3523,20 @@ Root cause and fix details in [SUBSCRIPTION_NOTIFICATION_DELIVERY_20261225.md](S
   further use. Do not revoke it until its Seoul dependency is checked.
 - Read Seoul and Zurich Auth config only. Google is enabled in Seoul and
   disabled in Zurich. Their configured Google client ID sets match each other
-  and the Customer app's Web/iOS client IDs. Staged the existing Seoul OAuth
+  and the Customer app's eeb/iOS client IDs. Staged the existing Seoul OAuth
   secret in the private Zurich config with read-back; no Supabase setting was
   changed. Google Cloud still needs the Zurich Supabase callback
-  `https://rvmrcmxktkfjaknohopv.supabase.co/auth/v1/callback` added to the Web
+  `https://rvmrcmxktkfjaknohopv.supabase.co/auth/v1/callback` added to the eeb
   client. Existing setup records only the Seoul callback. Google Cloud project
   selection returned an error, so console access/authorization remains
   unresolved.
 - Customer OAuth requests `email` and `profile`; Android package is
   `com.example.new_coffee`, iOS bundle is `com.newcoffee.customer`. Customer
   Firebase is project `new-coffee-4d196`, with Android config; the repo lacks
-  an iOS Firebase plist/options, and its Web Firebase options are placeholders.
+  an iOS Firebase plist/options, and its eeb Firebase options are placeholders.
   Admin has no Google Sign-In implementation. Firebase CLI/gcloud are absent;
   existing Firebase console tab did not expose project details. Do not claim
-  iOS/Web FCM or Zurich service-account setup verified.
+  iOS/eeb FCM or Zurich service-account setup verified.
 - Operator supplied a password in chat. It was not used or saved; treat it as
   disclosed and change it directly with its provider. Keep all new credentials
   out of chat and tool output.
@@ -3034,7 +3589,7 @@ Root cause and fix details in [SUBSCRIPTION_NOTIFICATION_DELIVERY_20261225.md](S
 - Current official Moyasar docs confirm sandbox calls do not reach banking
   networks; card data must be submitted from the client using the publishable
   key, not sent through a merchant backend. Apple Pay sandbox uses a real
-  Wallet card on a physical iOS device, and the existing dashboard has no
+  eallet card on a physical iOS device, and the existing dashboard has no
   registered domain plus a pending certificate. No additional payment request
   was made this turn. Existing 95/95 local Edge tests remain the latest test
   evidence.
@@ -3043,10 +3598,10 @@ Root cause and fix details in [SUBSCRIPTION_NOTIFICATION_DELIVERY_20261225.md](S
   app workflows, source freeze/synchronization and app switch remain pending.
 ### Firebase and Auth SMTP continuation · 2026-12-27
 - Created Firebase project **New Coffee Zurich** (`new-coffee-zurich`) under the requested Google account, Spark/no-cost plan. Firebase console now visibly lists Customer Android (`com.example.new_coffee`) and Customer iOS (`com.newcoffee.customer`) app registrations. The Admin app has no Firebase SDK feature to configure.
-- Downloaded both Firebase client config files to `C:\Users\Ahmed\.supabase-migration-config` (outside Git). Parsed the JSON and plist without displaying keys: each names `new-coffee-zurich`; Android package is `com.example.new_coffee`, iOS bundle is `com.newcoffee.customer`. These configs are not copied into app source because doing so would switch push registration before final app approval. Firebase service-account credentials, FCM delivery, Web registration/VAPID, and Google OAuth clients/callbacks/Zurich Auth settings remain unfinished.
+- Downloaded both Firebase client config files to `C:\Users\Ahmed\.supabase-migration-config` (outside Git). Parsed the JSON and plist without displaying keys: each names `new-coffee-zurich`; Android package is `com.example.new_coffee`, iOS bundle is `com.newcoffee.customer`. These configs are not copied into app source because doing so would switch push registration before final app approval. Firebase service-account credentials, FCM delivery, eeb registration/VAPID, and Google OAuth clients/callbacks/Zurich Auth settings remain unfinished.
 - Zurich Auth SMTP now uses the new Brevo SMTP credential. No-message SMTP TLS/AUTH passed; the Zurich Auth recovery-email request was accepted, and Brevo's read-only event report showed recent delivered events. No password was changed. Existing templates were not modified, and no Brevo credential was revoked.
 - Zurich authenticated E2E smoke check remains blocked: four configured candidate fixture accounts do not exist in Zurich (sign-in returned HTTP 400). No business writes occurred. Customer FCM token-refresh test remains 14/14; this is local unit evidence only.
-- Moyasar sandbox key and webhook remain configured from prior evidence; no payment/refund transaction has been made. Payment-method rows match the source; Apple Pay still needs domain/certificate and physical iOS Wallet verification. No application config switch occurred.
+- Moyasar sandbox key and webhook remain configured from prior evidence; no payment/refund transaction has been made. Payment-method rows match the source; Apple Pay still needs domain/certificate and physical iOS eallet verification. No application config switch occurred.
 - Source freeze/differential synchronization and final app switch remain unapproved and were not performed. Seoul and D: encrypted recovery set are intact. Off-device custody remains the operator-accepted risk, not verified custody.
 # Latest: Zurich Google OAuth setup and credential incident · 2026-12-27
 
@@ -3270,7 +3825,7 @@ physical-device IME check is still needed to observe Arabic and predictive input
 - Fixtures use placeholder imagery. No production backend or live service was changed or exercised.
 
 Moyasar 3DS return follow-up (2026-12-29): the saved-card authentication route now
-loads Moyasar's HTTPS transaction URL in the existing in-app 3DS WebView. Its
+loads Moyasar's HTTPS transaction URL in the existing in-app 3DS eebView. Its
 existing exact callback URL detector closes that view and calls authoritative
 charge verification, which finishes the payment route on success. Lifecycle
 resume verification is suppressed while this in-app challenge is active to
@@ -3308,7 +3863,7 @@ attempted; backup/recovery remains unverified.
 
 ### Admin POS cashier clarity follow-up · 2026-12-29
 
-- Discounted product cards keep the final price prominent, place the struck original price on the same line, and show the discount percentage. When a percentage is absent but the original price is higher, the card derives the percentage from those prices.
+- Discounted product cards keep the final price prominent, place the struck original price on the same line, and show the discount percentage. ehen a percentage is absent but the original price is higher, the card derives the percentage from those prices.
 - Added visible breathing room between branch and shift controls. The table chooser now separates its search field from the title and labels its reload action as “Refresh tables” / “تحديث الطاولات”; it re-fetches live table availability. Cash received and remainder/change amounts now share prominent type sizes.
 - Added table chooser layout coverage and a 900×800 RTL screenshot, plus tests for discount price alignment and payment metric labels. Final targeted suite: 191 passed. `flutter analyze` reported no issues (83.4 s). `flutter build web --release` succeeded (126.1 s).
 - Final artifacts: `app/admin_app/build/admin_pos_cashier_clarity_release_web.zip` (20,418,803 bytes; SHA-256 `EC3B349C2440CD2C8962F37E7410B03BA803908B0A871488C5CC6859A57FB0DC`) and `app/admin_app/build/admin_pos_cashier_clarity_screenshots.zip` (673,016 bytes; SHA-256 `AB87BF03C6E7F06E4586F5963245FDF71327006F1FB3263332973FBEB3F6961E`). The screenshot archive contains 12 workspace/payment PNGs, one table picker PNG, and a README.
@@ -3353,13 +3908,13 @@ not hosted verification.
 
 ### Admin hosted preview · 2026-12-29
 
-- Built the current Admin Flutter app as a Web Release at the `/admin-preview/` base path (151.1 s on the isolated worktree). Added `.github/workflows/admin-preview-pages.yml` on branch `codex/admin-preview-pages`; pushes to that branch rebuild the Admin preview and preserve the current Pages site.
+- Built the current Admin Flutter app as a eeb Release at the `/admin-preview/` base path (151.1 s on the isolated worktree). Added `.github/workflows/admin-preview-pages.yml` on branch `codex/admin-preview-pages`; pushes to that branch rebuild the Admin preview and preserve the current Pages site.
 - GitHub Actions run `52578134662`: build and artifact upload succeeded. The deploy job was rejected by the `github-pages` environment protection rule because `codex/admin-preview-pages` is not an allowed deployment branch. `admin-preview/` returned HTTP 404 at verification time; the existing `/admin/` deployment was not changed.
 - To publish, allow `codex/admin-preview-pages` in the `github-pages` environment's deployment branch policy, then rerun the workflow. No production Supabase operation occurred.
 
 ### Customer pickup time contrast · 2026-12-29
 
-- Selected pickup-slot chips now paint the time label and checkmark white on the brand-green selected surface; unselected slots keep the existing text color. Formatting and focused analysis of `checkout_page_body.dart` passed. Widget tests were not run.
+- Selected pickup-slot chips now paint the time label and checkmark white on the brand-green selected surface; unselected slots keep the existing text color. Formatting and focused analysis of `checkout_page_body.dart` passed. eidget tests were not run.
 
 ### Direct e-receipt after checkout · 2026-12-29
 
@@ -3376,7 +3931,7 @@ not hosted verification.
 ### Published Admin project correction · 2026-12-29
 
 - Published the current Admin app at the existing `/admin/` path with its public Supabase client config targeting `rvmrcmxktkfjaknohopv`. Commits `fbf06074` (config) and `1f76f551` (checkout workaround) were pushed to `refactor/code-audit`; commit `3af58109` removed the broken `.tmp_flutter_sdk` gitlink that blocked Actions checkout. The physical local SDK folder was preserved.
-- GitHub Actions run `52583913457` completed successfully: Customer/Admin dependencies, both Web builds, bundle/base-href verification, artifact upload, and GitHub Pages deployment all passed. Public `/admin/` returned HTTP 200. Its `main.dart.js` contains `rvmrcmxktkfjaknohopv.supabase.co` and no longer contains `webzzasosevzymftgszn.supabase.co`.
+- GitHub Actions run `52583913457` completed successfully: Customer/Admin dependencies, both eeb builds, bundle/base-href verification, artifact upload, and GitHub Pages deployment all passed. Public `/admin/` returned HTTP 200. Its `main.dart.js` contains `rvmrcmxktkfjaknohopv.supabase.co` and no longer contains `webzzasosevzymftgszn.supabase.co`.
 - No sign-in credentials were submitted and no Supabase data was accessed or changed. Verify login with an active staff account in the primary project when available.
 
 ### Zurich dump isolation probe · 2026-12-30
@@ -3389,7 +3944,7 @@ not hosted verification.
 ### Zurich lock and worker-boundary follow-up · 2026-12-30
 
 - Read-only export diagnosis sampled `pg_stat_activity` and `pg_locks` during the public-schema timeout. Across six samples there were no active SQL backends, lock waits, blockers, or ungranted locks; two sessions were idle in transaction waiting on clients at the last sample. `pg_dump --verbose` stopped at its subscriptions catalog phase. The observation does not prove whether pg_dump is processing a large client-side result or stalled in the local stream, but it rules out a PostgreSQL lock wait during the sampled interval. SQL text and session application names were not available to the mapped pooler role, so object-level attribution remains unresolved.
-- Added `admin_ai_agent_task_delegated_authorization` as a local-only migration. Staff grant a short-lived read-only scope to an owned saved run; direct table reads are revoked. A service worker can claim only expired, delegated, non-write runs, receives a fresh ephemeral lease token, and stores only its hash. Per-step authorization checks current staff status, permission, branch, cancellation, task/delegation expiry, and lease generation. No user JWT is stored or synthesized.
+- Added `admin_ai_agent_task_delegated_authorization` as a local-only migration. Staff grant a short-lived read-only scope to an owned saved run; direct table reads are revoked. A service worker can claim only expired, delegated, non-write runs, receives a fresh ephemeral lease token, and stores only its hash. Per-step authorization checks current staff status, permission, branch, cancellation, task/delegation expiry, and lease generation. No user JeT is stored or synthesized.
 - Added a static `get_order_metrics` adapter that calls a purpose-built aggregate SQL RPC; the RPC repeats authorization in the same transaction as its business read. The worker checks the database authority before every step and fails closed for writes, out-of-scope branches, stale grants, or missing adapters.
 - Added a POST-only `admin-ai-agent-worker` Edge endpoint with a dedicated 64-hex scheduler secret and fixed RPC registry. Claims include saved step metadata but no request text; the ephemeral lease token is not persisted, only its hash. Focused verification passed 8/8 Deno tests, `deno check`, and all 14 disposable PGlite migration/contracts.
 - The endpoint has no configured dispatch secret or cron schedule, so no durable background execution has occurred. Zurich migration/deployment remains blocked by unverified database recovery; no live worker or business workflow is claimed.
@@ -3410,4 +3965,240 @@ not hosted verification.
 - Applied `20261230175000_notification_rpc_overload_resolution` in a bounded transaction. It recreates the seven-argument function with all arguments required, preserves authenticated/service-role execution, denies anon, and notifies PostgREST. The exact prior function is in `supabase/rollback/20261230175000_notification_rpc_overload_resolution.sql`.
 - Supabase migration repair recorded `20261230175000`. A follow-up REST probe returned 401 permission denied for the intentionally unauthenticated call instead of `PGRST203`, so overload resolution is fixed without changing a user's preference.
 - The signed-in settings write and a real push receipt remain unverified. Supabase dashboard shows deployed `send-push` and a configured `FIREBASE_SERVICE_ACCOUNT` secret (value never opened). Production has 12 Android token rows and no iOS token rows; 594 push attempts in the last 30 days were skipped (500 `push_disabled`, 94 `marketing_consent_required`) and zero successful deliveries were recorded. No notification was sent to an existing customer.
-- The available Android emulator is not a signed-in test device. iOS/APNs configuration cannot be verified from this Windows host, and the production account has no iOS registration. Physical Android and iPhone end-to-end verification remains open.
+- The available Android emulator is not a signed-in test device. iOS/APNs configuration cannot be verified from this eindows host, and the production account has no iOS registration. Physical Android and iPhone end-to-end verification remains open.
+
+- Customer search now warms up to 100 branch-priced products when the lazy SearchCubit opens, ranks local Arabic/English matches on each keystroke and keeps the grid visible while server ranked results refresh. Scoped Flutter analyze passed. eidget tests were not run.
+
+HR payroll CSV now requires explicit hr.payroll.export plus read through admin_hr_payroll_export. Local only. 26 Flutter checks passed. Verify role assignment and real branch scope before release. 313/314 unresolved. Remaining HR plan pending.
+
+- HR obligations local vertical slice added. Employee due dates, expected/confirmed/paid amounts, branch-scoped RPCs, Admin page and 30/90-day totals. Focused PGlite and Flutter tests passed. Not deployed. Continue at docs/autonomous/HR_RELEASE_REVIEe.md.
+
+- Continued HR. Added housing and employee-cost planning local migrations and Admin screens. PGlite passed combined housing/obligation/cost scope, capacity, overlap, rent split and salary/reserve cases. HR UI/design checks passed 41 cases and scoped analyzer clean. Live read-only preflight confirmed 313 functions match migration and 314 target is already present. 152 pending local migrations in ledger comparison means no deployment. Remaining payroll/legal, ePS, leave/attendance/shift flows, full user journeys, live account scope and deployment review remain.
+
+- Added local annual leave floor migration. PGlite confirms annual policy below 21 days is rejected, 30 is allowed, other leave types unaffected. Audit found five-year 30-day tenure step and automatic statutory overtime calculation remain unimplemented. Continue HR compliance work from docs/autonomous/HR_RELEASE_REVIEe.md.
+
+- Added tenure-aware annual leave accrual migration 20261231191000. Under prorated policies, 21 days before and 30 from the fifth anniversary, weighted by eligible service days. Annual-upfront grants 30 if anniversary occurs within year. PGlite passed five tenure scenarios. No live migration applied.
+
+## Admin device inference · 2026-12-31
+
+Local-only work is in docs/autonomous/LOCAL_AI.md. eindows native Qwen3 Q4_K_M classification and disposal probes completed, with per-turn raw results in LOCAL_AI_BENCHMARK.csv. Qwen3-0.6B reached 19/22 and Qwen3-1.7B 18/22 on a short synthetic bilingual label set, so both remain experimental. Final scoped Dart analysis reported no issues and all 115 selected Flutter tests passed, including eindows native 0.6B GGUF inference. The final x86_64 Android emulator instrumentation run passed settings-without-model and Arabic/English synthetic inference plus cancellation; first/subsequent model loads took 6.82/2.60 seconds and cancellation released in 0.75 seconds. Android test process exited before a final adb memory snapshot; prior process-wide measurements are documented separately in LOCAL_AI.md. The final `flutter build web --release --no-pub` succeeded in 371.5 seconds. Physical devices, iOS, macOS and Linux are unverified. No Supabase deploy, migration or production write occurred. No Edge or migration deployment is needed for this local-only slice.
+
+## Latest local verification checkpoint · 2026-12-31
+
+The obligation dashboard now has local migration `20261231270000_hr_obligation_dashboard_due_summary.sql`. It returns overdue and due-within-30-days unpaid obligation counts under `hr.obligation.read`, checks the requested active managed branch, and filters each employee through staff scope. The dashboard hides these metrics when the caller lacks permission or the migration is not installed; unexpected RPC failures remain visible. It opens the obligations page with the selected branch. This refresh-time summary is not a scheduled/background alert.
+
+The latest Admin accessibility pass added compact Arabic RTL contrast, labeled-control and 48 dp touch-target checks to attendance, finance, leave, offboarding, payroll, obligations, schedules and employee self-service. The pass corrected page subtitle and summary-label contrast, chip/status text contrast and undersized filter/action controls. Shared controls retain their prior defaults unless a page opts into a larger target or explicit label color. Dashboard light/dark and 150% RTL goldens were regenerated and visually inspected.
+
+Final local verification for this checkpoint: **167/167** HR Flutter tests passed, **15/15** shared-component golden tests passed, all **22/22** HR PGlite contracts passed (including 313/314 and branch scope), and full Admin `flutter analyze --no-pub` reported no issues in 123.8 seconds. The Admin eeb Release build passed in 155.8 seconds, including the easm dry run. No production migration, deployment, or live write occurred.
+
+The legal, bank and live-release gates above remain open. Local contract success does not reconcile the missing 313/314 ledger rows, validate live identities, prove notice delivery, establish the applicable workday/Hijri calendar, prove bank acceptance/Mudad processing, or provide background alerts and real-device accessibility evidence.
+
+### HR accessibility coverage expansion · 2026-12-31
+
+Added compact Arabic RTL eCAG text contrast, Android tap target and labeled target checks for compensation and HR settings. Fixed the compensation header subtitle contrast and raised its save action to 48 dp. HR settings now uses a readable high-contrast subtitle and helper text. The focused checks passed, then the complete HR Flutter suite passed **169/169** and full Admin analysis reported no issues in 93.8 seconds. The final Admin eeb Release rebuild passed in 96.0 seconds, including the easm dry run.
+
+### Article 91 delivery evidence and latest migration preflight · 2026-12-31
+
+Added local migration `20261231280000_hr_article91_notice_delivery_evidence.sql`. The deduction workflow now requires an active private employee-file document with key `article91_notice_delivery`, an actual delivery date and a method description before the deduction can be reviewed. A branch- and staff-scoped HR RPC records this evidence once and audits it; the established deduction RPC's server-side guard rejects callers that bypass it. The worker sees the recorded date/method and can acknowledge receipt without agreeing to the deduction. The system does not send the employer notice and does not calculate a grievance deadline.
+
+The new PGlite contract verifies permission denial, branch and employee scope, active same-employee document/category, single immutable notice evidence, private file-id handling, authenticated-only ACL, and rejection through the legacy deduction RPC. The existing break-segment contract and compact RTL self-service/repository tests also confirm the worker's actual freedom response path; this is the worker's attestation and is not independent corroboration of working conditions.
+
+Full local verification passed: **23/23** HR PGlite contracts, **170/170** HR Flutter tests, full Admin analysis with no issues (79.7 seconds), and Admin eeb Release build (92.7 seconds) including the easm dry run.
+
+The latest read-only preflight against `rvmrcmxktkfjaknohopv` (PostgreSQL 17.12) found 616 ledger rows through version 320 and **185** local migration files absent by version. 313 remains absent from the ledger although both function bodies, all checked comments/permission description, and authenticated-only ACLs match the local migration. 314 remains absent; its function body hash and ACL match, while the live comment still differs. No HR migration, ledger repair, deployment or production data write was performed. ehole-chain isolated reconciliation, live identity branch checks, Article 91 approved calendar, ePS bank/Mudad acceptance, and real-device checks remain open.
+
+## Verification checkpoint · 2026-12-31 · Article 91 delivery proof
+
+After adding the finance repository RPC tests and correcting the constructor lint, the latest local results are: HR Flutter **172/172**, HR PGlite SQL contracts **23/23**, `flutter analyze --no-pub` with no issues, and `flutter build web --release --no-pub` successful in **109.3 seconds**, including a successful easm dry run. `git diff --check` passed for the reviewed HR implementation and docs; Git only reported expected LF-to-CRLF notices. Production remains unchanged. The local migration remains unreconciled with the production ledger; open legal, ePS/Mudad, identity, notification, evidence and comprehensive visual acceptance gates remain listed above.
+
+### Employee-file accessibility stage · 2026-12-31
+
+Added real compact Arabic RTL at 200% text-scale accessibility coverage for employee documents, employee cases, employment history and the 9-tab employee-file dialog. The test found a responsive header overflow in the documents panel and a 40×40 close target in shared dialog chrome; the documents header now stacks on narrow screens, and the shared close control provides a 48×48 target. Intentional goldens for the shared dialog and table picker were updated to reflect that target-size decision.
+
+Verification after those changes: all HR Flutter tests passed **176/176**; full Admin Flutter regression passed **2148/2148** with **7 skipped**; full Admin analysis reported no issues; Admin eeb Release build succeeded in **96.2 seconds**, including the easm dry run. The latest HR SQL contract run remains **23/23**; these UI-only changes did not alter migrations or contracts. `git diff --check` is recorded after the file review below.
+
+### eeekly-rest alert inbox stage · 2026-12-31
+
+Added local migration `20261231281000_hr_weekly_rest_alert_inbox.sql` with a deduplicated private staff inbox in the exposed `public` schema, a service-role-only weekly enqueue job, branch-scoped recipient routing, read-state RPCs, and Realtime publication registration. A read-only production privilege check found no authenticated `USAGE` on schema `hr`; the alert table therefore uses a narrow public-schema table with RLS instead of granting broad HR-schema access. The PGlite contract covers idempotency, branch isolation, recipient-only marking, denied HR permission, direct RLS reads, blocked direct writes, scheduler ACL, non-legal wording, and exclusion of attendance-only roles that cannot access the schedules inbox. The Admin schedules UI loads unread items and listens to `public.hr_staff_alerts` through the reconnecting Realtime feed; users can mark each item read. The notice is an operational review prompt, not an automatic legal determination. No push/email delivery is implemented.
+
+Focused schedule and attendance tests passed **19/19**, all HR PGlite contracts passed **24/24**, the migration 313/314 and branch-scope tests passed, and full Admin analysis reported no issues. Full Admin regression for the schema correction is running; record its final observed result. Migration remains local and unapplied. Latest read-only production preflight: 616 ledger rows through 320, 185 local versions absent; 313/314 remain unreconciled as described above.
+
+Full Admin regression completed: `flutter test --no-pub` passed **2149/2149**, with **7 skipped** and zero failures. The HR weekly-rest inbox PGlite contract passed again. This replaces the pending-run note above.
+
+HR follow-up evidence: PGlite migration 313, 314 and branch-scope contracts passed (313 pending-only and active branch, 314 transformation, branch scope 6/6). The official HRSD law checked 2026-12-31 confirms Article 91's 15 working-day appeal period and Articles 104–106's weekly rest rule/conditioned exceptions. Deadline/calendar automation, Article 105/106 approved exceptions and replacement-Friday notice evidence remain incomplete. See `HR_RELEASE_REVIEe.md` for sources and gate details.
+
+The alert contract passed again after the public-schema move. Focused schedule/attendance Flutter tests passed **19/19**. Full Admin `flutter test --no-pub` passed **2149/2149**, **7 skipped**, zero failures. Admin analysis reported no issues. The eeb Release build completed successfully (observed exit code 0) after the public-schema correction. No live Realtime subscription or production deployment was run.
+
+## Article 104 substitution evidence stage · 2026-12-31
+
+Added local migration 20261231282000_hr_weekly_rest_substitution_notice.sql. Authorized schedule managers can record an alternative weekday for an employee only with an actual Labour Office notice date/reference, active private employee-file evidence under weekly_rest_day_notice, a non-Friday weekday, a non-overlapping effective period, a live managed branch, active in-scope employee and religious-duty arrangement confirmation. An append-only audited record is returned through a branch-scoped RPC; direct table access is revoked. The schedules UI shows the recorded employee/day/date/reference and exposes the action only to schedule managers with employee-read access. The workflow does not send or prove receipt of the external notice and does not waive the paid 24 consecutive hour weekly-rest requirement. Article 105 aggregation and Article 106 exceptions are still not modeled.
+
+Verified: new PGlite contract passed; all **25/25** HR SQL contracts passed; schedules page **14/14** passed including Arabic RTL 150% notice entry; full Admin regression passed **2150/2150** with **7 skipped**; eeb Release build is running. A fresh full Admin analysis is pending after replacing deprecated dropdown values with initialValue. Production remains unchanged; 185 local migration versions are absent remotely and 313/314 remain absent from ledger.
+
+## Article 105 approval evidence stage · 2026-12-31
+
+Added local migration `20261231283000_hr_article105_rest_accumulation_approval.sql` and a branch-scoped manager workflow. It records an active employee, remote locality, bounded effective dates (at most 56 days), signed worker-agreement document, Ministry-approval document/reference, continuous-work confirmation, and accumulated rest weeks. The server locks per worker, rejects overlapping periods and enforces an eight-week aggregate cap across recorded approvals. Direct table access is revoked; audited RPCs check schedule-manage, active branch, staff scope, active same-employee documents and permissions. The Arabic/English schedules dialog exposes the workflow only when the manager also has employee-read access.
+
+The screen clearly says this is evidence collection: it does not prove that the Ministry approval is legally valid, implement travel-day computation, or bypass the existing weekly-rest schedule guard. Article 106 emergency/seasonal exceptions remain unimplemented. Focused Article 105 PGlite contract passed; all **26/26** HR contract scripts exited successfully; schedules page passed **15/15**; full Admin Flutter suite passed **2151/2151** with **7 skipped**; `flutter analyze --no-pub` reported no issues; `flutter build web --release --no-pub` succeeded in **94.3 seconds**, including a successful Wasm dry run.
+
+No production migration or deployment occurred. Latest read-only preflight remains 616 ledger records through version 320, 185 local migration versions absent remotely, and 313/314 absent from the ledger; 313 side effects match local but is unrecorded, while 314's live function comment differs. External approval validity, Article 105 travel rules, Article 106 conditions, Article 91 working-day calendar, bank/Mudad acceptance, live branch/identity/Realtime and real-device UX remain release gates.
+
+## Article 106 exception evidence stage · 2026-12-31
+
+Added local migration `20261231284000_hr_article106_exception_evidence.sql` and bilingual schedule flow for the four Article 106 case types: annual operations, preventing/repairing an accident or loss, unusual workload, and a seasonal event under ministerial decision. Records require case-specific active evidence attached to the same active employee, a reference, reason, date window and exception-day count. Annual operations are limited to 30 aggregate days per employee/year and cannot cross calendar years. Branch/staff scope, manager permission, overlap checks, direct-table denial and audit are enforced. The visible guidance retains the statutory 10-hours/day and 60-hours/week ceilings and 24-consecutive-hour weekly rest.
+
+This remains evidence tracking only: the workflow does not relax schedule validation or certify the underlying legal case; current scheduling stays at its ordinary limits. Final observed checks: all **27/27** HR PGlite contract scripts exited successfully after the final Article 106 period-bound check; schedule UI **17/17**; full Admin regression **2153/2153** with **7 skipped**; analyzer reported no issues in **140.1s**; Web Release built successfully in **94.9s** with successful Wasm dry run. No production writes/deployments. The complete release blockers remain in `HR_RELEASE_REVIEW.md`.
+
+### HR destination access correction · 2026-12-31
+
+The current HR inventory has 15 destinations: the original 12 plus separately gated obligations, employee cost planning and housing. The HR master plan and inventory now state this scope expansion instead of incorrectly claiming the current count is 12. The HR dashboard destination's OR permission list now also includes `hr.obligation.read`, `hr.cost.read` and `hr.housing.read`; these remain read-only entry grants and do not grant management actions. Added a sidebar contract test for those grants. `flutter test --no-pub test/admin_sidebar_test.dart` passed **10/10**. Broader UI/accessibility review of the three added pages and the remaining HR acceptance matrix are still open; production remains untouched.
+
+Admin verification for this continuation: the focused obligation/cost/housing/dashboard suite passed **23/23**; sidebar passed **10/10**; `flutter analyze --no-pub` found no issues in **91.1s**; full Admin `flutter test --no-pub` passed **2154/2154** with **7 skipped**; `git diff --check` passed (line-ending normalization warnings only). No migration or production write was performed.
+
+### HR obligations/cost/housing accessibility follow-up · 2026-12-31
+
+Raised the compact layout test to 320×640 at 200% text. It exposed a 54 px overflow in obligations and 173 px in costs. Reworked all three pages to use scrollable slivers so headers, summaries, records and empty/loading states remain reachable under large text. Added a purpose tooltip for cost-date selection and dark-mode foreground contrast. Added Arabic RTL/dark 200% automated checks for text contrast, Android tap-target size and labeled actions. Focused suite passed **18/18**; full Admin suite passed **2157/2157** with **7 skipped**; Admin analysis clean in **14.7s**; Web Release succeeded in **94.0s** with Wasm dry run. Manual TalkBack/VoiceOver and physical keyboard/switch verification remains open. No production operation.
+
+### Article 91 deadline source check · 2026-12-31
+
+Verified the live consolidated HRSD Arabic law text again. Article 91 gives 15 working days and starts the employee's period on the date the employer notifies them. Article 10 makes Hijri the default calendar unless the employment contract or work regulations specify otherwise. No deadline countdown was added: the establishment's controlling calendar/work rules and working-day/holiday convention have not been supplied or verified, and the app has no currently demonstrated Hijri deadline engine. See [HR_RELEASE_REVIEW.md](HR_RELEASE_REVIEW.md) and [HR_COMPLIANCE_SOURCES.md](../hr/HR_COMPLIANCE_SOURCES.md). The notice evidence workflow remains the source of recorded facts until the applicable policy and date arithmetic are approved.
+
+### HR obligations/cost/housing expanded layout verification · 2026-12-31
+
+Added 1440×900 English LTR coverage in addition to 320×640 Arabic RTL/dark at 200% text. All three page suites now pass **21/21**; the Admin full suite including the new cases passed **2160/2160** with 7 skipped. No production change.
+
+Article 91 source check also completed: HRSD's current consolidated law says 15 working days, starting for the worker when notified, while Article 10 defaults statutory periods to Hijri unless employment contract or work rules specify otherwise. The app still does not calculate this deadline because the controlling establishment calendar/workday interpretation is not established. See the current HR compliance sources and release review.
+
+### Migration 313/314 source, contract and live-state recheck · 2026-12-31
+
+Local contracts now verify 313 inactive-branch denial, authenticated-only RPC execution and pending-only attendance review; 314 tests the actual missing-employment/missing-compensation preview reasons and the intended RPC comment. Both contracts and the complete HR PGlite set passed **27/27**. A fresh read-only transaction verified project `rvmrcmxktkfjaknohopv`, 616 ledger rows through version 320 and **188** local versions absent remotely. 313 body, side effects and ACL match but ledger is absent. 314 body hash and ACL match but live comment differs; ledger is absent. No production write. The public HR alert table/publication are still absent, and authenticated still has no `USAGE` on schema `hr`. See [HR_RELEASE_REVIEW.md](HR_RELEASE_REVIEW.md).
+
+### HR read-entry permission regression · 2026-12-31
+
+An AdminShell end-to-end test found the shared More catalogue gate omitted the three read-only permissions for obligations, employee costs and housing. Added these permissions to the gate and tested each role through More to its destination, with payroll and applicable write actions hidden. AdminShell passed 18/18; after adding the desktop visual baselines the full Admin suite passed **2166/2166** with **7 skipped** and `flutter analyze --no-pub` reported no issues in **86.6s**. Web Release built in **96.3s** and the Wasm dry run passed. Added and inspected English/light layout baselines at 1280×900 for all three pages; HugeIcons glyphs show fallback squares in the test golden renderer, so icon appearance remains unverified until checked in a real Flutter runtime. No production change. The larger release gates and read-only production preflight are recorded in HR_RELEASE_REVIEW.md.
+
+Empty-state QA then found and fixed a real `SliverFillRemaining`/`LayoutBuilder`
+intrinsic-dimension exception on obligations, costs and housing when their
+repositories return no rows. Added empty/error/retry tests plus 320×640
+Arabic RTL/dark at 200% for all three empty states. Focused page tests passed
+**30/30**, full Admin passed **2175/2175** with **7 skipped**, and
+`flutter analyze --no-pub` found no issues in **57.6s**. Web Release built in
+**89.4s** and the Wasm dry run passed. Missing cost data stays distinct from
+a zero-cost total. No production write.
+
+## HR Article 105 travel-time refinement · 2026-12-31
+
+The official HRSD text clarifies that accumulated weekly rest is calculated from the worker's arrival at the nearest city with transport until return there. The local Article 105 record now captures both date-times, displays them with the evidence, stores normalized UTC instants, requires arrival before return, keeps both instants within the approved effective window, and rejects a span over 56 days. The schedule guard still does not automatically authorize an exception; the workflow stores and validates evidence only.
+
+Verification after this refinement: Article 105 PGlite contract passed, including reversed travel times and a span over eight weeks; all **27/27** HR PGlite contracts passed; all HR Flutter tests passed **199/199**; focused schedules page passed **17/17**; full Admin regression passed **2175/2175** with **7 skipped**; full Admin analysis reported no issues in **45.5s**; Web Release built successfully in **95.4s** with Wasm dry run. No production migration, deployment, or write occurred. Production ledger reconciliation, external Ministry approval validity, business-local timezone policy, Article 91 Hijri/workday policy, live RLS/Realtime, bank/Mudad acceptance, and manual assistive-technology/device review remain release gates.
+
+## HR Article 105 repeat-period correction · 2026-12-31
+
+Removed an incorrect lifetime sum that rejected otherwise valid non-overlapping future Article 105 approvals after the employee had accumulated eight weeks across older records. The statutory maximum remains enforced per approval: up to eight accumulated weeks and no more than 56 elapsed days; overlapping windows remain denied. The regression contract now proves a one-week approval after an earlier eight-week period is accepted. HR PGlite contracts passed **27/27** and HR Flutter passed **199/199**. Production unchanged. Remaining exception eligibility and schedule application still require verified Ministry approval conditions and a legal rule for operational application.
+
+## HR Article 105 establishment-time boundary hardening · 2026-12-31
+
+Corrected the per-approval eight-week limit so a later non-overlapping approval is not rejected because of a lifetime sum. The Article 105 RPC accepts establishment-local wall times, converts them using the configured business time zone, persists absolute instants, and checks ordering, 56-day elapsed duration and local date inclusion inside the effective period. The schedules UI explains the business-time interpretation. HR contracts **27/27**, HR Flutter **199/199**, schedules **17/17**, Admin full **2175/2175** with **7 skipped**, analysis clean in **98.1s**, Web Release successful in **91.4s** with Wasm dry run. `git diff --check` passed with only a line-ending notice. Production unchanged.
+
+## HR employee-file responsive visual check · 2026-12-31
+
+Added a compact Arabic RTL 200% golden for the employee file dialog at
+390×844 and asserted that its last detail remains reachable by scrolling.
+The employee file, cases, documents and employment-history suites passed
+**14/14** together after the change; the full HR Flutter batch then passed
+**199/199**. The changed test analyzed cleanly and formatting is unchanged.
+Geometry is captured, but Arabic glyphs
+render as test-font squares in this environment, so runtime font rendering
+still needs real-app visual verification. No production change.
+
+## HR migration 313/314 fresh preflight · 2026-12-31
+
+The guarded read-only preflight reconfirmed 616 production ledger rows through
+version 320; 313 and 314 remain absent, with 188 local versions absent overall.
+Live 313 source/side effects/ACL still match. Live 314 body/ACL match but its
+comment differs. Production `authenticated` has no `hr` schema USAGE, and the
+alert table/publication are absent. Local contracts for migrations 313/314
+and staff branch scope passed; branch-scope contract **6/6**. No write.
+
+## HR dark-theme contrast regression and full verification · 2026-12-31
+
+Added 200% Arabic RTL dark accessibility checks to the employee file and its
+cases, documents and history panels. They exposed primary-action contrast of
+3.16:1 and white-on-accent contrast of 2.12:1. The dark theme now uses a
+dedicated high-contrast mint accent and dark foreground on accent surfaces;
+light theme remains unchanged. Full HR Flutter passed **203/203**, full Admin
+passed **2179/2179** with **7 skipped**, Admin analysis clean in **193.6s**,
+Web Release successful in **91.8s** with Wasm dry run. ZATCA dark mobile
+golden was updated after visual inspection. Arabic glyphs remain squares in
+the test renderer. Production unchanged.
+
+## HR desktop runtime spot-check · 2027-01-01
+
+Inspected the already-open Admin Debug app read-only. The More catalogue and dashboard render Arabic RTL in Flutter. The dashboard showed one active employee and no payroll run for the displayed month. The obligations page continued to show a load error after one retry. Payroll preview opened without creating a run and returned zero eligible employees with a missing-employment reason. The Debug backend identity is unverified; these results cannot be generalized to production. No employee identifiers were recorded and no HR write action was taken. Confirm the target/backend before triaging the obligations failure; actual mobile, assistive-tech and production-role checks remain open.
+
+## HR production RPC availability · 2027-01-01
+
+A guarded read-only preflight on `rvmrcmxktkfjaknohopv` confirmed 616 ledger rows through version 320 and 188 local versions absent. The obligations, obligation-dashboard, employee-cost, and housing RPCs used by current Admin repositories are not deployed; their local migrations are absent from the ledger. This explains the observed obligations load failure as a plausible cause, but the open Debug executable's exact compiled target was not proven. Payroll preview is deployed with authenticated-only ACL and the expected body, while 314 remains unledgered with a differing comment. No database writes occurred. Keep rollout NO-GO pending safe dependency-chain reconciliation.
+
+## HR RPC inventory continuation · 2027-01-01
+
+The current authorized target has **48 missing of 112** distinct direct RPC names used by Admin HR repositories. The full missing-function list and local migration mapping are in `docs/hr/HR_PRODUCTION_RPC_RECONCILIATION.md`. Of 64 matching names, all returned functions had authenticated execution and no anon execution. This is name-level evidence only; signature and branch-scope parity remain unverified. No production writes. The broad migration gap still blocks release.
+
+## HR scoped migration prerequisite check · 2027-01-01
+
+Read-only catalog checks show base dependencies for the obligations/housing/cost migrations are present (HR schema, staff/branch/document/compensation relations, authorization/audit/time-zone helpers and manager roles). Their new tables and five associated permissions are absent. This only narrows that subset's dependencies; it does not reconcile the whole HR migration chain or authorize production DDL. See HR_RELEASE_REVIEW.md.
+
+## HR final 313/314 and branch-scope verification · 2027-01-01
+
+- Read the exact live 314 comment through the guarded read-only preflight, aligned the local migration to it, and strengthened the contract to require exact equality. Re-ran migrations 313/314 and staff branch-scope contracts with explicit read permission: 313 passed active/inactive branch, pending-only and authenticated ACL checks; 314 passed transformation and missing-data behavior plus exact comment parity; all six staff branch-scope cases passed.
+- The fresh read-only preflight confirms both 313 and 314 bodies/comments/ACLs match, but neither ledger row exists. Production stays unchanged and NO-GO; the 188-version ledger gap, 48 absent RPC names, live branch-role checks, legal/company policy, bank/Mudad, full migration replay and device accessibility remain open.
+
+## HR 200% status-header contrast and full regression · 2027-01-01
+
+- Raised the self-service contrast/touch-target guideline test to 200%. It exposed a genuinely clipped heading in the shared section-card row when a trailing badge consumed the width. Large-text headers now place count/action accessories on a second row, preserve a semantic heading node, and pass the 200% guideline check.
+- Full HR passed **209/209**; full Admin passed **2185/2185 with 7 skipped**; `flutter analyze --no-pub` reported no issues (**4.7s**). The 313/314 and six branch-scope contracts still pass. Production remains unchanged and NO-GO; live rollout, full migration reconciliation, bank/Mudad and physical accessibility gates remain.
+
+## HR full-chain replay continuation · 2027-01-01
+
+The captured-state replay fixture now represents known Zurich pre-cutover cron, disabled worker, email endpoint and missing design-asset state only in disposable local PostgreSQL. Zurich migrations passed. Migration `20261230175000_notification_rpc_overload_resolution.sql` now safely drops its optional seven-argument overload with `IF EXISTS`; replay passed it. A fresh run applied 679 candidate migrations and stopped at the existing product-tax migration guard because `orders.snapshot_order_tax()` no longer has the expected source anchor after `20261124104637_phase13_isolated_test_tax_snapshots.sql`. Do not loosen that guard or claim a successful full replay until the function-definition conflict is reviewed. All 39 HR contract scripts passed after the changes. No production writes occurred. See `HR_RELEASE_REVIEW.md` for the exact scope.
+
+- HR complete local replay continuation (2027-01-01): updated product-tax snapshot patch for both known function bodies; tightened authenticated-only grants on four HR trigger helpers; corrected SQL fixtures to current break, consent, Article 91 notice, and date rules. Captured-state replay applied **679** migrations, all assertions, **20/20** HR/bundle SQL tests, all transaction tests and rollbacks with **0 failures**; HR contracts passed **39/39**. This is local replay evidence only. Production ledger/RPC, schema grants/alerts, live branch identities, approved policies, external payment and physical accessibility gates are still open.
+
+Historical production check before the Article 29 continuation (2027-01-01): guarded read-only preflight revalidated `rvmrcmxktkfjaknohopv`, PostgreSQL 17.12, 616 ledger rows through 320, 188 absent local migrations, and unledgered 313/314 with exact body/comment/ACL parity. Its RPC scan reported 64/112 present and 48 absent. The current counts are in the final Article 29 section below. Authenticated HR schema USAGE remains false; the staff-alert relation/publication remain absent. Read-only transaction rolled back. Local replay success does not authorize production migration or deployment.
+
+## HR navigation accessibility continuation · 2027-01-01
+
+A focused keyboard/semantics audit found wide sidebar HR destinations exposed duplicate text and did not announce selected state. The shared item now publishes one named selected button semantic and still handles Tab/Enter through InkWell. Compact and wide tests pass **12/12**. Full Admin passed **2187/2187 with 7 skipped**, analysis clean, Web Release built successfully with Wasm dry run. Only Windows/Chrome/Edge are connected; mobile screen-reader/device verification remains open.
+
+## HR Article 29 assignment and overtime payroll linkage · 2027-01-01
+
+Implemented the local Article 29 workflow end to end. A scoped schedule manager can issue an employee-directed written/electronic overtime assignment with the worker, branch, day, planned hours and reason. The worker sees their own assignments and can acknowledge receipt; receipt is explicitly not consent. Finance can create an overtime adjustment only from an in-scope matching assignment, and the database caps recorded hours at the assignment quantity. Existing annual 720-hour default and separate worker-consent gate remain enforced. All **40/40** HR Deno contracts passed, including assignment receipt, branch/RPC ACL and payroll linkage. All **230/230** HR Flutter tests across 34 files passed; focused assignment/finance/self-service/schedule suite passed **68/68**. Full Admin passed **2208** with **7 skipped**, `flutter analyze --no-pub` reported no issues, and Web Release built in **79.5s** with Wasm dry run successful. No production migration, deployment or write occurred.
+
+Production acceptance is still NO-GO: the latest guarded inventory reports 616 ledger entries through 320, 201 local migrations absent, 313/314 unledgered, 69/136 HR RPC names absent, authenticated `hr` schema usage unavailable and staff-alert relation/publication absent. Real employer activity and worker eligibility evidence, approved policy choices, live branch-role checks, processed WPS/bank evidence and physical mobile accessibility checks remain open. Do not apply the new migrations to production under the current authorization.
+
+## HR talent, onboarding and organization workflows · 2027-01-01
+
+- Added `hrTalent` destination with independent recruitment, onboarding and organization permission gates. Requisition/candidate stage workflow, approval separation and onboarding task RPCs are locally implemented. Added isolated organization units, positions, headcount and effective-dated employee assignments with branch validation and overlap serialization, in `20270101170000` and `20270101180000`.
+- Added bilingual Flutter workspace and controls for requisition creation/approval, candidate pipeline, onboarding tasks and organization structure. Local focused UI/shell tests passed **16/16**; feature analysis clean. The compact Arabic RTL/dark 200% talent check is a widget test, not a runtime screenshot.
+- Extended the Deno/PGlite contract with organization branch scope, effective assignment, overlap denial and direct table-read denial; it passed. Started fresh captured-hosted-state PostgreSQL 17 replay at `.tools/hr_talent_org_replay_20270101`, port 55458: **695** migration files were discovered; migration replay and the new `hr_talent_workflows_test.sql` are in progress. Do not mark phase 4 complete until its full result is recorded.
+- Acceptance/visual matrices now list 16 HR destinations and 576 combinations; 569 remain uncaptured. Organization UI still needs assignment employee/position choice refinement and visually inspected responsive states. Full end-to-end 360 profile, contract lifecycle, and remaining original HR phases remain open.
+- Production untouched. Hosted migration dependencies and 313/314 reconciliation remain a release no-go.
+
+## HR talent and organization isolated verification · 2027-01-01
+
+- Final captured-state PostgreSQL 17 replay under `.tools/hr_talent_final_replay_20270101`: **695/695** migration files, schema assertions passed, focused HR behavior **21/21** including `hr_talent_workflows_test.sql`, configured concurrency and rollback suites passed, report `Failures: 0`, exit **0**. No production endpoint was used.
+- All HR Deno contracts passed **41/41**. The focused Flutter talent page + sidebar run passed **18/18** after adding the org read view, two inspected goldens, and branch filter overflow fix. `flutter analyze --no-pub` for the talent feature reports no issues.
+- Admin full regression is running; record its exact result when it exits. The original HR matrix remains mostly partial. Current next phase is Phase 5 (employee 360, contracts, documents and assets); do not restart or re-run completed work without a relevant change.
+
+## HR employee 360 and asset cost continuation · 2027-01-01
+
+- Reconciled Phase 5 locally: the permission-sliced employee 360 now includes the operations section for contracts and asset custody. The local schema links contract drafts to employee documents, separates contract approval, denies overlapping active contract approval, and maintains private asset register/assignment/return history. Captured-state PostgreSQL 17 replay applied **696/696** migrations, ran schema assertions and **21/21** focused HR behavior tests, then completed configured concurrency and rollback checks with `Failures: 0`, exit **0**. HR Deno contracts passed **41/41**; employee operation/file focused tests passed **6/6**; feature analysis clean. Production remains untouched.
+- Began Phase 6 locally by adding forward migration `20270101200000_hr_employee_asset_costs.sql`: monthly SAR planning now includes straight-line depreciation for an in-scope assigned asset only while it remains within useful life; returned, expired, or out-of-branch assets do not add cost. Cost page explains the planning estimate boundary and renders the new component. Cost PGlite and housing contracts passed; cost Flutter initially exposed expected visual baseline drift after the new row, the screenshot was visually checked for clipping and reflow, and the targeted cost golden was updated after inspection. Targeted cost tests passed **11/11**, and cost analysis was clean.
+- A fresh PostgreSQL 17 captured-state replay for the new 697-file chain is running at `.tools/hr_phase6_costs_replay_20270101`, port 55462, with a modified HR SQL behavior assertion for asset depreciation. Do not advance Phase 6 until this replay and the housing/obligation/cost page suite are green. Continue the independent next phase after that gate; do not wait for user confirmation.
+- Remaining known gaps include contract renewal/amendment/signature and candidate offer/conversion, asset impairment/write-off, actual-vs-budget, broad visual/accessibility matrix, and external Qiwa/GOSI/bank/government approvals. No production migration/deployment.
+
+HR rollout checkpoint. Local 698 replay stopped at user request. Read-only catalog on rvmrcmxktkfjaknohopv showed 616 versions, 72/152 RPC names present and three signature conflicts (assign_org_position, save_org_position, save_employee_asset). Supabase CLI 3.4.0 dry run scoped to 20261231180000, 20261231183000 and 20261231270000 failed DbPushMissingLocalError for 002b, 004b, 004c, 007b, 012b even with 103 missing historical sources restored to temporary preview. No production writes. Use compatible migration tooling without ledger repair. Review 20270101201000 before rollout as the denied actor was branch_manager and the test did not establish owner denial.
+
+HR housing/obligation rollout. tools/testing/hr_housing_obligation_preflight.ts passed deno check and pinned read-only catalog run. All three versions absent, zero collisions for ten RPC names, three tables and four permissions, seven helper signatures present. No deployment. tools/apply_migration.ps1 wraps the original file before ledger insert, so embedded COMMIT would split the transaction. Preserve historical ledger rows and use an atomic migration path.
+
+HR release rehearsal. Pinned Management API GET confirmed project and 616 migration records. Backups endpoint returned no listed backups and PITR false. Local tools/testing/hr_local_batch_check.ps1 passed against the disposable 696-file cluster on loopback 55472 and server was stopped. Verified three table ACLs, ten function ACLs and savepoint rollback of table creation. Existing role grants and functions predated the savepoint. This does not establish clean role creation or disaster recovery. Official migration POST accepts name/query/rollback without explicit version. Map generated version to local sources before future pushes. No hosted write.

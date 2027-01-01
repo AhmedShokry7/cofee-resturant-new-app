@@ -14,6 +14,7 @@ import 'package:admin_app/features/payments/presentation/manager/admin_payment_s
 import 'package:admin_app/features/payments/presentation/widgets/payment_records.dart';
 import 'package:admin_app/features/payments/presentation/widgets/moyasar_reliability_panel.dart';
 import 'package:admin_app/features/payments/presentation/widgets/tax_invoice_panel.dart';
+import 'package:admin_app/features/payments/presentation/widgets/zatca_workspace_panel.dart';
 import 'package:admin_app/features/payments/presentation/widgets/payment_report_page.dart';
 import 'package:admin_app/features/payments/presentation/pages/payment_control_center_page.dart';
 import 'package:admin_app/shared/widgets/admin_excel_button.dart';
@@ -29,6 +30,7 @@ class PaymentPage extends StatefulWidget {
     required this.searchController,
     this.cubit,
     this.canConfigureTax = false,
+    this.isOwner = false,
     this.reportPage,
   });
 
@@ -37,6 +39,7 @@ class PaymentPage extends StatefulWidget {
   final AdminSearchController searchController;
   final AdminPaymentCubit? cubit;
   final bool canConfigureTax;
+  final bool isOwner;
   final Widget? reportPage;
 
   @override
@@ -51,6 +54,7 @@ class _PaymentPageState extends State<PaymentPage> {
   bool _financeView = false;
   bool _reliabilityView = false;
   bool _reportView = false;
+  bool _zatcaView = false;
 
   @override
   void initState() {
@@ -190,11 +194,13 @@ class _PaymentPageState extends State<PaymentPage> {
                           selected:
                               !_financeView &&
                               !_reliabilityView &&
-                              !_reportView,
+                              !_reportView &&
+                              !_zatcaView,
                           onSelected: (_) => setState(() {
                             _financeView = false;
                             _reliabilityView = false;
                             _reportView = false;
+                            _zatcaView = false;
                           }),
                         ),
                         ChoiceChip(
@@ -204,6 +210,7 @@ class _PaymentPageState extends State<PaymentPage> {
                             _financeView = false;
                             _reliabilityView = false;
                             _reportView = true;
+                            _zatcaView = false;
                           }),
                         ),
                         ChoiceChip(
@@ -211,6 +218,18 @@ class _PaymentPageState extends State<PaymentPage> {
                           selected: _financeView,
                           onSelected: (_) => setState(() {
                             _financeView = true;
+                            _zatcaView = false;
+                            _reliabilityView = false;
+                            _reportView = false;
+                          }),
+                        ),
+                        ChoiceChip(
+                          key: const Key('payments-zatca-workspace'),
+                          label: Text(S.zatcaTitle),
+                          selected: _zatcaView,
+                          onSelected: (_) => setState(() {
+                            _financeView = false;
+                            _zatcaView = true;
                             _reliabilityView = false;
                             _reportView = false;
                           }),
@@ -222,13 +241,22 @@ class _PaymentPageState extends State<PaymentPage> {
                             _financeView = false;
                             _reliabilityView = true;
                             _reportView = false;
+                            _zatcaView = false;
                           }),
                         ),
                       ],
                     ),
                   ),
                 ),
-                if (_reportView) ...[
+                if (_zatcaView) ...[
+                  const SizedBox(height: AppSpacing.lg),
+                  Expanded(
+                    child: ZatcaWorkspacePanel(
+                      canManage: widget.canConfigureTax,
+                      canApprovePolicies: widget.isOwner,
+                    ),
+                  ),
+                ] else if (_reportView) ...[
                   const SizedBox(height: AppSpacing.lg),
                   Expanded(
                     child: widget.reportPage ?? const PaymentReportPage(),

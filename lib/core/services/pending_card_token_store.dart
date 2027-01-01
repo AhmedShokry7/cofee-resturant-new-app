@@ -45,6 +45,7 @@ class PendingCardTokenStore {
 
   /// Migrates a legacy value without exposing it to the caller.
   Future<void> migrateForUser(String userId) async {
+    if (!(await _preferences).containsKey(_legacyKey(userId))) return;
     await read(userId);
   }
 

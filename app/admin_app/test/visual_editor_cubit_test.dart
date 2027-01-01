@@ -275,6 +275,32 @@ void main() {
     },
   );
 
+  test('each editor page can store its own palette',()async{
+    await cubit.initialize();
+    for(final page in DesignContract.pageKeys){
+      cubit.setScreenColors(page,{'screenBackground':'#EBEBEB'});
+      expect(cubit.screenColors(page)['screenBackground'],'#EBEBEB',reason:page);
+    }
+  });
+
+  test('screen colors survive page save, reload and undo without touching other pages',()async{
+    await cubit.initialize();
+    const colors={'screenBackground':'#ACDCFF','screenPrimary':'#172233'};
+    cubit.setScreenColors('cart',colors);
+    expect(cubit.screenColors('cart'),colors);
+    expect(cubit.screenColors('home'),isEmpty);
+    final doc=cubit.currentDesignDocument;
+    expect(DesignDocumentCodec.validate(doc),isNull);
+    expect(DesignDocumentCodec.screenColorsOf(DesignDocumentCodec.parseDocument(doc)['cart']!),colors);
+    expect(await cubit.saveDraft(),{'cart'});
+    cubit.undo();
+    expect(cubit.screenColors('cart'),isEmpty);
+    cubit.redo();
+    expect(cubit.screenColors('cart'),colors);
+    cubit.setScreenColors('cart',{});
+    expect(cubit.screenColors('cart'),isEmpty);
+  });
+
   test('saving a theme immediately has a revision-checked page, including after undo', () async {
     await cubit.initialize();
     cubit.loadPage('cart');

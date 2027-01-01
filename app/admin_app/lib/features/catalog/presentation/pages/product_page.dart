@@ -41,7 +41,6 @@ class _ProductPageState extends State<ProductPage> with WidgetsBindingObserver {
   late final AdminProductCubit _cubit;
   late final bool _ownsCubit;
   late final ProductExcelController _excel;
-  Timer? _searchDebounce;
   double? _importProgress;
   double? _exportProgress;
 
@@ -84,19 +83,14 @@ class _ProductPageState extends State<ProductPage> with WidgetsBindingObserver {
 
   @override
   void dispose() {
-    _searchDebounce?.cancel();
     widget.searchController.bind(null);
     WidgetsBinding.instance.removeObserver(this);
     if (_ownsCubit) _cubit.close();
     super.dispose();
   }
 
-  void _onSearch(String query) {
-    _searchDebounce?.cancel();
-    _searchDebounce = Timer(const Duration(milliseconds: 300), () {
-      if (mounted) _cubit.search(query);
-    });
-  }
+  // The cubit debounces typing and handles clearing the query immediately.
+  void _onSearch(String query) => unawaited(_cubit.search(query));
 
   void _onProgress(double? value) {
     if (!mounted) return;

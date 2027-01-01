@@ -1,3 +1,6 @@
+import 'package:admin_app/shared/widgets/admin_color_picker.dart';
+import 'package:admin_app/core/locale/app_strings.dart';
+import 'package:admin_app/core/theme/app_icons.dart';
 import 'package:admin_app/core/feedback/admin_toastification.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -189,6 +192,19 @@ class _EmailDesignPageState extends State<EmailDesignPage> {
           : TextDirection.ltr,
       onTap: () => _activeField = key,
       decoration: InputDecoration(
+        suffixIcon: key.endsWith('Color')
+            ? IconButton(
+                tooltip: S.visualEditorPickColor,
+                icon: const Icon(AppIcons.paintBrush),
+                onPressed: () async {
+                  final hex = await showAdminColorPicker(
+                    context: context,
+                    initialColor: _previewColor(key),
+                  );
+                  if (mounted && hex != null) _controller(key).text = hex;
+                },
+              )
+            : null,
         labelText: label,
         hintText: hint,
         alignLabelWithHint: lines > 1,

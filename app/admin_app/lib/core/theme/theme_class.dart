@@ -169,8 +169,8 @@ class ThemeClass {
   /// same widgets look intentional in both appearances.
   static ThemeData dark() {
     const colorScheme = ColorScheme.dark(
-      primary: AppColor.primaryColor,
-      onPrimary: AppColor.whiteColor,
+      primary: AppColor.darkAccent,
+      onPrimary: AppColor.darkBackground,
       secondary: AppColor.secondaryColor,
       onSecondary: AppColor.primaryColor,
       surface: AppColor.darkSurface,
@@ -223,7 +223,7 @@ class ThemeClass {
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           backgroundColor: AppColor.transparent,
-          foregroundColor: AppColor.primaryColor,
+          foregroundColor: AppColor.darkAccent,
           side: const BorderSide(color: AppColor.darkBorder),
           minimumSize: const Size(0, 42),
           padding: const EdgeInsets.symmetric(
@@ -236,7 +236,7 @@ class ThemeClass {
         ),
       ),
       textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(foregroundColor: AppColor.primaryColor),
+        style: TextButton.styleFrom(foregroundColor: AppColor.darkAccent),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,

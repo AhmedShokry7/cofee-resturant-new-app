@@ -1,0 +1,36 @@
+name: ZATCA specification and invoice checks
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 3 * * *'
+  pull_request:
+    paths:
+      - 'services/zatca/**'
+      - 'supabase/functions/invoice-documents/**'
+      - 'supabase/tests/invoice_qr_audit.ts'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: services/zatca
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - run: deno run --check ../../supabase/tests/invoice_qr_audit.ts
+      - run: deno test ../../supabase/functions/invoice-documents/index.test.ts
+      - run: npm ci --ignore-scripts
+      - run: node --test document.test.mjs
+      - run: node standards.mjs
+      - if: github.event_name == 'workflow_dispatch'
+        run: node sandbox.mjs

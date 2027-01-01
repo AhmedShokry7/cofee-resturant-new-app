@@ -5,25 +5,19 @@ import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
+import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/features/auth/data/model/auth_form_rules.dart';
 import 'package:new_coffee/features/profile/presentation/manager/profile/profile_cubit.dart';
 import 'package:new_coffee/shared/utils/optional_provider.dart';
+import 'package:new_coffee/shared/widgets/app_icon.dart';
 import 'package:new_coffee/shared/widgets/custom_btn.dart';
 import 'package:new_coffee/shared/widgets/custom_text_form_field.dart';
 import 'package:new_coffee/features/profile/presentation/views/widgets/account_deletion_tile.dart';
 import 'package:new_coffee/features/profile/presentation/views/widgets/profile_avatar.dart';
 import 'package:new_coffee/features/profile/presentation/views/widgets/profile_image_source_sheet.dart';
+import 'package:new_coffee/features/profile/presentation/views/widgets/profile_menu_tile.dart';
 
-/// The five lines of the account form and the two writes under them.
-///
-/// The fields are plain widgets here: the screen that owns the controllers
-/// decides when they are filled, and this file only decides how they read. Both
-/// name rules and the phone rule come from [AuthFormRules], so the number the
-/// customer is asked for is the number the account can actually store.
-///
-/// Above the fields sits the customer's photo, centered — the same avatar
-/// control Settings uses (tap to change it, camera badge on the corner), so
-/// the photo has one home and one behaviour wherever it appears.
+/// The account form: identity header, personal details card, and security card.
 class EditProfileForm extends StatelessWidget {
   const EditProfileForm({
     super.key,
@@ -55,65 +49,252 @@ class EditProfileForm extends StatelessWidget {
     return Form(
       key: formKey,
       child: ListView(
-        padding: AppLayout.pageBody,
+        padding: EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          AppSpacing.md,
+          AppSpacing.lg,
+          AppSpacing.xl,
+        ),
         children: [
-          const _ProfilePhotoHeader(),
-          SizedBox(height: AppSpacing.lg),
-          CustomTextFormField(
-            controller: firstName,
-            hint: S.firstNameHint,
-            icon: AppIcons.user,
-            keyboardType: TextInputType.name,
-            textInputAction: TextInputAction.next,
-            validator: AuthFormRules.name,
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 760),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _IdentityBannerCard(
+                    firstName: firstName,
+                    lastName: lastName,
+                    email: email,
+                  ),
+                  SizedBox(height: AppSpacing.md),
+                  Container(
+                    padding: EdgeInsets.all(AppSpacing.lg),
+                    decoration: BoxDecoration(
+                      color: AppColor.cardSurface,
+                      borderRadius: BorderRadius.circular(AppRadius.r22),
+                      border: Border.all(color: AppColor.borderColor),
+                      boxShadow: AppColor.isDarkMode
+                          ? null
+                          : AppShadows.floatingBottomNavigation,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            Container(
+                              width: AppSizes.px28,
+                              height: AppSizes.px28,
+                              decoration: BoxDecoration(
+                                color: AppColor.primarySoft,
+                                borderRadius: BorderRadius.circular(
+                                  AppRadius.r8,
+                                ),
+                              ),
+                              child: Center(
+                                child: AppIcon(
+                                  AppIcons.profile,
+                                  size: AppIconSize.sm,
+                                  color: AppColor.isDarkMode
+                                      ? AppColor.textPrimary
+                                      : AppColor.primaryColorDeep,
+                                ),
+                              ),
+                            ),
+                            SizedBox(width: AppSpacing.sm),
+                            Expanded(
+                              child: Text(
+                                S.settingsSectionMyAccount,
+                                style: AppFonts.semiBold16(context),
+                              ),
+                            ),
+                          ],
+                        ),
+                        SizedBox(height: AppSpacing.md),
+                        LayoutBuilder(
+                          builder: (context, constraints) {
+                            final firstField = CustomTextFormField(
+                              controller: firstName,
+                              hint: S.firstNameHint,
+                              icon: AppIcons.user,
+                              keyboardType: TextInputType.name,
+                              textInputAction: TextInputAction.next,
+                              validator: AuthFormRules.name,
+                              bottomPadding: AppSpacing.md,
+                            );
+                            final lastField = CustomTextFormField(
+                              controller: lastName,
+                              hint: S.lastNameHint,
+                              icon: AppIcons.user,
+                              keyboardType: TextInputType.name,
+                              textInputAction: TextInputAction.next,
+                              bottomPadding: AppSpacing.md,
+                            );
+                            if (constraints.maxWidth >= 460) {
+                              return Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                spacing: AppSpacing.md,
+                                children: [
+                                  Expanded(child: firstField),
+                                  Expanded(child: lastField),
+                                ],
+                              );
+                            }
+                            return Column(
+                              children: [firstField, lastField],
+                            );
+                          },
+                        ),
+                        CustomTextFormField(
+                          controller: email,
+                          hint: S.emailHint,
+                          icon: AppIcons.mail,
+                          keyboardType: TextInputType.emailAddress,
+                          readOnly: true,
+                          helper: S.emailNotEditableHere,
+                          textInputAction: TextInputAction.none,
+                          bottomPadding: AppSpacing.md,
+                        ),
+                        CustomTextFormField(
+                          controller: phone,
+                          hint: S.phoneHint,
+                          icon: AppIcons.smartphone,
+                          keyboardType: TextInputType.phone,
+                          textInputAction: TextInputAction.done,
+                          validator: AuthFormRules.phone,
+                          bottomPadding: AppSpacing.lg,
+                        ),
+                        CustomBtn(
+                          text: S.save,
+                          isLoading: isSaving,
+                          onPressed: onSave,
+                        ),
+                      ],
+                    ),
+                  ),
+                  SizedBox(height: AppSpacing.md),
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(AppRadius.r22),
+                      boxShadow: AppColor.isDarkMode
+                          ? null
+                          : AppShadows.floatingBottomNavigation,
+                    ),
+                    child: Material(
+                      color: AppColor.cardSurface,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(AppRadius.r22),
+                        side: BorderSide(color: AppColor.borderColor),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: Column(
+                        children: [
+                          ProfileMenuTile(
+                            icon: AppIcons.password,
+                            label: S.changePassword,
+                            opensPage: false,
+                            showDivider: true,
+                            trailing: isChangingPassword
+                                ? SizedBox(
+                                    width: AppSizes.px18,
+                                    height: AppSizes.px18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: AppSizes.px2,
+                                      valueColor: AlwaysStoppedAnimation<Color>(
+                                        AppColor.primaryColor,
+                                      ),
+                                    ),
+                                  )
+                                : null,
+                            onTap: isChangingPassword ? () {} : onChangePassword,
+                          ),
+                          AccountDeletionTile(onDeleted: onAccountDeleted),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
-          CustomTextFormField(
-            controller: lastName,
-            hint: S.lastNameHint,
-            icon: AppIcons.user,
-            keyboardType: TextInputType.name,
-            textInputAction: TextInputAction.next,
-          ),
-          CustomTextFormField(
-            controller: email,
-            hint: S.emailHint,
-            icon: AppIcons.mail,
-            keyboardType: TextInputType.emailAddress,
-            readOnly: true,
-            helper: S.emailNotEditableHere,
-            textInputAction: TextInputAction.none,
-          ),
-          CustomTextFormField(
-            controller: phone,
-            hint: S.phoneHint,
-            icon: AppIcons.smartphone,
-            keyboardType: TextInputType.phone,
-            textInputAction: TextInputAction.done,
-            // The shape is checked on the way in because the provider refuses
-            // anything else with a message the customer cannot act on.
-            validator: AuthFormRules.phone,
-          ),
-          SizedBox(height: AppSpacing.lg),
-          CustomBtn(text: S.save, isLoading: isSaving, onPressed: onSave),
-          SizedBox(height: AppSpacing.md),
-          CustomBtn(
-            text: S.changePassword,
-            variant: BtnVariant.outlined,
-            isLoading: isChangingPassword,
-            onPressed: onChangePassword,
-          ),
-          SizedBox(height: AppSpacing.md),
-          AccountDeletionTile(onDeleted: onAccountDeleted),
         ],
       ),
     );
   }
 }
 
-/// The customer's photo at the top center of the form. Reads the app-scoped
-/// [ProfileCubit] when one is provided (the real app always provides it);
-/// isolated previews without one get the placeholder avatar and no picker,
-/// rather than an error for a missing provider.
+class _IdentityBannerCard extends StatelessWidget {
+  const _IdentityBannerCard({
+    required this.firstName,
+    required this.lastName,
+    required this.email,
+  });
+
+  final TextEditingController firstName;
+  final TextEditingController lastName;
+  final TextEditingController email;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: AppSpacing.lg,
+        vertical: AppSpacing.md,
+      ),
+      decoration: BoxDecoration(
+        color: AppColor.cardSurface,
+        borderRadius: BorderRadius.circular(AppRadius.r22),
+        border: Border.all(color: AppColor.borderColor),
+        boxShadow: AppColor.isDarkMode
+            ? null
+            : AppShadows.floatingBottomNavigation,
+      ),
+      child: Row(
+        children: [
+          const _ProfilePhotoHeader(),
+          SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: ListenableBuilder(
+              listenable: Listenable.merge([firstName, lastName, email]),
+              builder: (context, _) {
+                final fullName = [
+                  firstName.text.trim(),
+                  lastName.text.trim(),
+                ].where((part) => part.isNotEmpty).join(' ');
+                final emailText = email.text.trim();
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      fullName.isEmpty ? S.yourProfile : fullName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppFonts.bold18(context),
+                    ),
+                    if (emailText.isNotEmpty) ...[
+                      SizedBox(height: AppSpacing.xxs),
+                      Text(
+                        emailText,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppFonts.regular12(context)
+                            .copyWith(color: AppColor.textSecondary),
+                      ),
+                    ],
+                  ],
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The customer's photo with a subtle brand ring and camera edit badge.
 class _ProfilePhotoHeader extends StatelessWidget {
   const _ProfilePhotoHeader();
 
@@ -121,47 +302,60 @@ class _ProfilePhotoHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final cubit = context.maybeRead<ProfileCubit>();
     if (cubit == null) {
-      return const Center(
-        child: ProfileAvatar(state: ProfileState(), radius: AppSizes.px46),
+      return Container(
+        padding: EdgeInsets.all(AppSizes.px2),
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          border: Border.all(color: AppColor.primaryRing, width: AppSizes.px2),
+        ),
+        child: const ProfileAvatar(state: ProfileState(), radius: AppSizes.px32),
       );
     }
     return BlocBuilder<ProfileCubit, ProfileState>(
       bloc: cubit,
-      builder: (context, state) => Center(
-        child: Semantics(
-          button: true,
-          label: S.profilePicture,
-          child: Material(
-            color: AppColor.transparent,
-            child: InkWell(
-              onTap: () => showProfileImagePicker(context),
-              customBorder: const CircleBorder(),
-              child: Stack(
-                children: [
-                  ProfileAvatar(state: state, radius: AppSizes.px46),
-                  PositionedDirectional(
-                    bottom: AppSizes.px2,
-                    end: AppSizes.px2,
-                    child: Container(
-                      height: AppSizes.px28,
-                      width: AppSizes.px28,
-                      decoration: BoxDecoration(
-                        color: AppColor.primaryColor,
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: AppColor.whiteColor,
-                          width: AppSizes.px2,
-                        ),
-                      ),
-                      child: Icon(
-                        AppIcons.camera,
-                        size: AppSizes.px14,
-                        color: AppColor.whiteColor,
-                      ),
+      builder: (context, state) => Semantics(
+        button: true,
+        label: S.profilePicture,
+        child: Material(
+          color: AppColor.transparent,
+          child: InkWell(
+            onTap: () => showProfileImagePicker(context),
+            customBorder: const CircleBorder(),
+            child: Stack(
+              children: [
+                Container(
+                  padding: EdgeInsets.all(AppSizes.px2),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: AppColor.primaryRing,
+                      width: AppSizes.px2,
                     ),
                   ),
-                ],
-              ),
+                  child: ProfileAvatar(state: state, radius: AppSizes.px32),
+                ),
+                PositionedDirectional(
+                  bottom: 0,
+                  end: 0,
+                  child: Container(
+                    height: AppSizes.px24,
+                    width: AppSizes.px24,
+                    decoration: BoxDecoration(
+                      color: AppColor.primaryColor,
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: AppColor.cardSurface,
+                        width: AppSizes.px2,
+                      ),
+                    ),
+                    child: AppIcon(
+                      AppIcons.camera,
+                      size: AppIconSize.xs,
+                      color: AppColor.whiteColor,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ),

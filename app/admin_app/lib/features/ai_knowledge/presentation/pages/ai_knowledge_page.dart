@@ -1,3 +1,4 @@
+import 'package:admin_app/features/admin_assistant/presentation/widgets/local_settings.dart';
 import 'package:admin_app/core/feedback/admin_toastification.dart';
 import 'package:admin_app/core/constants/app_dimensions.dart';
 import 'package:admin_app/core/error/admin_error_message.dart';
@@ -1678,6 +1679,7 @@ class _AiKnowledgePageState extends State<AiKnowledgePage> {
             fontWeight: AppFontWeights.semiBold,
           ),
         ),
+        const DeviceSettingsButton(),
         if (_providerControlUnavailable)
           Padding(
             padding: const EdgeInsets.only(top: AppSpacing.xs),

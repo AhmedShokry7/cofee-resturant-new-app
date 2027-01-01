@@ -27,8 +27,8 @@ class AdminCustomerCubit extends Cubit<AdminCustomerState> {
   final UpdateCustomerUseCase _updateCustomer;
   final CustomerRepository _repository;
   static const int pageSize = 9;
-  int _loadGeneration = 0;
-  final Map<String, Future<void>> _pageRequests = {};
+  (String, String, int)? _activePage;
+  final Map<(String, String, int), Future<void>> _pageRequests = {};
   Future<AdminCustomerMetrics>? _metricsInFlight;
 
   Future<void> load({String? search, String? filter, int? page}) {
@@ -37,10 +37,8 @@ class AdminCustomerCubit extends Cubit<AdminCustomerState> {
     final requestedFilter = filter ?? state.filter;
     final requestedPage = (page ?? state.page).clamp(0, 1 << 30).toInt();
     final offset = requestedPage * pageSize;
-    final key = '$requestedSearch|$requestedFilter|$offset';
-    final pending = _pageRequests[key];
-    if (pending != null) return pending;
-    final generation = ++_loadGeneration;
+    final key = (requestedSearch, requestedFilter, offset);
+    _activePage = key;
     emit(
       state.copyWith(
         status: AdminCustomerStatus.loading,
@@ -50,10 +48,12 @@ class AdminCustomerCubit extends Cubit<AdminCustomerState> {
         clearError: true,
       ),
     );
+    // Re-select an in-flight page without starting a duplicate read.
+    final pending = _pageRequests[key];
+    if (pending != null) return pending;
     late final Future<void> request;
     request =
         _performLoad(
-          generation: generation,
           search: requestedSearch,
           filter: requestedFilter,
           page: requestedPage,
@@ -66,7 +66,6 @@ class AdminCustomerCubit extends Cubit<AdminCustomerState> {
   }
 
   Future<void> _performLoad({
-    required int generation,
     required String search,
     required String filter,
     required int page,
@@ -82,7 +81,7 @@ class AdminCustomerCubit extends Cubit<AdminCustomerState> {
         ),
         state.metricsLoaded ? Future.value(state.metrics) : _metrics(),
       ]);
-      if (isClosed || generation != _loadGeneration) return;
+      if (isClosed || _activePage != (search, filter, offset)) return;
       final customerPage = results[0] as AdminCustomerPage;
       emit(
         state.copyWith(
@@ -98,7 +97,7 @@ class AdminCustomerCubit extends Cubit<AdminCustomerState> {
         ),
       );
     } catch (error) {
-      if (isClosed || generation != _loadGeneration) return;
+      if (isClosed || _activePage != (search, filter, offset)) return;
       emit(
         state.copyWith(
           status: AdminCustomerStatus.failure,

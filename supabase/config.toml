@@ -1,7 +1,7 @@
 # Points the Supabase CLI at the existing production project. Any hosted
 # function deployment still requires a separately approved, reviewed batch.
 # No credentials live in this file; the access token comes from the environment.
-project_id = "webzzasosevzymftgszn"
+project_id = "rvmrcmxktkfjaknohopv"
 
 # Auth OTP length lives on the hosted project, not in this file:
 # `mailer_otp_length = 6` and `sms_otp_length = 6` (Authentication config).
@@ -104,4 +104,7 @@ verify_jwt = true
 # This endpoint requires a verified caller JWT and then independently claims
 # an admin-authorized request before it uses service-role Auth deletion.
 [functions.process-account-deletion]
+verify_jwt = true
+
+[functions.zatca-onboard]
 verify_jwt = true

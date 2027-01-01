@@ -25,13 +25,19 @@ class PaymentScreenHeader extends StatelessWidget {
         start: AppSpacing.lg,
         end: AppSpacing.lg,
         top: AppSpacing.xs,
-        bottom: AppSpacing.paymentCompactSectionGap,
+        bottom: AppSpacing.md,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          DesignText(title, page: 'payment', label: 'screenTitle'),
-          const SizedBox(height: AppSpacing.paymentHeaderGap),
+          DesignText(
+            title,
+            page: 'payment',
+            label: 'screenTitle',
+            style: AppFonts.bold18(context)
+                .copyWith(color: AppColor.paymentInk),
+          ),
+          const SizedBox(height: AppSpacing.xs),
           Text(
             subtitle,
             maxLines: 2,
@@ -40,24 +46,36 @@ class PaymentScreenHeader extends StatelessWidget {
                 .copyWith(color: AppColor.paymentMutedInk),
           ),
           const SizedBox(height: AppSpacing.sm),
-          Row(
-            children: [
-              Icon(
-                AppIcons.shield,
-                size: AppIconSize.sm,
-                color: AppColor.primaryColor,
-              ),
-              const SizedBox(width: AppSpacing.xs),
-              Expanded(
-                child: Text(
-                  S.cardSecurityHint,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppFonts.regular12(context)
-                      .copyWith(color: AppColor.paymentMutedInk),
+          Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: AppSpacing.xs,
+            ),
+            decoration: BoxDecoration(
+              color: AppColor.primarySoft,
+              borderRadius: BorderRadius.circular(AppRadius.r20),
+              border: Border.all(color: AppColor.primaryRing.withAlpha(45)),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  AppIcons.shield,
+                  size: AppIconSize.sm,
+                  color: AppColor.primaryColorDeep,
                 ),
-              ),
-            ],
+                const SizedBox(width: AppSpacing.xs),
+                Flexible(
+                  child: Text(
+                    S.cardSecurityHint,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppFonts.regular12(context)
+                        .copyWith(color: AppColor.primaryColorDeep),
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),

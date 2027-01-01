@@ -15,6 +15,7 @@ class AdminPageHeader extends StatelessWidget {
     required this.title,
     required this.subtitle,
     this.actions = const <Widget>[],
+    this.subtitleColor,
     this.progress,
     this.progressLabel,
     this.footer,
@@ -23,6 +24,7 @@ class AdminPageHeader extends StatelessWidget {
   final String title;
   final String subtitle;
   final List<Widget> actions;
+  final Color? subtitleColor;
   final double? progress;
   final String? progressLabel;
 
@@ -62,7 +64,7 @@ class AdminPageHeader extends StatelessWidget {
                   subtitle,
                   textAlign: TextAlign.start,
                   style: theme.textTheme.bodySmall?.copyWith(
-                    color: muted,
+                    color: subtitleColor ?? muted,
                     fontSize: AppFontSizes.size12_5,
                     height: 1.5,
                   ),

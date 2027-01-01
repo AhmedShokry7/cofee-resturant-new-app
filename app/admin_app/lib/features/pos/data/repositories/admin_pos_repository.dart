@@ -10,16 +10,37 @@ import 'package:admin_app/features/pos/domain/entities/pos_customer.dart';
 import 'package:admin_app/features/pos/domain/entities/pos_order_result.dart';
 import 'package:admin_app/features/pos/domain/entities/pos_shift.dart';
 import 'package:admin_app/features/pos/domain/repositories/pos_repository.dart';
+import 'package:admin_app/features/pos/data/pos_device_identity.dart';
 import 'package:admin_app/core/models/dining_table.dart';
 import 'package:admin_app/core/error/admin_error_log.dart';
 
 /// The point-of-sale menu and the counter checkout.
+typedef PosDeviceReferenceLoader = Future<String> Function();
+
 class AdminPosRepository implements PosRepository {
-  AdminPosRepository([this._client]);
+  AdminPosRepository([
+    this._client,
+    PosDeviceReferenceLoader? deviceReferenceLoader,
+  ]) : _deviceReferenceLoader =
+           deviceReferenceLoader ?? PosDeviceIdentity.current;
 
   final SupabaseClient? _client;
+  final PosDeviceReferenceLoader _deviceReferenceLoader;
 
   SupabaseClient get _supabase => _client ?? SupabaseService.client;
+
+  Future<String> signedInvoiceQr(String invoiceId) async {
+    for (var attempt = 0; attempt < 5; attempt++) {
+      if (attempt > 0) {
+        await Future<void>.delayed(Duration(milliseconds: 500 * attempt));
+      }
+      final qr = await _supabase
+          .rpc('pos_signed_invoice_qr', params: {'p_invoice_id': invoiceId})
+          .timeout(const Duration(seconds: 5));
+      if (qr is String && qr.trim().isNotEmpty) return qr;
+    }
+    throw StateError('invoice_signature_pending');
+  }
 
   @override
   Future<PosCatalog> loadCatalog({String? branchId}) async {
@@ -131,17 +152,22 @@ class AdminPosRepository implements PosRepository {
     String? tableId,
     String? note,
     String? customerId,
+    Map<String, dynamic>? companyBuyer,
     List<Map<String, Object?>>? payments,
   }) async {
     if (kDebugMode) {
       debugPrint('[POS] placeOrder started');
     }
     try {
+      final deviceReference = await _deviceReferenceLoader();
       final response = await _supabase.rpc(
-        'admin_pos_place_table_order',
+        companyBuyer == null
+            ? 'admin_pos_place_table_order_for_egs'
+            : 'pos_company_sale',
         params: {
           'p_branch_id': branchId,
           'p_lines': lines,
+          'p_buyer': ?companyBuyer,
           'p_fulfillment_type': fulfillmentType,
           'p_payment_method_id': paymentMethodId,
           'p_idempotency_key': idempotencyKey,
@@ -149,6 +175,7 @@ class AdminPosRepository implements PosRepository {
           'p_note': _blankToNull(note),
           'p_customer_id': _blankToNull(customerId),
           'p_payments': ?payments,
+          'p_pos_device_reference': deviceReference,
         },
       );
       if (response is Map) {

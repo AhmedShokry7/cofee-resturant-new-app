@@ -36,8 +36,14 @@ const Map<String, String> kPermissionNameEn = <String, String>{
   'hr.employee.write': 'Edit employee files',
   'hr.operations.read': 'View contracts, assets and documents',
   'hr.operations.manage': 'Manage contracts, assets and documents',
+  'hr.contract.approve': 'Approve employee contracts',
   'hr.organization.read': 'View organization structure',
   'hr.organization.manage': 'Manage organization structure',
+  'hr.recruitment.read': 'View candidates and requisitions',
+  'hr.recruitment.manage': 'Manage recruitment pipeline',
+  'hr.recruitment.approve': 'Approve job requisitions',
+  'hr.onboarding.read': 'View employee onboarding',
+  'hr.onboarding.manage': 'Manage employee onboarding',
   'hr.attendance.read': 'View attendance',
   'hr.attendance.manage': 'Manage attendance',
   'hr.attendance.correction': 'Request attendance correction',
@@ -49,6 +55,8 @@ const Map<String, String> kPermissionNameEn = <String, String>{
   'hr.payroll.manage': 'Calculate payroll',
   'hr.payroll.approve': 'Approve payroll',
   'hr.payroll.pay': 'Record payroll payment',
+  'hr.payroll.wps.manage': 'Manage wage protection data',
+  'hr.payroll.wps.export': 'Prepare wage protection exports',
   'hr.finance.adjust': 'Employee finance adjustments',
   'hr.settings.manage': 'Manage HR settings',
 };
@@ -89,8 +97,14 @@ const Map<String, String> kPermissionNameAr = <String, String>{
   'hr.employee.write': 'تعديل ملفات الموظفين',
   'hr.operations.read': 'عرض العقود والعهد والوثائق',
   'hr.operations.manage': 'إدارة العقود والعهد والوثائق',
+  'hr.contract.approve': 'اعتماد عقود الموظفين',
   'hr.organization.read': 'عرض الهيكل التنظيمي',
   'hr.organization.manage': 'إدارة الهيكل التنظيمي',
+  'hr.recruitment.read': 'عرض الوظائف والمرشحين',
+  'hr.recruitment.manage': 'إدارة التوظيف والمرشحين',
+  'hr.recruitment.approve': 'اعتماد طلبات التوظيف',
+  'hr.onboarding.read': 'عرض تجهيز الموظفين',
+  'hr.onboarding.manage': 'إدارة تجهيز الموظفين',
   'hr.attendance.read': 'عرض الحضور',
   'hr.attendance.manage': 'إدارة الحضور',
   'hr.attendance.correction': 'طلب تصحيح حضور',
@@ -102,6 +116,8 @@ const Map<String, String> kPermissionNameAr = <String, String>{
   'hr.payroll.manage': 'احتساب الرواتب',
   'hr.payroll.approve': 'اعتماد الرواتب',
   'hr.payroll.pay': 'تسجيل صرف الرواتب',
+  'hr.payroll.wps.manage': 'إدارة بيانات حماية الأجور',
+  'hr.payroll.wps.export': 'تجهيز حماية الأجور',
   'hr.finance.adjust': 'التسويات المالية للموظفين',
   'hr.settings.manage': 'إعدادات الموارد البشرية',
 };
@@ -143,6 +159,8 @@ const Map<String, String> kPermissionDescEn = <String, String>{
   'hr.operations.read':
       'Read employee contracts, assets and documents within branch scope.',
   'hr.operations.manage': 'Create and update employee contracts, assets and documents within branch scope.',
+  'hr.contract.approve':
+      'Approve or reject employee contract drafts in authorized branches.',
   'hr.organization.read':
       'Read departments, positions and dated assignments within staff scope.',
   'hr.organization.manage':
@@ -160,9 +178,20 @@ const Map<String, String> kPermissionDescEn = <String, String>{
   'hr.payroll.manage': 'Generate, recalculate and cancel payroll runs.',
   'hr.payroll.approve': 'Approve a calculated payroll run.',
   'hr.payroll.pay': 'Mark an approved payroll run as paid.',
+  'hr.payroll.wps.manage': 'Maintain encrypted establishment and employee bank and identity details.',
+  'hr.payroll.wps.export': 'Prepare a complete establishment bank instruction file from an approved payroll run.',
   'hr.finance.adjust':
       'Review advances, adjustments and cashier discrepancies.',
-  'hr.settings.manage': 'Edit HR policy rates, leave types and the time zone.',
+  'hr.settings.manage':
+      'Manage HR policy settings and reviewed work-hour policy inputs.',
+  'hr.recruitment.read':
+      'Read candidate and requisition details in authorized branches.',
+  'hr.recruitment.manage':
+      'Create requisitions and manage candidate stages in authorized branches.',
+  'hr.recruitment.approve': 'Approve requisitions within authorized branches.',
+  'hr.onboarding.read': 'Read onboarding tasks in authorized branches.',
+  'hr.onboarding.manage':
+      'Create and update onboarding tasks in authorized branches.',
 };
 
 /// The Arabic description of every permission code of the dashboard.
@@ -203,6 +232,8 @@ const Map<String, String> kPermissionDescAr = <String, String>{
   'hr.operations.read': 'عرض عقود الموظفين وعهدهم ومستنداتهم داخل نطاق الفرع.',
   'hr.operations.manage':
       'إنشاء وتعديل عقود الموظفين وعهدهم ومستنداتهم داخل نطاق الفرع.',
+  'hr.contract.approve':
+      'اعتماد أو رفض مسودات عقود الموظفين ضمن الفروع المصرح بها.',
   'hr.organization.read':
       'قراءة الأقسام والوظائف والتعيينات المؤرخة ضمن النطاق.',
   'hr.organization.manage': 'إدارة الأقسام والوظائف وتعيينات الموظفين المؤرخة.',
@@ -217,8 +248,19 @@ const Map<String, String> kPermissionDescAr = <String, String>{
   'hr.payroll.manage': 'توليد دورات الرواتب وإعادة احتسابها وإلغاؤها.',
   'hr.payroll.approve': 'اعتماد دورة رواتب محسوبة.',
   'hr.payroll.pay': 'تسجيل صرف دورة رواتب معتمدة.',
+  'hr.payroll.wps.manage':
+      'إدارة بيانات البنك والهوية المشفرة للمنشأة والموظفين ضمن النطاق.',
+  'hr.payroll.wps.export':
+      'تجهيز ملف تعليمات البنك الكامل للمنشأة من مسير رواتب معتمد.',
   'hr.finance.adjust': 'مراجعة السلف والتسويات وفروقات الصندوق.',
-  'hr.settings.manage': 'تعديل أسعار السياسة وأنواع الإجازة والمنطقة الزمنية.',
+  'hr.settings.manage':
+      'إدارة إعدادات الموارد البشرية ومدخلات سياسات ساعات العمل المراجعة.',
+  'hr.recruitment.read': 'قراءة المرشحين وطلبات التوظيف ضمن الفروع المصرح بها.',
+  'hr.recruitment.manage':
+      'إنشاء طلبات التوظيف وإدارة المرشحين ضمن الفروع المصرح بها.',
+  'hr.recruitment.approve': 'اعتماد طلبات التوظيف ضمن الفروع المصرح بها.',
+  'hr.onboarding.read': 'قراءة مهام تجهيز الموظفين ضمن الفروع المصرح بها.',
+  'hr.onboarding.manage': 'إدارة مهام تجهيز الموظفين ضمن الفروع المصرح بها.',
 };
 
 /// The order in which the permission groups are shown in the dialog.

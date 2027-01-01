@@ -1,3 +1,5 @@
+import 'package:flutter/services.dart';
+import 'package:new_coffee/features/design/data/brand_shortcut.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:new_coffee/features/design/data/model/published_design.dart';
@@ -8,6 +10,36 @@ import 'package:new_coffee/features/design/presentation/manager/design/design_st
 /// الباقي بلا هوية يجب أن يقرأ محايدًا (null) كي تسقط الواجهات على هوية
 /// التطبيق المضمّنة لا على فراغ.
 void main() {
+  testWidgets('only an explicit pin requests a launcher shortcut', (
+    tester,
+  ) async {
+    const channel = MethodChannel('customer/brand_shortcut');
+    final calls = <MethodCall>[];
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      return true;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    const state = DesignState(
+      design: PublishedDesign(
+        theme: PublishedTheme(
+          appNameAr: 'قهوتي',
+          logoUrl: 'https://example.com/coffee.png',
+        ),
+      ),
+      isLoaded: true,
+    );
+    await BrandShortcut.update(const DesignState());
+    expect(calls, isEmpty);
+    await BrandShortcut.update(state);
+    await BrandShortcut.update(state, pin: true);
+    expect(calls.map((c) => c.method), ['sync', 'pin']);
+    expect(calls.first.arguments, {
+      'name': 'قهوتي',
+      'image': 'https://example.com/coffee.png',
+    });
+  });
   test('PublishedTheme reads the brand block of a version-2 document', () {
     const document = <String, dynamic>{
       'schema_version': 2,
@@ -19,7 +51,10 @@ void main() {
         },
       },
       'pages': [
-        {'page': 'home', 'root': {'type': 'page.home', 'children': []}},
+        {
+          'page': 'home',
+          'root': {'type': 'page.home', 'children': []},
+        },
       ],
     };
 
@@ -38,7 +73,10 @@ void main() {
         'colors': {'primary': '#2E7D32'},
       },
       'pages': [
-        {'page': 'home', 'root': {'type': 'page.home', 'children': []}},
+        {
+          'page': 'home',
+          'root': {'type': 'page.home', 'children': []},
+        },
       ],
     };
 

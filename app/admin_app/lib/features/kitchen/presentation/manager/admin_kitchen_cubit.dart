@@ -90,7 +90,10 @@ class AdminKitchenCubit extends Cubit<AdminKitchenState> {
   void setShown(bool shown) {
     if (isClosed || shown == _isShown) return;
     _isShown = shown;
-    if (shown) _stampShownTickets(state.tickets);
+    if (shown) {
+      tick();
+      _stampShownTickets(state.tickets);
+    }
   }
 
   void startLiveUpdates() {
@@ -115,7 +118,7 @@ class AdminKitchenCubit extends Cubit<AdminKitchenState> {
 
   /// Moves the live elapsed timers forward; the page calls it every 30 s.
   void tick() {
-    if (isClosed) return;
+    if (isClosed || !_isShown) return;
     emit(state.copyWith(now: _clock()));
   }
 

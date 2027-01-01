@@ -41,6 +41,7 @@ class AdminMetricCard extends StatelessWidget {
     this.changeLabel,
     this.isPositive = true,
     this.caption,
+    this.labelColor,
     this.isMoney = false,
     this.captionIsMoney = false,
     this.compact = false,
@@ -60,6 +61,9 @@ class AdminMetricCard extends StatelessWidget {
   /// A quiet second line that explains what the number counts.
   final String? caption;
 
+  /// Optional label override for surfaces that need stronger contrast.
+  final Color? labelColor;
+
   /// Put the riyal mark next to [value]: a money card prints its number alone
   /// and the currency rides as an icon, like every other price in the app.
   final bool isMoney;
@@ -76,6 +80,8 @@ class AdminMetricCard extends StatelessWidget {
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
     final grey = dark ? AppColor.darkTextSecondary : AppColor.adminMuted;
+    final labelForeground =
+        labelColor ?? (dark ? AppColor.darkTextSecondary : AppColor.adminMuted);
     final valueStyle = theme.textTheme.headlineSmall?.copyWith(
       color: dark ? AppColor.darkText : AppColor.adminHeading,
       fontSize: AppFontSizes.size21,
@@ -105,7 +111,7 @@ class AdminMetricCard extends StatelessWidget {
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
       style: theme.textTheme.bodySmall?.copyWith(
-        color: dark ? AppColor.darkTextSecondary : AppColor.adminMuted,
+        color: labelForeground,
         fontSize: AppFontSizes.size9,
         fontWeight: AppFontWeights.regular,
         height: 1.5,
@@ -156,8 +162,8 @@ class AdminMetricCard extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: dark
-                              ? AppColor.darkTextSecondary
-                              : AppColor.adminMuted,
+                              ? labelColor ?? AppColor.darkTextSecondary
+                              : labelForeground,
                           fontSize: AppFontSizes.size9,
                           fontWeight: AppFontWeights.regular,
                           height: 1.5,

@@ -19,30 +19,32 @@ class SettingsHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.only(bottom: AppSpacing.lg),
+    padding: EdgeInsets.only(top: AppSpacing.xs, bottom: AppSpacing.lg),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         const _ProfilePhotoButton(),
-        SizedBox(height: AppSpacing.sm),
+        SizedBox(height: AppSpacing.md),
         BlocBuilder<CurrentUserCubit, CurrentUserState>(
           builder: (context, state) {
             final name = state.name;
             final email = state.user?.email?.trim() ?? '';
             return Column(
               children: [
-                if (name.isNotEmpty)
+                if (name.isNotEmpty || email.isEmpty)
                   Text(
-                    name,
+                    name.isEmpty ? S.navSettings : name,
                     textAlign: TextAlign.center,
-                    style: AppFonts.semiBold20(context),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppFonts.bold20(context),
                   ),
                 if (email.isNotEmpty) ...[
-                  SizedBox(height: AppSpacing.xxs),
+                  SizedBox(height: AppSpacing.xs),
                   Text(
                     email,
                     textAlign: TextAlign.center,
-                    maxLines: 2,
+                    maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppFonts.regular12(context)
                         .copyWith(color: AppColor.textSecondary),
@@ -79,7 +81,17 @@ class _ProfilePhotoButton extends StatelessWidget {
               customBorder: const CircleBorder(),
               child: Stack(
                 children: [
-                  ProfileAvatar(state: state, radius: AppSizes.px46),
+                  Container(
+                    padding: EdgeInsets.all(AppSizes.px3),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: AppColor.primaryRing,
+                        width: AppSizes.px2,
+                      ),
+                    ),
+                    child: ProfileAvatar(state: state, radius: AppSizes.px42),
+                  ),
                   // Reading direction, not the right edge: in Arabic the badge
                   // sits where the eye leaves the circle.
                   PositionedDirectional(
@@ -92,7 +104,7 @@ class _ProfilePhotoButton extends StatelessWidget {
                         color: AppColor.primaryColor,
                         shape: BoxShape.circle,
                         border: Border.all(
-                          color: AppColor.whiteColor,
+                          color: AppColor.cardSurface,
                           width: AppSizes.px2,
                         ),
                       ),

@@ -1,8 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/widgets.dart'
+    show Scrollable, Size, TextScaler, ValueKey;
+import 'package:material_ui/material_ui.dart' as mui;
 import 'package:admin_app/features/hr/attendance/data/hr_attendance_repository.dart';
 import 'package:admin_app/features/hr/attendance/manager/hr_attendance_cubit.dart';
 import 'package:admin_app/features/hr/attendance/presentation/hr_attendance_page.dart';
 import 'package:admin_app/core/search/admin_search_controller.dart';
+import 'package:admin_app/core/locale/app_strings.dart';
 
 import 'hr_compact_layout_support.dart';
 
@@ -29,7 +33,28 @@ class _FakeAttendanceRepository implements HrAttendanceRepository {
   }) async {
     lastBranch = branchId;
     return [
-      {'id': 'session-1', 'staff_name': 'Sam'},
+      {
+        'id': 'session-1',
+        'staff_name': 'Sam',
+        'date_local': '2026-12-31',
+        'clock_in_local': '2026-12-31 08:00',
+        'clock_out_local': '2026-12-31 18:00',
+        'worked_minutes': 540,
+        'actual_break_segments': [
+          {
+            'segment_no': 1,
+            'started_at_local': '2026-12-31 13:00',
+            'ended_at_local': '2026-12-31 13:30',
+            'worker_free_attested': true,
+          },
+          {
+            'segment_no': 2,
+            'started_at_local': '2026-12-31 16:00',
+            'ended_at_local': '2026-12-31 16:30',
+            'worker_free_attested': false,
+          },
+        ],
+      },
     ];
   }
 
@@ -124,6 +149,108 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    await tester.scrollUntilVisible(
+      find.text('Sam'),
+      240,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.text(S.hrActualBreakSegmentsTitle), findsOneWidget);
+    expect(find.text(S.hrActualBreakFreedomNo), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await cubit.close();
+  });
+
+  testWidgets('attendance page reflows at 200% text in compact RTL', (
+    tester,
+  ) async {
+    useHrCompactViewport(tester);
+    final searchController = AdminSearchController();
+    addTearDown(searchController.dispose);
+    final cubit = HrAttendanceCubit(
+      repository: _FakeAttendanceRepository(),
+      canReview: true,
+    );
+    addTearDown(cubit.close);
+    await cubit.load(branchId: 'branch-1');
+    await tester.pumpWidget(
+      hrCompactRtlTestApp(
+        HrAttendancePage(
+          searchController: searchController,
+          canReview: true,
+          cubit: cubit,
+        ),
+        textScaler: const TextScaler.linear(2),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text(S.hrAttendance), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('attendance page meets contrast and touch target guidelines', (
+    tester,
+  ) async {
+    useHrCompactViewport(tester);
+    final semantics = tester.ensureSemantics();
+    try {
+      final searchController = AdminSearchController();
+      addTearDown(searchController.dispose);
+      final cubit = HrAttendanceCubit(
+        repository: _FakeAttendanceRepository(),
+        canReview: true,
+      );
+      addTearDown(cubit.close);
+      await cubit.load(branchId: 'branch-1');
+      await tester.pumpWidget(
+        hrCompactRtlTestApp(
+          HrAttendancePage(
+            searchController: searchController,
+            canReview: true,
+            cubit: cubit,
+          ),
+          textScaler: const TextScaler.linear(2),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await expectLater(tester, meetsGuideline(textContrastGuideline));
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+    } finally {
+      semantics.dispose();
+    }
+  });
+
+  testWidgets('desktop attendance table exposes break details by tooltip', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1440, 960);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final searchController = AdminSearchController();
+    addTearDown(searchController.dispose);
+    final cubit = HrAttendanceCubit(
+      repository: _FakeAttendanceRepository(),
+      canReview: true,
+    );
+    await cubit.load(branchId: 'branch-1');
+    await tester.pumpWidget(
+      hrCompactRtlTestApp(
+        HrAttendancePage(
+          searchController: searchController,
+          canReview: true,
+          cubit: cubit,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final tooltip = tester.widget<mui.Tooltip>(
+      find.byKey(const ValueKey('hr-break-summary-session-1')),
+    );
+    expect(tooltip.message, contains('13:00 — 13:30'));
+    expect(tooltip.message, contains(S.hrActualBreakFreedomNo));
     expect(tester.takeException(), isNull);
     await cubit.close();
   });

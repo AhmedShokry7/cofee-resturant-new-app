@@ -1,16 +1,25 @@
 -- Repair the observed legacy Production body of the single-permission RPC.
--- The earlier guard migration expected the newer 267 function and correctly
--- refused this older, less restrictive live definition.
+-- A clean local replay may already have applied the immediately preceding
+-- guard migration, so accept either the inspected legacy form or its complete
+-- guarded form before installing the canonical definition below.
 do $preflight$
 declare
   v_source text := pg_get_functiondef(
     'public.admin_set_role_permission(uuid,text,boolean)'::regprocedure
   );
+  v_guard_present boolean := position(
+    'cannot grant a permission you do not hold:' in v_source
+  ) > 0;
+  v_guard_complete boolean :=
+    position('owner-only permission:' in v_source) > 0
+    and position('cannot modify a role you hold' in v_source) > 0
+    and position('identity.has_permission(''admin.role.write'')' in v_source) > 0
+    and position('identity.has_permission(p_permission_code)' in v_source) > 0;
 begin
   if position('missing permission: admin.role.write' in v_source) = 0
      or position('owner role permissions are implicit and cannot be changed' in v_source) = 0
      or position('insert into identity.role_permissions' in v_source) = 0
-     or position('cannot grant a permission you do not hold:' in v_source) > 0 then
+     or (v_guard_present and not v_guard_complete) then
     raise exception 'admin_set_role_permission no longer matches the inspected legacy definition';
   end if;
 end;

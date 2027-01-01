@@ -1,3 +1,4 @@
+import 'package:admin_app/features/visual_editor/domain/design_document_codec.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:admin_app/core/constants/app_dimensions.dart';
@@ -55,7 +56,18 @@ class NativeDesignPreview extends StatelessWidget {
   // ---------------------------------------------------------------- الشكل
 
   Color? _roleColor(DesignColorRole role) {
-    final hex = theme.colors[role];
+    final key = switch (role) {
+      DesignColorRole.primary => 'screenPrimary',
+      DesignColorRole.background => 'screenBackground',
+      DesignColorRole.surface => 'screenSurface',
+      DesignColorRole.textPrimary => 'screenText',
+      _ => null,
+    };
+    final hex =
+        (key == null
+            ? null
+            : DesignDocumentCodec.screenColorsOf(components)[key]) ??
+        theme.colors[role];
     if (hex == null) return null;
     final value = int.tryParse(hex.replaceFirst('#', ''), radix: 16);
     if (value == null) return null;
@@ -1165,7 +1177,8 @@ class NativeDesignPreview extends StatelessWidget {
   // ------------------------------------------------------- الشاشات المدمجة
 
   Widget _splashSettings(EditableComponent c, BuildContext context) {
-    final url = (c.properties['imageUrl'] as String?)?.trim() ?? '';
+    final custom = (c.properties['imageUrl'] as String?)?.trim() ?? '';
+    final url = custom.isNotEmpty ? custom : theme.logoUrl?.trim() ?? '';
     final text = _loc(c, 'text');
     final size = _numProp(c, 'textSize') ?? 16;
     final previewSize = screenSize ?? MediaQuery.sizeOf(context);

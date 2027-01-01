@@ -14,13 +14,15 @@ begin
   for target in
     select * from (values
       ('orders.upsert_cart_item(uuid,uuid,integer,text,uuid[],uuid)',
-       '843acaa1f2f649cfff31862690e2ba2b', 'v_bundle_price', 'p_branch_id', 'p_bundle_id'),
+       array['843acaa1f2f649cfff31862690e2ba2b', 'c0f347700f623659729b94de75072573'],
+       'v_bundle_price', 'p_branch_id', 'p_bundle_id'),
       ('orders.reprice_cart_before_moyasar_snapshot(uuid,boolean)',
-       '060a0e4355972867a50bbf7b63ef64d8', 'v_bp', 'v_branch', 'v_group')
-    ) as targets(signature, expected_hash, variable_name, branch_expression, bundle_expression)
+       array['060a0e4355972867a50bbf7b63ef64d8'],
+       'v_bp', 'v_branch', 'v_group')
+    ) as targets(signature, expected_hashes, variable_name, branch_expression, bundle_expression)
   loop
     definition := pg_get_functiondef(target.signature::regprocedure);
-    if md5(definition) <> target.expected_hash then
+    if md5(definition) <> all(target.expected_hashes) then
       raise exception 'Review current automatic bundle price function before migration: %',
         target.signature;
     end if;

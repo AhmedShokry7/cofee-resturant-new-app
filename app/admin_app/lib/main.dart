@@ -31,11 +31,10 @@ Future<void> main() async {
     () => preferences_recovery.repairZeroFilledPreferences(),
   );
 
-  await _guard('locale.init', () => AppLocale.instance.initialize());
-  await _guard('theme.init', () => AppTheme.instance.initialize());
-  await _guard(
-    'invitation_links.init',
-    InvitationLinkDispatcher.instance.start,
+  await initializeAdminPreferencesAndLinks(
+    locale: AppLocale.instance.initialize,
+    theme: AppTheme.instance.initialize,
+    links: InvitationLinkDispatcher.instance.start,
   );
   // Supabase may wait while restoring a persisted web session. Keep the
   // unauthenticated login screen reachable even if that restore stalls.
@@ -46,6 +45,19 @@ Future<void> main() async {
 
   AppConfig.debugLogConfiguration();
   runApp(const AdminApp());
+}
+
+Future<void> initializeAdminPreferencesAndLinks({
+  required AsyncCallback locale,
+  required AsyncCallback theme,
+  required AsyncCallback links,
+}) async {
+  // Preferences have been repaired. Complete link setup before Supabase.
+  await Future.wait<void>([
+    _guard('locale.init', locale),
+    _guard('theme.init', theme),
+    _guard('invitation_links.init', links),
+  ]);
 }
 
 /// معالجات الأخطاء العامة: بدونها يبتلع الإصدار المُطلَق كل خطأ بعد

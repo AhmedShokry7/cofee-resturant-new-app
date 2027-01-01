@@ -271,6 +271,28 @@ Deno.test("promo with revoked consent is skipped", async () => {
   assertEquals(result.reason, "marketing_consent_revoked");
 });
 
+Deno.test("transactional loyalty updates do not need marketing consent", async () => {
+  const store = makeStore();
+  store.readMarketingConsent = async () => ({ status: "missing" as const });
+  const result = await deliver(
+    makeNotification({ type: "loyalty", relatedEntityType: "loyalty" }),
+    makeDeps(store),
+  );
+  assertEquals(result.sent, 1);
+  assertEquals(store.deliveries[0].status, "sent");
+});
+
+Deno.test("loyalty campaigns still require explicit marketing consent", async () => {
+  const store = makeStore();
+  store.readMarketingConsent = async () => ({ status: "missing" as const });
+  const result = await deliver(
+    makeNotification({ type: "loyalty", relatedEntityType: null }),
+    makeDeps(store),
+  );
+  assertEquals(result.reason, "marketing_consent_required");
+  assertEquals(store.deliveries[0].status, "skipped");
+});
+
 Deno.test("notification targeted to another channel is not sent by push", async () => {
   const store = makeStore();
   store.readMarketingRecipient = async () => ({
@@ -292,6 +314,56 @@ Deno.test("a customer without a device gets a skipped log row", async () => {
   assertEquals(result.reason, "no_device_token");
   assertEquals(store.deliveries.length, 1);
   assertEquals(store.deliveries[0].status, "skipped");
+  assertEquals(store.deliveries[0].platform, "unknown");
+});
+
+Deno.test("a marketing lookup outage is logged as a failed unknown attempt", async () => {
+  const store = makeStore();
+  store.readMarketingRecipient = async () => {
+    throw new Error("database details must not escape");
+  };
+  const response = await handleRequest(
+    new Request("http://localhost/send-push", {
+      method: "POST",
+      headers: { "x-push-secret": "secret", "Content-Type": "application/json" },
+      body: JSON.stringify({
+        notification_id: "notification-1",
+        user_id: "customer-1",
+        type: "promo",
+      }),
+    }),
+    makeDeps(store),
+  );
+  assertEquals(response.status, 200);
+  assertEquals(store.deliveries.length, 1);
+  assertEquals(store.deliveries[0].platform, "unknown");
+  assertEquals(store.deliveries[0].status, "failed");
+  assertEquals(store.deliveries[0].error, "push_delivery_internal_failure");
+  assertEquals((await response.json()).reason, "push_delivery_internal_failure");
+});
+
+Deno.test("a consent lookup outage is not reported as missing permission", async () => {
+  const store = makeStore();
+  store.readMarketingConsent = async () => {
+    throw new Error("private database details");
+  };
+  const response = await handleRequest(
+    new Request("http://localhost/send-push", {
+      method: "POST",
+      headers: { "x-push-secret": "secret", "Content-Type": "application/json" },
+      body: JSON.stringify({
+        notification_id: "notification-2",
+        user_id: "customer-2",
+        type: "promo",
+      }),
+    }),
+    makeDeps(store),
+  );
+  assertEquals(response.status, 200);
+  assertEquals(store.deliveries.length, 1);
+  assertEquals(store.deliveries[0].status, "failed");
+  assertEquals(store.deliveries[0].error, "push_delivery_internal_failure");
+  assertEquals((await response.json()).reason, "push_delivery_internal_failure");
 });
 
 Deno.test("no device and no row is the missing device, not a decision", async () => {

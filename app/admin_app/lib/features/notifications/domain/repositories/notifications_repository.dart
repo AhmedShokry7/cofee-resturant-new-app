@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:admin_app/features/notifications/domain/entities/admin_notification.dart';
+import 'package:admin_app/features/notifications/domain/entities/admin_notification_delivery.dart';
 import 'package:admin_app/features/notifications/domain/entities/admin_notification_bulk_delete.dart';
 import 'package:admin_app/features/notifications/domain/entities/admin_notification_composer.dart';
 import 'package:admin_app/features/notifications/domain/entities/admin_notification_metrics.dart';
@@ -37,6 +38,14 @@ abstract interface class NotificationsRepository {
     DateTime? dateTo,
     int page = 0,
     int pageSize = AdminNotificationsPaging.pageSize,
+  });
+
+  /// Reads recipient-level delivery outcomes for a campaign.
+  Future<AdminNotificationDeliveryPage> loadCampaignDeliveries({
+    required String campaignId,
+    String? search,
+    int offset = 0,
+    int limit = 25,
   });
 
   /// يقرأ ملخص مؤشرات الإشعارات.

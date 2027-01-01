@@ -55,7 +55,14 @@ Deno.test('provider 404 retries a saved-card POST with the original given_id', a
       return Response.json([{ id: subscriptionId, user_id: userId,
         status: 'pending_payment', plan: { price: 10, currency_code: 'SAR' } }]);
     }
-    if (url.pathname === '/rest/v1/rpc/reserve_moyasar_target_attempt') {
+    if (url.pathname === '/rest/v1/rpc/subscription_payment_quote') {
+      return Response.json({ ready: true, amount: 10, currency_code: 'SAR', environment: 'production' });
+    }
+    if (url.pathname === '/rest/v1/rpc/reserve_moyasar_subscription_attempt') {
+      const body = JSON.parse(String(init?.body ?? '{}'));
+      if (body.p_zatca_environment !== 'production') {
+        throw new Error('subscription reservation did not persist production environment');
+      }
       return Response.json({ payment_id: paymentId, reused: true,
         same_price: true, status: 'pending', amount: 10, currency_code: 'SAR' });
     }

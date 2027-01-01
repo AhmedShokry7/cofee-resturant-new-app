@@ -139,23 +139,33 @@ async function chargeSavedCard(req: Request): Promise<Response> {
       return json({ error: "Subscription is not pending payment" }, 409);
     }
     const plan = isRecord(subscription.plan) ? subscription.plan : {};
-    const amount = plan.price;
-    const currency = String(plan.currency_code ?? "").toUpperCase();
+    const quote = await serviceFetch("/rpc/subscription_payment_quote", {
+      method: "POST",
+      body: JSON.stringify({ p_subscription_id: subscriptionId }),
+    });
+    if (!isRecord(quote) || quote.ready !== true) {
+      return json({ error: "Subscription tax configuration is not ready", code: "subscription_tax_policy_pending" }, 409);
+    }
+    if (quote.environment !== "production") {
+      return json({ error: "Subscription provider payments require an authorized production route", code: "subscription_environment_blocked" }, 409);
+    }
+    const amount = quote.amount;
+    const currency = String(quote.currency_code ?? plan.currency_code ?? "").toUpperCase();
     const minorAmount = amountInMinorUnits(amount, currency);
     if (minorAmount < 100) return json({ error: "Invalid payment amount" }, 400);
 
     if (changedDisplayPrice(body, minorAmount, currency)) {
       return json({ error: "Review the updated subscription price", code: "checkout_quote_mismatch" }, 409);
     }
-    const reservation = await serviceFetch("/rpc/reserve_moyasar_target_attempt", {
+    const reservation = await serviceFetch("/rpc/reserve_moyasar_subscription_attempt", {
       method: "POST",
       body: JSON.stringify({
         p_user_id: user.id,
         p_payment_id: crypto.randomUUID(),
-        p_order_id: null,
         p_subscription_id: subscriptionId,
         p_amount: amount,
         p_currency_code: currency,
+        p_zatca_environment: "production",
       }),
     });
     return await submitSavedCharge({

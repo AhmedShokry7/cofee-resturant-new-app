@@ -4,6 +4,7 @@ import 'package:new_coffee/core/navigation/notification_routes.dart';
 import 'package:new_coffee/core/services/supabase_service.dart';
 import 'package:new_coffee/features/notifications/data/model/notification_model.dart';
 import 'package:new_coffee/features/notifications/data/model/notification_preferences.dart';
+import 'package:new_coffee/features/notifications/data/model/push_marketing_consents.dart';
 import 'package:new_coffee/features/notifications/data/repositories/notification_repository.dart';
 import 'package:new_coffee/features/notifications/data/repositories/push_repository.dart';
 import 'package:new_coffee/features/notifications/data/services/push_service.dart';
@@ -11,6 +12,7 @@ import 'package:new_coffee/features/notifications/presentation/manager/notificat
 
 /// A push repository that answers from memory.
 class _FakePushRepository implements PushRepository {
+  PushMarketingConsents marketing = const PushMarketingConsents();
   bool pushEnabled = false;
   bool orderStatus = true;
   bool promo = true;
@@ -53,6 +55,15 @@ class _FakePushRepository implements PushRepository {
     removed.add(token);
     return true;
   }
+
+  @override
+  Future<PushMarketingConsents> marketingConsents() async => marketing;
+
+  @override
+  Future<bool> setPushMarketingConsent({
+    required PushMarketingPurpose purpose,
+    required bool granted,
+  }) async => true;
 
   @override
   Future<bool> setPushEnabled(bool enabled) async {

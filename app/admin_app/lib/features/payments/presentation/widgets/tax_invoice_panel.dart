@@ -13,6 +13,7 @@ import 'package:admin_app/core/utils/localized_digits.dart';
 import 'package:admin_app/core/services/excel_report_saver.dart';
 import 'package:admin_app/features/payments/data/models/tax_configuration.dart';
 import 'package:admin_app/features/payments/data/tax_invoice_repository.dart';
+import 'package:admin_app/features/payments/presentation/widgets/product_tax_assignment_dialog.dart';
 import 'package:admin_app/shared/widgets/admin_directory_panel.dart';
 import 'package:admin_app/shared/widgets/admin_empty_state.dart';
 import 'package:admin_app/shared/widgets/admin_inline_error.dart';
@@ -23,16 +24,21 @@ import 'package:admin_app/shared/widgets/admin_status_badge.dart';
 
 /// Invoice history, period VAT totals, and the brand VAT configuration.
 class TaxInvoicePanel extends StatefulWidget {
-  const TaxInvoicePanel({super.key, required this.canConfigureTax});
+  const TaxInvoicePanel({
+    super.key,
+    required this.canConfigureTax,
+    this.repository,
+  });
 
   final bool canConfigureTax;
+  final TaxInvoiceRepository? repository;
 
   @override
   State<TaxInvoicePanel> createState() => _TaxInvoicePanelState();
 }
 
 class _TaxInvoicePanelState extends State<TaxInvoicePanel> {
-  final _repo = TaxInvoiceRepository();
+  late final TaxInvoiceRepository _repo;
   final _search = TextEditingController();
   DateTime _from = DateTime(DateTime.now().year, DateTime.now().month);
   DateTime _until = DateTime.now();
@@ -47,12 +53,14 @@ class _TaxInvoicePanelState extends State<TaxInvoicePanel> {
   List<Map<String, dynamic>> _invoices = [];
   Map<String, dynamic> _report = {};
   Map<String, dynamic> _configuration = {};
+  Map<String, dynamic> _productTaxWorkspace = {};
   String? _error;
   int _loadSequence = 0;
 
   @override
   void initState() {
     super.initState();
+    _repo = widget.repository ?? TaxInvoiceRepository();
     _load();
   }
 
@@ -83,6 +91,7 @@ class _TaxInvoicePanelState extends State<TaxInvoicePanel> {
           branchId: _branchId,
         ),
         _repo.loadConfiguration(),
+        _loadProductTaxWorkspaceSafely(),
       ]);
       if (!mounted || sequence != _loadSequence) return;
       setState(() {
@@ -90,6 +99,7 @@ class _TaxInvoicePanelState extends State<TaxInvoicePanel> {
         _invoices = values[1] as List<Map<String, dynamic>>;
         _report = values[2] as Map<String, dynamic>;
         _configuration = values[3] as Map<String, dynamic>;
+        _productTaxWorkspace = values[4] as Map<String, dynamic>;
         final configuration = TaxConfiguration.fromJson(_configuration);
         _status = configuration.registrationStatus;
         _rate = configuration.taxRate;
@@ -104,6 +114,29 @@ class _TaxInvoicePanelState extends State<TaxInvoicePanel> {
       if (mounted && sequence == _loadSequence) {
         setState(() => _busy = false);
       }
+    }
+  }
+
+  Future<Map<String, dynamic>> _loadProductTaxWorkspaceSafely() async {
+    try {
+      return await _repo.loadProductTaxWorkspace();
+    } catch (_) {
+      // Older deployments can continue to show invoice history and the
+      // existing tax settings until the product-tax migration is released.
+      return const {};
+    }
+  }
+
+  Future<void> _editProductTaxAssignments() async {
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (_) =>
+          ProductTaxAssignmentDialog(repository: _repo, standardRate: _rate),
+    );
+    if (saved == true && mounted) {
+      ScaffoldMessenger.of(context)
+          .showAppToast(SnackBar(content: Text(S.taxAssignmentSaved)));
+      await _load();
     }
   }
 
@@ -325,6 +358,7 @@ class _TaxInvoicePanelState extends State<TaxInvoicePanel> {
     final type = '${invoice['invoice_type'] ?? ''}';
     return switch (type) {
       'simplified' => S.financeSimplifiedInvoice,
+      'standard' => S.companyInvoice,
       'receipt' => S.financeReceiptInvoice,
       _ => type.isEmpty ? S.financeInvoiceType : type,
     };
@@ -371,6 +405,24 @@ class _TaxInvoicePanelState extends State<TaxInvoicePanel> {
       if (uri == null ||
           !await launchUrl(uri, mode: LaunchMode.externalApplication)) {
         throw StateError('invoice document unavailable');
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showAppToast(SnackBar(content: Text(S.financeInvoiceUnavailable)));
+      }
+    }
+  }
+
+  Future<void> _downloadInvoiceXml(Map<String, dynamic> invoice) async {
+    final id = '${invoice['invoice_id'] ?? ''}'.trim();
+    if (id.isEmpty || '${invoice['document_status']}' != 'ready') return;
+    try {
+      final url = await _repo.signedInvoiceXmlDocument(id);
+      final uri = url == null ? null : Uri.tryParse(url);
+      if (uri == null ||
+          !await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+        throw StateError('invoice XML unavailable');
       }
     } catch (_) {
       if (mounted) {
@@ -842,6 +894,11 @@ class _TaxInvoicePanelState extends State<TaxInvoicePanel> {
         formatMoney: _money,
         onDownload: '${detail['document_status']}' == 'ready'
             ? () => _downloadInvoice(detail)
+            : null,
+        onDownloadXml: '${detail['document_status']}' == 'ready' &&
+                (detail['invoice_type'] == 'standard' ||
+                    detail['invoice_type'] == 'simplified')
+            ? () => _downloadInvoiceXml(detail)
             : null,
       ),
     );
@@ -1355,6 +1412,81 @@ class _TaxInvoicePanelState extends State<TaxInvoicePanel> {
           value: _deliveryTaxable ? S.yes : S.no,
         ),
       ]),
+      const SizedBox(height: AppSpacing.sm),
+      AdminDirectoryPanel(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final description = Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  S.taxProductAssignments,
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                const SizedBox(height: AppSpacing.xxs),
+                Text(
+                  _productTaxWorkspace.isEmpty
+                      ? S.taxProductsUnavailable
+                      : S.taxProductAssignmentsDescription,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
+            );
+            final action = OutlinedButton.icon(
+              key: const Key('tax-product-classifications'),
+              onPressed: _editProductTaxAssignments,
+              icon: const AppIcon(AppIcons.percent, size: 17),
+              label: Text(S.taxProductAssignments),
+            );
+            if (constraints.maxWidth < 700) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  description,
+                  const SizedBox(height: AppSpacing.sm),
+                  Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: action,
+                  ),
+                ],
+              );
+            }
+            return Row(
+              children: [
+                Expanded(child: description),
+                const SizedBox(width: AppSpacing.sm),
+                action,
+              ],
+            );
+          },
+        ),
+      ),
+      const SizedBox(height: AppSpacing.sm),
+      AdminDirectoryPanel(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Icon(AppIcons.shield01, color: AppColor.adminWarning),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    S.taxSubscriptionInvoicingTitle,
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                  const SizedBox(height: AppSpacing.xxs),
+                  Text(
+                    S.taxSubscriptionInvoicingBlocked,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     ],
   );
 }
@@ -1513,6 +1645,7 @@ class _InvoiceDetailsDialog extends StatelessWidget {
     required this.documentStatusColor,
     required this.formatMoney,
     required this.onDownload,
+    required this.onDownloadXml,
   });
 
   final Map<String, dynamic> invoice;
@@ -1524,6 +1657,7 @@ class _InvoiceDetailsDialog extends StatelessWidget {
   final Color documentStatusColor;
   final String Function(Object?) formatMoney;
   final VoidCallback? onDownload;
+  final VoidCallback? onDownloadXml;
 
   Map<String, dynamic> _map(Object? value) => value is Map
       ? Map<String, dynamic>.from(value)
@@ -1760,14 +1894,27 @@ class _InvoiceDetailsDialog extends StatelessWidget {
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text(S.close),
-        ),
-        FilledButton.icon(
-          onPressed: onDownload,
-          icon: const AppIcon(AppIcons.download01, size: 17),
-          label: Text(S.financeDownloadInvoice),
+        Wrap(
+          alignment: WrapAlignment.end,
+          spacing: AppSpacing.xs,
+          runSpacing: AppSpacing.xs,
+          children: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(S.close),
+            ),
+            if (onDownloadXml != null)
+              OutlinedButton.icon(
+                onPressed: onDownloadXml,
+                icon: const AppIcon(AppIcons.download01, size: 17),
+                label: Text(S.financeDownloadXml),
+              ),
+            FilledButton.icon(
+              onPressed: onDownload,
+              icon: const AppIcon(AppIcons.download01, size: 17),
+              label: Text(S.financeDownloadInvoice),
+            ),
+          ],
         ),
       ],
     );

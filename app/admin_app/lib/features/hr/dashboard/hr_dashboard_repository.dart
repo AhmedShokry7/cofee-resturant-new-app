@@ -19,8 +19,47 @@ class SupabaseHrDashboardRepository implements HrDashboardRepository {
     ]);
     final dashboard = _map(results.first);
     final reference = _map(results.last);
-    return {...dashboard, '_branches': _rows(reference['branches'])};
+    Object? weeklyRestReviews;
+    try {
+      weeklyRestReviews = await client.rpc(
+        'admin_hr_weekly_rest_dashboard',
+        params: {'p_branch_id': branchId},
+      );
+    } on PostgrestException catch (error) {
+      if (!{'42501', '42883', 'PGRST202'}.contains(error.code)) rethrow;
+      weeklyRestReviews = const [];
+    }
+    Map<String, dynamic>? obligationSummary;
+    try {
+      obligationSummary = _map(
+        await client.rpc(
+          'admin_hr_obligation_dashboard',
+          params: {'p_as_of': null, 'p_branch_id': branchId},
+        ),
+      );
+    } on PostgrestException catch (error) {
+      if (!{'42501', '42883', 'PGRST202'}.contains(error.code)) rethrow;
+      obligationSummary = null;
+    }
+    final pending = _map(dashboard['pending']);
+    final unreviewed = _rows(weeklyRestReviews)
+        .where((row) => row['reviewed_at'] == null)
+        .length;
+    return {
+      ...dashboard,
+      'pending': {
+        ...pending,
+        'weekly_rest_reviews': unreviewed,
+        if (obligationSummary != null) ...{
+          'obligations_overdue': _count(obligationSummary['overdue']),
+          'obligations_due_soon': _count(obligationSummary['due_soon']),
+        },
+      },
+      '_branches': _rows(reference['branches']),
+    };
   }
+
+  int _count(Object? value) => value is num ? value.toInt() : 0;
 
   Map<String, dynamic> _map(Object? value) =>
       value is Map ? Map<String, dynamic>.from(value) : const {};

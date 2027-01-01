@@ -209,6 +209,8 @@ set local role authenticated;
 -- ===========================================================================
 select set_config('request.jwt.claims',
   '{"sub":"5d000000-0000-4000-8000-000000000001","role":"authenticated","aud":"authenticated"}', true);
+select public.admin_hr_save_schedule_work_hour_policy(
+  'weekly', 'HR schedule fixture baseline', '2020-01-01');
 
 -- RLS with zero policies is the second door, not the first one: the role has no
 -- table privileges at all, so even the owner cannot read the schema directly.
@@ -673,7 +675,9 @@ end $$;
 -- An employee may dispute their own record. What they get is a pending request;
 -- the session row is untouched until someone else reviews it.
 do $$
-declare v jsonb;
+declare
+  v jsonb;
+  v_proposed_clock_out timestamptz := clock_timestamp() + interval '2 hours';
 begin
   begin
     perform public.admin_hr_request_attendance_correction(
@@ -697,7 +701,8 @@ begin
 
   v := public.admin_hr_request_attendance_correction(
     '6d000000-0000-4000-8000-000000000004', current_setting('test.session')::uuid,
-    null, '2026-12-31T18:00:00Z', 'نسيت أسجل الخروج');
+    null, v_proposed_clock_out, 'نسيت أسجل الخروج');
+  perform set_config('test.proposed_clock_out', v_proposed_clock_out::text, true);
   if v is null or (v ->> 'status') IS DISTINCT FROM 'pending' then
     raise exception 'FAIL 4: the correction request is not pending';
   end if;
@@ -711,7 +716,7 @@ begin
   begin
     perform public.admin_hr_request_attendance_correction(
       '6d000000-0000-4000-8000-000000000004', current_setting('test.session')::uuid,
-      null, '2026-12-31T19:00:00Z', 'تصحيح آخر');
+      null, v_proposed_clock_out + interval '1 hour', 'تصحيح آخر');
     raise exception 'FAIL 4: a second pending correction on the same session was accepted';
   exception
     when others then
@@ -860,7 +865,7 @@ begin
   -- reviewer into the session the request pointed at.
   select clock_out into v_out from hr.attendance_sessions
    where id = current_setting('test.session')::uuid;
-  if v_out is distinct from timestamptz '2026-12-31 18:00:00+00' then
+  if v_out is distinct from current_setting('test.proposed_clock_out')::timestamptz then
     raise exception 'FAIL 4: the approved correction left clock_out at %', v_out;
   end if;
 end $$;
@@ -1225,6 +1230,8 @@ end $$;
 select set_config('request.jwt.claims',
   '{"sub":"5d000000-0000-4000-8000-000000000008","role":"authenticated","aud":"authenticated"}', true);
 
+select public.admin_hr_record_payroll_attendance_review(
+  2026, 8, 'Reviewed the monthly attendance snapshot for payroll.');
 do $$
 declare v jsonb;
 begin
@@ -1256,6 +1263,23 @@ begin
     raise exception 'FAIL 7: August deducted an adjustment that no one approved';
   end if;
 end $$;
+
+insert into hr.employee_documents (
+  id, staff_id, document_key, version_no, title, file_name, content_type,
+  size_bytes, storage_path, uploaded_by
+) values (
+  '7d000000-0000-4000-8000-000000000008',
+  '6d000000-0000-4000-8000-000000000004', 'deduction_consent', 1,
+  'Signed deduction consent', 'deduction-consent.pdf', 'application/pdf',
+  1, 'test/hr/6d000000-0000-4000-8000-000000000004/deduction-consent.pdf',
+  '6d000000-0000-4000-8000-000000000004'
+), (
+  '7d000000-0000-4000-8000-000000000010',
+  '6d000000-0000-4000-8000-000000000004', 'article91_notice_delivery', 1,
+  'Article 91 notice receipt', 'article91-notice.pdf', 'application/pdf',
+  1, 'test/hr/6d000000-0000-4000-8000-000000000004/article91-notice.pdf',
+  '6d000000-0000-4000-8000-000000000004'
+);
 
 set local role authenticated;
 
@@ -1313,8 +1337,10 @@ begin
       if sqlerrm not like '%quantity must be positive%' then raise; end if;
   end;
 
-  v := public.admin_hr_create_adjustment(
-    '6d000000-0000-4000-8000-000000000004', 'deduction', 500, 'خصم مخالفة', '2026-09-15', null);
+  v := public.admin_hr_create_adjustment_with_consent(
+    '6d000000-0000-4000-8000-000000000004', 'deduction', 500,
+    'خصم مخالفة', '2026-09-15', null,
+    '7d000000-0000-4000-8000-000000000008');
   if v is null or (v ->> 'status') IS DISTINCT FROM 'pending' then
     raise exception 'FAIL 8: the adjustment did not open as pending';
   end if;
@@ -1417,6 +1443,12 @@ begin
       if sqlerrm not like '%only an approved run can be marked paid%' then raise; end if;
   end;
 
+  perform set_config('request.jwt.claims',
+    '{"sub":"5d000000-0000-4000-8000-000000000001","role":"authenticated","aud":"authenticated"}', true);
+  perform public.admin_hr_record_payroll_attendance_review(
+    2026, 9, 'Reviewed the monthly attendance snapshot for payroll.');
+  perform set_config('request.jwt.claims',
+    '{"sub":"5d000000-0000-4000-8000-000000000008","role":"authenticated","aud":"authenticated"}', true);
   v := public.admin_hr_approve_payroll(current_setting('test.run9')::uuid, 'معتمد');
   if v is null or (v ->> 'status') IS DISTINCT FROM 'approved' then
     raise exception 'FAIL 8: the approver role could not approve a calculated run';
@@ -1648,13 +1680,43 @@ set local role authenticated;
 select set_config('request.jwt.claims',
   '{"sub":"5d000000-0000-4000-8000-000000000002","role":"authenticated","aud":"authenticated"}', true);
 
+reset role;
+insert into hr.employee_documents (
+  id, staff_id, document_key, version_no, title, file_name, content_type,
+  size_bytes, storage_path, uploaded_by
+) values (
+  '7d000000-0000-4000-8000-000000000009',
+  '6d000000-0000-4000-8000-000000000004', 'damage_evidence', 1,
+  'Cash drawer incident evidence', 'cash-drawer-evidence.pdf', 'application/pdf',
+  1, 'test/hr/6d000000-0000-4000-8000-000000000004/damage-evidence.pdf',
+  '6d000000-0000-4000-8000-000000000004'
+);
+update hr.cashier_discrepancies
+   set liability_basis = 'worker_negligence',
+       liability_evidence = 'Synthetic camera and drawer evidence',
+       liability_document_id = '7d000000-0000-4000-8000-000000000009',
+       third_party_fault = false,
+       force_majeure = false,
+       liability_assessed_by = '6d000000-0000-4000-8000-000000000002',
+       liability_assessed_at = now(),
+       worker_notified_at = current_date,
+       worker_notice_method = 'Employee-file hand delivery confirmation',
+       worker_notice_document_id = '7d000000-0000-4000-8000-000000000010'
+ where id = current_setting('test.discrepancy')::uuid;
+set local role authenticated;
+select set_config('request.jwt.claims',
+  '{"sub":"5d000000-0000-4000-8000-000000000002","role":"authenticated","aud":"authenticated"}', true);
+
 do $$
 begin
   -- Confirmed is still not a permission to take money: the policy switch is off
   -- by default, and stays off until someone with hr.settings.manage turns it on.
   begin
-    perform public.admin_hr_review_discrepancy(
-      current_setting('test.discrepancy')::uuid, 'deduct', 'خصم 30', null, null, 30);
+    perform public.admin_hr_review_discrepancy_article91(
+      current_setting('test.discrepancy')::uuid, 'خصم 30',
+      'Synthetic camera and drawer evidence', 30,
+      '7d000000-0000-4000-8000-000000000009', 'worker_negligence',
+      false, false, current_date);
     raise exception 'FAIL 9: a deduction was taken while the policy switch is off';
   exception
     when others then
@@ -1702,8 +1764,11 @@ begin
   -- Under a 0.4 percent cap (room 26.00 of a 6500 gross) the 30.00 shortage is
   -- refused outright; nothing is booked that a payslip could never carry.
   begin
-    perform public.admin_hr_review_discrepancy(
-      current_setting('test.discrepancy')::uuid, 'deduct', 'خصم فوق السقف', null, null, 30);
+    perform public.admin_hr_review_discrepancy_article91(
+      current_setting('test.discrepancy')::uuid, 'خصم فوق السقف',
+      'Synthetic camera and drawer evidence', 30,
+      '7d000000-0000-4000-8000-000000000009', 'worker_negligence',
+      false, false, current_date);
     raise exception 'FAIL 9: a deduction over the remaining cap was approved';
   exception
     when others then
@@ -1713,8 +1778,11 @@ begin
 
   -- The switch on is not a blank cheque: the amount and the reason still matter.
   begin
-    perform public.admin_hr_review_discrepancy(
-      current_setting('test.discrepancy')::uuid, 'deduct', null, null, null, 30);
+    perform public.admin_hr_review_discrepancy_article91(
+      current_setting('test.discrepancy')::uuid, null,
+      'Synthetic camera and drawer evidence', 30,
+      '7d000000-0000-4000-8000-000000000009', 'worker_negligence',
+      false, false, current_date);
     raise exception 'FAIL 9: a deduction with no note was approved';
   exception
     when others then
@@ -1722,8 +1790,11 @@ begin
       if sqlerrm not like '%needs a note explaining the decision%' then raise; end if;
   end;
   begin
-    perform public.admin_hr_review_discrepancy(
-      current_setting('test.discrepancy')::uuid, 'deduct', 'خصم', null, null, 60);
+    perform public.admin_hr_review_discrepancy_article91(
+      current_setting('test.discrepancy')::uuid, 'خصم',
+      'Synthetic camera and drawer evidence', 60,
+      '7d000000-0000-4000-8000-000000000009', 'worker_negligence',
+      false, false, current_date);
     raise exception 'FAIL 9: a deduction larger than the shortage was approved';
   exception
     when others then
@@ -1737,8 +1808,11 @@ begin
     raise exception 'FAIL 9: the cap did not become 5 percent before the collectable deduction';
   end if;
 
-  v := public.admin_hr_review_discrepancy(
-    current_setting('test.discrepancy')::uuid, 'deduct', 'عجز مؤكد بعد المراجعة', null, null, 30);
+  v := public.admin_hr_review_discrepancy_article91(
+    current_setting('test.discrepancy')::uuid, 'عجز مؤكد بعد المراجعة',
+    'Synthetic camera and drawer evidence', 30,
+    '7d000000-0000-4000-8000-000000000009', 'worker_negligence',
+    false, false, current_date);
   if v is null or (v ->> 'status') IS DISTINCT FROM 'deduction_approved' then
     raise exception 'FAIL 9: the approved deduction left the review row at %', v ->> 'status';
   end if;
@@ -1751,8 +1825,11 @@ begin
   -- out of 'confirmed', so the state guard is what answers a second request;
   -- the source-uniqueness check behind it never has to.
   begin
-    perform public.admin_hr_review_discrepancy(
-      current_setting('test.discrepancy')::uuid, 'deduct', 'مرة ثانية', null, null, 10);
+    perform public.admin_hr_review_discrepancy_article91(
+      current_setting('test.discrepancy')::uuid, 'مرة ثانية',
+      'Synthetic camera and drawer evidence', 10,
+      '7d000000-0000-4000-8000-000000000009', 'worker_negligence',
+      false, false, current_date);
     raise exception 'FAIL 9: a second deduction was approved for one variance';
   exception
     when others then
@@ -1887,6 +1964,8 @@ end $$;
 select set_config('request.jwt.claims',
   '{"sub":"5d000000-0000-4000-8000-000000000001","role":"authenticated","aud":"authenticated"}', true);
 
+select public.admin_hr_record_payroll_attendance_review(
+  2026, 10, 'Reviewed the monthly attendance snapshot for payroll.');
 do $$
 declare v jsonb;
 begin

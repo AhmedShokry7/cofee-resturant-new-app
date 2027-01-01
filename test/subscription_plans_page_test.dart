@@ -90,6 +90,7 @@ class _FakeRepository implements SubscriptionRepository {
   @override
   Future<CustomerSubscription> subscribe({
     required String planId,
+    required String branchId,
     required bool autoRenew,
     required String idempotencyKey,
   }) async {
@@ -104,6 +105,22 @@ class _FakeRepository implements SubscriptionRepository {
       autoRenew: autoRenew,
     );
   }
+
+  @override
+  Future<void> setInvoiceBuyer({
+    required String subscriptionId,
+    required Map<String, dynamic>? buyer,
+  }) async {}
+
+  @override
+  Future<Map<String, dynamic>> paymentQuote({
+    required String subscriptionId,
+  }) async => {
+    'ready': true,
+    'environment': 'production',
+    'amount': 99,
+    'currency_code': 'SAR',
+  };
 
   @override
   dynamic noSuchMethod(Invocation invocation) => null;
@@ -194,12 +211,17 @@ Future<BranchCubit> _pumpPage(
           create: (_) =>
               SavedCardsCubit(repository: EmptySavedCardsRepository()),
           child: MaterialApp(
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
+            supportedLocales: const [Locale('en'), Locale('ar')],
             routes: {
               SubscriptionPlanDetailsPage.routeName: (context) {
                 final plan =
                     ModalRoute.of(context)!.settings.arguments
-                        as SubscriptionPlan;
-                return SubscriptionPlanDetailsPage(plan: plan);
+                        as SubscriptionPlanDetailsArgs;
+                return SubscriptionPlanDetailsPage(
+                  plan: plan.plan,
+                  branchId: plan.branchId,
+                );
               },
             },
             home: BlocProvider.value(
@@ -343,10 +365,14 @@ void main() {
     final repository = _FakeRepository(plansToReturn: const [_dailyPlan])
       ..subscribeGate = gate;
 
-    await _pumpPage(tester, repository);
+    final branch = await _pumpPage(tester, repository);
+    await tester.pumpAndSettle();
+    await branch.select(_branch('busy-branch', 'Busy'));
     await tester.pumpAndSettle();
 
     await tester.tap(find.widgetWithText(FilledButton, S.subscribeNow));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(S.subscriptionBuyerIndividual));
     await tester.pump();
 
     expect(
@@ -378,10 +404,14 @@ void main() {
       ),
     )..subscribeError = StateError('permission denied for subscribe');
 
-    await _pumpPage(tester, repository);
+    final branch = await _pumpPage(tester, repository);
+    await tester.pumpAndSettle();
+    await branch.select(_branch('failed-branch', 'Failed'));
     await tester.pumpAndSettle();
 
     await tester.tap(find.widgetWithText(FilledButton, S.subscribeNow));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(S.subscriptionBuyerIndividual));
     await tester.pumpAndSettle();
 
     expect(find.text(S.couldNotStartSubscription), findsOneWidget);
@@ -402,12 +432,16 @@ void main() {
     SupabaseService.debugSetSignedIn(true);
     final repository = _FakeRepository(plansToReturn: const [_dailyPlan]);
 
-    await _pumpPage(tester, repository);
+    final branch = await _pumpPage(tester, repository);
+    await tester.pumpAndSettle();
+    await branch.select(_branch('success-branch', 'Success'));
     await tester.pumpAndSettle();
 
     await tester.tap(find.widgetWithText(FilledButton, S.subscribeNow));
     // The card form animates while it waits for the hosted session, so the
     // route is stepped by hand instead of settled.
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(S.subscriptionBuyerIndividual));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Credit or debit card'));
     await tester.pump();

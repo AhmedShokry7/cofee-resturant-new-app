@@ -5,6 +5,7 @@ import 'package:toastification/toastification.dart';
 
 import 'package:new_coffee/features/notifications/data/model/notification_model.dart';
 import 'package:new_coffee/features/notifications/data/model/notification_preferences.dart';
+import 'package:new_coffee/features/notifications/data/model/push_marketing_consents.dart';
 import 'package:new_coffee/features/notifications/data/repositories/notification_repository.dart';
 import 'package:new_coffee/features/notifications/data/repositories/push_repository.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
@@ -25,8 +26,10 @@ class _FakePushRepository implements PushRepository {
   bool promo = true;
   bool loyalty = true;
   bool system = true;
+  PushMarketingConsents marketing = const PushMarketingConsents();
   bool refuseWrites = false;
   int writeCount = 0;
+  int consentWriteCount = 0;
 
   NotificationPreferences get row => NotificationPreferences(
     pushEnabled: pushEnabled,
@@ -53,6 +56,25 @@ class _FakePushRepository implements PushRepository {
   Future<bool> setPushEnabled(bool enabled) async {
     pushEnabled = enabled;
     return enabled;
+  }
+
+  @override
+  Future<PushMarketingConsents> marketingConsents() async => marketing;
+
+  @override
+  Future<bool> setPushMarketingConsent({
+    required PushMarketingPurpose purpose,
+    required bool granted,
+  }) async {
+    consentWriteCount++;
+    if (refuseWrites) throw StateError('The consent write was refused.');
+    marketing = marketing.copyWith(
+      promotions: purpose == PushMarketingPurpose.promotions ? granted : null,
+      loyaltyMarketing: purpose == PushMarketingPurpose.loyaltyMarketing
+          ? granted
+          : null,
+    );
+    return true;
   }
 
   @override
@@ -147,6 +169,26 @@ void main() {
       // A row written before the mail channel existed mails nobody: the switch
       // is asked for, never assumed.
       expect(preferences.emailEnabled, isFalse);
+    });
+  });
+
+  group('PushMarketingConsents', () {
+    test('only granted push purposes are enabled', () {
+      final consents = PushMarketingConsents.fromRows([
+        {'channel': 'push', 'purpose': 'promotions', 'status': 'granted'},
+        {
+          'channel': 'push',
+          'purpose': 'loyalty_marketing',
+          'status': 'revoked',
+        },
+        {
+          'channel': 'email',
+          'purpose': 'loyalty_marketing',
+          'status': 'granted',
+        },
+      ]);
+      expect(consents.promotions, isTrue);
+      expect(consents.loyaltyMarketing, isFalse);
     });
   });
 
@@ -298,6 +340,34 @@ void main() {
       expect(cubit.state.pushEnabled, isTrue);
     });
 
+    test('marketing permission is independent and can be revoked', () async {
+      final push = _FakePushRepository()..pushEnabled = true;
+      final cubit = _cubit(push);
+      addTearDown(cubit.close);
+      await cubit.loadPushState();
+
+      expect(
+        await cubit.setPushMarketingConsent(
+          purpose: PushMarketingPurpose.promotions,
+          granted: true,
+        ),
+        isTrue,
+      );
+      expect(cubit.state.pushMarketingConsents.promotions, isTrue);
+      expect(cubit.state.pushEnabled, isTrue);
+      expect(push.writeCount, 0);
+
+      expect(
+        await cubit.setPushMarketingConsent(
+          purpose: PushMarketingPurpose.promotions,
+          granted: false,
+        ),
+        isTrue,
+      );
+      expect(cubit.state.pushMarketingConsents.promotions, isFalse);
+      expect(push.consentWriteCount, 2);
+    });
+
     test(
       'a customer who signs out loses the switches of the previous one',
       () async {
@@ -331,7 +401,7 @@ void main() {
         await tester.tap(find.byKey(const Key('open-preferences')));
         await tester.pumpAndSettle();
 
-        expect(find.byType(SwitchListTile), findsNWidgets(6));
+        expect(find.byType(SwitchListTile), findsNWidgets(8));
         final rows = tester
             .widgetList<SwitchListTile>(find.byType(SwitchListTile))
             .toList();

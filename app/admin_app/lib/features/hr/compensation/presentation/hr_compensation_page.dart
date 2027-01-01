@@ -89,6 +89,9 @@ class _HrCompensationPageState extends State<HrCompensationPage> {
               AdminPageHeader(
                 title: S.hrCompensation,
                 subtitle: S.hrCompensationSubtitle,
+                subtitleColor: Theme.of(context).brightness == Brightness.dark
+                    ? AppColor.darkTextSecondary
+                    : AppColor.greyColor,
                 actions: [
                   AdminRefreshAction(
                     busy:
@@ -99,6 +102,7 @@ class _HrCompensationPageState extends State<HrCompensationPage> {
                   if (state.selectedStaffId != null)
                     AdminCreateButton(
                       label: S.hrSaveCompensation,
+                      minHeight: 48,
                       onPressed:
                           state.saving ||
                               state.status == HrCompensationStatus.loading

@@ -9,11 +9,15 @@ import 'package:admin_app/features/tables/domain/entities/dining_table_draft.dar
 import 'package:admin_app/features/tables/domain/repositories/dining_table_repository.dart';
 import 'package:admin_app/features/tables/presentation/manager/dining_tables_cubit.dart';
 import 'package:admin_app/features/tables/presentation/pages/event_requests_page.dart';
+import 'package:admin_app/features/tables/presentation/pages/reservations_page.dart';
 
 class _EventRequestsRepository implements DiningTableRepository {
+  int reads = 0;
   @override
-  Future<DiningOverview> loadOverview({String? branchId}) async =>
-      const DiningOverview(branchId: 'branch-1');
+  Future<DiningOverview> loadOverview({String? branchId}) async {
+    reads++;
+    return const DiningOverview(branchId: 'branch-1');
+  }
 
   @override
   Future<List<Map<String, dynamic>>> loadEventRequests({
@@ -68,6 +72,31 @@ class _EventRequestsRepository implements DiningTableRepository {
 }
 
 void main() {
+  testWidgets('hidden reservations stop polling and resume immediately', (
+    tester,
+  ) async {
+    final repository = _EventRequestsRepository();
+    final cubit = DiningTablesCubit(repository: repository);
+    addTearDown(cubit.close);
+    Widget page(bool shown) => MaterialApp(
+      home: Scaffold(
+        body: ReservationsPage(cubit: cubit, isShown: shown),
+      ),
+    );
+    await tester.pumpWidget(page(true));
+    await tester.pump();
+    await tester.pumpWidget(page(false));
+    final before = repository.reads;
+    for (var i = 0; i < 3; i++) {
+      await tester.pump(const Duration(seconds: 20));
+    }
+    final hiddenReads = repository.reads - before;
+    await tester.pumpWidget(page(true));
+    await tester.pump();
+    await tester.pumpWidget(const SizedBox());
+    expect(hiddenReads, 0);
+    expect(repository.reads, before + 1);
+  });
   testWidgets('event request section tabs render at the increased height', (
     tester,
   ) async {

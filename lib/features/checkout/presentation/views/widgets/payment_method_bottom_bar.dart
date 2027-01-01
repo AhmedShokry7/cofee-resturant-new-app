@@ -12,6 +12,7 @@ import 'package:new_coffee/features/checkout/data/model/order_model.dart';
 import 'package:new_coffee/features/loyalty/presentation/manager/loyalty/loyalty_cubit.dart';
 import 'package:new_coffee/features/payment/presentation/manager/card_payment/card_payment_cubit.dart';
 import 'package:new_coffee/features/payment/presentation/manager/card_payment/card_payment_state.dart';
+import 'package:new_coffee/features/payment/presentation/views/widgets/moyasar_recovery_banner.dart';
 import 'package:new_coffee/features/payment/presentation/views/card_payment_page.dart';
 import 'package:new_coffee/features/payment/data/moyasar_checkout_config.dart';
 import 'package:new_coffee/features/payment/data/repositories/moyasar_recovery_repository.dart';
@@ -151,19 +152,24 @@ class _PaymentMethodBottomBarState extends State<PaymentMethodBottomBar> {
 
       if (SupabaseService.isReady) {
         try {
-          final attempts = await MoyasarRecoveryRepository().recover();
+          final recovery = MoyasarRecoveryRepository();
+          final attempts = await recovery.recover();
           if (!context.mounted) return;
           final checkoutKey = checkoutDraft['idempotency_key']?.toString();
-          final conflicting = attempts.any(
-            (attempt) =>
-                attempt.isUnresolved &&
-                (attempt.status != 'pending' ||
-                    attempt.kind != 'checkout' ||
-                    attempt.checkoutKey != checkoutKey),
-          );
-          if (conflicting) {
-            messenger.showAppToast(
-              SnackBar(content: Text(S.paymentRecoveryPending)),
+          final conflicting = attempts
+              .where(
+                (attempt) =>
+                    attempt.isUnresolved &&
+                    (attempt.status != 'pending' ||
+                        attempt.kind != 'checkout' ||
+                        attempt.checkoutKey != checkoutKey),
+              )
+              .toList();
+          if (conflicting.isNotEmpty) {
+            await MoyasarRecoveryBanner.showBlocked(
+              context,
+              recovery,
+              conflicting,
             );
             return;
           }

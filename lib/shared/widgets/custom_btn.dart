@@ -1,3 +1,4 @@
+import 'package:new_coffee/features/design/presentation/design_screen_theme.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:new_coffee/core/theme/app_color.dart';
@@ -54,19 +55,24 @@ class CustomBtn extends StatelessWidget {
     final isDisabled = !enabled || isLoading;
     final effectiveOnPressed = isDisabled ? null : onPressed;
 
+    final pagePrimary = DesignScreenTheme.primaryOf(context);
     final Color bgColor;
     final Color fgColor;
 
     switch (variant) {
       case BtnVariant.primary:
-        bgColor = backgroundColor ?? AppColor.primaryColor;
-        fgColor = textColor ?? AppColor.whiteColor;
+        bgColor = backgroundColor ?? pagePrimary ?? AppColor.primaryColor;
+        fgColor =
+            textColor ??
+            (backgroundColor == null && pagePrimary != null
+                ? Theme.of(context).colorScheme.onPrimary
+                : AppColor.whiteColor);
       case BtnVariant.secondary:
         bgColor = backgroundColor ?? AppColor.lightGreyColor;
         fgColor = textColor ?? AppColor.greyColor;
       case BtnVariant.outlined:
         bgColor = backgroundColor ?? AppColor.transparent;
-        fgColor = textColor ?? AppColor.primaryColor;
+        fgColor = textColor ?? pagePrimary ?? AppColor.primaryColor;
       case BtnVariant.destructive:
         bgColor = backgroundColor ?? AppColor.errorColor;
         fgColor = textColor ?? AppColor.whiteColor;
@@ -74,7 +80,9 @@ class CustomBtn extends StatelessWidget {
 
     final effectiveGradient =
         gradient ??
-        (variant == BtnVariant.primary && backgroundColor == null
+        (variant == BtnVariant.primary &&
+                backgroundColor == null &&
+                pagePrimary == null
             ? primaryGradient
             : null);
     final radius = borderRadius ?? AppDimensions.buttonRadius;

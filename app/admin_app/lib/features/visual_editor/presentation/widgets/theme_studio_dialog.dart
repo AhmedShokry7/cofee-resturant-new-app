@@ -1,3 +1,5 @@
+import 'package:admin_app/features/visual_editor/presentation/widgets/studio_dialog_widgets.dart';
+import 'package:admin_app/core/theme/app_icons.dart';
 import 'package:admin_app/core/feedback/admin_toastification.dart';
 
 import 'dart:convert';
@@ -33,6 +35,7 @@ class ThemeStudioDialog extends StatefulWidget {
     required this.initialTheme,
     required this.cubit,
     this.isOwner = false,
+    this.pickLogo = DesignImageUpload.pickAndUpload,
   });
 
   final DesignTheme initialTheme;
@@ -41,13 +44,25 @@ class ThemeStudioDialog extends StatefulWidget {
   /// من سياقه تسقط بـ ProviderNotFoundException.
   final VisualEditorCubit cubit;
   final bool isOwner;
+  final Future<String?> Function() pickLogo;
 
   @override
   State<ThemeStudioDialog> createState() => _ThemeStudioDialogState();
 }
 
 class _ThemeStudioDialogState extends State<ThemeStudioDialog> {
+  final _presetAnchor = GlobalKey();
+  final _screenAnchor = GlobalKey();
+  final _brandAnchor = GlobalKey();
+  final _colorsAnchor = GlobalKey();
+  final _scaleAnchor = GlobalKey();
+  void _jump(GlobalKey anchor) {
+    final target = anchor.currentContext;
+    if (target != null) Scrollable.ensureVisible(target);
+  }
+
   bool _uploadingLogo = false;
+  bool _showLogoLink = false;
   bool _savingModernApproval = false;
   bool? _modernApprovalSaved;
   bool _loadingThemePresets = true;
@@ -75,6 +90,9 @@ class _ThemeStudioDialogState extends State<ThemeStudioDialog> {
   void initState() {
     super.initState();
     _loadThemePresets();
+    if (DesignContract.pageKeys.contains(widget.cubit.state.previewPageId)) {
+      _selectedScreenKey = widget.cubit.state.previewPageId;
+    }
     final current = widget.initialTheme;
     _preset = current.preset;
     _motionPreset = current.motionPreset;
@@ -95,7 +113,7 @@ class _ThemeStudioDialogState extends State<ThemeStudioDialog> {
       text: widget.initialTheme.minimumAppVersion ?? '',
     );
     _appNameAr = TextEditingController(
-      text: widget.initialTheme.appNameAr ?? S.appName,
+      text: widget.initialTheme.appNameAr ?? 'غيم وسحب',
     );
     _appNameEn = TextEditingController(
       text: widget.initialTheme.appNameEn ?? 'Ghem & Sohob',
@@ -191,7 +209,7 @@ class _ThemeStudioDialogState extends State<ThemeStudioDialog> {
       _textScale.text = theme.textScale ?? '';
       _radiusScale.text = theme.radiusScale ?? '';
       _minimumAppVersion.text = theme.minimumAppVersion ?? '';
-      _appNameAr.text = theme.appNameAr ?? S.appName;
+      _appNameAr.text = theme.appNameAr ?? 'غيم وسحب';
       _appNameEn.text = theme.appNameEn ?? 'Ghem & Sohob';
       _logoUrl.text = theme.logoUrl ?? '';
       if (!_screenPresets.containsKey(_selectedScreenKey)) {
@@ -294,6 +312,7 @@ class _ThemeStudioDialogState extends State<ThemeStudioDialog> {
   }
 
   bool get _themeInputValid =>
+      !_uploadingLogo &&
       _minimumAppVersionValid &&
       _logoIsValid &&
       _colors.values.every(
@@ -316,21 +335,91 @@ class _ThemeStudioDialogState extends State<ThemeStudioDialog> {
     final muted = dark ? AppColor.darkTextSecondary : AppColor.adminMuted;
     final body = dark ? AppColor.darkText : AppColor.adminBody;
     return AlertDialog(
-      title: Text(S.visualEditorThemeStudio),
+      insetPadding: const EdgeInsets.all(AppSpacing.md),
+      title: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          StudioDialogHeading(AppIcons.paintBrush, S.studioIdentity),
+          const SizedBox(height: AppSpacing.sm),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (final link in [
+                  (_brandAnchor, S.studioNameAndLogo),
+                  (_colorsAnchor, S.studioAppColors),
+                  (_screenAnchor, S.screenPalette),
+                  (_presetAnchor, S.studioPresets),
+                  (_scaleAnchor, S.visualEditorThemeScales),
+                ])
+                  TextButton(
+                    key: ValueKey('jump-${link.$2}'),
+                    onPressed: () => _jump(link.$1),
+                    child: Text(link.$2),
+                  ),
+              ],
+            ),
+          ),
+          const Divider(height: 1),
+        ],
+      ),
+      contentPadding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        AppSpacing.md,
+        AppSpacing.lg,
+        AppSpacing.sm,
+      ),
       content: SizedBox(
-        width: 480,
+        width: AppDimensions.dialogWideWidth,
         child: SingleChildScrollView(
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: [
+              _brandPanel(context),
+              const SizedBox(height: AppSpacing.lg),
               Text(
-                S.visualEditorThemePreset,
-                style: TextStyle(
-                  fontSize: AppFontSizes.size12,
-                  fontWeight: AppFontWeights.semiBold,
-                  color: muted,
-                ),
+                S.studioAppColors,
+                key: _colorsAnchor,
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              LayoutBuilder(
+                builder: (context, box) {
+                  final scale = MediaQuery.textScalerOf(context).scale(1);
+                  final columns =
+                      box.maxWidth >= AppDimensions.dialogFormWidth * scale
+                      ? 2
+                      : 1;
+                  final width =
+                      (box.maxWidth - (columns - 1) * AppSpacing.sm) / columns;
+                  return Wrap(
+                    key: const ValueKey('theme-color-grid'),
+                    spacing: AppSpacing.sm,
+                    runSpacing: AppSpacing.sm,
+                    children: [
+                      for (final role in DesignColorRole.values)
+                        SizedBox(
+                          width: width,
+                          child: _RoleColorRow(
+                            role: role,
+                            controller: _colors[role]!,
+                            onColorChanged: (hex) {
+                              setState(() => _colors[role]!.text = hex);
+                              _applyThemeLive();
+                            },
+                          ),
+                        ),
+                    ],
+                  );
+                },
+              ),
+              const SizedBox(height: AppSpacing.xl),
+              Text(
+                S.studioPresets,
+                key: _presetAnchor,
+                style: Theme.of(context).textTheme.titleSmall,
               ),
               const SizedBox(height: AppSpacing.sm),
               _ScaleDropdown(
@@ -367,7 +456,7 @@ class _ThemeStudioDialogState extends State<ThemeStudioDialog> {
                 child: Padding(
                   padding: const EdgeInsets.all(AppSpacing.md),
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
@@ -474,7 +563,8 @@ class _ThemeStudioDialogState extends State<ThemeStudioDialog> {
               const SizedBox(height: AppSpacing.xs),
               Text(
                 S.visualEditorThemeLibraryShared,
-                style: TextStyle(fontSize: AppFontSizes.size10, color: muted),
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: muted),
               ),
               const SizedBox(height: AppSpacing.sm),
               Row(
@@ -491,11 +581,15 @@ class _ThemeStudioDialogState extends State<ThemeStudioDialog> {
                     ),
                   ),
                   const SizedBox(width: AppSpacing.sm),
-                  IconButton.filledTonal(
+                  IconButton.filled(
                     key: const ValueKey('theme-preset-save'),
+                    style: IconButton.styleFrom(
+                      backgroundColor: Theme.of(context).colorScheme.primary,
+                      foregroundColor: Theme.of(context).colorScheme.onPrimary,
+                    ),
                     tooltip: S.visualEditorThemePresetDuplicate,
                     onPressed: _themeInputValid ? _saveThemePreset : null,
-                    icon: const Icon(Icons.copy_all_outlined),
+                    icon: const Icon(AppIcons.copy01, size: AppSizes.px18),
                   ),
                 ],
               ),
@@ -531,154 +625,20 @@ class _ThemeStudioDialogState extends State<ThemeStudioDialog> {
                         IconButton(
                           tooltip: S.visualEditorThemePresetApply,
                           onPressed: () => _applySavedTheme(savedPreset),
-                          icon: const Icon(Icons.check_circle_outline),
+                          icon: const Icon(AppIcons.checkmarkCircle01),
                         ),
                         IconButton(
                           tooltip: S.visualEditorThemePresetDelete,
                           onPressed: () => _deleteThemePreset(savedPreset),
-                          icon: const Icon(Icons.delete_outline),
+                          icon: const Icon(AppIcons.delete01),
                         ),
                       ],
                     ),
                   ),
-              const SizedBox(height: AppSpacing.lg),
-              Text(
-                S.visualEditorThemeColors,
-                style: TextStyle(
-                  fontSize: AppFontSizes.size12,
-                  fontWeight: AppFontWeights.semiBold,
-                  color: muted,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  final textScale = MediaQuery.textScalerOf(context).scale(1);
-                  return GridView.extent(
-                    key: const ValueKey('theme-color-grid'),
-                    maxCrossAxisExtent: constraints.maxWidth < 360 ? 112 : 96,
-                    crossAxisSpacing: AppSpacing.sm,
-                    mainAxisSpacing: AppSpacing.sm,
-                    mainAxisExtent: 88 + 18 * textScale,
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    children: [
-                      for (final role in DesignColorRole.values)
-                        _RoleColorRow(
-                          compact: true,
-                          role: role,
-                          controller: _colors[role]!,
-                          dark: dark,
-                          body: body,
-                          onColorChanged: (value) {
-                            _colors[role]!.text = value;
-                            if (value.trim().isEmpty || _validHex(value)) {
-                              _applyThemeLive();
-                            }
-                            setState(() {});
-                          },
-                        ),
-                    ],
-                  );
-                },
-              ),
-              Text(
-                S.visualEditorBrand,
-                style: TextStyle(
-                  fontSize: AppFontSizes.size12,
-                  fontWeight: AppFontWeights.semiBold,
-                  color: muted,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _appNameAr,
-                      onChanged: (_) => _applyThemeLive(),
-                      decoration: InputDecoration(
-                        labelText: S.visualEditorBrandNameAr,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Expanded(
-                    child: TextField(
-                      controller: _appNameEn,
-                      onChanged: (_) => _applyThemeLive(),
-                      decoration: InputDecoration(
-                        labelText: S.visualEditorBrandNameEn,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        TextField(
-                          controller: _logoUrl,
-                          onChanged: (_) {
-                            setState(() {});
-                            if (_logoIsValid) _applyThemeLive();
-                          },
-                          decoration: InputDecoration(
-                            labelText: S.visualEditorBrandLogoUrl,
-                            helperText: _logoIsValid
-                                ? S.visualEditorBrandHint
-                                : S.visualEditorColorInvalid,
-                            errorText: _logoIsValid ? null : '',
-                          ),
-                        ),
-                        Align(
-                          alignment: AlignmentDirectional.centerStart,
-                          child: TextButton.icon(
-                            onPressed: _uploadingLogo ? null : _pickLogo,
-                            icon: _uploadingLogo
-                                ? const SizedBox(
-                                    width: 16,
-                                    height: 16,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                    ),
-                                  )
-                                : const Icon(Icons.upload_file_outlined),
-                            label: Text(
-                              _uploadingLogo
-                                  ? S.uploadingImage
-                                  : S.visualEditorPickImage,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: _logoUrl.text.trim().isEmpty
-                        ? Image.asset(
-                            AppImages.logo,
-                            width: 56,
-                            height: 56,
-                            fit: BoxFit.contain,
-                          )
-                        : AdminNetworkThumb(
-                            imageUrl: _logoUrl.text.trim(),
-                            size: 56,
-                          ),
-                  ),
-                ],
-              ),
               const SizedBox(height: AppSpacing.lg),
               Text(
                 S.visualEditorThemeScales,
+                key: _scaleAnchor,
                 style: TextStyle(
                   fontSize: AppFontSizes.size12,
                   fontWeight: AppFontWeights.semiBold,
@@ -818,6 +778,12 @@ class _ThemeStudioDialogState extends State<ThemeStudioDialog> {
                 ),
               ),
               const SizedBox(height: AppSpacing.sm),
+              Text(
+                S.screenPalette,
+                key: _screenAnchor,
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+              const SizedBox(height: AppSpacing.sm),
               _ScaleDropdown(
                 key: const ValueKey('theme-screen-selector'),
                 label: S.visualEditorOverrideScreen,
@@ -851,13 +817,16 @@ class _ThemeStudioDialogState extends State<ThemeStudioDialog> {
                   });
                 },
               ),
+              const SizedBox(height: AppSpacing.md),
               Padding(
-                padding: const EdgeInsetsDirectional.only(start: 128, top: 4),
+                padding: const EdgeInsetsDirectional.only(top: 4),
                 child: Text(
                   S.visualEditorScreenPresetHint,
                   style: TextStyle(fontSize: AppFontSizes.size10, color: muted),
                 ),
               ),
+              const SizedBox(height: AppSpacing.md),
+              _screenPalette(context),
             ],
           ),
         ),
@@ -866,13 +835,13 @@ class _ThemeStudioDialogState extends State<ThemeStudioDialog> {
         TextButton.icon(
           key: const ValueKey('theme-import-json'),
           onPressed: _themeInputValid ? _importThemeFromClipboard : null,
-          icon: const Icon(Icons.content_paste_outlined),
+          icon: const Icon(AppIcons.clipboard),
           label: Text(S.visualEditorThemeImport),
         ),
         TextButton.icon(
           key: const ValueKey('theme-export-json'),
           onPressed: _themeInputValid ? _exportThemeToClipboard : null,
-          icon: const Icon(Icons.content_copy_outlined),
+          icon: const Icon(AppIcons.copy01),
           label: Text(S.visualEditorThemeExport),
         ),
         TextButton(
@@ -892,6 +861,254 @@ class _ThemeStudioDialogState extends State<ThemeStudioDialog> {
               : null,
           child: Text(S.save),
         ),
+      ],
+    );
+  }
+
+  Widget _brandPanel(BuildContext context) {
+    final theme = Theme.of(context);
+    final url = _logoUrl.text.trim();
+    final preview = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Semantics(
+          button: true,
+          label: S.changeImage,
+          child: InkWell(
+            onTap: _uploadingLogo ? null : _pickLogo,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(AppRadius.xl),
+              child: SizedBox.square(
+                dimension: AppSizes.px72,
+                child: _uploadingLogo
+                    ? const Center(
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : url.isNotEmpty && _logoIsValid
+                    ? AdminNetworkThumb(
+                        imageUrl: url,
+                        size: AppSizes.px72,
+                        fit: BoxFit.cover,
+                      )
+                    : ColoredBox(
+                        color: AppColor.adminAccent,
+                        child: Padding(
+                          padding: const EdgeInsets.all(AppSpacing.sm),
+                          child: Image.asset(
+                            AppImages.logo,
+                            fit: BoxFit.contain,
+                          ),
+                        ),
+                      ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        for (final input in [_appNameAr, _appNameEn])
+          ValueListenableBuilder<TextEditingValue>(
+            valueListenable: input,
+            builder: (_, value, _) => Text(
+              value.text.trim(),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.labelMedium,
+              textDirection: input == _appNameAr
+                  ? TextDirection.rtl
+                  : TextDirection.ltr,
+            ),
+          ),
+      ],
+    );
+    final fields = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final input in [
+          _appNameAr,
+          _appNameEn,
+          if (_showLogoLink) _logoUrl,
+        ])
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+            child: TextField(
+              controller: input,
+              enabled: input != _logoUrl || !_uploadingLogo,
+              textDirection: input == _appNameAr
+                  ? TextDirection.rtl
+                  : TextDirection.ltr,
+              maxLength: input == _logoUrl ? 2048 : 80,
+              onChanged: (_) {
+                if (input == _logoUrl) setState(() {});
+                _applyThemeLive();
+              },
+              decoration: InputDecoration(
+                counterText: '',
+                isDense: true,
+                labelText: input == _logoUrl
+                    ? S.visualEditorBrandLogoUrl
+                    : input == _appNameAr
+                    ? S.visualEditorBrandNameAr
+                    : S.visualEditorBrandNameEn,
+                errorText: input == _logoUrl && !_logoIsValid
+                    ? S.visualEditorBrandHint
+                    : null,
+                suffixIcon: input == _logoUrl && url.isNotEmpty
+                    ? IconButton(
+                        tooltip: S.reset,
+                        onPressed: () {
+                          setState(_logoUrl.clear);
+                          _applyThemeLive();
+                        },
+                        icon: const Icon(AppIcons.undo, size: AppSizes.px16),
+                      )
+                    : null,
+              ),
+            ),
+          ),
+        Wrap(
+          spacing: AppSpacing.sm,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            FilledButton.icon(
+              key: const ValueKey('brand-upload-device'),
+              onPressed: _uploadingLogo ? null : _pickLogo,
+              icon: const Icon(AppIcons.upload01, size: AppSizes.px18),
+              label: Text(
+                _uploadingLogo ? S.uploadingImage : S.uploadFromDevice,
+              ),
+            ),
+            TextButton(
+              key: const ValueKey('brand-url-toggle'),
+              onPressed: _uploadingLogo || !_logoIsValid
+                  ? null
+                  : () => setState(() => _showLogoLink = !_showLogoLink),
+              child: Text(_showLogoLink ? S.hideLogoLink : S.useLogoLink),
+            ),
+            if (url.isNotEmpty && !_showLogoLink)
+              IconButton(
+                tooltip: S.reset,
+                onPressed: _uploadingLogo
+                    ? null
+                    : () {
+                        setState(_logoUrl.clear);
+                        _applyThemeLive();
+                      },
+                icon: const Icon(AppIcons.undo, size: AppSizes.px16),
+              ),
+          ],
+        ),
+      ],
+    );
+    return Container(
+      key: _brandAnchor,
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(color: theme.dividerColor),
+        color: theme.colorScheme.surfaceContainerLow,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          LayoutBuilder(
+            builder: (context, box) =>
+                box.maxWidth >=
+                    AppDimensions.dialogFormWidth *
+                        MediaQuery.textScalerOf(context).scale(1)
+                ? Row(
+                    children: [
+                      Expanded(flex: 2, child: preview),
+                      const SizedBox(width: AppSpacing.md),
+                      Expanded(flex: 5, child: fields),
+                    ],
+                  )
+                : Column(children: [preview, fields]),
+          ),
+          const Divider(),
+          Text(
+            S.brandShortcutHint,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _screenPalette(BuildContext context) {
+    final page = _selectedScreenKey;
+    final colors = widget.cubit.screenColors(page);
+    final roles = {
+      'screenBackground': (S.studioRoleBackground, DesignColorRole.background),
+      'screenPrimary': (S.studioRolePrimary, DesignColorRole.primary),
+      'screenSurface': (S.studioRoleSurface, DesignColorRole.surface),
+      'screenText': (S.studioRoleTextPrimary, DesignColorRole.textPrimary),
+    };
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(S.screenPaletteHint, style: Theme.of(context).textTheme.bodySmall),
+        for (final entry in roles.entries)
+          ListTile(
+            key: ValueKey('page-color-$page-${entry.key}'),
+            contentPadding: EdgeInsets.zero,
+            leading: Container(
+              width: AppSizes.px36,
+              height: AppSizes.px36,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(AppRadius.md),
+                border: Border.all(color: Theme.of(context).dividerColor),
+                color: visualEditorParseColor(
+                  colors[entry.key] ?? _colors[entry.value.$2]!.text,
+                ),
+              ),
+            ),
+            title: Text(entry.value.$1),
+            subtitle: Text(
+              colors[entry.key] ?? _colors[entry.value.$2]!.text,
+              textDirection: TextDirection.ltr,
+            ),
+            trailing: colors.containsKey(entry.key)
+                ? IconButton(
+                    tooltip: S.reset,
+                    icon: const Icon(AppIcons.undo, size: AppSizes.px18),
+                    onPressed: () {
+                      widget.cubit.setScreenColors(
+                        page,
+                        {...colors}..remove(entry.key),
+                      );
+                      setState(() {});
+                    },
+                  )
+                : const Icon(AppIcons.paintBrush, size: AppSizes.px18),
+            onTap: () async {
+              final result = await showVisualEditorColorPicker(
+                context: context,
+                initialColor: visualEditorParseColor(
+                  colors[entry.key] ?? _colors[entry.value.$2]!.text,
+                ),
+              );
+              if (!mounted || result == null) return;
+              widget.cubit.setScreenColors(page, {
+                ...colors,
+                entry.key: result,
+              });
+              setState(() {});
+            },
+          ),
+        if (colors.isNotEmpty)
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: TextButton.icon(
+              icon: const Icon(AppIcons.undo, size: AppSizes.px16),
+              label: Text(S.reset),
+              onPressed: () {
+                widget.cubit.setScreenColors(page, {});
+                setState(() {});
+              },
+            ),
+          ),
       ],
     );
   }
@@ -974,7 +1191,7 @@ class _ThemeStudioDialogState extends State<ThemeStudioDialog> {
         _textScale.text = imported.textScale ?? '';
         _radiusScale.text = imported.radiusScale ?? '';
         _minimumAppVersion.text = imported.minimumAppVersion ?? '';
-        _appNameAr.text = imported.appNameAr ?? S.appName;
+        _appNameAr.text = imported.appNameAr ?? 'غيم وسحب';
         _appNameEn.text = imported.appNameEn ?? 'Ghem & Sohob';
         _logoUrl.text = imported.logoUrl ?? '';
         if (!_screenPresets.containsKey(_selectedScreenKey)) {
@@ -1037,9 +1254,11 @@ class _ThemeStudioDialogState extends State<ThemeStudioDialog> {
   Future<void> _pickLogo() async {
     setState(() => _uploadingLogo = true);
     try {
-      final url = await DesignImageUpload.pickAndUpload();
+      final url = await widget.pickLogo();
       if (!mounted || url == null) return;
       _logoUrl.text = url;
+      _showLogoLink = false;
+      _uploadingLogo = false;
       _applyThemeLive();
     } catch (error) {
       if (mounted) {
@@ -1057,231 +1276,95 @@ class _ThemeStudioDialogState extends State<ThemeStudioDialog> {
   }
 }
 
-/// صف دور لوني: حقل hex + عيّنة اللون الحيّة.
-///
-/// Stateful: التحكم في حقل النص مشترك مع الوالد، لكن العيّنة ورسالة الخطأ
-/// تعتمدان على النص الحالي، فالاستماع له هو ما يعيد رسمهما عند كل حرف.
-class _RoleColorRow extends StatefulWidget {
+class _RoleColorRow extends StatelessWidget {
   const _RoleColorRow({
-    this.compact = false,
     required this.role,
     required this.controller,
-    required this.dark,
-    required this.body,
     required this.onColorChanged,
   });
-
-  final bool compact;
   final DesignColorRole role;
   final TextEditingController controller;
-  final bool dark;
-  final Color body;
   final ValueChanged<String> onColorChanged;
-
-  @override
-  State<_RoleColorRow> createState() => _RoleColorRowState();
-}
-
-class _RoleColorRowState extends State<_RoleColorRow> {
-  late final TextEditingController _controller;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = widget.controller;
-    _controller.addListener(_onTextChanged);
-  }
-
-  @override
-  void didUpdateWidget(covariant _RoleColorRow oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (!identical(oldWidget.controller, widget.controller)) {
-      _controller.removeListener(_onTextChanged);
-      _controller = widget.controller;
-      _controller.addListener(_onTextChanged);
-    }
-  }
-
-  void _onTextChanged() {
-    if (mounted) setState(() {});
-  }
-
-  @override
-  void dispose() {
-    _controller.removeListener(_onTextChanged);
-    super.dispose();
-  }
-
-  /// اسم الدور بالعربية كما يراه الموظف، والمفتاح الإنجليزي تحته.
-  static final _labels = <DesignColorRole, String>{
-    DesignColorRole.primary: 'اللون الأساسي',
-    DesignColorRole.secondary: 'اللون الثانوي',
-    DesignColorRole.background: 'خلفية الصفحة',
-    DesignColorRole.surface: 'سطح البطاقات',
-    DesignColorRole.textPrimary: 'النص الرئيسي',
-    DesignColorRole.textSecondary: 'النص الثانوي',
-    DesignColorRole.border: S.visualEditorBorderAndFieldText,
-    DesignColorRole.success: 'النجاح',
-    DesignColorRole.error: 'الخطأ',
-    DesignColorRole.disabled: 'المعطّل',
+  String get _label => switch (role) {
+    DesignColorRole.primary => S.studioRolePrimary,
+    DesignColorRole.secondary => S.studioRoleSecondary,
+    DesignColorRole.background => S.studioRoleBackground,
+    DesignColorRole.surface => S.studioRoleSurface,
+    DesignColorRole.textPrimary => S.studioRoleTextPrimary,
+    DesignColorRole.textSecondary => S.studioRoleTextSecondary,
+    DesignColorRole.border => S.studioRoleBorder,
+    DesignColorRole.success => S.studioRoleSuccess,
+    DesignColorRole.error => S.studioRoleError,
+    DesignColorRole.disabled => S.studioRoleDisabled,
   };
 
   @override
   Widget build(BuildContext context) {
-    final controller = _controller;
-    final valid = _validHex(controller.text);
-    final dark = widget.dark;
-    final body = widget.body;
-    if (widget.compact) {
-      final color = valid
-          ? Color(
-              int.parse(controller.text.substring(1), radix: 16) | 0xFF000000,
-            )
-          : Colors.transparent;
-      return Container(
-        padding: const EdgeInsets.all(6),
-        decoration: BoxDecoration(
-          color: dark ? AppColor.darkSurface : Colors.white,
-          border: Border.all(
-            color: dark ? AppColor.darkBorder : AppColor.adminControlBorder,
+    final theme = Theme.of(context);
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: controller,
+      builder: (context, value, _) {
+        final hex = value.text.trim().toUpperCase();
+        final color = visualEditorParseColor(hex);
+        return Material(
+          color: theme.colorScheme.surface,
+          clipBehavior: Clip.antiAlias,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+            side: BorderSide(color: theme.dividerColor),
           ),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              _labels[widget.role]!,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 10, color: body),
-            ),
-            const Spacer(),
-            Row(
-              children: [
-                Expanded(
-                  child: Container(
-                    height: 20,
+          child: InkWell(
+            key: ValueKey('studio-role-${role.key}'),
+            onTap: () async {
+              final picked = await showVisualEditorColorPicker(
+                context: context,
+                initialColor: color,
+              );
+              if (context.mounted && picked != null) onColorChanged(picked);
+            },
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              child: Row(
+                children: [
+                  Container(
+                    width: AppSizes.px40,
+                    height: AppSizes.px40,
                     decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(AppRadius.md),
                       color: color,
-                      borderRadius: BorderRadius.circular(5),
-                      border: Border.all(
-                        color: dark
-                            ? AppColor.darkBorder
-                            : AppColor.adminControlBorder,
-                      ),
+                      border: Border.all(color: theme.dividerColor),
                     ),
                   ),
-                ),
-                IconButton(
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints.tightFor(
-                    width: 28,
-                    height: 28,
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(_label, style: theme.textTheme.labelLarge),
+                        Text(
+                          hex,
+                          textDirection: TextDirection.ltr,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                  tooltip: S.visualEditorThemeStudio,
-                  onPressed: _showPicker,
-                  icon: const Icon(Icons.palette_outlined, size: 17),
-                ),
-              ],
-            ),
-          ],
-        ),
-      );
-    }
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-      child: Row(
-        children: [
-          Expanded(
-            flex: 2,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  _labels[widget.role]!,
-                  style: TextStyle(fontSize: AppFontSizes.size12, color: body),
-                ),
-                Text(
-                  widget.role.key,
-                  style: TextStyle(
-                    fontSize: AppFontSizes.size10,
-                    color: dark
-                        ? AppColor.darkTextSecondary
-                        : AppColor.adminMuted,
+                  const SizedBox(width: AppSpacing.xs),
+                  Icon(
+                    AppIcons.edit01,
+                    size: AppSizes.px16,
+                    color: theme.colorScheme.primary,
                   ),
-                ),
-              ],
-            ),
-          ),
-          // عيّنة: لون صالح يرسم نفسه، فالموظف يرى ما سيصل إلى الهاتف.
-          Container(
-            width: AppDimensions.iconSizeSm,
-            height: AppDimensions.iconSizeSm,
-            decoration: BoxDecoration(
-              color: valid
-                  ? Color(
-                      int.parse(controller.text.substring(1), radix: 16) |
-                          0xFF000000,
-                    )
-                  : Colors.transparent,
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: dark ? AppColor.darkBorder : AppColor.adminControlBorder,
+                ],
               ),
             ),
           ),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            flex: 2,
-            child: TextField(
-              controller: controller,
-              onChanged: widget.onColorChanged,
-              inputFormatters: [
-                FilteringTextInputFormatter.allow(RegExp(r'[#0-9a-fA-F]')),
-              ],
-              decoration: InputDecoration(
-                isDense: true,
-                hintText: S.visualEditorColorHint,
-                errorText: controller.text.isEmpty || valid
-                    ? null
-                    : S.visualEditorColorInvalid,
-                border: const OutlineInputBorder(),
-              ),
-              style: TextStyle(fontSize: AppFontSizes.size12, color: body),
-            ),
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          IconButton(
-            tooltip: S.visualEditorThemeStudio,
-            onPressed: _showPicker,
-            icon: const Icon(Icons.palette_outlined),
-          ),
-        ],
-      ),
+        );
+      },
     );
-  }
-
-  void _showPicker() {
-    final controller = _controller;
-    final valid = _validHex(controller.text);
-    final initial = valid
-        ? Color(int.parse(controller.text.substring(1), radix: 16) | 0xFF000000)
-        : AppColor.primaryColor;
-    showVisualEditorColorPicker(context: context, initialColor: initial).then((
-      hex,
-    ) {
-      if (!mounted || hex == null) return;
-      widget.onColorChanged(hex);
-    });
-  }
-
-  bool _validHex(String raw) {
-    final value = raw.trim();
-    if (!value.startsWith('#')) return false;
-    final hex = value.substring(1);
-    if (hex.length != 6 && hex.length != 8) return false;
-    return int.tryParse(hex, radix: 16) != null;
   }
 }
 
@@ -1310,6 +1393,7 @@ class _ScaleDropdown extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final dropdown = DropdownButtonFormField<String>(
+          icon: const Icon(AppIcons.arrowDown01, size: AppSizes.px16),
           isExpanded: true,
           initialValue: valid ? value : null,
           isDense: true,

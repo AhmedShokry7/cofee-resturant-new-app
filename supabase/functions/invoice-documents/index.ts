@@ -1,22 +1,34 @@
 // Server-only generation and short-lived download signing for immutable invoice
 // snapshots. Clients never submit a Storage path or PDF body.
-import PDFDocument from "npm:pdfkit@0.16.0";
+import PDFDocument from "npm:pdfkit@0.21.0";
+import { Buffer } from "node:buffer";
 import QRCode from "npm:qrcode@1.5.4";
 import { render as shapeAndReorderRtl } from "npm:bidi-shaper@0.1.2";
 import regularArabicFontBase64 from "./assets/arabic_regular_font.ts";
 import boldArabicFontBase64 from "./assets/arabic_bold_font.ts";
 import {
   buildZatcaPhaseOneQrPayload,
+  expectedAdjustmentObjectPath,
   expectedObjectPath,
+  expectedXmlObjectPath,
   HASH_RE,
   isInvoiceId,
   UUID_RE,
   validateInvoiceSnapshot,
 } from "./contract.ts";
+import { isAuthorizedSupabaseProjectUrl } from "../_shared/supabase_project.ts";
 
 const BUCKET = "invoice-documents";
 const URL_TTL_SECONDS = 300;
 const MAX_PDF_BYTES = 10 * 1024 * 1024;
+const DOCUMENT_INTENTS = new Set([
+  "view",
+  "download",
+  "share",
+  "print",
+  "mock_send",
+  "history",
+]);
 
 type Json = Record<string, any>;
 type Fetcher = typeof fetch;
@@ -78,7 +90,8 @@ async function rest(
 
 async function authorize(
   req: Request,
-  invoiceId: string,
+  documentId: string,
+  adjustment: boolean,
   fetcher: Fetcher,
 ): Promise<Json> {
   const apiKey = publicApiKey();
@@ -93,7 +106,11 @@ async function authorize(
   });
   if (!auth.ok) throw new Error("unauthorized");
   const response = await fetcher(
-    `${env("SUPABASE_URL")}/rest/v1/rpc/invoice_document_access`,
+    `${env("SUPABASE_URL")}/rest/v1/rpc/${
+      adjustment
+        ? "invoice_adjustment_document_access"
+        : "invoice_document_access"
+    }`,
     {
       method: "POST",
       headers: {
@@ -101,13 +118,18 @@ async function authorize(
         Authorization: `Bearer ${token}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ p_invoice_id: invoiceId }),
+      body: JSON.stringify(
+        adjustment
+          ? { p_adjustment_id: documentId }
+          : { p_invoice_id: documentId },
+      ),
     },
   );
   const result = await response.json().catch(() => null);
   if (
     response.status === 404 || result?.code === "P0002" ||
-    result?.message === "invoice not found"
+    result?.message === "invoice not found" ||
+    result?.message === "invoice adjustment not found"
   ) {
     throw new Error("invoice_not_found");
   }
@@ -120,16 +142,110 @@ async function authorize(
   return result;
 }
 
-async function claim(invoiceId: string): Promise<Json> {
-  const result = await rest("/rpc/claim_invoice_document_generation", {
-    method: "POST",
-    body: JSON.stringify({ p_invoice_id: invoiceId }),
-  });
+async function claim(
+  documentId: string,
+  adjustment: boolean,
+  fetcher: Fetcher,
+): Promise<Json> {
+  const result = await rest(
+    adjustment
+      ? "/rpc/claim_invoice_adjustment_document_generation"
+      : "/rpc/claim_invoice_document_generation",
+    {
+      method: "POST",
+      body: JSON.stringify(
+        adjustment
+          ? { p_adjustment_id: documentId }
+          : { p_invoice_id: documentId },
+      ),
+    },
+    fetcher,
+  );
   return result as Json;
 }
 
+async function recordDelivery(
+  req: Request,
+  documentId: string,
+  adjustment: boolean,
+  intent: string,
+  artifact: string,
+  fetcher: Fetcher,
+  expiresAt: string | null = null,
+  recipient: string | null = null,
+  retryOf: string | null = null,
+  requestId: string = crypto.randomUUID(),
+): Promise<Json> {
+  const apiKey = publicApiKey();
+  const token = req.headers.get("Authorization")?.match(/^Bearer\s+(.+)$/i)
+    ?.[1];
+  if (!apiKey || !token) throw new Error("unauthorized");
+  const response = await fetcher(
+    `${env("SUPABASE_URL")}/rest/v1/rpc/record_invoice_document_delivery`,
+    {
+      method: "POST",
+      headers: {
+        apikey: apiKey,
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        p_invoice_id: adjustment ? null : documentId,
+        p_adjustment_id: adjustment ? documentId : null,
+        p_intent: intent,
+        p_artifact: artifact,
+        p_request_id: requestId,
+        p_expires_at: expiresAt,
+        p_recipient: recipient,
+        p_retry_of: retryOf,
+      }),
+    },
+  );
+  const result = await response.json().catch(() => null);
+  if (!response.ok || !result || typeof result !== "object") {
+    throw new Error("delivery_audit_unavailable");
+  }
+  return result as Json;
+}
+
+async function deliveryHistory(
+  req: Request,
+  documentId: string,
+  adjustment: boolean,
+  fetcher: Fetcher,
+): Promise<unknown[]> {
+  const apiKey = publicApiKey();
+  const token = req.headers.get("Authorization")?.match(/^Bearer\s+(.+)$/i)
+    ?.[1];
+  if (!apiKey || !token) throw new Error("unauthorized");
+  const response = await fetcher(
+    `${env("SUPABASE_URL")}/rest/v1/rpc/invoice_document_delivery_history`,
+    {
+      method: "POST",
+      headers: {
+        apikey: apiKey,
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        p_invoice_id: adjustment ? null : documentId,
+        p_adjustment_id: adjustment ? documentId : null,
+        p_limit: 25,
+      }),
+    },
+  );
+  const result = await response.json().catch(() => null);
+  if (!response.ok || !Array.isArray(result)) {
+    throw new Error("delivery_history_unavailable");
+  }
+  return result;
+}
+
 async function sign(path: string, fetcher: Fetcher): Promise<string> {
-  if (!/^invoices\/[0-9a-f-]{36}\/[0-9a-f]{64}\.pdf$/i.test(path)) {
+  if (
+    !/^(invoices|adjustments)\/[0-9a-f-]{36}\/[0-9a-f]{64}(?:-pdfa3)?\.(?:pdf|xml)$/i
+      .test(path)
+  ) {
     throw new Error("invalid_stored_document_path");
   }
   const response = await fetcher(
@@ -162,6 +278,49 @@ async function sign(path: string, fetcher: Fetcher): Promise<string> {
     throw new Error("document_signing_failed");
   }
   return url.toString();
+}
+
+async function uploadXml(
+  path: string,
+  xml: string,
+  fetcher: Fetcher,
+): Promise<void> {
+  if (
+    !/^(invoices|adjustments)\/[0-9a-f-]{36}\/[0-9a-f]{64}\.xml$/i.test(path) ||
+    xml.length === 0 || xml.length > MAX_PDF_BYTES || xml.includes("\u0000")
+  ) throw new Error("invalid_invoice_xml_archive");
+  const bytes = new TextEncoder().encode(xml);
+  const url = `${env("SUPABASE_URL")}/storage/v1/object/${BUCKET}/${
+    path.split("/").map(encodeURIComponent).join("/")
+  }`;
+  const response = await fetcher(url, {
+    method: "POST",
+    headers: {
+      apikey: serviceRoleKey(),
+      Authorization: `Bearer ${serviceRoleKey()}`,
+      "Content-Type": "application/xml",
+      "x-upsert": "false",
+      "cache-control": "private, max-age=0, no-store",
+    },
+    body: copyBytesToArrayBuffer(bytes),
+  });
+  if (response.ok) return;
+  if (response.status === 409) {
+    const existing = await fetcher(url, {
+      headers: {
+        apikey: serviceRoleKey(),
+        Authorization: `Bearer ${serviceRoleKey()}`,
+      },
+    });
+    if (!existing.ok) throw new Error("existing_invoice_xml_unavailable");
+    const archived = new Uint8Array(await existing.arrayBuffer());
+    if (
+      archived.length !== bytes.length ||
+      await sha256(archived) !== await sha256(bytes)
+    ) throw new Error("invoice_xml_archive_integrity_failed");
+    return;
+  }
+  throw new Error("invoice_xml_archive_failed");
 }
 
 async function upload(
@@ -245,7 +404,7 @@ async function verifyStoredObject(
   ) throw new Error("stored_document_integrity_failed");
 }
 
-async function renderInvoice(invoice: Json): Promise<Uint8Array> {
+export async function renderInvoice(invoice: Json): Promise<Uint8Array> {
   const snapshot = invoice.snapshot as Json;
   validateInvoiceSnapshot(snapshot, invoice.invoice_type);
   const readFont = (encoded: string): Uint8Array => {
@@ -258,6 +417,8 @@ async function renderInvoice(invoice: Json): Promise<Uint8Array> {
     size: "A4",
     margin: 42,
     compress: true,
+    subset: "PDF/A-3b",
+    pdfVersion: "1.7",
     info: {
       Title: `Invoice ${invoice.invoice_number}`,
       Subject: "Invoice generated from the issued financial snapshot",
@@ -283,17 +444,25 @@ async function renderInvoice(invoice: Json): Promise<Uint8Array> {
   doc.registerFont("Arabic", regular);
   doc.registerFont("ArabicBold", bold);
   const testOnly = invoice.invoice_type === "test_simplified";
+  const noteTitle = invoice.document_type === "credit_note"
+    ? "إشعار دائن / Credit Note"
+    : invoice.document_type === "debit_note"
+    ? "إشعار مدين / Debit Note"
+    : null;
   doc.font("ArabicBold").fontSize(20).text(
     shapeAndReorderRtl(
-      testOnly
-        ? "فاتورة اختبار / Test Invoice"
-        : invoice.invoice_type === "receipt"
-        ? "إيصال / Receipt"
-        : "فاتورة ضريبية / Tax Invoice",
+      noteTitle ??
+        (testOnly
+          ? "فاتورة اختبار / Test Invoice"
+          : invoice.invoice_type === "receipt"
+          ? "إيصال / Receipt"
+          : invoice.invoice_type === "simplified"
+          ? "فاتورة ضريبية مبسطة / Simplified Tax Invoice"
+          : "فاتورة ضريبية / Tax Invoice"),
     ),
     { align: "center", features: [] },
   );
-  if (testOnly) {
+  if (testOnly || invoice.phase2_test) {
     doc.moveDown(0.2);
     doc.font("ArabicBold").fontSize(18).fillColor("#b00020").text(
       "TEST ONLY — NOT A TAX INVOICE",
@@ -305,7 +474,7 @@ async function renderInvoice(invoice: Json): Promise<Uint8Array> {
   const seller = snapshot.seller ?? {};
   const buyer = snapshot.buyer ?? {};
   const header: [string, unknown][] = [
-    ["رقم الفاتورة / Invoice", invoice.invoice_number],
+    ["رقم المستند / Document number", invoice.invoice_number],
     ["التاريخ / Issue date", snapshot.issued_at],
     [
       "البائع / Seller",
@@ -323,13 +492,35 @@ async function renderInvoice(invoice: Json): Promise<Uint8Array> {
         : seller.address_ar ?? seller.address_en ?? seller.address,
     ],
     ["العميل / Buyer", buyer.name],
+    [
+      "مرجع الفاتورة الأصلية / Original invoice",
+      snapshot.original_invoice_number,
+    ],
+    ["الرقم الضريبي للمشتري / Buyer VAT", buyer.vatNumber],
+    [
+      "عنوان المشتري / Buyer address",
+      buyer.address && typeof buyer.address === "object"
+        ? [
+          buyer.address.street,
+          buyer.address.buildingNumber,
+          buyer.address.district,
+          buyer.address.city,
+          buyer.address.postalCode,
+          buyer.address.country,
+        ].filter(Boolean).join("، ")
+        : buyer.address,
+    ],
     ["البريد / Email", buyer.email],
   ];
   for (const [label, value] of header) {
     if (nonEmpty(value)) writeLine(doc, `${label}: ${String(value)}`, true);
   }
-  if (invoice.invoice_type === "simplified" || testOnly) {
-    const payload = buildZatcaPhaseOneQrPayload(snapshot);
+  if (
+    invoice.phase2_required || invoice.invoice_type === "simplified" || testOnly
+  ) {
+    const payload = invoice.phase2_required
+      ? invoice.phase2_qr
+      : buildZatcaPhaseOneQrPayload(snapshot);
     const qrBytes = await (QRCode as any).toBuffer(payload, {
       type: "png",
       errorCorrectionLevel: "M",
@@ -346,9 +537,14 @@ async function renderInvoice(invoice: Json): Promise<Uint8Array> {
   });
   doc.moveDown(0.25);
   for (const line of snapshot.lines as Json[]) {
-    const title = line.name_ar || line.name_en || line.sku || "";
+    const names = [line.name_ar, line.name_en].filter(nonEmpty);
+    const title = [...new Set(names)].join(" / ") || line.sku || "";
     const opts = Array.isArray(line.options)
-      ? line.options.map((option: Json) => option.name_ar || option.name_en)
+      ? line.options.map((option: Json) =>
+        [...new Set([option.name_ar, option.name_en].filter(nonEmpty))].join(
+          " / ",
+        )
+      )
         .filter(Boolean).join("، ")
       : "";
     const detail = `${title}${opts ? ` (${opts})` : ""} — ${line.quantity} × ${
@@ -373,7 +569,6 @@ async function renderInvoice(invoice: Json): Promise<Uint8Array> {
       `ضريبة القيمة المضافة / VAT (${snapshot.tax_rate ?? 0}%)`,
       snapshot.vat_amount,
     ],
-    ["إجمالي الضريبة / Total tax", snapshot.tax_total],
     ["الإجمالي / Total", snapshot.grand_total],
   ];
   for (const [label, value] of totals) {
@@ -402,6 +597,19 @@ async function renderInvoice(invoice: Json): Promise<Uint8Array> {
         false,
       );
     }
+  }
+  if (nonEmpty(invoice.phase2_xml)) {
+    const name = invoice.document_type === "credit_note"
+      ? "credit-note.xml"
+      : invoice.document_type === "debit_note"
+      ? "debit-note.xml"
+      : "invoice.xml";
+    doc.file(Buffer.from(new TextEncoder().encode(invoice.phase2_xml)), {
+      name,
+      type: "application/xml",
+      description: "Authoritative ZATCA signed or cleared invoice XML",
+      relationship: "Alternative",
+    });
   }
   doc.end();
   const bytes = await complete;
@@ -474,16 +682,64 @@ export async function handleRequest(
   if (req.method !== "POST") {
     return response({ error: "method_not_allowed" }, 405);
   }
+  if (!isAuthorizedSupabaseProjectUrl(Deno.env.get("SUPABASE_URL") ?? "")) {
+    return response({ error: "unapproved_backend_project" }, 503);
+  }
   try {
     const body = await req.json();
     const invoiceId = typeof body.invoice_id === "string"
       ? body.invoice_id
       : "";
-    if (!isInvoiceId(invoiceId)) {
+    const adjustmentId = typeof body.adjustment_id === "string"
+      ? body.adjustment_id
+      : "";
+    const adjustment = adjustmentId.length > 0;
+    const documentId = adjustment ? adjustmentId : invoiceId;
+    if (!isInvoiceId(documentId) || (invoiceId.length > 0 && adjustment)) {
       return response({ error: "invalid_invoice_id" }, 400);
     }
-    const authorized = await authorize(req, invoiceId, fetcher);
-    const claimed = await claim(invoiceId);
+    const intent = typeof body.intent === "string" ? body.intent : "view";
+    if (!DOCUMENT_INTENTS.has(intent)) {
+      return response({ error: "invalid_document_intent" }, 400);
+    }
+    const requestedArtifact = typeof body.artifact === "string"
+      ? body.artifact
+      : "pdfa3_xml";
+    if (!new Set(["pdfa3", "xml", "pdfa3_xml"]).has(requestedArtifact)) {
+      return response({ error: "invalid_document_artifact" }, 400);
+    }
+    const suppliedRequestId = typeof body.request_id === "string"
+      ? body.request_id
+      : crypto.randomUUID();
+    if (!UUID_RE.test(suppliedRequestId)) {
+      return response({ error: "invalid_delivery_request_id" }, 400);
+    }
+    const authorized = await authorize(req, documentId, adjustment, fetcher);
+    if (intent === "history") {
+      return response({
+        status: "ready",
+        history: await deliveryHistory(req, documentId, adjustment, fetcher),
+      });
+    }
+    if (authorized.phase2_required && !nonEmpty(authorized.phase2_qr)) {
+      return response({ status: "generating", retry_after_seconds: 5 }, 202);
+    }
+    if (
+      (authorized.invoice_type === "standard" || adjustment) &&
+      !nonEmpty(authorized.phase2_xml)
+    ) {
+      return response({ status: "generating", retry_after_seconds: 5 }, 202);
+    }
+    if (
+      (requestedArtifact === "xml" || requestedArtifact === "pdfa3_xml") &&
+      !nonEmpty(authorized.phase2_xml) && authorized.phase2_required
+    ) {
+      return response({ status: "generating", retry_after_seconds: 5 }, 202);
+    }
+    if (requestedArtifact === "xml" && !nonEmpty(authorized.phase2_xml)) {
+      return response({ error: "invoice_xml_unavailable" }, 409);
+    }
+    const claimed = await claim(documentId, adjustment, fetcher);
     if (claimed.status === "generating") {
       return response({ status: "generating", retry_after_seconds: 5 }, 202);
     }
@@ -495,44 +751,76 @@ export async function handleRequest(
           throw new Error("invoice_snapshot_mismatch");
         }
         const invoice = { ...authorized, ...claimed };
+        invoice.phase2_required = authorized.phase2_required;
+        invoice.phase2_test = authorized.phase2_test;
+        invoice.phase2_qr = authorized.phase2_qr;
         invoice.snapshot = snapshot;
         invoice.invoice_type = authorized.invoice_type;
         invoice.invoice_number = authorized.invoice_number;
         invoice.issued_at = authorized.issued_at;
+        const claimedId = adjustment
+          ? claimed.adjustment_id
+          : claimed.invoice_id;
         if (
-          !HASH_RE.test(claimed.snapshot_sha256) ||
-          !UUID_RE.test(claimed.invoice_id)
+          !HASH_RE.test(claimed.snapshot_sha256) || !UUID_RE.test(claimedId)
         ) {
           throw new Error("invalid_invoice_identity");
         }
-        const expected = expectedObjectPath(
-          claimed.invoice_id,
-          claimed.snapshot_sha256,
-        );
+        const expected = adjustment
+          ? expectedAdjustmentObjectPath(claimedId, claimed.snapshot_sha256)
+          : expectedObjectPath(claimedId, claimed.snapshot_sha256);
         if (path !== expected) throw new Error("invalid_storage_path");
         const bytes = await upload(path, await renderInvoice(invoice), fetcher);
-        await rest("/rpc/complete_invoice_document_generation", {
-          method: "POST",
-          body: JSON.stringify({
-            p_invoice_id: invoiceId,
-            p_object_path: path,
-            p_content_sha256: await sha256(bytes),
-            p_content_length: bytes.length,
-          }),
-        });
+        await rest(
+          adjustment
+            ? "/rpc/complete_invoice_adjustment_document_generation"
+            : "/rpc/complete_invoice_document_generation",
+          {
+            method: "POST",
+            body: JSON.stringify(
+              adjustment
+                ? {
+                  p_adjustment_id: adjustmentId,
+                  p_object_path: path,
+                  p_content_sha256: await sha256(bytes),
+                  p_content_length: bytes.length,
+                }
+                : {
+                  p_invoice_id: invoiceId,
+                  p_object_path: path,
+                  p_content_sha256: await sha256(bytes),
+                  p_content_length: bytes.length,
+                },
+            ),
+          },
+          fetcher,
+        );
       } catch (error) {
         const code =
           error instanceof Error && /^[a-z0-9_]{1,64}$/i.test(error.message)
             ? error.message
             : "generation_failed";
         try {
-          await rest("/rpc/fail_invoice_document_generation", {
-            method: "POST",
-            body: JSON.stringify({
-              p_invoice_id: invoiceId,
-              p_error_code: code,
-            }),
-          });
+          await rest(
+            adjustment
+              ? "/rpc/fail_invoice_adjustment_document_generation"
+              : "/rpc/fail_invoice_document_generation",
+            {
+              method: "POST",
+              body: JSON.stringify(
+                adjustment
+                  ? {
+                    p_adjustment_id: adjustmentId,
+                    p_error_code: code,
+                  }
+                  : {
+                    p_invoice_id: invoiceId,
+                    p_error_code: code,
+                  },
+              ),
+            },
+            fetcher,
+          );
         } catch { /* preserve the original safe failure response */ }
         return response({ error: code }, 503);
       }
@@ -546,23 +834,98 @@ export async function handleRequest(
         fetcher,
       );
     }
-    const expected = expectedObjectPath(
-      authorized.invoice_id,
-      authorized.snapshot_sha256,
-    );
+    if (nonEmpty(authorized.phase2_xml)) {
+      const xmlPath = expectedXmlObjectPath(
+        adjustment ? authorized.adjustment_id : authorized.invoice_id,
+        authorized.snapshot_sha256,
+        adjustment,
+      );
+      await uploadXml(xmlPath, authorized.phase2_xml, fetcher);
+    }
+    const expected = adjustment
+      ? expectedAdjustmentObjectPath(
+        authorized.adjustment_id,
+        authorized.snapshot_sha256,
+      )
+      : expectedObjectPath(authorized.invoice_id, authorized.snapshot_sha256);
     if (path !== expected) {
       return response({ error: "document_unavailable" }, 503);
     }
+    const hasXml = nonEmpty(authorized.phase2_xml);
+    const artifact = requestedArtifact === "pdfa3_xml" && !hasXml
+      ? "pdfa3"
+      : requestedArtifact;
+    if (intent === "mock_send") {
+      const delivery = await recordDelivery(
+        req,
+        documentId,
+        adjustment,
+        intent,
+        artifact,
+        fetcher,
+        null,
+        typeof body.recipient === "string" ? body.recipient : null,
+        typeof body.retry_of === "string" ? body.retry_of : null,
+        suppliedRequestId,
+      );
+      return response({
+        status: "mocked",
+        provider: "mock",
+        delivery,
+        history: await deliveryHistory(req, documentId, adjustment, fetcher),
+      });
+    }
+    const signedUrl = await sign(path, fetcher);
+    const xmlSignedUrl = hasXml && requestedArtifact !== "pdfa3"
+      ? await sign(
+        expectedXmlObjectPath(
+          adjustment ? authorized.adjustment_id : authorized.invoice_id,
+          authorized.snapshot_sha256,
+          adjustment,
+        ),
+        fetcher,
+      )
+      : null;
+    const expiresAt = new Date(Date.now() + URL_TTL_SECONDS * 1000)
+      .toISOString();
+    const delivery = await recordDelivery(
+      req,
+      documentId,
+      adjustment,
+      intent,
+      artifact,
+      fetcher,
+      expiresAt,
+      null,
+      null,
+      suppliedRequestId,
+    );
+    const history = await deliveryHistory(req, documentId, adjustment, fetcher);
     return response({
       status: "ready",
-      signed_url: await sign(path, fetcher),
+      signed_url: signedUrl,
+      ...(xmlSignedUrl ? { xml_signed_url: xmlSignedUrl } : {}),
       expires_in: URL_TTL_SECONDS,
+      delivery,
+      history,
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : "request_failed";
     if (message === "unauthorized") return response({ error: message }, 401);
     if (message === "forbidden" || message === "invoice_not_found") {
       return response({ error: message }, 404);
+    }
+    if (
+      new Set([
+        "authorization_check_failed",
+        "delivery_audit_unavailable",
+        "delivery_history_unavailable",
+        "document_signing_failed",
+        "invoice_xml_archive_failed",
+        "invoice_xml_archive_integrity_failed",
+      ]).has(message)
+    ) {
+      return response({ error: message }, 503);
     }
     return response({
       error: /^[a-z0-9_]{1,64}$/i.test(message) ? message : "request_failed",

@@ -1,4 +1,5 @@
 import 'package:new_coffee/core/data/db_values.dart';
+import 'package:new_coffee/core/config/app_config.dart';
 import 'package:new_coffee/core/services/supabase_service.dart';
 import 'package:new_coffee/features/subscriptions/data/model/customer_subscription.dart';
 import 'package:new_coffee/features/subscriptions/data/model/subscription_qr_preview.dart';
@@ -15,6 +16,7 @@ abstract class SubscriptionRepository {
 
   Future<CustomerSubscription> subscribe({
     required String planId,
+    required String branchId,
     required String idempotencyKey,
     required bool autoRenew,
   });
@@ -27,9 +29,23 @@ abstract class SubscriptionRepository {
   });
   Future<CustomerSubscription> renew({
     required String subscriptionId,
+    required String branchId,
     required String paymentReference,
     required String idempotencyKey,
   });
+  Future<CustomerSubscription> changePlan({
+    required String subscriptionId,
+    required String planId,
+    required String branchId,
+    required String eventKind,
+    required String idempotencyKey,
+  }) => throw UnimplementedError('changePlan is not implemented');
+  Future<Map<String, dynamic>> paymentQuote({required String subscriptionId}) =>
+      throw UnimplementedError('paymentQuote is not implemented');
+  Future<void> setInvoiceBuyer({
+    required String subscriptionId,
+    required Map<String, dynamic>? buyer,
+  }) => throw UnimplementedError('setInvoiceBuyer is not implemented');
   Future<void> setAutoRenew({
     required String subscriptionId,
     required bool enabled,
@@ -64,7 +80,22 @@ abstract class SubscriptionRepository {
   Future<String?> qrNumericCode(String token) async => null;
 }
 
-class SubscriptionRepositoryImpl implements SubscriptionRepository {
+/// Optional fiscal archive access for a customer's own subscription invoices.
+/// Implementations use the owner-scoped RPC and the same private document
+/// endpoint as order invoices.
+abstract interface class SubscriptionFiscalInvoiceDelivery {
+  Future<List<Map<String, dynamic>>> fiscalInvoices(String subscriptionId);
+
+  Future<Map<String, dynamic>?> fiscalDocument(
+    String documentId, {
+    required bool adjustment,
+    required String intent,
+    required String artifact,
+  });
+}
+
+class SubscriptionRepositoryImpl
+    implements SubscriptionRepository, SubscriptionFiscalInvoiceDelivery {
   SubscriptionRepositoryImpl({SupabaseClient? client})
     : _clientOverride = client;
 
@@ -163,8 +194,69 @@ class SubscriptionRepositoryImpl implements SubscriptionRepository {
   }
 
   @override
+  Future<List<Map<String, dynamic>>> fiscalInvoices(
+    String subscriptionId,
+  ) async {
+    final client = _client;
+    if (client == null || client.auth.currentUser == null) {
+      return const [];
+    }
+    final rows = await client.rpc(
+      'my_subscription_invoices',
+      params: {'p_subscription_id': subscriptionId},
+    );
+    if (rows is! List) return const [];
+    return rows
+        .whereType<Map>()
+        .map((row) => Map<String, dynamic>.from(row))
+        .toList(growable: false);
+  }
+
+  @override
+  Future<Map<String, dynamic>?> fiscalDocument(
+    String documentId, {
+    required bool adjustment,
+    required String intent,
+    required String artifact,
+  }) async {
+    final client = _client;
+    if (client == null || client.auth.currentUser == null) return null;
+    if (!const {'view', 'download', 'share', 'print'}.contains(intent) ||
+        !const {'pdfa3', 'xml', 'pdfa3_xml'}.contains(artifact)) {
+      throw ArgumentError('Unsupported fiscal document action.');
+    }
+    final response = await client.functions.invoke(
+      'invoice-documents',
+      body: {
+        if (adjustment)
+          'adjustment_id': documentId
+        else
+          'invoice_id': documentId,
+        'intent': intent,
+        'artifact': artifact,
+      },
+    );
+    if (response.data is! Map) return null;
+    final result = Map<String, dynamic>.from(response.data as Map);
+    final project = Uri.tryParse(AppConfig.supabaseUrl);
+    for (final key in const ['signed_url', 'xml_signed_url']) {
+      final raw = result[key]?.toString();
+      if (raw == null || raw.isEmpty) continue;
+      final uri = Uri.tryParse(raw);
+      if (uri == null ||
+          project == null ||
+          uri.scheme != 'https' ||
+          uri.host != project.host) {
+        result.remove(key);
+      }
+    }
+    return result;
+  }
+
+  @override
   Future<CustomerSubscription> subscribe({
     required String planId,
+    required String branchId,
     required String idempotencyKey,
     required bool autoRenew,
   }) async {
@@ -173,9 +265,12 @@ class SubscriptionRepositoryImpl implements SubscriptionRepository {
       throw StateError('Subscriptions need a configured Supabase backend.');
     }
     final createdId = await client.rpc<String>(
-      'create_pending_subscription_with_preference',
+      'begin_subscription_fiscal_cycle',
       params: {
         'p_plan_id': planId,
+        'p_branch_id': branchId,
+        'p_event_kind': 'initial_purchase',
+        'p_source_subscription_id': null,
         'p_idempotency_key': idempotencyKey,
         'p_auto_renew': autoRenew,
       },
@@ -215,6 +310,7 @@ class SubscriptionRepositoryImpl implements SubscriptionRepository {
   @override
   Future<CustomerSubscription> renew({
     required String subscriptionId,
+    required String branchId,
     required String paymentReference,
     required String idempotencyKey,
   }) async {
@@ -227,9 +323,12 @@ class SubscriptionRepositoryImpl implements SubscriptionRepository {
         .firstOrNull;
     if (current == null) throw StateError('Subscription not found.');
     final renewedId = await client.rpc<String>(
-      'create_pending_subscription',
+      'begin_subscription_fiscal_cycle',
       params: {
         'p_plan_id': current.planId,
+        'p_branch_id': branchId,
+        'p_event_kind': 'renewal',
+        'p_source_subscription_id': subscriptionId,
         'p_idempotency_key': idempotencyKey,
       },
     );
@@ -238,6 +337,73 @@ class SubscriptionRepositoryImpl implements SubscriptionRepository {
         .firstOrNull;
     if (subscription == null) throw StateError('Subscription was not renewed.');
     return subscription;
+  }
+
+  @override
+  Future<CustomerSubscription> changePlan({
+    required String subscriptionId,
+    required String planId,
+    required String branchId,
+    required String eventKind,
+    required String idempotencyKey,
+  }) async {
+    if (eventKind != 'upgrade' && eventKind != 'downgrade') {
+      throw ArgumentError.value(eventKind, 'eventKind');
+    }
+    final client = _client;
+    if (client == null) {
+      throw StateError('Subscriptions need a configured Supabase backend.');
+    }
+    final createdId = await client.rpc<String>(
+      'begin_subscription_fiscal_cycle',
+      params: {
+        'p_plan_id': planId,
+        'p_branch_id': branchId,
+        'p_event_kind': eventKind,
+        'p_source_subscription_id': subscriptionId,
+        'p_idempotency_key': idempotencyKey,
+      },
+    );
+    final created = (await mySubscriptions())
+        .where((item) => item.id == createdId)
+        .firstOrNull;
+    if (created == null) {
+      throw StateError('Subscription cycle was not created.');
+    }
+    return created;
+  }
+
+  @override
+  Future<Map<String, dynamic>> paymentQuote({
+    required String subscriptionId,
+  }) async {
+    final client = _client;
+    if (client == null) {
+      throw StateError('Subscriptions need a configured Supabase backend.');
+    }
+    final result = await client.rpc(
+      'subscription_payment_quote',
+      params: {'p_subscription_id': subscriptionId},
+    );
+    if (result is! Map<String, dynamic>) {
+      throw StateError('Subscription quote is unavailable.');
+    }
+    return result;
+  }
+
+  @override
+  Future<void> setInvoiceBuyer({
+    required String subscriptionId,
+    required Map<String, dynamic>? buyer,
+  }) async {
+    final client = _client;
+    if (client == null) {
+      throw StateError('Subscriptions need a configured Supabase backend.');
+    }
+    await client.rpc(
+      'set_subscription_invoice_buyer',
+      params: {'p_subscription_id': subscriptionId, 'p_buyer': buyer},
+    );
   }
 
   @override

@@ -17,11 +17,19 @@ class HrSelfServiceState {
     this.leaveTypes = const <Map<String, dynamic>>[],
     this.leaveRequests = const <Map<String, dynamic>>[],
     this.requestHistory = const <Map<String, dynamic>>[],
+    this.damageDeductions = const <Map<String, dynamic>>[],
+    this.overtimeConsent = const <String, dynamic>{},
+    this.overtimeAssignments = const <Map<String, dynamic>>[],
     this.error,
     this.scheduleError = false,
     this.leaveError = false,
     this.requestHistoryError = false,
+    this.damageDeductionsError = false,
     this.attendanceBranchesError = false,
+    this.overtimeConsentError = false,
+    this.overtimeConsentBusy = false,
+    this.overtimeAssignmentsError = false,
+    this.overtimeAssignmentBusyId,
     this.actionBusy = false,
     this.leaveBusy = false,
     this.correctionBusy = false,
@@ -40,11 +48,19 @@ class HrSelfServiceState {
   final List<Map<String, dynamic>> leaveTypes;
   final List<Map<String, dynamic>> leaveRequests;
   final List<Map<String, dynamic>> requestHistory;
+  final List<Map<String, dynamic>> damageDeductions;
+  final Map<String, dynamic> overtimeConsent;
+  final List<Map<String, dynamic>> overtimeAssignments;
   final String? error;
   final bool scheduleError;
   final bool leaveError;
   final bool requestHistoryError;
+  final bool damageDeductionsError;
   final bool attendanceBranchesError;
+  final bool overtimeConsentError;
+  final bool overtimeConsentBusy;
+  final bool overtimeAssignmentsError;
+  final String? overtimeAssignmentBusyId;
   final bool actionBusy;
   final bool leaveBusy;
   final bool correctionBusy;
@@ -67,12 +83,21 @@ class HrSelfServiceState {
     List<Map<String, dynamic>>? leaveTypes,
     List<Map<String, dynamic>>? leaveRequests,
     List<Map<String, dynamic>>? requestHistory,
+    List<Map<String, dynamic>>? damageDeductions,
+    Map<String, dynamic>? overtimeConsent,
+    List<Map<String, dynamic>>? overtimeAssignments,
     String? error,
     bool clearError = false,
     bool? scheduleError,
     bool? leaveError,
     bool? requestHistoryError,
+    bool? damageDeductionsError,
     bool? attendanceBranchesError,
+    bool? overtimeConsentError,
+    bool? overtimeConsentBusy,
+    bool? overtimeAssignmentsError,
+    String? overtimeAssignmentBusyId,
+    bool clearOvertimeAssignmentBusyId = false,
     bool? actionBusy,
     bool? leaveBusy,
     bool? correctionBusy,
@@ -92,12 +117,23 @@ class HrSelfServiceState {
     leaveTypes: leaveTypes ?? this.leaveTypes,
     leaveRequests: leaveRequests ?? this.leaveRequests,
     requestHistory: requestHistory ?? this.requestHistory,
+    damageDeductions: damageDeductions ?? this.damageDeductions,
+    overtimeConsent: overtimeConsent ?? this.overtimeConsent,
+    overtimeAssignments: overtimeAssignments ?? this.overtimeAssignments,
     error: clearError ? null : error ?? this.error,
     scheduleError: scheduleError ?? this.scheduleError,
     leaveError: leaveError ?? this.leaveError,
     requestHistoryError: requestHistoryError ?? this.requestHistoryError,
+    damageDeductionsError: damageDeductionsError ?? this.damageDeductionsError,
     attendanceBranchesError:
         attendanceBranchesError ?? this.attendanceBranchesError,
+    overtimeConsentError: overtimeConsentError ?? this.overtimeConsentError,
+    overtimeConsentBusy: overtimeConsentBusy ?? this.overtimeConsentBusy,
+    overtimeAssignmentsError:
+        overtimeAssignmentsError ?? this.overtimeAssignmentsError,
+    overtimeAssignmentBusyId: clearOvertimeAssignmentBusyId
+        ? null
+        : overtimeAssignmentBusyId ?? this.overtimeAssignmentBusyId,
     actionBusy: actionBusy ?? this.actionBusy,
     leaveBusy: leaveBusy ?? this.leaveBusy,
     correctionBusy: correctionBusy ?? this.correctionBusy,
@@ -130,11 +166,17 @@ class HrSelfServiceCubit extends Cubit<HrSelfServiceState> {
       List<Map<String, dynamic>> schedules = const [];
       List<Map<String, dynamic>> leaveRequests = const [];
       List<Map<String, dynamic>> requestHistory = const [];
+      List<Map<String, dynamic>> damageDeductions = const [];
+      Map<String, dynamic> overtimeConsent = const {};
+      List<Map<String, dynamic>> overtimeAssignments = const [];
       List<Map<String, dynamic>> attendanceBranches = const [];
       var scheduleError = false;
       var leaveError = false;
       var requestHistoryError = false;
+      var damageDeductionsError = false;
       var attendanceBranchesError = false;
+      var overtimeConsentError = false;
+      var overtimeAssignmentsError = false;
       try {
         schedules = await _repository.loadSchedules(staffId);
       } catch (_) {
@@ -151,9 +193,24 @@ class HrSelfServiceCubit extends Cubit<HrSelfServiceState> {
         requestHistoryError = true;
       }
       try {
+        damageDeductions = await _repository.loadMyDamageDeductions();
+      } catch (_) {
+        damageDeductionsError = true;
+      }
+      try {
         attendanceBranches = await _repository.loadMyAttendanceBranches();
       } catch (_) {
         attendanceBranchesError = true;
+      }
+      try {
+        overtimeConsent = await _repository.loadMyOvertimeConsent();
+      } catch (_) {
+        overtimeConsentError = true;
+      }
+      try {
+        overtimeAssignments = await _repository.loadMyOvertimeAssignments();
+      } catch (_) {
+        overtimeAssignmentsError = true;
       }
       if (isClosed) return;
       final requestedBranch = state.selectedBranchId;
@@ -179,10 +236,17 @@ class HrSelfServiceCubit extends Cubit<HrSelfServiceState> {
           leaveTypes: leaveTypes,
           leaveRequests: leaveRequests,
           requestHistory: requestHistory,
+          damageDeductions: damageDeductions,
+          overtimeConsent: overtimeConsent,
+          overtimeAssignments: overtimeAssignments,
           scheduleError: scheduleError,
           leaveError: leaveError,
           requestHistoryError: requestHistoryError,
+          damageDeductionsError: damageDeductionsError,
           attendanceBranchesError: attendanceBranchesError,
+          overtimeConsentError: overtimeConsentError,
+          overtimeAssignmentsError: overtimeAssignmentsError,
+          overtimeConsentBusy: false,
           hasLoaded: true,
           clearError: true,
         ),
@@ -211,7 +275,77 @@ class HrSelfServiceCubit extends Cubit<HrSelfServiceState> {
 
   Future<bool> startBreak() => _perform(_repository.startBreak);
 
-  Future<bool> endBreak() => _perform(_repository.endBreak);
+  Future<bool> endBreak(bool workerFree) =>
+      _perform(() => _repository.endBreak(workerFree: workerFree));
+
+  Future<bool> acceptOvertimeAbove720() =>
+      _performOvertimeConsent(_repository.acceptOvertimeAbove720);
+
+  Future<bool> revokeOvertimeAbove720Consent() =>
+      _performOvertimeConsent(_repository.revokeOvertimeAbove720Consent);
+
+  Future<bool> acknowledgeOvertimeAssignment(String assignmentId) async {
+    if (isClosed || state.overtimeAssignmentBusyId != null) return false;
+    emit(
+      state.copyWith(
+        overtimeAssignmentBusyId: assignmentId,
+        overtimeAssignmentsError: false,
+      ),
+    );
+    try {
+      await _repository.acknowledgeOvertimeAssignment(assignmentId);
+      final assignments = await _repository.loadMyOvertimeAssignments();
+      if (isClosed) return true;
+      emit(
+        state.copyWith(
+          overtimeAssignments: assignments,
+          overtimeAssignmentsError: false,
+          clearOvertimeAssignmentBusyId: true,
+        ),
+      );
+      return true;
+    } catch (_) {
+      if (!isClosed) {
+        emit(
+          state.copyWith(
+            overtimeAssignmentsError: true,
+            clearOvertimeAssignmentBusyId: true,
+          ),
+        );
+      }
+      return false;
+    }
+  }
+
+  Future<bool> _performOvertimeConsent(Future<void> Function() action) async {
+    if (isClosed || state.overtimeConsentBusy) return false;
+    emit(
+      state.copyWith(overtimeConsentBusy: true, overtimeConsentError: false),
+    );
+    try {
+      await action();
+      final consent = await _repository.loadMyOvertimeConsent();
+      if (isClosed) return true;
+      emit(
+        state.copyWith(
+          overtimeConsent: consent,
+          overtimeConsentBusy: false,
+          overtimeConsentError: false,
+        ),
+      );
+      return true;
+    } catch (_) {
+      if (!isClosed) {
+        emit(
+          state.copyWith(
+            overtimeConsentBusy: false,
+            overtimeConsentError: true,
+          ),
+        );
+      }
+      return false;
+    }
+  }
 
   Future<bool> requestLeave({
     required String leaveTypeId,
@@ -226,6 +360,48 @@ class HrSelfServiceCubit extends Cubit<HrSelfServiceState> {
       reason: reason,
     ),
   );
+
+  Future<bool> appealDamageDeduction(String adjustmentId, String reason) =>
+      _performDamageAppeal(
+        () => _repository.appealDamageDeduction(adjustmentId, reason),
+      );
+
+  Future<bool> withdrawDamageAppeal(String appealId, String reason) =>
+      _performDamageAppeal(
+        () => _repository.withdrawDamageAppeal(appealId, reason),
+      );
+
+  Future<bool> acknowledgeArticle91Notice(String discrepancyId) =>
+      _performDamageAppeal(
+        () => _repository.acknowledgeArticle91Notice(discrepancyId),
+      );
+
+  Future<bool> _performDamageAppeal(Future<void> Function() action) async {
+    if (isClosed || state.actionBusy) return false;
+    emit(state.copyWith(actionBusy: true, clearError: true));
+    try {
+      await action();
+      final damageDeductions = await _repository.loadMyDamageDeductions();
+      if (!isClosed) {
+        emit(
+          state.copyWith(
+            status: HrSelfServiceStatus.ready,
+            damageDeductions: damageDeductions,
+            damageDeductionsError: false,
+            actionBusy: false,
+            hasLoaded: true,
+            clearError: true,
+          ),
+        );
+      }
+      return true;
+    } catch (_) {
+      if (!isClosed) {
+        emit(state.copyWith(actionBusy: false, error: 'action'));
+      }
+      return false;
+    }
+  }
 
   Future<bool> cancelLeaveRequest(String requestId) =>
       _performLeave(() => _repository.cancelLeaveRequest(requestId));

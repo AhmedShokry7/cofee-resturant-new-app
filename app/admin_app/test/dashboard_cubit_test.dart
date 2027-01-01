@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -91,6 +93,26 @@ void main() {
   });
 
   group('dashboard cubit', () {
+    test('live events during a slow read share one follow-up', () async {
+      final first = Completer<AdminDashboardMetrics>();
+      final repository = _FakeDashboardRepository(
+        result: (call) async => call == 1 ? await first.future : _metrics,
+      );
+      final feed = _FakeDashboardLiveFeed();
+      final cubit = AdminDashboardCubit(repository: repository, liveFeed: feed);
+      addTearDown(cubit.close);
+      final loading = cubit.load();
+      cubit.startLiveUpdates();
+      for (var i = 0; i < 10; i++) {
+        feed.publish();
+      }
+      first.complete(_metrics);
+      await loading;
+      await Future<void>.delayed(Duration.zero);
+      expect(repository.loads, 2);
+      expect(cubit.state.status, AdminDashboardStatus.ready);
+    });
+
     test('load publishes what the database returned', () async {
       final cubit = AdminDashboardCubit(repository: _FakeDashboardRepository());
 

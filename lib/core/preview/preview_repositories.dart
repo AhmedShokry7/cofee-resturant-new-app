@@ -153,6 +153,7 @@ class PreviewSubscriptionRepository implements SubscriptionRepository {
   @override
   Future<CustomerSubscription> subscribe({
     required String planId,
+    required String branchId,
     required String idempotencyKey,
     required bool autoRenew,
   }) async => throw _blocked;
@@ -167,8 +168,26 @@ class PreviewSubscriptionRepository implements SubscriptionRepository {
   @override
   Future<CustomerSubscription> renew({
     required String subscriptionId,
+    required String branchId,
     required String paymentReference,
     required String idempotencyKey,
+  }) async => throw _blocked;
+  @override
+  Future<CustomerSubscription> changePlan({
+    required String subscriptionId,
+    required String planId,
+    required String branchId,
+    required String eventKind,
+    required String idempotencyKey,
+  }) async => throw _blocked;
+  @override
+  Future<Map<String, dynamic>> paymentQuote({
+    required String subscriptionId,
+  }) async => throw _blocked;
+  @override
+  Future<void> setInvoiceBuyer({
+    required String subscriptionId,
+    required Map<String, dynamic>? buyer,
   }) async => throw _blocked;
   @override
   Future<void> setAutoRenew({

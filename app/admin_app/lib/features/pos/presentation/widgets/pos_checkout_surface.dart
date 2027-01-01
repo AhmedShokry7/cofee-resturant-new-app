@@ -20,6 +20,8 @@ class PosCheckoutSurface extends StatelessWidget {
     required this.state,
     required this.amountText,
     required this.onClose,
+    this.onCompany,
+    this.companyName,
     required this.onModeChanged,
     required this.onDigit,
     required this.onDecimal,
@@ -35,6 +37,8 @@ class PosCheckoutSurface extends StatelessWidget {
   final String amountText;
   final String? error;
   final VoidCallback? onClose;
+  final VoidCallback? onCompany;
+  final String? companyName;
   final ValueChanged<PosPaymentMode> onModeChanged;
   final ValueChanged<String> onDigit;
   final VoidCallback onDecimal;
@@ -130,6 +134,18 @@ class PosCheckoutSurface extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 _CheckoutHeader(onClose: onClose),
+                if (onCompany != null)
+                  TextButton(
+                    key: const Key('pos-company'),
+                    onPressed: state.isPlacingOrder ? null : onCompany,
+                    child: Text(
+                      companyName == null
+                          ? S.companyInvoice
+                          : '${S.companyInvoice} · $companyName',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
                 Flexible(
                   fit: FlexFit.loose,
                   child: SingleChildScrollView(

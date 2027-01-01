@@ -3,8 +3,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:admin_app/core/locale/app_locale.dart';
 import 'package:admin_app/core/locale/app_strings.dart';
 import 'package:admin_app/features/notifications/domain/entities/admin_notification.dart';
+import 'package:admin_app/features/notifications/domain/entities/admin_notification_delivery.dart';
 import 'package:admin_app/features/notifications/domain/entities/admin_notification_metrics.dart';
 import 'package:admin_app/features/notifications/domain/entities/admin_push_health.dart';
+import 'package:admin_app/features/notifications/domain/entities/notification_json.dart';
 import 'package:admin_app/features/notifications/presentation/widgets/notification_format.dart';
 
 AdminNotification _notification({
@@ -100,7 +102,7 @@ void main() {
       );
       expect(notification.campaign?.recipientCount, 14);
       expect(notification.isAdminSent, isTrue);
-      expect(notification.push.state, AdminNotificationPushState.sent);
+      expect(notification.push.state, AdminNotificationPushState.partial);
       expect(notification.push.total, 14);
       expect(notification.push.sent, 12);
       expect(notification.push.failed, 1);
@@ -285,6 +287,10 @@ void main() {
         S.notificationsPushSent,
       );
       expect(
+        notificationPushLabel(AdminNotificationPushState.partial),
+        S.notificationsPushPartial,
+      );
+      expect(
         notificationPushLabel(AdminNotificationPushState.failed),
         S.notificationsPushFailed,
       );
@@ -297,6 +303,54 @@ void main() {
         S.notificationsPushNone,
       );
     });
+  });
+
+  group('delivery diagnostics', () {
+    test('known safe reason codes survive while provider text is redacted', () {
+      expect(notificationErrorCode('push_disabled'), 'push_disabled');
+      expect(
+        notificationErrorCode('marketing_consent_required'),
+        'marketing_consent_required',
+      );
+      expect(
+        notificationErrorCode('fcm_provider_rejected_404'),
+        'fcm_provider_rejected_404',
+      );
+      expect(
+        notificationErrorCode('token=private endpoint=https://secret.invalid'),
+        'delivery_failure',
+      );
+    });
+
+    test(
+      'recipient delivery pages parse push outcomes and customer details',
+      () {
+        final page = AdminNotificationDeliveryPage.fromJson({
+          'total': 1,
+          'rows': [
+            {
+              'notification_id': 'notification-1',
+              'customer': {
+                'id': 'customer-1',
+                'full_name': 'Mona',
+                'email': 'mona@example.test',
+              },
+              'push': {
+                'state': 'partial',
+                'total': 2,
+                'sent': 1,
+                'failed': 1,
+                'last_error': 'push_disabled',
+              },
+            },
+          ],
+        });
+        expect(page.total, 1);
+        expect(page.rows.single.customer.fullName, 'Mona');
+        expect(page.rows.single.push.state, AdminNotificationPushState.partial);
+        expect(page.rows.single.push.lastError, 'push_disabled');
+      },
+    );
   });
 
   group('metrics', () {

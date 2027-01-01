@@ -36,6 +36,17 @@ class HrPayrollPreview {
   List<HrJson> get employees => hrJsonList(json['employees']);
   List<HrJson> get missing => hrJsonList(json['missing_data']);
   List<HrJson> get adjustments => hrJsonList(json['adjustments_due']);
+  List<HrJson> get attendanceHours =>
+      hrJsonList(hrJson(json['attendance_hours'])?['employees']);
+  HrJson? get attendanceReview => hrJson(json['attendance_review']);
+  bool get attendanceReviewCurrent => attendanceReview?['current'] == true;
+  HrJson? attendanceHoursFor(String staffId) {
+    for (final row in attendanceHours) {
+      if ('${row['staff_id'] ?? ''}' == staffId) return row;
+    }
+    return null;
+  }
+
   double total(String key) => employees.fold<double>(
     0,
     (sum, row) => sum + ((row[key] as num?)?.toDouble() ?? 0),

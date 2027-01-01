@@ -23,6 +23,11 @@ import '../../leave/presentation/hr_leave_strings.dart';
 import '../data/hr_business_time.dart';
 import '../manager/hr_self_service_cubit.dart';
 
+Color _selfServiceSecondaryText(BuildContext context) =>
+    Theme.of(context).brightness == Brightness.dark
+    ? AppColor.darkTextSecondary
+    : AppColor.greyColor;
+
 /// Employee-facing actions and personal attendance history.
 class HrSelfServicePage extends StatefulWidget {
   const HrSelfServicePage({super.key, required this.staffId, this.cubit});
@@ -76,6 +81,7 @@ class _HrSelfServicePageState extends State<HrSelfServicePage> {
                 AdminPageHeader(
                   title: S.hrSelfService,
                   subtitle: S.hrSelfServiceHelp,
+                  subtitleColor: _selfServiceSecondaryText(context),
                   actions: [
                     AdminRefreshAction(
                       busy: state.status == HrSelfServiceStatus.loading,
@@ -108,9 +114,19 @@ class _HrSelfServicePageState extends State<HrSelfServicePage> {
                       AppIcons.calendar01,
                     ),
                     _sectionChip(
+                      _SelfServiceSection.overtime,
+                      S.hrSelfOvertime,
+                      AppIcons.clock01,
+                    ),
+                    _sectionChip(
                       _SelfServiceSection.leave,
                       S.hrSelfLeave,
                       AppIcons.calendar01,
+                    ),
+                    _sectionChip(
+                      _SelfServiceSection.deductions,
+                      S.hrSelfDamageDeductions,
+                      AppIcons.coins01,
                     ),
                     _sectionChip(
                       _SelfServiceSection.requests,
@@ -123,7 +139,11 @@ class _HrSelfServicePageState extends State<HrSelfServicePage> {
                 switch (_section) {
                   _SelfServiceSection.attendance => _attendanceContent(state),
                   _SelfServiceSection.schedule => _scheduleContent(state),
+                  _SelfServiceSection.overtime => _overtimeConsentCard(state),
                   _SelfServiceSection.leave => _leaveContent(state),
+                  _SelfServiceSection.deductions => _damageDeductionsContent(
+                    state,
+                  ),
                   _SelfServiceSection.requests => _requestHistoryContent(state),
                 },
               ],
@@ -160,14 +180,260 @@ class _HrSelfServicePageState extends State<HrSelfServicePage> {
     return preferred?.isNotEmpty == true ? preferred! : fallback ?? S.hrBranch;
   }
 
+  Widget _overtimeConsentCard(HrSelfServiceState state) {
+    final consent = state.overtimeConsent;
+    final year = '${consent['calendar_year'] ?? DateTime.now().year}';
+    final used = localizeDigits('${consent['used_hours'] ?? 0}');
+    final remaining = localizeDigits('${consent['remaining_hours'] ?? 720}');
+    final isConsented = consent['consented'] == true;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AdminSectionCard(
+          title: S.hrSelfOvertimeConsentTitle,
+          subtitle: S.hrSelfOvertimeConsentExplanation,
+          leading: AppIcon(
+            AppIcons.clock01,
+            size: 18,
+            color: AppColor.primaryColor,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (state.overtimeConsentError)
+                AdminInlineError(
+                  message: consent.isEmpty
+                      ? S.hrSelfOvertimeConsentLoadError
+                      : S.hrSelfOvertimeConsentError,
+                  onRetry: _cubit.load,
+                )
+              else ...[
+                Text(
+                  S.hrSelfOvertimeConsentBalance(year, used, remaining),
+                  style: TextStyle(
+                    color: adminBodyColor(Theme.of(context)),
+                    fontSize: AppFontSizes.size11,
+                    height: AppTextHeights.line1_5,
+                  ),
+                ),
+                if (isConsented) ...[
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
+                    S.hrSelfOvertimeConsentAccepted,
+                    style: TextStyle(
+                      color: adminBodyColor(Theme.of(context)),
+                      fontWeight: AppFontWeights.semiBold,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: AppSpacing.sm),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: isConsented
+                      ? OutlinedButton.icon(
+                          onPressed: state.overtimeConsentBusy
+                              ? null
+                              : () =>
+                                    _confirmOvertimeConsentChange(revoke: true),
+                          icon: const AppIcon(AppIcons.cancel01, size: 16),
+                          label: Text(S.hrSelfOvertimeConsentRevoke),
+                        )
+                      : FilledButton.icon(
+                          onPressed: state.overtimeConsentBusy
+                              ? null
+                              : () => _confirmOvertimeConsentChange(
+                                  revoke: false,
+                                ),
+                          icon: const AppIcon(
+                            AppIcons.checkmarkCircle01,
+                            size: 16,
+                          ),
+                          label: Text(S.hrSelfOvertimeConsentAccept),
+                        ),
+                ),
+                if (state.overtimeConsentBusy) ...[
+                  const SizedBox(height: AppSpacing.sm),
+                  const LinearProgressIndicator(),
+                ],
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        AdminSectionCard(
+          title: S.hrSelfOvertimeAssignmentsTitle,
+          subtitle: S.hrSelfOvertimeAssignmentsHelp,
+          leading: AppIcon(
+            AppIcons.calendar01,
+            size: 18,
+            color: AppColor.primaryColor,
+          ),
+          child: _overtimeAssignmentList(state),
+        ),
+      ],
+    );
+  }
+
+  Widget _overtimeAssignmentList(HrSelfServiceState state) {
+    if (state.overtimeAssignmentsError) {
+      return AdminInlineError(
+        message: S.hrSelfOvertimeAssignmentError,
+        onRetry: _cubit.load,
+      );
+    }
+    if (state.overtimeAssignments.isEmpty) {
+      return Text(
+        S.hrSelfOvertimeAssignmentsEmpty,
+        style: TextStyle(
+          color: adminBodyColor(Theme.of(context)),
+          fontSize: AppFontSizes.size11,
+          height: AppTextHeights.line1_5,
+        ),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final assignment in state.overtimeAssignments) ...[
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  '${S.hrSelfOvertimeAssignmentDate}: ${localizeDigits('${assignment['work_date'] ?? ''}')}',
+                  style: TextStyle(
+                    color: adminBodyColor(Theme.of(context)),
+                    fontWeight: AppFontWeights.semiBold,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  '${S.hrSelfOvertimeAssignmentHours}: ${localizeDigits('${assignment['planned_hours'] ?? ''}')}',
+                  style: TextStyle(color: _selfServiceSecondaryText(context)),
+                ),
+                if ('${assignment['reason'] ?? ''}'.trim().isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    '${S.hrSelfOvertimeAssignmentReason}: ${assignment['reason']}',
+                    style: TextStyle(color: _selfServiceSecondaryText(context)),
+                  ),
+                ],
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  S.hrSelfOvertimeAssignmentReceiptHelp,
+                  style: TextStyle(
+                    color: _selfServiceSecondaryText(context),
+                    fontSize: AppFontSizes.size10,
+                    height: AppTextHeights.line1_5,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: assignment['received'] == true
+                      ? Text(
+                          S.hrSelfOvertimeAssignmentReceived,
+                          style: TextStyle(
+                            color: adminBodyColor(Theme.of(context)),
+                            fontWeight: AppFontWeights.semiBold,
+                          ),
+                        )
+                      : OutlinedButton.icon(
+                          onPressed: state.overtimeAssignmentBusyId == null
+                              ? () => _acknowledgeOvertimeAssignment(
+                                  '${assignment['id'] ?? ''}',
+                                )
+                              : null,
+                          icon:
+                              state.overtimeAssignmentBusyId ==
+                                  '${assignment['id'] ?? ''}'
+                              ? const SizedBox.square(
+                                  dimension: AppSizes.px16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const AppIcon(
+                                  AppIcons.checkmarkCircle01,
+                                  size: 16,
+                                ),
+                          label: Text(S.hrSelfOvertimeAssignmentAcknowledge),
+                        ),
+                ),
+              ],
+            ),
+          ),
+          if (assignment != state.overtimeAssignments.last)
+            const Divider(height: AppSpacing.md),
+        ],
+      ],
+    );
+  }
+
+  Future<void> _acknowledgeOvertimeAssignment(String assignmentId) async {
+    if (assignmentId.trim().isEmpty) return;
+    final completed = await _cubit.acknowledgeOvertimeAssignment(assignmentId);
+    if (!mounted) return;
+    _showActionResult(
+      completed,
+      S.hrSelfOvertimeAssignmentReceived,
+      S.hrSelfOvertimeAssignmentError,
+    );
+  }
+
+  Future<void> _confirmOvertimeConsentChange({required bool revoke}) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(S.hrSelfOvertimeConsentConfirmTitle),
+        content: SingleChildScrollView(
+          child: Text(
+            revoke
+                ? S.hrSelfOvertimeConsentRevokeConfirm
+                : S.hrSelfOvertimeConsentConfirm,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(S.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(revoke ? S.hrSelfOvertimeConsentRevoke : S.yes),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final completed = revoke
+        ? await _cubit.revokeOvertimeAbove720Consent()
+        : await _cubit.acceptOvertimeAbove720();
+    if (!mounted) return;
+    _showActionResult(
+      completed,
+      revoke ? S.hrSelfOvertimeConsentRevoke : S.hrSelfOvertimeConsentAccepted,
+      S.hrSelfOvertimeConsentError,
+    );
+  }
+
   Widget _sectionChip(
     _SelfServiceSection section,
     String label,
     IconData icon,
   ) => ChoiceChip(
     selected: _section == section,
+    selectedColor: Theme.of(context).brightness == Brightness.dark
+        ? AppColor.darkSurfaceContainer
+        : AppColor.adminAccentSurface,
     avatar: AppIcon(icon, size: 16),
     label: Text(label),
+    labelStyle: TextStyle(
+      color: Theme.of(context).brightness == Brightness.dark
+          ? AppColor.darkText
+          : AppColor.adminHeading,
+    ),
     onSelected: (_) => setState(() => _section = section),
   );
 
@@ -194,8 +460,7 @@ class _HrSelfServicePageState extends State<HrSelfServicePage> {
                   onClockOut: _confirmClockOut,
                   onStartBreak: () =>
                       _runAction(_cubit.startBreak, S.hrSelfBreakStarted),
-                  onEndBreak: () =>
-                      _runAction(_cubit.endBreak, S.hrSelfBreakEnded),
+                  onEndBreak: _confirmBreakEnd,
                 ),
               ),
               SizedBox(width: width, child: const _HowItWorksCard()),
@@ -242,6 +507,65 @@ class _HrSelfServicePageState extends State<HrSelfServicePage> {
         failed: state.requestHistoryError,
         onRetry: _cubit.load,
       );
+
+  Widget _damageDeductionsContent(HrSelfServiceState state) =>
+      _MyDamageDeductionsCard(
+        deductions: state.damageDeductions,
+        failed: state.damageDeductionsError,
+        busy: state.actionBusy,
+        onRetry: _cubit.load,
+        onAppeal: _openDamageAppeal,
+        onWithdraw: _withdrawDamageAppeal,
+        onAcknowledge: (deduction) async {
+          final id = deduction['article91_notice_id']?.toString();
+          if (id == null || id.isEmpty) return;
+          await _cubit.acknowledgeArticle91Notice(id);
+        },
+      );
+
+  Future<void> _openDamageAppeal(Map<String, dynamic> deduction) async {
+    final reason = await _damageAppealReasonDialog(
+      title: S.hrSelfDamageAppeal,
+      helper: S.hrSelfDamageAppealHelp,
+    );
+    if (reason == null || !mounted) return;
+    final completed = await _cubit.appealDamageDeduction(
+      deduction['adjustment_id']?.toString() ?? '',
+      reason,
+    );
+    if (!mounted) return;
+    _showActionResult(
+      completed,
+      S.hrSelfDamageAppealPending,
+      S.hrSelfActionError,
+    );
+  }
+
+  Future<void> _withdrawDamageAppeal(Map<String, dynamic> deduction) async {
+    final reason = await _damageAppealReasonDialog(
+      title: S.hrSelfDamageAppealWithdrawn,
+      helper: S.hrSelfDamageAppealReason,
+    );
+    if (reason == null || !mounted) return;
+    final completed = await _cubit.withdrawDamageAppeal(
+      deduction['appeal_id']?.toString() ?? '',
+      reason,
+    );
+    if (!mounted) return;
+    _showActionResult(
+      completed,
+      S.hrSelfDamageAppealWithdrawn,
+      S.hrSelfActionError,
+    );
+  }
+
+  Future<String?> _damageAppealReasonDialog({
+    required String title,
+    required String helper,
+  }) => showDialog<String>(
+    context: context,
+    builder: (_) => _DamageAppealReasonDialog(title: title, helper: helper),
+  );
 
   Future<void> _openLeaveRequest(List<HrLeaveType> types) async {
     final type = await showDialog<_LeaveDraft>(
@@ -344,6 +668,33 @@ class _HrSelfServicePageState extends State<HrSelfServicePage> {
     }
   }
 
+  Future<void> _confirmBreakEnd() async {
+    final workerFree = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(S.hrSelfBreakFreedomTitle),
+        content: Text(S.hrSelfBreakFreedomPrompt),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(null),
+            child: Text(S.cancel),
+          ),
+          OutlinedButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(S.hrSelfBreakFreedomNo),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(S.hrSelfBreakFreedomYes),
+          ),
+        ],
+      ),
+    );
+    if (workerFree != null && mounted) {
+      await _runAction(() => _cubit.endBreak(workerFree), S.hrSelfBreakEnded);
+    }
+  }
+
   Future<void> _runAction(
     Future<bool> Function() action,
     String success,
@@ -385,10 +736,10 @@ class _AttendanceControlCard extends StatelessWidget {
         ? S.hrSelfOnBreak
         : S.hrSelfWorking;
     final statusColor = openSession == null
-        ? AppColor.adminMuted
+        ? AppColor.greyColor
         : isOnBreak
         ? AppColor.adminWarning
-        : AppColor.trendPositive;
+        : AppColor.primaryColor;
 
     return AdminSectionCard(
       title: S.hrSelfCurrentStatus,
@@ -397,7 +748,11 @@ class _AttendanceControlCard extends StatelessWidget {
         size: 18,
         color: AppColor.primaryColor,
       ),
-      trailing: AdminStatusBadge(label: statusLabel, color: statusColor),
+      trailing: AdminStatusBadge(
+        label: statusLabel,
+        color: statusColor,
+        labelColor: adminBodyColor(Theme.of(context)),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -406,7 +761,7 @@ class _AttendanceControlCard extends StatelessWidget {
               Text(
                 S.hrSelfNoBranchAvailable,
                 style: TextStyle(
-                  color: adminMutedColor(Theme.of(context)),
+                  color: _selfServiceSecondaryText(context),
                   fontSize: AppFontSizes.size12,
                   height: AppTextHeights.line1_5,
                 ),
@@ -458,6 +813,30 @@ class _AttendanceControlCard extends StatelessWidget {
               label: S.hrClockIn,
               value: _timeOnly(openSession['clock_in_local']?.toString()),
             ),
+            for (final segment in _breakSegments(openSession)) ...[
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                S.hrSelfBreakSegment(
+                  segment.segmentNo,
+                  segment.start,
+                  segment.end,
+                ),
+                style: TextStyle(
+                  color: _selfServiceSecondaryText(context),
+                  fontSize: AppFontSizes.size10_5,
+                ),
+              ),
+              if (!segment.isOpen && segment.workerFree == null)
+                Text(
+                  S.hrSelfBreakFreedomNotRecorded,
+                  style: const TextStyle(color: AppColor.adminWarning),
+                )
+              else if (segment.workerFree == false)
+                Text(
+                  S.hrSelfBreakFreedomReportedNo,
+                  style: const TextStyle(color: AppColor.errorColor),
+                ),
+            ],
             const SizedBox(height: AppSpacing.md),
             Wrap(
               spacing: AppSpacing.sm,
@@ -731,6 +1110,30 @@ class _AttendanceSessionRow extends StatelessWidget {
                   height: AppTextHeights.line1_5,
                 ),
               ),
+              for (final segment in _breakSegments(session)) ...[
+                const SizedBox(height: AppSpacing.xxs),
+                Text(
+                  S.hrSelfBreakSegment(
+                    segment.segmentNo,
+                    segment.start,
+                    segment.end,
+                  ),
+                  style: TextStyle(
+                    color: adminMutedColor(Theme.of(context)),
+                    fontSize: AppFontSizes.size10_5,
+                  ),
+                ),
+                if (!segment.isOpen && segment.workerFree == null)
+                  Text(
+                    S.hrSelfBreakFreedomNotRecorded,
+                    style: const TextStyle(color: AppColor.adminWarning),
+                  )
+                else if (segment.workerFree == false)
+                  Text(
+                    S.hrSelfBreakFreedomReportedNo,
+                    style: const TextStyle(color: AppColor.errorColor),
+                  ),
+              ],
               const SizedBox(height: AppSpacing.sm),
               Align(
                 alignment: AlignmentDirectional.centerStart,
@@ -1067,12 +1470,12 @@ class _SessionDetailLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Row(
     children: [
-      AppIcon(icon, size: 16, color: adminMutedColor(Theme.of(context))),
+      AppIcon(icon, size: 16, color: _selfServiceSecondaryText(context)),
       const SizedBox(width: AppSpacing.sm),
       Text(
         '$label: ',
         style: TextStyle(
-          color: adminMutedColor(Theme.of(context)),
+          color: _selfServiceSecondaryText(context),
           fontSize: AppFontSizes.size10_5,
         ),
       ),
@@ -1092,6 +1495,41 @@ class _SessionDetailLine extends StatelessWidget {
   );
 }
 
+List<_SelfBreakSegment> _breakSegments(Map<String, dynamic> session) {
+  final raw = session['break_segments'] ?? session['actual_break_segments'];
+  if (raw is! List) return const [];
+  return [
+    for (final value in raw.whereType<Map>())
+      _SelfBreakSegment(
+        segmentNo: int.tryParse('${value['segment_no'] ?? 0}') ?? 0,
+        start: _timeOnly(value['started_at_local']?.toString()),
+        end: value['ended_at_local'] == null
+            ? S.hrSelfBreakOpen
+            : _timeOnly(value['ended_at_local']?.toString()),
+        workerFree: value['worker_free_attested'] is bool
+            ? value['worker_free_attested'] as bool
+            : null,
+        isOpen: value['ended_at'] == null,
+      ),
+  ];
+}
+
+class _SelfBreakSegment {
+  const _SelfBreakSegment({
+    required this.segmentNo,
+    required this.start,
+    required this.end,
+    required this.workerFree,
+    required this.isOpen,
+  });
+
+  final int segmentNo;
+  final String start;
+  final String end;
+  final bool? workerFree;
+  final bool isOpen;
+}
+
 String _timeOnly(String? value) {
   if (value == null || value.isEmpty) return S.hrNotRecorded;
   final separator = value.indexOf(' ');
@@ -1104,7 +1542,258 @@ String _dateOnly(String value) {
   return localizeDigits(separator < 0 ? value : value.substring(0, separator));
 }
 
-enum _SelfServiceSection { attendance, schedule, leave, requests }
+enum _SelfServiceSection {
+  attendance,
+  schedule,
+  overtime,
+  leave,
+  deductions,
+  requests,
+}
+
+class _MyDamageDeductionsCard extends StatelessWidget {
+  const _MyDamageDeductionsCard({
+    required this.deductions,
+    required this.failed,
+    required this.busy,
+    required this.onRetry,
+    required this.onAppeal,
+    required this.onWithdraw,
+    required this.onAcknowledge,
+  });
+
+  final List<Map<String, dynamic>> deductions;
+  final bool failed, busy;
+  final VoidCallback onRetry;
+  final ValueChanged<Map<String, dynamic>> onAppeal, onWithdraw;
+  final ValueChanged<Map<String, dynamic>> onAcknowledge;
+
+  @override
+  Widget build(BuildContext context) => AdminSectionCard(
+    title: S.hrSelfDamageDeductions,
+    subtitle: S.hrSelfDamageAppealHelp,
+    leading: const AppIcon(
+      AppIcons.coins01,
+      size: 18,
+      color: AppColor.primaryColor,
+    ),
+    count: deductions.length,
+    child: failed
+        ? AdminInlineError(
+            message: S.hrSelfDamageDeductionsError,
+            onRetry: onRetry,
+          )
+        : deductions.isEmpty
+        ? AdminEmptyState(
+            icon: AppIcons.coins01,
+            message: S.hrSelfDamageNoDeductions,
+            compact: true,
+          )
+        : Column(
+            children: [
+              for (var index = 0; index < deductions.length; index++) ...[
+                if (index > 0) const Divider(height: AppSpacing.lg),
+                _DamageDeductionRow(
+                  deduction: deductions[index],
+                  busy: busy,
+                  onAppeal: () => onAppeal(deductions[index]),
+                  onWithdraw: () => onWithdraw(deductions[index]),
+                  onAcknowledge: () => onAcknowledge(deductions[index]),
+                ),
+              ],
+            ],
+          ),
+  );
+}
+
+class _DamageDeductionRow extends StatelessWidget {
+  const _DamageDeductionRow({
+    required this.deduction,
+    required this.busy,
+    required this.onAppeal,
+    required this.onWithdraw,
+    required this.onAcknowledge,
+  });
+
+  final Map<String, dynamic> deduction;
+  final bool busy;
+  final VoidCallback onAppeal, onWithdraw;
+  final VoidCallback onAcknowledge;
+
+  @override
+  Widget build(BuildContext context) {
+    final appealStatus = deduction['appeal_status']?.toString();
+    final currency = AppLocale.instance.isArabic ? 'ر.س' : 'SAR';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          '${localizeDigits('${deduction['amount'] ?? ''}')} $currency',
+          style: TextStyle(
+            color: adminHeadingColor(Theme.of(context)),
+            fontSize: AppFontSizes.size14,
+            fontWeight: AppFontWeights.bold,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        Text(
+          '${deduction['reason'] ?? ''} · ${deduction['effective_date'] ?? ''}',
+        ),
+        if (deduction['worker_notified_at'] != null)
+          Text(
+            '${S.hrSelfDamageNotifiedAt}: ${deduction['worker_notified_at']}',
+          ),
+        if (deduction['article91_notice_id'] != null) ...[
+          const SizedBox(height: AppSpacing.xs),
+          if ((deduction[AppLocale.instance.isArabic
+                      ? 'notice_branch_name_ar'
+                      : 'notice_branch_name_en'] ??
+                  '')
+              .toString()
+              .isNotEmpty)
+            Text(
+              '${S.hrSelfDamageNoticeBranch}: ${deduction[AppLocale.instance.isArabic ? 'notice_branch_name_ar' : 'notice_branch_name_en']}',
+            ),
+          if ((deduction['notice_liability_evidence'] ?? '')
+              .toString()
+              .trim()
+              .isNotEmpty)
+            Text(
+              '${S.hrSelfDamageNoticeEvidence}: ${deduction['notice_liability_evidence']}',
+            ),
+          if ((deduction['notice_delivery_method'] ?? '').toString().isNotEmpty)
+            Text(
+              '${S.hrSelfDamageNoticeDeliveryMethod}: ${deduction['notice_delivery_method']}',
+            ),
+          Text(S.hrSelfDamageReceiptOnly),
+          if (deduction['notice_acknowledged_at'] != null)
+            Text(
+              '${S.hrSelfDamageNoticeReceived}: ${deduction['notice_acknowledged_at']}',
+            )
+          else
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: OutlinedButton(
+                onPressed: busy ? null : onAcknowledge,
+                child: Text(S.hrSelfDamageNoticeReceipt),
+              ),
+            ),
+        ],
+        if (deduction['claimed'] == true) Text(S.hrSelfDamageClaimed),
+        if (appealStatus != null) ...[
+          const SizedBox(height: AppSpacing.xs),
+          Text(switch (appealStatus) {
+            'pending_review' => S.hrSelfDamageAppealPending,
+            'worker_withdrew' => S.hrSelfDamageAppealWithdrawn,
+            'employer_upheld' => S.hrSelfDamageAppealUpheld,
+            'court_decided' => S.hrSelfDamageCourtDecided,
+            _ => appealStatus,
+          }),
+        ],
+        if (deduction['court_judgment_date'] != null) ...[
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            '${S.hrSelfDamageCourtDecided}: ${deduction['court_judgment_date']}',
+          ),
+          Text(
+            '${S.hrSelfDamageCourtAward}: ${localizeDigits('${deduction['court_award_amount'] ?? 0}')} $currency',
+          ),
+          Text(
+            '${S.hrSelfDamageRefundDue}: ${localizeDigits('${deduction['court_refund_due'] ?? 0}')} $currency',
+          ),
+          Text(
+            '${S.hrSelfDamageRefundPaid}: ${localizeDigits('${deduction['court_refund_paid'] ?? 0}')} $currency',
+          ),
+          if (deduction['court_refund_deadline'] != null)
+            Text(
+              '${S.hrSelfDamageRefundDeadline}: ${deduction['court_refund_deadline']}',
+            ),
+          if (deduction['court_refund_overdue'] == true)
+            Text(S.hrSelfDamageRefundOverdue),
+        ],
+        const SizedBox(height: AppSpacing.sm),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: appealStatus == null
+              ? OutlinedButton.icon(
+                  onPressed: busy ? null : onAppeal,
+                  icon: const AppIcon(AppIcons.edit01, size: 16),
+                  label: Text(S.hrSelfDamageAppeal),
+                )
+              : appealStatus == 'pending_review'
+              ? OutlinedButton(
+                  onPressed: busy ? null : onWithdraw,
+                  child: Text(S.hrSelfDamageAppealWithdrawn),
+                )
+              : const SizedBox.shrink(),
+        ),
+      ],
+    );
+  }
+}
+
+class _DamageAppealReasonDialog extends StatefulWidget {
+  const _DamageAppealReasonDialog({required this.title, required this.helper});
+  final String title, helper;
+
+  @override
+  State<_DamageAppealReasonDialog> createState() =>
+      _DamageAppealReasonDialogState();
+}
+
+class _DamageAppealReasonDialogState extends State<_DamageAppealReasonDialog> {
+  final _reason = TextEditingController();
+  String? _error;
+
+  @override
+  void dispose() {
+    _reason.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(widget.title),
+    content: SizedBox(
+      width: AppDimensions.dialogPickerWidth,
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(widget.helper),
+            const SizedBox(height: AppSpacing.md),
+            TextField(
+              controller: _reason,
+              maxLines: 4,
+              decoration: InputDecoration(
+                labelText: S.hrSelfDamageAppealReason,
+                errorText: _error,
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: Text(S.cancel),
+      ),
+      FilledButton(
+        onPressed: () {
+          final value = _reason.text.trim();
+          if (value.isEmpty) {
+            setState(() => _error = S.requiredField);
+            return;
+          }
+          Navigator.pop(context, value);
+        },
+        child: Text(S.save),
+      ),
+    ],
+  );
+}
 
 class _MyRequestHistoryCard extends StatelessWidget {
   const _MyRequestHistoryCard({

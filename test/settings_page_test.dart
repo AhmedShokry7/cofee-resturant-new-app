@@ -4,7 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:new_coffee/core/locale/app_locale.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/navigation/app_routes.dart';
+import 'package:new_coffee/core/theme/font_family_cubit.dart';
 import 'package:new_coffee/core/theme/theme_mode_cubit.dart';
+import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/features/auth/data/model/auth_user.dart';
 import 'package:new_coffee/features/auth/data/repositories/auth_repository.dart';
 import 'package:new_coffee/features/profile/presentation/manager/profile/profile_cubit.dart';
@@ -282,5 +284,104 @@ void main() {
 
   test('the Website feature is gone from Settings and the routes', () {
     expect(AppRoutes.routes.keys, isNot(contains('websiteRoute')));
+  });
+
+  testWidgets('settings renders cleanly in dark mode, English LTR, and large text scale', (
+    tester,
+  ) async {
+    AppLocale.instance.debugSet(AppLanguage.english);
+    tester.view.physicalSize = const Size(320, 900) * 3;
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MediaQuery(
+        data: const MediaQueryData(textScaler: TextScaler.linear(1.4)),
+        child: MaterialApp(
+          themeMode: ThemeMode.dark,
+          darkTheme: ThemeData.dark(),
+          home: MultiBlocProvider(
+            providers: [
+              BlocProvider(
+                create: (_) => ThemeModeCubit(initialMode: ThemeMode.dark),
+              ),
+              BlocProvider(
+                create: (_) =>
+                    ProfileCubit(repository: InMemoryProfilePhotoRepository()),
+              ),
+            ],
+            child: RepositoryProvider<AuthRepository>(
+              create: (_) => _FakeAuthRepository(),
+              child: const SettingsPage(),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text(S.language), findsOneWidget);
+    expect(find.text(S.appearance), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('selecting theme mode and font in the appearance sheet updates and persists', (
+    tester,
+  ) async {
+    AppFontFamily.setFont(CustomerFontFamily.plex);
+    await _setSurface(tester);
+    final themeCubit = ThemeModeCubit(initialMode: ThemeMode.light);
+    final fontCubit = FontFamilyCubit(initialFont: CustomerFontFamily.plex);
+    addTearDown(themeCubit.close);
+    addTearDown(fontCubit.close);
+
+    await tester.pumpWidget(
+      _settingsApp(
+        child: MultiBlocProvider(
+          providers: [
+            BlocProvider.value(value: themeCubit),
+            BlocProvider.value(value: fontCubit),
+            BlocProvider(
+              create: (_) =>
+                  ProfileCubit(repository: InMemoryProfilePhotoRepository()),
+            ),
+          ],
+          child: RepositoryProvider<AuthRepository>(
+            create: (_) => _FakeAuthRepository(),
+            child: const SettingsPage(),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text(S.appearance), findsOneWidget);
+    expect(
+      find.text('${S.lightTheme} · ${CustomerFontFamily.plex.family}'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text(S.appearance));
+    await tester.pumpAndSettle();
+
+    expect(find.text(S.colorMode), findsOneWidget);
+    expect(find.text(S.fontDialogTitle), findsOneWidget);
+
+    await tester.tap(find.text(S.darkTheme));
+    await tester.pumpAndSettle();
+    expect(themeCubit.state, ThemeMode.dark);
+
+    await tester.tap(find.text(CustomerFontFamily.cairo.family));
+    await tester.pumpAndSettle();
+
+    expect(fontCubit.state, CustomerFontFamily.cairo);
+    expect(AppFontFamily.primary, CustomerFontFamily.cairo.family);
+    final preferences = await SharedPreferences.getInstance();
+    expect(preferences.getString('customer_font_family'), 'cairo');
+    expect(
+      find.text('${S.darkTheme} · ${CustomerFontFamily.cairo.family}'),
+      findsOneWidget,
+    );
   });
 }

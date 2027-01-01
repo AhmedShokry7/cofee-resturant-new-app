@@ -11,6 +11,7 @@ class ProductRecords extends StatelessWidget {
   const ProductRecords({
     super.key,
     required this.products,
+    this.header,
     this.categories = const <AdminCategory>[],
     this.onSave,
     this.onToggleFeatured,
@@ -25,6 +26,7 @@ class ProductRecords extends StatelessWidget {
   });
 
   final List<AdminProduct> products;
+  final Widget? header;
   final List<AdminCategory> categories;
   final ValueChanged<AdminProduct>? onSave;
   final ValueChanged<AdminProduct>? onToggleFeatured;
@@ -66,35 +68,65 @@ class ProductRecords extends StatelessWidget {
         final width =
             (constraints.maxWidth - spacing * (columns - 1)) / columns;
 
-        return Wrap(
-          spacing: spacing,
-          runSpacing: spacing,
-          children: [
-            for (final product in products)
-              SizedBox(
-                width: width,
-                child: ProductCard(
-                  product: product,
-                  categories: categories,
-                  isSaving: savingProductId == product.id,
-                  isSelected: selectedIds.contains(product.id),
-                  onSave: onSave == null ? null : (product) => onSave!(product),
-                  onToggleFeatured: onToggleFeatured == null
-                      ? null
-                      : () => onToggleFeatured!(product),
-                  onDelete: onDelete == null ? null : () => onDelete!(product),
-                  onSelect: onSelect == null ? null : () => onSelect!(product),
-                  onOpenImages: onOpenImages == null
-                      ? null
-                      : () => onOpenImages!(product),
-                  onOpenOptions: onOpenOptions == null
-                      ? null
-                      : () => onOpenOptions!(product),
-                  onCreateCategory: onCreateCategory,
+        final rows = (products.length + columns - 1) ~/ columns;
+        return CustomScrollView(
+          slivers: [
+            if (header != null) SliverToBoxAdapter(child: header),
+            SliverList.builder(
+              itemCount: rows,
+              itemBuilder: (context, row) {
+                return Padding(
+                  padding: EdgeInsets.only(
+                    top: row == 0 && header == null ? 0 : spacing,
+                  ),
+                  child: Row(
+                    spacing: spacing,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      for (final product in products.getRange(
+                        row * columns,
+                        ((row + 1) * columns).clamp(0, products.length),
+                      ))
+                        SizedBox(
+                          width: width,
+                          child: ProductCard(
+                            product: product,
+                            categories: categories,
+                            isSaving: savingProductId == product.id,
+                            isSelected: selectedIds.contains(product.id),
+                            onSave: onSave == null
+                                ? null
+                                : (product) => onSave!(product),
+                            onToggleFeatured: onToggleFeatured == null
+                                ? null
+                                : () => onToggleFeatured!(product),
+                            onDelete: onDelete == null
+                                ? null
+                                : () => onDelete!(product),
+                            onSelect: onSelect == null
+                                ? null
+                                : () => onSelect!(product),
+                            onOpenImages: onOpenImages == null
+                                ? null
+                                : () => onOpenImages!(product),
+                            onOpenOptions: onOpenOptions == null
+                                ? null
+                                : () => onOpenOptions!(product),
+                            onCreateCategory: onCreateCategory,
+                          ),
+                        ),
+                    ],
+                  ),
+                );
+              },
+            ),
+            if (footer != null)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.only(top: spacing),
+                  child: footer,
                 ),
               ),
-            if (footer != null)
-              SizedBox(width: constraints.maxWidth, child: footer),
           ],
         );
       },

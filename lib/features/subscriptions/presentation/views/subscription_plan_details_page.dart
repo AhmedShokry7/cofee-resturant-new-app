@@ -13,15 +13,30 @@ import 'package:new_coffee/features/subscriptions/presentation/manager/subscript
 import 'package:new_coffee/features/subscriptions/presentation/views/widgets/subscription_detail_row.dart';
 import 'package:new_coffee/features/subscriptions/presentation/views/widgets/subscription_plan_image.dart';
 import 'package:new_coffee/features/subscriptions/presentation/views/subscription_renewal_choice.dart';
+import 'package:new_coffee/features/subscriptions/presentation/views/subscription_invoice_buyer_dialog.dart';
 import 'package:new_coffee/shared/utils/formatters.dart';
 import 'package:new_coffee/shared/widgets/db_image.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
 import 'package:new_coffee/shared/widgets/app_back_button.dart';
 
+class SubscriptionPlanDetailsArgs {
+  const SubscriptionPlanDetailsArgs({
+    required this.plan,
+    required this.branchId,
+  });
+  final SubscriptionPlan plan;
+  final String? branchId;
+}
+
 class SubscriptionPlanDetailsPage extends StatelessWidget {
-  const SubscriptionPlanDetailsPage({super.key, required this.plan});
+  const SubscriptionPlanDetailsPage({
+    super.key,
+    required this.plan,
+    this.branchId,
+  });
 
   final SubscriptionPlan plan;
+  final String? branchId;
 
   static const routeName = '/subscription-plan-details';
 
@@ -31,6 +46,7 @@ class SubscriptionPlanDetailsPage extends StatelessWidget {
       create: (context) {
         final cubit = SubscriptionCubit(
           repository: context.read<SubscriptionRepository>(),
+          branchId: branchId,
         );
         // A plan that covers every product has no list to read, so the page
         // asks only for the one it can show.
@@ -42,10 +58,19 @@ class SubscriptionPlanDetailsPage extends StatelessWidget {
   }
 }
 
-class _PlanDetailsView extends StatelessWidget {
+class _PlanDetailsView extends StatefulWidget {
   const _PlanDetailsView({required this.plan});
 
   final SubscriptionPlan plan;
+
+  @override
+  State<_PlanDetailsView> createState() => _PlanDetailsViewState();
+}
+
+class _PlanDetailsViewState extends State<_PlanDetailsView> {
+  bool _purchaseFlowActive = false;
+
+  SubscriptionPlan get plan => widget.plan;
 
   /// Starts the plan and pays for it, in that order.
   ///
@@ -56,22 +81,55 @@ class _PlanDetailsView extends StatelessWidget {
   Future<void> _subscribe(BuildContext context) async {
     final cubit = context.read<SubscriptionCubit>();
     final messenger = ScaffoldMessenger.of(context);
-    final autoRenew = await chooseSubscriptionRenewal(context, plan);
-    if (autoRenew == null) return;
-    final subscription = await cubit.subscribe(plan, autoRenew: autoRenew);
-    if (subscription == null) {
-      messenger.showAppToast(
-        SnackBar(content: Text(S.couldNotStartSubscription)),
+    if (_purchaseFlowActive || cubit.state.isMutating) return;
+    setState(() => _purchaseFlowActive = true);
+    try {
+      final autoRenew = await chooseSubscriptionRenewal(context, plan);
+      if (autoRenew == null || !context.mounted) return;
+      final buyerChoice = await chooseSubscriptionInvoiceBuyer(context);
+      if (buyerChoice == null || !context.mounted) return;
+      final subscription = await cubit.subscribe(plan, autoRenew: autoRenew);
+      if (subscription == null) {
+        messenger.showAppToast(
+          SnackBar(content: Text(S.couldNotStartSubscription)),
+        );
+        return;
+      }
+      if (!context.mounted) return;
+      final repository = context.read<SubscriptionRepository>();
+      await repository.setInvoiceBuyer(
+        subscriptionId: subscription.id,
+        buyer: buyerChoice['kind'] == 'business' ? buyerChoice : null,
       );
-      return;
+      final quote = await repository.paymentQuote(
+        subscriptionId: subscription.id,
+      );
+      if (quote['ready'] != true || quote['environment'] != 'production') {
+        messenger.showAppToast(
+          SnackBar(content: Text(S.subscriptionInvoiceConfigurationPending)),
+        );
+        return;
+      }
+      final amount = double.tryParse('${quote['amount']}');
+      final currency = '${quote['currency_code'] ?? ''}';
+      if (amount == null || amount <= 0 || currency.isEmpty) {
+        throw StateError('Subscription payment quote is invalid.');
+      }
+      if (!context.mounted) return;
+      CardPaymentPage.pushForSubscription(
+        context,
+        subscriptionId: subscription.id,
+        amount: amount,
+        currency: currency,
+      );
+    } catch (_) {
+      if (!context.mounted) return;
+      messenger.showAppToast(
+        SnackBar(content: Text(S.subscriptionInvoiceConfigurationPending)),
+      );
+    } finally {
+      if (mounted) setState(() => _purchaseFlowActive = false);
     }
-    if (!context.mounted) return;
-    CardPaymentPage.pushForSubscription(
-      context,
-      subscriptionId: subscription.id,
-      amount: plan.price,
-      currency: plan.currencyCode,
-    );
   }
 
   @override
@@ -171,7 +229,7 @@ class _PlanDetailsView extends StatelessWidget {
                       child: CustomFilledButton(
                         // A second tap cannot tell whether the first created a
                         // subscription, and paying twice is the worse answer.
-                        onPressed: state.isMutating
+                        onPressed: state.isMutating || _purchaseFlowActive
                             ? null
                             : () => _subscribe(context),
                         child: Text(S.subscribeNow),

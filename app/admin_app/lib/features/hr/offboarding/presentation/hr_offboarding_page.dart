@@ -63,40 +63,61 @@ class _OffboardingBody extends StatelessWidget {
   final bool canPay;
 
   @override
-  Widget build(BuildContext context) =>
-      BlocBuilder<HrOffboardingCubit, HrOffboardingState>(
-        builder: (context, state) {
-          if (state.loading && state.cases.isEmpty) {
-            return const AdminLoadingView();
-          }
-          if (state.error != null && state.cases.isEmpty) {
-            return AdminFailureView(
-              message: state.error!,
-              onRetry: context.read<HrOffboardingCubit>().load,
-            );
-          }
-          final cubit = context.read<HrOffboardingCubit>();
-          return AdminPageFrame(
+  Widget build(
+    BuildContext context,
+  ) => BlocBuilder<HrOffboardingCubit, HrOffboardingState>(
+    builder: (context, state) {
+      if (state.loading && state.cases.isEmpty) {
+        return const AdminLoadingView();
+      }
+      if (state.error != null && state.cases.isEmpty) {
+        return AdminFailureView(
+          message: state.error!,
+          onRetry: context.read<HrOffboardingCubit>().load,
+        );
+      }
+      final cubit = context.read<HrOffboardingCubit>();
+      final largeText = MediaQuery.textScalerOf(context).scale(1) >= 1.8;
+      final header = AdminPageHeader(
+        title: HrOffboardingStrings.title,
+        subtitle: HrOffboardingStrings.subtitle,
+        subtitleColor: Theme.of(context).brightness == Brightness.dark
+            ? AppColor.darkTextSecondary
+            : AppColor.greyColor,
+        actions: [
+          AdminRefreshAction(
+            busy: state.loading || state.saving,
+            onRefresh: cubit.load,
+          ),
+          if (canWrite)
+            AdminCreateButton(
+              label: HrOffboardingStrings.start,
+              minHeight: 48,
+              onPressed: state.saving
+                  ? null
+                  : () => _start(context, state.people, cubit),
+            ),
+        ],
+      );
+      final cards = <Widget>[
+        for (final item in state.cases) ...[
+          _CaseCard(
+            item: item,
+            people: state.people,
+            canWrite: canWrite,
+            canPay: canPay,
+            saving: state.saving,
+          ),
+          if (item != state.cases.last) const SizedBox(height: AppSpacing.sm),
+        ],
+      ];
+      if (largeText) {
+        return AdminPageFrame(
+          child: SingleChildScrollView(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                AdminPageHeader(
-                  title: HrOffboardingStrings.title,
-                  subtitle: HrOffboardingStrings.subtitle,
-                  actions: [
-                    AdminRefreshAction(
-                      busy: state.loading || state.saving,
-                      onRefresh: cubit.load,
-                    ),
-                    if (canWrite)
-                      AdminCreateButton(
-                        label: HrOffboardingStrings.start,
-                        onPressed: state.saving
-                            ? null
-                            : () => _start(context, state.people, cubit),
-                      ),
-                  ],
-                ),
+                header,
                 if (state.cases.isNotEmpty) ...[
                   const SizedBox(height: AppSpacing.md),
                   _summary(state.cases),
@@ -104,34 +125,51 @@ class _OffboardingBody extends StatelessWidget {
                 if (state.error != null)
                   AdminInlineError(message: state.error!),
                 const SizedBox(height: AppSpacing.md),
-                Expanded(
-                  child: state.cases.isEmpty
-                      ? AdminEmptyState(
-                          icon: AppIcons.user,
-                          message: HrOffboardingStrings.empty,
-                        )
-                      : RefreshIndicator(
-                          onRefresh: cubit.load,
-                          child: ListView.separated(
-                            padding: EdgeInsets.zero,
-                            itemCount: state.cases.length,
-                            separatorBuilder: (_, _) =>
-                                const SizedBox(height: AppSpacing.sm),
-                            itemBuilder: (context, index) => _CaseCard(
-                              item: state.cases[index],
-                              people: state.people,
-                              canWrite: canWrite,
-                              canPay: canPay,
-                              saving: state.saving,
-                            ),
-                          ),
-                        ),
-                ),
+                if (state.cases.isEmpty)
+                  AdminEmptyState(
+                    icon: AppIcons.user,
+                    message: HrOffboardingStrings.empty,
+                  )
+                else
+                  ...cards,
               ],
             ),
-          );
-        },
+          ),
+        );
+      }
+      return AdminPageFrame(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            header,
+            if (state.cases.isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.md),
+              _summary(state.cases),
+            ],
+            if (state.error != null) AdminInlineError(message: state.error!),
+            const SizedBox(height: AppSpacing.md),
+            Expanded(
+              child: state.cases.isEmpty
+                  ? AdminEmptyState(
+                      icon: AppIcons.user,
+                      message: HrOffboardingStrings.empty,
+                    )
+                  : RefreshIndicator(
+                      onRefresh: cubit.load,
+                      child: ListView.separated(
+                        padding: EdgeInsets.zero,
+                        itemCount: state.cases.length,
+                        separatorBuilder: (_, _) =>
+                            const SizedBox(height: AppSpacing.sm),
+                        itemBuilder: (context, index) => cards[index * 2],
+                      ),
+                    ),
+            ),
+          ],
+        ),
       );
+    },
+  );
 
   Future<void> _start(
     BuildContext context,
@@ -176,6 +214,7 @@ class _OffboardingBody extends StatelessWidget {
           icon: AppIcons.user,
           iconBackground: AppColor.adminAccentSurface,
           iconColor: AppColor.adminAccent,
+          labelColor: AppColor.greyColor,
           compact: true,
         ),
         AdminMetricCard(
@@ -184,6 +223,7 @@ class _OffboardingBody extends StatelessWidget {
           icon: AppIcons.time01,
           iconBackground: AppColor.adminWarningSurface,
           iconColor: AppColor.adminWarning,
+          labelColor: AppColor.greyColor,
           compact: true,
         ),
         AdminMetricCard(
@@ -192,6 +232,7 @@ class _OffboardingBody extends StatelessWidget {
           icon: AppIcons.checkmarkCircle01,
           iconBackground: AppColor.trendPositiveSurface,
           iconColor: AppColor.trendPositive,
+          labelColor: AppColor.greyColor,
           compact: true,
         ),
       ],

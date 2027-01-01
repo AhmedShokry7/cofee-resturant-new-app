@@ -935,99 +935,66 @@ class _BannerDraftItem extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // الصورة المصغّرة: النقر عليها يرفع صورة جديدة — بلا زر
-              // رفع منفصل يشغل مساحة. عند الرفع طبقة تحميل فوقها.
-              GestureDetector(
-                onTap: uploading ? null : onUpload,
-                child: Stack(
-                  children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(
-                        VisualEditorTokens.radiusSm,
-                      ),
-                      child: SizedBox(
-                        width: 64,
-                        height: 64,
-                        child: hasImage
-                            ? CachedNetworkImage(
-                                imageUrl: imageUrl,
-                                fit: BoxFit.cover,
-                                errorWidget: (_, _, _) =>
-                                    _uploadPlaceholder(context, dark, muted),
-                              )
-                            : _uploadPlaceholder(context, dark, muted),
-                      ),
-                    ),
-                    if (uploading)
-                      Positioned.fill(
-                        child: ColoredBox(
-                          color: Colors.black.withValues(alpha: 0.4),
-                          child: const Center(
-                            child: SizedBox.square(
-                              dimension: 18,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
+              Expanded(
+                child: Text(
+                  '${S.editorBanner} ${index + 1}',
+                  style: Theme.of(context).textTheme.labelLarge
+                      ?.copyWith(color: body),
                 ),
               ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            '${S.banners} ${index + 1}',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: AppFontWeights.semiBold,
-                              color: body,
-                            ),
-                          ),
-                        ),
-                        InkWell(
-                          onTap: onDelete,
-                          borderRadius: BorderRadius.circular(
-                            VisualEditorTokens.radiusSm,
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.all(3),
-                            child: Icon(
-                              AppIcons.delete01,
-                              size: 15,
-                              color: muted,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      hasImage
-                          ? (AppLocale.instance.isArabic
-                                ? 'انقر الصورة لتبديلها'
-                                : 'Tap the image to replace it')
-                          : (AppLocale.instance.isArabic
-                                ? 'لا صورة بعد — انقر المربع لرفعها'
-                                : 'No image yet — tap to upload'),
-                      style: TextStyle(fontSize: 10, color: muted),
-                    ),
-                  ],
+              TextButton.icon(
+                onPressed: uploading ? null : onUpload,
+                icon: Icon(
+                  hasImage ? AppIcons.edit01 : AppIcons.upload01,
+                  size: 16,
                 ),
+                label: Text(hasImage ? S.changeImage : S.addImage),
+                style: TextButton.styleFrom(
+                  foregroundColor: VisualEditorTokens.accent(context),
+                ),
+              ),
+              IconButton(
+                tooltip: S.delete,
+                onPressed: onDelete,
+                icon: Icon(AppIcons.delete01, size: 16, color: muted),
               ),
             ],
           ),
-          const SizedBox(height: AppSpacing.sm),
+          AspectRatio(
+            key: ValueKey('banner-preview-$index'),
+            aspectRatio: 16 / 9,
+            child: Material(
+              clipBehavior: Clip.antiAlias,
+              borderRadius: BorderRadius.circular(VisualEditorTokens.radiusSm),
+              color: VisualEditorTokens.surfaceSecondary(context),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (hasImage)
+                    CachedNetworkImage(
+                      imageUrl: imageUrl,
+                      fit: BoxFit.contain,
+                      errorWidget: (_, _, _) =>
+                          _uploadPlaceholder(context, dark, muted),
+                    )
+                  else
+                    _uploadPlaceholder(context, dark, muted),
+                  if (uploading)
+                    const Center(
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  else
+                    Semantics(
+                      button: true,
+                      label: hasImage ? S.changeImage : S.addImage,
+                      child: InkWell(onTap: onUpload),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
           // الوجهة: قائمة نوع مضغوطة ثم حقلها الخاص إن وجد.
           DropdownButtonFormField<String>(
             key: ValueKey('banner-target-type-$targetType'),
@@ -1042,7 +1009,8 @@ class _BannerDraftItem extends StatelessWidget {
                 ? targetType
                 : 'none',
             isDense: true,
-            style: TextStyle(fontSize: 12, color: body),
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(color: body),
+            isExpanded: true,
             decoration: _targetDecoration(context, S.targetType),
             items: [
               DropdownMenuItem(value: 'none', child: Text(S.none)),
@@ -1073,51 +1041,56 @@ class _BannerDraftItem extends StatelessWidget {
                         .where((asset) => asset.kind == kind)
                         .toList(growable: false);
                 final ids = assets.map((asset) => asset.id).toSet();
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                final missing =
+                    targetId.isNotEmpty &&
+                    !ids.contains(targetId) &&
+                    snapshot.connectionState == ConnectionState.done;
+                return Row(
                   children: [
-                    DropdownButtonFormField<String>(
-                      key: ValueKey(
-                        'banner-target-choice-$targetType-$targetId',
-                      ),
-                      initialValue: ids.contains(targetId) ? targetId : null,
-                      isDense: true,
-                      style: TextStyle(fontSize: 12, color: body),
-                      decoration: _targetDecoration(
-                        context,
-                        targetType == 'category'
-                            ? S.targetCategory
-                            : targetType == 'product'
-                            ? S.targetProduct
-                            : S.bundles,
-                      ),
-                      items: [
-                        for (final asset in assets)
-                          DropdownMenuItem(
-                            value: asset.id,
-                            child: Text(
-                              asset.label,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                    Expanded(
+                      child: DropdownButtonFormField<String>(
+                        key: ValueKey(
+                          'banner-target-choice-$targetType-$targetId',
+                        ),
+                        initialValue: ids.contains(targetId) ? targetId : null,
+                        isExpanded: true,
+                        hint: missing
+                            ? Text(
+                                S.unlistedBannerTarget,
+                                overflow: TextOverflow.ellipsis,
+                              )
+                            : null,
+                        isDense: true,
+                        style: Theme.of(context).textTheme.bodySmall
+                            ?.copyWith(color: body),
+                        decoration: _targetDecoration(
+                          context,
+                          targetType == 'category'
+                              ? S.targetCategory
+                              : targetType == 'product'
+                              ? S.targetProduct
+                              : S.bundles,
+                        ),
+                        items: [
+                          for (final asset in assets)
+                            DropdownMenuItem(
+                              value: asset.id,
+                              child: Text(
+                                asset.label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
-                          ),
-                      ],
-                      onChanged: (value) {
-                        if (value != null) onTargetIdChanged(value);
-                      },
-                    ),
-                    const SizedBox(height: AppSpacing.xs),
-                    TextFormField(
-                      key: ValueKey('banner-target-id-$targetId'),
-                      initialValue: targetId,
-                      style: const TextStyle(fontSize: 12),
-                      decoration: _targetDecoration(
-                        context,
-                        AppLocale.instance.isArabic
-                            ? 'أو أدخل المعرّف يدويًا'
-                            : 'Or enter the ID manually',
+                        ],
+                        onChanged: (value) {
+                          if (value != null) onTargetIdChanged(value);
+                        },
                       ),
-                      onChanged: onTargetIdChanged,
+                    ),
+                    IconButton(
+                      tooltip: S.manualBannerTarget,
+                      icon: Icon(AppIcons.keyboard, size: 18, color: muted),
+                      onPressed: () => _editTargetId(context),
                     ),
                   ],
                 );
@@ -1137,6 +1110,39 @@ class _BannerDraftItem extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  Future<void> _editTargetId(BuildContext context) async {
+    var draft = targetId;
+    final result = await showDialog<String>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: Text(S.manualBannerTarget),
+        content: SizedBox(
+          width: AppDimensions.dialogFormWidth,
+          child: TextFormField(
+            initialValue: targetId,
+            autofocus: true,
+            textDirection: TextDirection.ltr,
+            onChanged: (value) => draft = value,
+            onFieldSubmitted: (value) => Navigator.pop(dialog, value.trim()),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog),
+            child: Text(S.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialog, draft.trim()),
+            child: Text(S.save),
+          ),
+        ],
+      ),
+    );
+    if (context.mounted && result != null && result != targetId) {
+      onTargetIdChanged(result);
+    }
   }
 
   Widget _uploadPlaceholder(BuildContext context, bool dark, Color muted) =>

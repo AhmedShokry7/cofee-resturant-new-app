@@ -16,6 +16,7 @@ class ProfileMenuTile extends StatelessWidget {
     this.showDivider = true,
     this.iconColor,
     this.labelColor,
+    this.trailing,
   });
 
   final IconData icon;
@@ -32,9 +33,15 @@ class ProfileMenuTile extends StatelessWidget {
   final bool showDivider;
   final Color? iconColor;
   final Color? labelColor;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
+    final resolvedIconColor =
+        iconColor ??
+        (AppColor.isDarkMode
+            ? AppColor.textPrimary
+            : AppColor.primaryColorDeep);
     return Column(
       children: [
         Semantics(
@@ -59,21 +66,24 @@ class ProfileMenuTile extends StatelessWidget {
                   child: Row(
                     children: [
                       Container(
-                        width: AppSizes.px44,
-                        height: AppSizes.px44,
+                        width: AppSizes.px42,
+                        height: AppSizes.px42,
                         decoration: BoxDecoration(
                           color:
                               iconColor?.withValues(alpha: 0.1) ??
-                              AppColor.lightGreyColor,
-                          borderRadius: BorderRadius.circular(
-                            AppDimensions.controlRadius,
+                              AppColor.primarySoft,
+                          borderRadius: BorderRadius.circular(AppRadius.r14),
+                          border: Border.all(
+                            color:
+                                iconColor?.withValues(alpha: 0.18) ??
+                                AppColor.primaryRing.withAlpha(45),
                           ),
                         ),
                         child: Center(
                           child: AppIcon(
                             icon,
                             size: AppIconSize.xl,
-                            color: iconColor ?? AppColor.textSecondary,
+                            color: resolvedIconColor,
                           ),
                         ),
                       ),
@@ -86,6 +96,8 @@ class ProfileMenuTile extends StatelessWidget {
                             ExcludeSemantics(
                               child: Text(
                                 label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 style: AppFonts.semiBold14(context)
                                     .copyWith(color: labelColor),
                               ),
@@ -95,22 +107,39 @@ class ProfileMenuTile extends StatelessWidget {
                               ExcludeSemantics(
                                 child: Text(
                                   subtitle!,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
                                   style: AppFonts.regular12(context)
-                                      .copyWith(color: AppColor.greyColor),
+                                      .copyWith(color: AppColor.textSecondary),
                                 ),
                               ),
                             ],
                           ],
                         ),
                       ),
-                      if (opensPage)
+                      if (trailing != null) ...[
+                        SizedBox(width: AppSpacing.sm),
+                        trailing!,
+                      ] else if (opensPage) ...[
+                        SizedBox(width: AppSpacing.sm),
                         ExcludeSemantics(
-                          child: AppIcon(
-                            DirectionAwareIcons.forward(context),
-                            muted: true,
-                            size: AppSizes.px20,
+                          child: Container(
+                            width: AppSizes.px28,
+                            height: AppSizes.px28,
+                            decoration: BoxDecoration(
+                              color: AppColor.lightGreyColor,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Center(
+                              child: AppIcon(
+                                DirectionAwareIcons.forward(context),
+                                muted: true,
+                                size: AppSizes.px16,
+                              ),
+                            ),
                           ),
                         ),
+                      ],
                     ],
                   ),
                 ),
@@ -121,7 +150,7 @@ class ProfileMenuTile extends StatelessWidget {
         if (showDivider)
           Padding(
             padding: EdgeInsetsDirectional.only(
-              start: AppSpacing.lg,
+              start: AppSpacing.lg + AppSizes.px42 + AppSpacing.md,
               end: AppSpacing.lg,
             ),
             child: const Divider(height: AppSizes.px1),

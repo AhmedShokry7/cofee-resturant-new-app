@@ -23,6 +23,8 @@ class AdminFilterButton<T> extends StatelessWidget {
     this.filterLabel,
     this.buttonLabel,
     this.buttonIcon = AppIcons.filter,
+    this.minHeight = AppDimensions.toolbarActionHeight,
+    this.clearButtonSize = 32,
     this.allLabel,
     this.allValue,
     this.hasActiveFilter = false,
@@ -52,6 +54,14 @@ class AdminFilterButton<T> extends StatelessWidget {
   /// أيقونة سطح الزر؛ تقصور على أيقونة التصفية.
   final IconData buttonIcon;
 
+  /// Minimum popup trigger height. Dense legacy toolbars keep their existing
+  /// token; touch-first surfaces can request the platform 48 px target.
+  final double minHeight;
+
+  /// Clear action target size for touch-first filters. Dense legacy filters
+  /// keep their existing compact target by default.
+  final double clearButtonSize;
+
   /// اسم خيار «الكل» في صدر القائمة، مع قيمته في [allValue] — وقد تكون
   /// القيمة نفسها `null` حين يعني «الكل» بلا تصفية.
   final String? allLabel;
@@ -76,7 +86,7 @@ class AdminFilterButton<T> extends StatelessWidget {
           tooltip: S.clearFilters,
           onPressed: onClearFilter,
           style: IconButton.styleFrom(
-            fixedSize: const Size(32, 32),
+            fixedSize: Size(clearButtonSize, clearButtonSize),
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             padding: EdgeInsets.zero,
           ),
@@ -99,10 +109,7 @@ class AdminFilterButton<T> extends StatelessWidget {
         _entry(context, option, optionLabel(option), option == filter),
     ],
     child: ConstrainedBox(
-      constraints: const BoxConstraints(
-        minHeight: AppDimensions.toolbarActionHeight,
-        minWidth: 48,
-      ),
+      constraints: BoxConstraints(minHeight: minHeight, minWidth: 48),
       child: AdminToolbarSurface(
         label: buttonLabel ?? S.filterAction,
         icon: buttonIcon,

@@ -13,11 +13,47 @@ class _InvoiceRepository implements OrderInvoiceRepository {
 
   final Future<OrderInvoice?> result;
   int calls = 0;
+  final intents = <String>[];
+  final artifacts = <String>[];
+  final adjustmentIntents = <String>[];
+  final adjustmentArtifacts = <String>[];
 
   @override
-  Future<OrderInvoice?> invoiceForOrder(String orderId) {
+  Future<OrderInvoice?> invoiceForOrder(
+    String orderId, {
+    String intent = 'view',
+    String artifact = 'pdfa3_xml',
+  }) {
     calls++;
+    intents.add(intent);
+    artifacts.add(artifact);
     return result;
+  }
+
+  @override
+  Future<OrderInvoiceAdjustment?> invoiceAdjustmentDocument(
+    OrderInvoiceAdjustment adjustment, {
+    String intent = 'view',
+    String artifact = 'pdfa3_xml',
+  }) => _recordAdjustmentAction(adjustment, intent: intent, artifact: artifact);
+
+  Future<OrderInvoiceAdjustment?> _recordAdjustmentAction(
+    OrderInvoiceAdjustment adjustment, {
+    required String intent,
+    required String artifact,
+  }) async {
+    adjustmentIntents.add(intent);
+    adjustmentArtifacts.add(artifact);
+    return adjustment.withDocument(
+      documentStatus: 'ready',
+      documentUrl:
+          'https://storage.example/signed/${adjustment.adjustmentNumber}.pdf',
+      xmlDocumentUrl:
+          'https://storage.example/signed/${adjustment.adjustmentNumber}.xml',
+      deliveryHistory: [
+        {'intent': intent, 'outcome': 'authorized'},
+      ],
+    );
   }
 }
 
@@ -26,6 +62,8 @@ OrderInvoice _invoice({
   String invoiceNumber = 'INV-100',
   DateTime? issuedAt,
   String? documentUrl,
+  String? xmlDocumentUrl,
+  List<OrderInvoiceAdjustment> adjustments = const [],
   Map<String, dynamic> snapshot = const {},
 }) => OrderInvoice(
   invoiceId: 'invoice-1',
@@ -36,6 +74,8 @@ OrderInvoice _invoice({
   currencyCode: 'SAR',
   snapshot: snapshot,
   documentUrl: documentUrl,
+  xmlDocumentUrl: xmlDocumentUrl,
+  adjustments: adjustments,
 );
 
 Widget _app(
@@ -81,6 +121,104 @@ void main() {
     await tester.tap(find.text(S.downloadInvoice));
     await tester.pumpAndSettle();
     expect(find.text(S.invoiceDownloadFailed), findsOneWidget);
+    expect(repository.intents, ['view', 'download']);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('prints through an authorized short-lived document URL', (
+    tester,
+  ) async {
+    final repository = _InvoiceRepository(
+      Future.value(
+        _invoice(documentUrl: 'https://storage.example/signed/invoice.pdf'),
+      ),
+    );
+    Uri? opened;
+    await tester.pumpWidget(
+      _app(
+        repository,
+        open: (uri) async {
+          opened = uri;
+          return true;
+        },
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(S.invoicePrint));
+    await tester.pumpAndSettle();
+    expect(opened?.path, '/signed/invoice.pdf');
+    expect(repository.intents, ['view', 'print']);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('downloads signed XML with a separate audited action', (
+    tester,
+  ) async {
+    final repository = _InvoiceRepository(
+      Future.value(
+        _invoice(
+          documentUrl: 'https://storage.example/signed/invoice.pdf',
+          xmlDocumentUrl: 'https://storage.example/signed/invoice.xml',
+        ),
+      ),
+    );
+    Uri? opened;
+    await tester.pumpWidget(
+      _app(
+        repository,
+        open: (uri) async {
+          opened = uri;
+          return true;
+        },
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(S.invoiceDownloadXml));
+    await tester.pumpAndSettle();
+    expect(opened?.path, '/signed/invoice.xml');
+    expect(repository.intents, ['view', 'download']);
+    expect(repository.artifacts, ['pdfa3_xml', 'xml']);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('delivers a cleared credit note through its owner-scoped URL', (
+    tester,
+  ) async {
+    final adjustment = OrderInvoiceAdjustment(
+      adjustmentId: 'adjustment-1',
+      adjustmentNumber: 'CN-100',
+      documentType: 'credit_note',
+      status: 'reported',
+      amount: 11.5,
+      currencyCode: 'SAR',
+      documentStatus: 'pending',
+      issuedAt: DateTime.utc(2026, 11, 24),
+    );
+    final repository = _InvoiceRepository(
+      Future.value(
+        _invoice(
+          documentUrl: 'https://storage.example/signed/INV-100.pdf',
+          adjustments: [adjustment],
+        ),
+      ),
+    );
+    Uri? opened;
+    await tester.pumpWidget(
+      _app(
+        repository,
+        open: (uri) async {
+          opened = uri;
+          return true;
+        },
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('CN-100'), findsOneWidget);
+    await tester.tap(find.text(S.invoiceDownloadXml));
+    await tester.pumpAndSettle();
+    expect(opened?.path, '/signed/CN-100.xml');
+    expect(repository.adjustmentIntents, ['download']);
+    expect(repository.adjustmentArtifacts, ['xml']);
     expect(tester.takeException(), isNull);
   });
 

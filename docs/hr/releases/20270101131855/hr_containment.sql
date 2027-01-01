@@ -1,0 +1,11 @@
+revoke execute on function public.admin_hr_employee_obligations(date,date,uuid) from authenticated,anon,public;
+revoke execute on function public.admin_hr_obligation_staff() from authenticated,anon,public;
+revoke execute on function public.admin_hr_save_employee_obligation(uuid,uuid,text,text,date,numeric,numeric,numeric,text,text,date,uuid,text,integer,text) from authenticated,anon,public;
+revoke execute on function public.admin_hr_housing_overview(date) from authenticated,anon,public;
+revoke execute on function public.admin_hr_housing_staff() from authenticated,anon,public;
+revoke execute on function public.admin_hr_housing_branches() from authenticated,anon,public;
+revoke execute on function public.admin_hr_save_housing_site(uuid,uuid,text,text,numeric,integer,date,date,integer) from authenticated,anon,public;
+revoke execute on function public.admin_hr_assign_housing(uuid,uuid,date,date) from authenticated,anon,public;
+revoke execute on function public.admin_hr_end_housing_occupancy(uuid,date) from authenticated,anon,public;
+revoke execute on function public.admin_hr_obligation_dashboard(date,uuid) from authenticated,anon,public;
+notify pgrst,'reload schema';

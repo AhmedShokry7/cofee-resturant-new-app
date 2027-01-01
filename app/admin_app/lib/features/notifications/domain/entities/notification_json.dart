@@ -21,11 +21,36 @@ String? notificationText(Object? value) {
   return text.isEmpty ? null : text;
 }
 
-/// Removes provider and transport details from error values returned by RPCs.
-/// Older rows may contain response bodies or endpoint details written before
-/// the Edge Functions began storing stable failure categories.
-String? notificationErrorCode(Object? value) =>
-    notificationText(value) == null ? null : 'delivery_failure';
+/// Keeps only stable error categories returned by RPCs. Older rows may contain
+/// provider bodies, URLs, or tokens, so unknown text is always collapsed.
+String? notificationErrorCode(Object? value) {
+  final code = notificationText(value);
+  if (code == null) return null;
+  const safeCodes = {
+    'no_address',
+    'no_device_token',
+    'push_disabled',
+    'email_disabled',
+    'type_disabled',
+    'channel_not_targeted',
+    'marketing_consent_required',
+    'marketing_consent_revoked',
+    'email_not_verified',
+    'email_not_configured',
+    'service_account_not_configured',
+    'push_provider_failure',
+    'email_provider_failure',
+    'brevo_transport_failure',
+    'push_delivery_internal_failure',
+    'email_delivery_internal_failure',
+    'delivery_failure',
+  };
+  if (safeCodes.contains(code) ||
+      RegExp(r'^fcm_provider_rejected_[1-5][0-9]{2}$').hasMatch(code)) {
+    return code;
+  }
+  return 'delivery_failure';
+}
 
 /// The pg_net error field can contain arbitrary transport diagnostics.
 String? notificationWebhookErrorCode(Object? value) =>

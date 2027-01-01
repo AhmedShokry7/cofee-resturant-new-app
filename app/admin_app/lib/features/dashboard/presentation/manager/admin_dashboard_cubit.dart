@@ -33,6 +33,8 @@ class AdminDashboardCubit extends Cubit<AdminDashboardState> {
   final SaveRevenueTargetUseCase _saveTarget;
   final PostgresChangesFeed? _liveFeed;
   int _loadRequest = 0;
+  bool _reading = false;
+  bool _pendingLiveRefresh = false;
   bool _liveStarted = false;
   bool _isShown = true;
 
@@ -45,6 +47,10 @@ class AdminDashboardCubit extends Cubit<AdminDashboardState> {
     _liveStarted = true;
     _liveFeed?.start(() {
       if (isClosed || !_isShown) return;
+      if (_reading) {
+        _pendingLiveRefresh = true;
+        return;
+      }
       unawaited(load());
     });
   }
@@ -60,6 +66,8 @@ class AdminDashboardCubit extends Cubit<AdminDashboardState> {
   Future<void> load() async {
     if (isClosed) return;
     final request = ++_loadRequest;
+    _reading = true;
+    _pendingLiveRefresh = false;
     emit(
       state.copyWith(status: AdminDashboardStatus.loading, clearError: true),
     );
@@ -81,6 +89,14 @@ class AdminDashboardCubit extends Cubit<AdminDashboardState> {
           errorMessage: adminErrorMessage(error),
         ),
       );
+    } finally {
+      // A newer manual refresh owns any subsequent live events.
+      if (request == _loadRequest) {
+        _reading = false;
+        if (_pendingLiveRefresh && _isShown && !isClosed) {
+          unawaited(load());
+        }
+      }
     }
   }
 
@@ -119,6 +135,7 @@ class AdminDashboardCubit extends Cubit<AdminDashboardState> {
 
   @override
   Future<void> close() async {
+    _isShown = false;
     await _liveFeed?.dispose();
     return super.close();
   }

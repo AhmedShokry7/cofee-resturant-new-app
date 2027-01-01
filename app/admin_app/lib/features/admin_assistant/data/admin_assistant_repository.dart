@@ -1,5 +1,10 @@
 import 'dart:convert';
 
+import '../local/controller.dart';
+import '../local/models.dart';
+import '../local/bridge.dart';
+import '../local/agent.dart';
+
 import 'package:admin_app/core/locale/app_locale.dart';
 import 'package:admin_app/core/auth/admin_session.dart';
 import 'package:admin_app/core/services/supabase_service.dart';
@@ -25,6 +30,7 @@ class AdminAssistantHistoryUnavailableException implements Exception {
 /// Sends cafe knowledge and writing requests to the server-side assistant;
 /// operational facts are answered directly from permission-scoped snapshots.
 class AdminAssistantRepository {
+  bool usedCloudFallback = false;
   AdminAssistantRepository({this.client, this.session});
 
   /// Catalog/category save RPCs return the saved row without an `ok` field;
@@ -443,6 +449,7 @@ class AdminAssistantRepository {
     String? syntheticEvaluationToken,
     String? syntheticScenario,
   }) async {
+    usedCloudFallback = false;
     final resumeTaskId = _resumeTaskIdForNextReply;
     _resumeTaskIdForNextReply = null;
     _lastActionPreview = null;
@@ -487,6 +494,71 @@ class AdminAssistantRepository {
             assistantName: session?.fullName,
           );
       if (groundedKnowledge != null) return groundedKnowledge;
+    }
+    final local = LocalAi.instance;
+    try {
+      await local.init();
+    } catch (_) {
+      return AppLocale.instance.isArabic
+          ? 'تعذّر التحقق من إعدادات الخصوصية.'
+          : 'Could not verify privacy settings.';
+    }
+    if (local.mode != Mode.cloud) {
+      final arabic = AppLocale.instance.isArabic;
+      final clarify = arabic
+          ? 'حدّد طلب قراءة واحدًا أو معاينة إنشاء منتج.'
+          : 'Specify one supported read or a product creation preview.';
+      if (diagnosticMode || resumeTaskId != null) return clarify;
+      final contextual = AdminAssistantOfflineResponder.contextualizeQuery(
+        query,
+        history,
+      );
+      if (AdminAssistantOfflineResponder.isCustomerDataQuery(contextual)) {
+        return offlineReply(query, history: history);
+      }
+      final actor = _db.auth.currentUser?.id;
+      final answer = await local.run(contextual, arabic, (tool) async {
+        if (actor == null || _db.auth.currentUser?.id != actor) {
+          return null;
+        }
+        if (!permitsLocalCall(tool, contextual)) return null;
+        if (tool.tool == LocalToolName.catalogPreview) {
+          final preview = await _handleLocalCatalogAction(
+            query,
+            conversationId: conversationId,
+          );
+          if (preview == null) return null;
+          return LocalToolResult(
+            context: preview,
+            fallbackAnswer: preview,
+            deterministicFinal: true,
+          );
+        }
+        final toolQuery = localToolQuery(tool);
+        final data = await AdminAssistantLiveDataRepository(
+          client: _db,
+          session: session,
+        ).loadTool(tool.tool.wireName, period: tool.period);
+        if (data == null) return null;
+        final context = data.toPromptContext(arabic: arabic, query: toolQuery);
+        final deterministicComparison = RegExp(
+          r'compare|versus|\bvs\b|difference|قارن|مقارنة|الفرق',
+          caseSensitive: false,
+        ).hasMatch(contextual);
+        final fallback = await AdminAssistantOfflineResponder(_db).reply(
+          query,
+          history: history,
+          assistantName: session?.fullName,
+          businessData: data,
+        );
+        return LocalToolResult(
+          context: context,
+          fallbackAnswer: fallback,
+          deterministicFinal: deterministicComparison,
+        );
+      }, history: history);
+      if (answer != null) return answer;
+      usedCloudFallback = true;
     }
     final contextualQuery = AdminAssistantOfflineResponder.contextualizeQuery(
       query,

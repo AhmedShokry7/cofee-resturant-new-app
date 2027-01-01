@@ -88,6 +88,28 @@ void main() {
   setUpAll(loadGoldenFonts);
   setUp(() => AppLocale.instance.debugSet(AppLanguage.english));
   tearDown(() => AppLocale.instance.debugSet(AppLanguage.english));
+  testWidgets('filtered pickup queue overlaps open count lookup', (
+    tester,
+  ) async {
+    final cubit = AdminSubscriptionPickupCubit(
+      repository: AdminSubscriptionPickupRepository(
+        rpc: (_, body) async {
+          await Future<void>.delayed(const Duration(milliseconds: 80));
+          return [row('ready')];
+        },
+      ),
+    );
+    addTearDown(cubit.close);
+    final start = tester.binding.clock.now();
+    Duration? elapsed;
+    final loading = cubit
+        .setFilters(requestStatus: 'ready')
+        .then((_) => elapsed = tester.binding.clock.now().difference(start));
+    await tester.pump(const Duration(milliseconds: 170));
+    await loading;
+    expect(cubit.state.openCount, 1);
+    expect(elapsed, const Duration(milliseconds: 80));
+  });
   test(
     'RPC scopes list and sends only status/code, without monetary mutation',
     () async {

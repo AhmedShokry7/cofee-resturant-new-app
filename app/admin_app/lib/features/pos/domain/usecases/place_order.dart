@@ -16,6 +16,7 @@ class PlaceOrderUseCase {
     String? tableId,
     String? note,
     String? customerId,
+    Map<String, dynamic>? companyBuyer,
     List<Map<String, Object?>>? payments,
   }) => _repository.placeOrder(
     branchId: branchId,
@@ -26,6 +27,7 @@ class PlaceOrderUseCase {
     tableId: tableId,
     note: note,
     customerId: customerId,
+    companyBuyer: companyBuyer,
     payments: payments,
   );
 }

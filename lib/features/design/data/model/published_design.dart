@@ -845,8 +845,45 @@ class PublishedSection {
 /// رقم المخطط يعطّل القراءة لصدر لا يعرفه هذا التطبيق: طبقة من نسخة أحدث قد
 /// تحمل أدوارًا غير هذه، والأصل أن يرسم الزبون ما يعرف لا ما يخمّن.
 class PublishedDesign {
+  final Map<String, ScreenColors> screenColors;
+  static Map<String, ScreenColors> _readColors(Object? pages) {
+    final result = <String, ScreenColors>{};
+    if (pages is! List) return result;
+    for (final page in pages) {
+      if (page is! Map || page['root'] is! Map) continue;
+      final id = page['page'];
+      final props = page['root']['properties'];
+      if (id is! String || !_themeScreenKeys.contains(id) || props is! Map) {
+        continue;
+      }
+      String? read(String key) {
+        final value = props[key];
+        return value is String && RegExp(r'^#[a-fA-F0-9]{6}$').hasMatch(value)
+            ? value
+            : null;
+      }
+
+      final palette = (
+        primary: read('screenPrimary'),
+        background: read('screenBackground'),
+        surface: read('screenSurface'),
+        text: read('screenText'),
+      );
+      if (_encodeColors(palette).isNotEmpty) result[id] = palette;
+    }
+    return Map.unmodifiable(result);
+  }
+
+  static Map<String, String> _encodeColors(ScreenColors colors) => {
+    'screenPrimary': ?colors.primary,
+    'screenBackground': ?colors.background,
+    'screenSurface': ?colors.surface,
+    'screenText': ?colors.text,
+  };
+
   const PublishedDesign({
     this.schemaVersion = 0,
+    this.screenColors = const {},
     this.theme = PublishedTheme.none,
     this.homeSections = const <PublishedSection>[],
     this.categoriesSections = const <PublishedSection>[],
@@ -894,30 +931,42 @@ class PublishedDesign {
       {
         'page': 'home',
         'root': {
+          if (screenColors['home'] case final colors?)
+            'properties': _encodeColors(colors),
           'type': DesignWidgetTypes.pageHome,
           'children': <Map<String, dynamic>>[
             for (final section in homeSections) _sectionJson(section),
           ],
         },
       },
-      if (categoriesSections.isNotEmpty)
+      if (categoriesSections.isNotEmpty ||
+          screenColors.containsKey('categories'))
         {
           'page': 'categories',
           'root': {
+            if (screenColors['categories'] case final colors?)
+              'properties': _encodeColors(colors),
             'type': DesignWidgetTypes.pageHome,
             'children': <Map<String, dynamic>>[
               for (final section in categoriesSections) _sectionJson(section),
             ],
           },
         },
-      for (final pageId in extraSections.keys) ...[
-        if (extraSections[pageId]!.isNotEmpty)
+      for (final pageId in {
+        ...extraSections.keys,
+        ...screenColors.keys,
+      }..removeAll(['home', 'categories'])) ...[
+        if (screenColors.containsKey(pageId) ||
+            (extraSections[pageId]?.isNotEmpty ?? false))
           {
             'page': pageId,
             'root': {
+              if (screenColors[pageId] case final colors?)
+                'properties': _encodeColors(colors),
               'type': DesignWidgetTypes.pageHome,
               'children': <Map<String, dynamic>>[
-                for (final section in extraSections[pageId]!)
+                for (final section
+                    in extraSections[pageId] ?? const <PublishedSection>[])
                   _sectionJson(section),
               ],
             },
@@ -945,6 +994,7 @@ class PublishedDesign {
   bool operator ==(Object other) =>
       other is PublishedDesign &&
       other.schemaVersion == schemaVersion &&
+      mapEquals(other.screenColors, screenColors) &&
       other.theme == theme &&
       listEquals(other.homeSections, homeSections) &&
       listEquals(other.categoriesSections, categoriesSections) &&
@@ -953,6 +1003,9 @@ class PublishedDesign {
   @override
   int get hashCode => Object.hash(
     schemaVersion,
+    Object.hashAllUnordered(
+      screenColors.entries.map((e) => Object.hash(e.key, e.value)),
+    ),
     theme,
     Object.hashAll(homeSections),
     Object.hashAll(categoriesSections),
@@ -1010,6 +1063,7 @@ class PublishedDesign {
     }
     return PublishedDesign(
       schemaVersion: version.round(),
+      screenColors: _readColors(raw['pages']),
       theme: PublishedTheme.fromJson(raw['theme']),
       homeSections: _pageSections(raw['pages'], 'home'),
       categoriesSections: _pageSections(raw['pages'], 'categories'),
@@ -1063,3 +1117,10 @@ class PublishedDesign {
     return const <PublishedSection>[];
   }
 }
+
+typedef ScreenColors = ({
+  String? primary,
+  String? background,
+  String? surface,
+  String? text,
+});

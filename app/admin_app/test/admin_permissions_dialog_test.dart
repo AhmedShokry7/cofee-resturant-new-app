@@ -56,6 +56,21 @@ void main() {
   setUp(() => AppLocale.instance.debugSet(AppLanguage.english));
   tearDown(() => AppLocale.instance.debugSet(AppLanguage.english));
 
+  test('WPS permissions have distinct localized least-privilege labels', () {
+    expect(
+      permissionName('hr.payroll.wps.manage', isArabic: true),
+      'إدارة بيانات حماية الأجور',
+    );
+    expect(
+      permissionName('hr.payroll.wps.export', isArabic: false),
+      'Prepare wage protection exports',
+    );
+    expect(
+      permissionDescription('hr.payroll.wps.manage', isArabic: false),
+      contains('encrypted'),
+    );
+  });
+
   testWidgets('groups the catalogue and saves a toggle', (tester) async {
     final toggles = <(String, bool)>[];
     await _openDialog(

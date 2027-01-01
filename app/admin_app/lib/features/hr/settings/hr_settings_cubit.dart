@@ -100,6 +100,76 @@ class HrSettingsCubit extends Cubit<HrSettingsState> {
 
   final HrSettingsRepository _repository;
 
+  Future<bool> saveScheduleWorkHourPolicy({
+    required String basis,
+    required String sourceReference,
+    required DateTime effectiveOn,
+  }) async {
+    emit(state.copyWith(saving: true, clearError: true));
+    try {
+      await _repository.saveScheduleWorkHourPolicy(
+        basis: basis,
+        sourceReference: sourceReference,
+        effectiveOn: effectiveOn,
+      );
+      final values = await _repository.load();
+      if (!isClosed) {
+        emit(
+          state.copyWith(
+            status: HrSettingsStatus.ready,
+            saving: false,
+            values: values,
+            clearError: true,
+          ),
+        );
+      }
+      return true;
+    } catch (error) {
+      if (!isClosed) {
+        emit(state.copyWith(saving: false, error: adminErrorMessage(error)));
+      }
+      return false;
+    }
+  }
+
+  Future<bool> saveArticle99EmployeeWorkHourPolicy({
+    required String staffId,
+    required int dailyWorkLimitMinutes,
+    required String jobTitle,
+    required String establishmentActivity,
+    required String sourceReference,
+    required DateTime effectiveFrom,
+  }) async {
+    emit(state.copyWith(saving: true, clearError: true));
+    try {
+      await _repository.saveArticle99EmployeeWorkHourPolicy(
+        staffId: staffId,
+        dailyWorkLimitMinutes: dailyWorkLimitMinutes,
+        jobTitle: jobTitle,
+        establishmentActivity: establishmentActivity,
+        sourceReference: sourceReference,
+        effectiveFrom: effectiveFrom,
+      );
+      final values = await _repository.load();
+      if (!isClosed) {
+        emit(
+          state.copyWith(
+            status: HrSettingsStatus.ready,
+            saving: false,
+            values: values,
+            clearError: true,
+          ),
+        );
+      }
+      return true;
+    } catch (error) {
+      if (!isClosed) {
+        emit(state.copyWith(saving: false, error: adminErrorMessage(error)));
+      }
+      return false;
+    }
+  }
+
   Future<void> load() async {
     emit(state.copyWith(status: HrSettingsStatus.loading, clearError: true));
     try {

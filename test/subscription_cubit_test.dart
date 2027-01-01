@@ -98,6 +98,7 @@ class _FakeRepository implements SubscriptionRepository {
   @override
   Future<CustomerSubscription> subscribe({
     required String planId,
+    required String branchId,
     required bool autoRenew,
     required String idempotencyKey,
   }) async {
@@ -119,6 +120,7 @@ class _FakeRepository implements SubscriptionRepository {
   @override
   Future<CustomerSubscription> renew({
     required String subscriptionId,
+    required String branchId,
     required String paymentReference,
     required String idempotencyKey,
   }) async {
@@ -251,10 +253,13 @@ void main() {
             );
           }
           if (request.url.path.endsWith(
-            '/rest/v1/rpc/create_pending_subscription',
+            '/rest/v1/rpc/begin_subscription_fiscal_cycle',
           )) {
             final params = jsonDecode(request.body) as Map<String, dynamic>;
             createdPlanId = params['p_plan_id'] as String;
+            expect(params['p_branch_id'], 'branch-1');
+            expect(params['p_event_kind'], 'renewal');
+            expect(params['p_source_subscription_id'], 'selected-active');
             return http.Response(
               jsonEncode('rpc-created'),
               200,
@@ -273,6 +278,7 @@ void main() {
 
       final renewed = await SubscriptionRepositoryImpl(client: client).renew(
         subscriptionId: 'selected-active',
+        branchId: 'branch-1',
         paymentReference: 'unused-legacy-argument',
         idempotencyKey: 'renewal-intent-1',
       );
@@ -325,7 +331,10 @@ void main() {
             ),
           ];
 
-        final cubit = SubscriptionCubit(repository: repository);
+        final cubit = SubscriptionCubit(
+          repository: repository,
+          branchId: 'b-1',
+        );
         await cubit.load();
 
         expect(cubit.state.usage?.single.productName, 'Latte');
@@ -370,7 +379,7 @@ void main() {
         )
         ..usageError = StateError('offline');
 
-      final cubit = SubscriptionCubit(repository: repository);
+      final cubit = SubscriptionCubit(repository: repository, branchId: 'b-1');
       await cubit.load();
 
       expect(cubit.state.subscription?.id, 'sub-1');
@@ -387,7 +396,10 @@ void main() {
         final repository = _FakeRepository()
           ..plansError = StateError('offline');
 
-        final cubit = SubscriptionCubit(repository: repository);
+        final cubit = SubscriptionCubit(
+          repository: repository,
+          branchId: 'b-1',
+        );
         await cubit.load();
 
         expect(cubit.state.loading, isFalse);
@@ -405,7 +417,10 @@ void main() {
             'timeout after the row was written',
           );
 
-        final cubit = SubscriptionCubit(repository: repository);
+        final cubit = SubscriptionCubit(
+          repository: repository,
+          branchId: 'b-1',
+        );
         await cubit.subscribe(_plan(), autoRenew: false);
         await cubit.subscribe(_plan(), autoRenew: false);
 
@@ -422,7 +437,7 @@ void main() {
     test('a second intent gets its own idempotency key', () async {
       final repository = _FakeRepository();
 
-      final cubit = SubscriptionCubit(repository: repository);
+      final cubit = SubscriptionCubit(repository: repository, branchId: 'b-1');
       await cubit.subscribe(_plan(), autoRenew: false);
       await cubit.subscribe(_plan(), autoRenew: false);
 
@@ -458,7 +473,10 @@ void main() {
             planId: 'plan-0',
           );
 
-        final cubit = SubscriptionCubit(repository: repository);
+        final cubit = SubscriptionCubit(
+          repository: repository,
+          branchId: 'b-1',
+        );
         await cubit.load();
 
         final created = await cubit.subscribe(
@@ -478,7 +496,10 @@ void main() {
       () async {
         final gate = Completer<void>();
         final repository = _FakeRepository()..writeGate = gate;
-        final cubit = SubscriptionCubit(repository: repository);
+        final cubit = SubscriptionCubit(
+          repository: repository,
+          branchId: 'b-1',
+        );
 
         final first = cubit.subscribe(_plan(), autoRenew: false);
         expect(await cubit.subscribe(_plan(), autoRenew: false), isNull);
@@ -498,7 +519,7 @@ void main() {
           planId: 'plan-1',
         );
 
-      final cubit = SubscriptionCubit(repository: repository);
+      final cubit = SubscriptionCubit(repository: repository, branchId: 'b-1');
       await cubit.load();
 
       final renewed = await cubit.renew();
@@ -526,7 +547,10 @@ void main() {
           ..subscription = pending
           ..subscriptionsToReturn = [pending, active];
 
-        final cubit = SubscriptionCubit(repository: repository);
+        final cubit = SubscriptionCubit(
+          repository: repository,
+          branchId: 'b-1',
+        );
         await cubit.load();
 
         expect(cubit.state.subscription?.id, 'sub-active');
@@ -638,7 +662,10 @@ void main() {
             id: 'sub-1',
             planId: 'plan-1',
           );
-        final cubit = SubscriptionCubit(repository: repository);
+        final cubit = SubscriptionCubit(
+          repository: repository,
+          branchId: 'b-1',
+        );
         await cubit.load();
         await cubit.showQr();
 

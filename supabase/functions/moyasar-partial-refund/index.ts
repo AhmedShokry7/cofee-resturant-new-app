@@ -26,24 +26,32 @@ export async function handleRequest(req: Request): Promise<Response> {
   try {
     const body = await req.json();
     const orderId = body.order_id;
+    const transactionId = body.transaction_id;
     const amountMinor = body.amount_minor;
     const requestId = body.request_id;
-    if (typeof orderId !== "string" ||
-        !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(orderId) ||
+    const isSubscriptionRefund = typeof transactionId === "string";
+    const targetId = isSubscriptionRefund ? transactionId : orderId;
+    if ((isSubscriptionRefund && typeof orderId === "string") ||
+        typeof targetId !== "string" ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(targetId) ||
         !Number.isSafeInteger(amountMinor) || amountMinor < 1 ||
         typeof requestId !== "string" ||
         !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(requestId)) {
       return json({ error: "invalid_partial_refund" }, 400);
     }
-    const payment = await userRpc(req, "admin_prepare_moyasar_partial_refund", {
-      p_order_id: orderId,
-    });
+    const payment = isSubscriptionRefund
+      ? await userRpc(req, "admin_prepare_subscription_refund", {
+        p_transaction_id: transactionId,
+      })
+      : await userRpc(req, "admin_prepare_moyasar_partial_refund", {
+        p_order_id: orderId,
+      });
     const currency = String(payment.currency_code ?? "").toUpperCase();
     if (currency !== "SAR") return json({ error: "unsupported_currency" }, 409);
     const totalMinor = amountInMinorUnits(Number(payment.transaction_amount), currency);
     const priorMinor = amountInMinorUnits(Number(payment.prior_refunded), currency);
     const remainingMinor = amountInMinorUnits(Number(payment.remaining_amount), currency);
-    if (amountMinor >= remainingMinor || priorMinor + remainingMinor !== totalMinor) {
+    if (amountMinor > remainingMinor || priorMinor + remainingMinor !== totalMinor) {
       return json({ error: "invalid_partial_refund" }, 400);
     }
     stage = "refund_reservation";
@@ -62,7 +70,12 @@ export async function handleRequest(req: Request): Promise<Response> {
       method: "POST", body: JSON.stringify({ p_refund_id: refund.refund_id }),
     });
     if (refund.status === "succeeded") {
-      return json({ status: "partially_refunded", refund_id: refund.refund_id });
+      const creditNote = isSubscriptionRefund
+        ? await serviceFetch("/rpc/record_subscription_refund_credit_note", {
+          method: "POST", body: JSON.stringify({ p_refund_id: refund.refund_id }),
+        })
+        : null;
+      return json({ status: "refunded", refund_id: refund.refund_id, credit_note: creditNote });
     }
     if (refund.status !== "pending") return json({ error: "refund_confirmation_pending" }, 409);
     stage = "provider_refund";
@@ -127,7 +140,7 @@ export async function handleRequest(req: Request): Promise<Response> {
       }
     }
     stage = "refund_record";
-    await serviceFetch("/rpc/complete_payment_refund", {
+    const completion = await serviceFetch("/rpc/complete_payment_refund", {
       method: "POST",
       body: JSON.stringify({
         p_refund_id: refund.refund_id, p_status: "succeeded",
@@ -137,7 +150,16 @@ export async function handleRequest(req: Request): Promise<Response> {
           ? "partial_refund_recovered" : "partial_refund_post" },
       }),
     });
-    return json({ status: "partially_refunded", refund_id: refund.refund_id });
+    const creditNote = isSubscriptionRefund
+      ? await serviceFetch("/rpc/record_subscription_refund_credit_note", {
+        method: "POST", body: JSON.stringify({ p_refund_id: refund.refund_id }),
+      })
+      : null;
+    return json({
+      status: completion?.fully_refunded === true ? "refunded" : "partially_refunded",
+      refund_id: refund.refund_id,
+      credit_note: creditNote,
+    });
   } catch {
     console.error("Moyasar partial refund failed", stage);
     return json({ error: "refund_confirmation_pending" }, 409);

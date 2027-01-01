@@ -120,6 +120,7 @@ abstract interface class PosRepository {
     String? tableId,
     String? note,
     String? customerId,
+    Map<String, dynamic>? companyBuyer,
     List<Map<String, Object?>>? payments,
   });
 

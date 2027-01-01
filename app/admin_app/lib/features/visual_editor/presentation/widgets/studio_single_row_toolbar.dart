@@ -305,20 +305,47 @@ class StudioSingleRowToolbar extends StatelessWidget {
                     AppIcons.moreHorizontal,
                     size: AppSizes.px20,
                   ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppRadius.lg),
+                    side: BorderSide(color: VisualEditorTokens.border(context)),
+                  ),
+                  position: PopupMenuPosition.under,
                   onSelected: (index) => menu[index].$3?.call(),
                   itemBuilder: (context) => [
-                    for (final (index, item) in menu.indexed)
+                    for (final (index, item) in menu.indexed) ...[
+                      if (index == menu.length - 1) const PopupMenuDivider(),
                       PopupMenuItem(
                         value: index,
                         enabled: item.$3 != null,
                         child: Row(
                           children: [
-                            Icon(item.$1, size: AppSizes.px18),
+                            Icon(
+                              item.$1,
+                              size: AppSizes.px18,
+                              color: item.$3 == null
+                                  ? Theme.of(context).disabledColor
+                                  : index == menu.length - 1
+                                  ? Theme.of(context).colorScheme.error
+                                  : accent,
+                            ),
                             const SizedBox(width: AppSpacing.md),
-                            Flexible(child: Text(item.$2)),
+                            Flexible(
+                              child: Text(
+                                item.$2,
+                                style:
+                                    index == menu.length - 1 && item.$3 != null
+                                    ? TextStyle(
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .error,
+                                      )
+                                    : null,
+                              ),
+                            ),
                           ],
                         ),
                       ),
+                    ],
                   ],
                 ),
                 if (!compact) const SizedBox(width: AppSpacing.sm),

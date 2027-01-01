@@ -173,7 +173,96 @@ abstract interface class OrderLinesRepository {
 abstract interface class OrderInvoiceRepository {
   /// Returns an invoice only when it belongs to the signed-in customer, or
   /// `null` while no invoice has been issued for this order.
-  Future<OrderInvoice?> invoiceForOrder(String orderId);
+  Future<OrderInvoice?> invoiceForOrder(
+    String orderId, {
+    String intent = 'view',
+    String artifact = 'pdfa3_xml',
+  });
+
+  Future<OrderInvoiceAdjustment?> invoiceAdjustmentDocument(
+    OrderInvoiceAdjustment adjustment, {
+    String intent = 'view',
+    String artifact = 'pdfa3_xml',
+  });
+}
+
+class OrderInvoiceAdjustment {
+  const OrderInvoiceAdjustment({
+    required this.adjustmentId,
+    required this.adjustmentNumber,
+    required this.documentType,
+    required this.status,
+    required this.amount,
+    required this.currencyCode,
+    required this.documentStatus,
+    this.issuedAt,
+    this.documentUrl,
+    this.xmlDocumentUrl,
+    this.deliveryHistory = const [],
+  });
+
+  final String adjustmentId;
+  final String adjustmentNumber;
+  final String documentType;
+  final String status;
+  final double amount;
+  final String currencyCode;
+  final String documentStatus;
+  final DateTime? issuedAt;
+  final String? documentUrl;
+  final String? xmlDocumentUrl;
+  final List<Map<String, dynamic>> deliveryHistory;
+
+  OrderInvoiceAdjustment withDocument({
+    required String documentStatus,
+    String? documentUrl,
+    String? xmlDocumentUrl,
+    List<Map<String, dynamic>> deliveryHistory = const [],
+  }) => OrderInvoiceAdjustment(
+    adjustmentId: adjustmentId,
+    adjustmentNumber: adjustmentNumber,
+    documentType: documentType,
+    status: status,
+    amount: amount,
+    currencyCode: currencyCode,
+    documentStatus: documentStatus,
+    issuedAt: issuedAt,
+    documentUrl: documentUrl,
+    xmlDocumentUrl: xmlDocumentUrl,
+    deliveryHistory: deliveryHistory,
+  );
+
+  Uri? get secureDocumentUri => _secureUri(documentUrl);
+  Uri? get secureXmlDocumentUri => _secureUri(xmlDocumentUrl);
+
+  Uri? _secureUri(String? value) {
+    final uri = Uri.tryParse(value?.trim() ?? '');
+    if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) return null;
+    return uri;
+  }
+
+  factory OrderInvoiceAdjustment.fromJson(Map<String, dynamic> json) {
+    final amountValue = json['amount'];
+    final rawHistory = json['delivery_history'];
+    return OrderInvoiceAdjustment(
+      adjustmentId: json['adjustment_id']?.toString() ?? '',
+      adjustmentNumber: json['adjustment_number']?.toString() ?? '',
+      documentType: json['document_type']?.toString() ?? '',
+      status: json['status']?.toString() ?? '',
+      amount: amountValue is num
+          ? amountValue.toDouble()
+          : double.tryParse('$amountValue') ?? 0,
+      currencyCode: json['currency_code']?.toString() ?? 'SAR',
+      documentStatus: json['document_status']?.toString() ?? 'pending',
+      issuedAt: DateTime.tryParse(json['issued_at']?.toString() ?? ''),
+      documentUrl: json['document_url']?.toString(),
+      xmlDocumentUrl: json['xml_document_url']?.toString(),
+      deliveryHistory: (rawHistory is List ? rawHistory : const [])
+          .whereType<Map>()
+          .map((event) => Map<String, dynamic>.from(event))
+          .toList(growable: false),
+    );
+  }
 }
 
 /// The customer-safe invoice response returned by `my_order_invoice`.
@@ -188,6 +277,9 @@ class OrderInvoice {
     this.issuedAt,
     this.documentStatus = 'pending',
     this.documentUrl,
+    this.xmlDocumentUrl,
+    this.deliveryHistory = const [],
+    this.adjustments = const [],
   });
 
   final String invoiceId;
@@ -201,7 +293,26 @@ class OrderInvoice {
   /// A server-authorized, short-lived signed URL. Never synthesize this from
   /// an object path or expose a public bucket URL from the client.
   final String? documentUrl;
+  final String? xmlDocumentUrl;
   final String documentStatus;
+  final List<Map<String, dynamic>> deliveryHistory;
+  final List<OrderInvoiceAdjustment> adjustments;
+
+  OrderInvoice withAdjustments(List<OrderInvoiceAdjustment> value) =>
+      OrderInvoice(
+        invoiceId: invoiceId,
+        invoiceNumber: invoiceNumber,
+        invoiceType: invoiceType,
+        status: status,
+        currencyCode: currencyCode,
+        snapshot: snapshot,
+        issuedAt: issuedAt,
+        documentStatus: documentStatus,
+        documentUrl: documentUrl,
+        xmlDocumentUrl: xmlDocumentUrl,
+        deliveryHistory: deliveryHistory,
+        adjustments: value,
+      );
 
   bool get isIssued =>
       status.trim().toLowerCase() == 'issued' &&
@@ -211,6 +322,14 @@ class OrderInvoice {
   Uri? get secureDocumentUri {
     if (!isIssued) return null;
     final value = documentUrl?.trim() ?? '';
+    final uri = Uri.tryParse(value);
+    if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) return null;
+    return uri;
+  }
+
+  Uri? get secureXmlDocumentUri {
+    if (!isIssued) return null;
+    final value = xmlDocumentUrl?.trim() ?? '';
     final uri = Uri.tryParse(value);
     if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) return null;
     return uri;
@@ -298,6 +417,23 @@ class OrderInvoice {
       snapshot: snapshot,
       documentStatus: json['document_status']?.toString() ?? 'pending',
       documentUrl: json['document_url']?.toString(),
+      xmlDocumentUrl: json['xml_document_url']?.toString(),
+      deliveryHistory:
+          (json['delivery_history'] is List
+                  ? json['delivery_history'] as List
+                  : const [])
+              .whereType<Map>()
+              .map((event) => Map<String, dynamic>.from(event))
+              .toList(growable: false),
+      adjustments:
+          (json['adjustments'] is List ? json['adjustments'] as List : const [])
+              .whereType<Map>()
+              .map(
+                (item) => OrderInvoiceAdjustment.fromJson(
+                  Map<String, dynamic>.from(item),
+                ),
+              )
+              .toList(growable: false),
     );
   }
 }

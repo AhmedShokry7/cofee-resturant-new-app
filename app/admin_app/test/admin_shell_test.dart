@@ -13,6 +13,9 @@ import 'package:admin_app/features/admin_assistant/presentation/widgets/admin_as
 import 'package:admin_app/features/catalog/presentation/pages/product_page.dart';
 import 'package:admin_app/features/branches/presentation/pages/delivery_zones_page.dart';
 import 'package:admin_app/features/identity/presentation/customer_identity_page.dart';
+import 'package:admin_app/features/hr/costs/hr_cost_page.dart';
+import 'package:admin_app/features/hr/housing/hr_housing_page.dart';
+import 'package:admin_app/features/hr/obligations/hr_obligations_page.dart';
 import 'package:admin_app/features/shell/presentation/views/admin_shell.dart';
 import 'package:admin_app/features/shell/presentation/widgets/admin_app_bar.dart';
 import 'package:admin_app/features/shell/presentation/widgets/admin_desktop_layout.dart';
@@ -34,7 +37,8 @@ AdminSession _session() => const AdminSession(
   canManageAllBranches: true,
 );
 
-/// A staff member with no permission at all, so no area is reachable.
+/// A staff member without business permissions. The shell still exposes the
+/// self-service HR page, whose database routines scope every read to auth.uid().
 AdminSession _sessionWithoutAccess() => const AdminSession(
   staffId: 'u1',
   email: 'admin@example.com',
@@ -68,6 +72,18 @@ AdminSession _sessionWithSettings() => const AdminSession(
     AdminPermissionScope(permissions: ['settings.write']),
   ],
   canManageAllBranches: true,
+);
+
+AdminSession _sessionWithHrRead(String permission) => AdminSession(
+  staffId: 'hr-reader',
+  email: 'hr-reader@example.com',
+  fullName: 'HR Reader',
+  status: 'active',
+  roles: const [],
+  permissionScopes: [
+    AdminPermissionScope(permissions: [permission]),
+  ],
+  canManageAllBranches: false,
 );
 
 AdminSession _sessionWithStaffRead() => const AdminSession(
@@ -130,8 +146,13 @@ AdminShellLayoutData _data({
 }
 
 void main() {
-  test('every navigation destination declares its access requirement', () {
+  test('every business destination declares an access requirement', () {
     for (final destination in adminDestinations) {
+      if (destination.id == 'hrSelfService') {
+        // This route is available to active staff and only returns the
+        // caller's own HR data through auth-scoped RPCs.
+        continue;
+      }
       expect(
         destination.permission != null || destination.anyPermissions.isNotEmpty,
         isTrue,
@@ -139,6 +160,61 @@ void main() {
       );
     }
   });
+
+  for (final route in [
+    (
+      permission: 'hr.obligation.read',
+      destination: S.hrObligations,
+      page: HrObligationsPage,
+      writeAction: 'Add obligation',
+    ),
+    (
+      permission: 'hr.cost.read',
+      destination: S.hrEmployeeCosts,
+      page: HrCostPage,
+      writeAction: null,
+    ),
+    (
+      permission: 'hr.housing.read',
+      destination: S.hrHousing,
+      page: HrHousingPage,
+      writeAction: 'Add housing',
+    ),
+  ]) {
+    testWidgets('${route.permission} opens only its HR read destination', (
+      tester,
+    ) async {
+      _setViewport(tester, 1280);
+      AppLocale.instance.debugSet(AppLanguage.english);
+      addTearDown(() => AppLocale.instance.debugSet(AppLanguage.english));
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: AdminShell(session: _sessionWithHrRead(route.permission)),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // HR pages live in the grouped More catalogue instead of the short
+      // primary sidebar. Validate the actual discovery path used by staff.
+      await tester.tap(_sidebarItem(S.more));
+      await tester.pumpAndSettle();
+
+      final hasDashboardSummary = route.permission == 'hr.obligation.read';
+      expect(
+        find.text(S.hrDashboard),
+        hasDashboardSummary ? findsWidgets : findsNothing,
+      );
+      expect(find.text(route.destination), findsWidgets);
+      expect(find.text(S.hrPayroll), findsNothing);
+
+      await tester.tap(find.text(route.destination).first);
+      await tester.pumpAndSettle();
+      expect(find.byType(route.page), findsOneWidget);
+      final action = route.writeAction;
+      if (action != null) expect(find.text(action), findsNothing);
+    });
+  }
 
   testWidgets('desktop layout shows the sidebar and the wide app bar', (
     tester,
@@ -339,6 +415,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(AdminMorePage, skipOffstage: false), findsOneWidget);
     expect(find.text(S.dashboard), findsWidgets);
+    final more = tester.element(
+      find.byType(AdminMorePage, skipOffstage: false),
+    );
+    expect(TickerMode.getValuesNotifier(more).value.enabled, isFalse);
+    await tester.tap(_sidebarItem(S.more));
+    await tester.pumpAndSettle();
+    expect(TickerMode.getValuesNotifier(more).value.enabled, isTrue);
   });
 
   testWidgets('the sidebar follows the language back to English', (
@@ -506,7 +589,7 @@ void main() {
   });
 
   testWidgets(
-    'a staff account without business permissions sees no-access and sign out',
+    'a staff account without business permissions sees only self-service and sign out',
     (tester) async {
       _setViewport(tester, 1280);
       AppLocale.instance.debugSet(AppLanguage.english);
@@ -518,16 +601,19 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
-      // No restricted business destination should render for this account.
-      expect(find.text(S.noAccessTitle), findsNWidgets(2));
-      expect(find.text(S.noAccessMessage), findsOneWidget);
-      // A search box that filters nothing is not offered.
+      // Own-service remains available; business destinations stay hidden.
+      expect(find.text(S.hrSelfService), findsWidgets);
+      expect(find.text(S.noAccessTitle), findsNothing);
+      expect(find.text(S.noAccessMessage), findsNothing);
+      expect(find.text(S.pos), findsNothing);
+      expect(find.text(S.payments), findsNothing);
+      // Search is scoped to the selected self-service attendance view.
       expect(
         find.descendant(
           of: find.byType(AdminAppBar),
           matching: find.byType(TextField),
         ),
-        findsNothing,
+        findsOneWidget,
       );
       // Sign out stays reachable, otherwise the account is locked in a dead page.
       expect(find.text('Sign out'), findsOneWidget);

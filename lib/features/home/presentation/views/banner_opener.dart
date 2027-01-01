@@ -32,8 +32,12 @@ Future<void> openBanner(
   // onto a dead navigator is a crash rather than a tap that did nothing.
   final nav = Navigator.of(context);
   final home = context.read<HomeCubit>();
+  final route = ModalRoute.of(context);
+  final branch = home.branchId;
   final target = await home.resolveTarget(banner);
-  if (!nav.mounted) return;
+  if (!nav.mounted || route?.isCurrent == false || home.branchId != branch) {
+    return;
+  }
   final opened = switch (target.target) {
     BannerTarget.category => _openCategory(nav, target),
     BannerTarget.product => _openProduct(nav, target),
@@ -41,7 +45,7 @@ Future<void> openBanner(
     BannerTarget.url => await _openWebAddress(target),
     BannerTarget.none => false,
   };
-  if (!opened) fallback?.call();
+  if (!opened && context.mounted && route?.isCurrent != false) fallback?.call();
 }
 
 /// The category the banner points at, with its products already on screen.

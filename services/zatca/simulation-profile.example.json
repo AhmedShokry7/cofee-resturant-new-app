@@ -1,0 +1,24 @@
+{
+  "seller": {
+    "name": "",
+    "vatNumber": "",
+    "crNumber": "",
+    "address": {
+      "street": "",
+      "district": "",
+      "city": "",
+      "buildingNumber": "",
+      "additionalNumber": "",
+      "postalCode": "",
+      "country": "SA"
+    }
+  },
+  "csr": {
+    "organizationUnit": "",
+    "commonName": "",
+    "serialNumber": "",
+    "invoiceType": "1100",
+    "location": "",
+    "industry": ""
+  }
+}

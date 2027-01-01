@@ -104,6 +104,30 @@ void main() {
     AppLocale.instance.debugSet(AppLanguage.english);
   });
 
+  testWidgets('product search waits once and clearing runs immediately', (
+    tester,
+  ) async {
+    _setViewport(tester, 1280);
+    final cubit = AdminProductCubit(repository: _FakePageRepository());
+    final search = AdminSearchController();
+    addTearDown(cubit.close);
+    addTearDown(search.dispose);
+    await cubit.load();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ProductPage(searchController: search, cubit: cubit),
+      ),
+    );
+    search.update('coffee');
+    await tester.pump(const Duration(milliseconds: 349));
+    expect(cubit.state.search, isEmpty);
+    await tester.pump(const Duration(milliseconds: 1));
+    expect(cubit.state.search, 'coffee');
+    search.clear();
+    await tester.pump();
+    expect(cubit.state.search, isEmpty);
+  });
+
   testWidgets('add product opens the data dialog and waits for save', (
     tester,
   ) async {
@@ -148,6 +172,51 @@ void main() {
 
     expect(find.byType(ProductDataDialog), findsNothing);
     expect(cubit.state.products, isEmpty);
+  });
+
+  testWidgets('large grids build visible rows and keep edited drafts', (
+    tester,
+  ) async {
+    _setViewport(tester, 1280);
+    final products = List.generate(
+      100,
+      (i) => AdminProduct(
+        id: 'p$i',
+        nameAr: 'منتج $i',
+        nameEn: 'Product $i',
+        sku: 'sku-$i',
+        slug: 'product-$i',
+        basePrice: 10,
+      ),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ProductRecords(
+            products: products,
+            onSave: (_) {},
+            header: const Text('Catalog'),
+            footer: const Text('Load more'),
+          ),
+        ),
+      ),
+    );
+    expect(find.byType(ProductCard).evaluate().length, lessThan(30));
+    final field = find.byType(EditableText).first;
+    await tester.enterText(field, 'Unsaved');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pump();
+    final list = tester.state<ScrollableState>(find.byType(Scrollable).first);
+    list.position.jumpTo(6000);
+    await tester.pumpAndSettle();
+    expect(find.byType(ProductCard).evaluate().length, lessThan(30));
+    list.position.jumpTo(list.position.maxScrollExtent);
+    await tester.pumpAndSettle();
+    expect(find.text('Load more'), findsOneWidget);
+    expect(find.text('Product 99'), findsOneWidget);
+    list.position.jumpTo(0);
+    await tester.pumpAndSettle();
+    expect(find.text('Unsaved'), findsOneWidget);
   });
 
   testWidgets('the grid fits five cards on a very wide screen', (tester) async {

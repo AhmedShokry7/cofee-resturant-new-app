@@ -61,6 +61,67 @@ class _RecoveringPayment
 }
 
 void main() {
+  test(
+    'a late reservation cannot be submitted by a different checkout',
+    () async {
+      final payments = _RecoveringPayment()..prepareCalls = 1;
+      final cubit = CardPaymentCubit(repository: payments);
+      addTearDown(cubit.close);
+      cubit.start(checkoutDraft: const {'idempotency_key': 'first'});
+      final old = cubit.prepareForSubmission();
+      cubit.start(checkoutDraft: const {'idempotency_key': 'second'});
+      final current = cubit.prepareForSubmission();
+      expect(await old, isNull);
+      expect((await current)?.chargeId, 'reserved-intent');
+      expect(await cubit.prepareForSubmission(), isNull);
+      expect(payments.prepareCalls, 3);
+    },
+  );
+
+  for (final method in ['card', 'mada', 'stc_pay']) {
+    testWidgets('leaving $method before submission reserves nothing', (
+      tester,
+    ) async {
+      final payments = _RecoveringPayment();
+      final cubit = CardPaymentCubit(repository: payments);
+      addTearDown(cubit.close);
+      await tester.pumpWidget(
+        BlocProvider.value(
+          value: cubit,
+          child: MaterialApp(
+            theme: ThemeClass.light(),
+            home: CardPaymentPage(
+              paymentMethod: method,
+              checkoutDraft: const {
+                'idempotency_key': 'draft',
+                'expected_total': 88.20,
+                'expected_currency': 'SAR',
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(EditableText), findsWidgets);
+      expect(payments.prepareCalls, 0);
+      if (method == 'stc_pay') {
+        final submit = find.text(S.sendVerificationCode);
+        await tester.ensureVisible(submit);
+        await tester.tap(submit);
+        await tester.pumpAndSettle();
+        expect(payments.prepareCalls, 0);
+        await tester.enterText(find.byType(EditableText).first, '0500000000');
+        await tester.ensureVisible(submit);
+        await tester.tap(submit);
+        await tester.pumpAndSettle();
+        expect(payments.prepareCalls, 1);
+        expect(find.text(S.paymentPreparationUnavailable), findsOneWidget);
+      }
+      await tester.pumpWidget(const SizedBox.shrink());
+      expect(payments.prepareCalls, method == 'stc_pay' ? 1 : 0);
+      expect(payments.chargeCalls, 0);
+    });
+  }
   setUpAll(() async {
     await (FontLoader('IBM Plex Sans Arabic')
           ..addFont(

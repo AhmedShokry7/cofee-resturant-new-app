@@ -1,5 +1,6 @@
 import 'package:new_coffee/core/feedback/app_toastification.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
@@ -61,12 +62,126 @@ class _OrderInvoiceCardState extends State<OrderInvoiceCard> {
   Future<bool> _launchInvoice(Uri uri) =>
       launchUrl(uri, mode: LaunchMode.externalApplication);
 
-  Future<void> _download(Uri uri) async {
+  Future<void> _openAuthorizedDocument(
+    String intent, {
+    bool xml = false,
+  }) async {
+    OrderInvoice? invoice;
+    try {
+      invoice = await widget.repository.invoiceForOrder(
+        widget.orderId,
+        intent: intent,
+        artifact: xml ? 'xml' : 'pdfa3_xml',
+      );
+    } catch (_) {
+      // Authorization and archive errors use the same recoverable UI.
+    }
+    if (!mounted) return;
+    final uri = xml
+        ? invoice?.secureXmlDocumentUri
+        : invoice?.secureDocumentUri;
+    if (invoice != null) {
+      setState(() {
+        _invoiceFuture = Future.value(invoice);
+      });
+    }
+    if (invoice == null || uri == null) {
+      ScaffoldMessenger.of(context)
+          .showAppToast(SnackBar(content: Text(S.invoiceDownloadFailed)));
+      return;
+    }
     var opened = false;
     try {
       opened = await _open(uri);
     } catch (_) {
       // Platform launch failures use the same recoverable UI as a refusal.
+    }
+    if (!mounted || opened) return;
+    ScaffoldMessenger.of(context)
+        .showAppToast(SnackBar(content: Text(S.invoiceDownloadFailed)));
+  }
+
+  Future<void> _shareAuthorizedInvoice() async {
+    OrderInvoice? invoice;
+    try {
+      invoice = await widget.repository.invoiceForOrder(
+        widget.orderId,
+        intent: 'share',
+        artifact: 'pdfa3_xml',
+      );
+    } catch (_) {
+      // Keep the issued invoice visible when the archive is unavailable.
+    }
+    if (!mounted) return;
+    final uri = invoice?.secureDocumentUri;
+    if (invoice != null) {
+      setState(() {
+        _invoiceFuture = Future.value(invoice);
+      });
+    }
+    if (invoice == null || uri == null) {
+      ScaffoldMessenger.of(context)
+          .showAppToast(SnackBar(content: Text(S.invoiceDownloadFailed)));
+      return;
+    }
+    await SharePlus.instance.share(
+      ShareParams(
+        uri: uri,
+        title: S.invoiceNumber,
+        text: invoice.invoiceNumber,
+      ),
+    );
+  }
+
+  Future<void> _openAdjustmentDocument(
+    OrderInvoice invoice,
+    OrderInvoiceAdjustment adjustment, {
+    required String intent,
+    String artifact = 'pdfa3',
+  }) async {
+    OrderInvoiceAdjustment? refreshed;
+    try {
+      refreshed = await widget.repository.invoiceAdjustmentDocument(
+        adjustment,
+        intent: intent,
+        artifact: artifact,
+      );
+    } catch (_) {
+      // Archive and authorization failures stay local to this note action.
+    }
+    if (!mounted) return;
+    if (refreshed != null) {
+      final updated = [
+        for (final item in invoice.adjustments)
+          if (item.adjustmentId == refreshed.adjustmentId) refreshed else item,
+      ];
+      setState(() {
+        _invoiceFuture = Future.value(invoice.withAdjustments(updated));
+      });
+    }
+    final uri = artifact == 'xml'
+        ? refreshed?.secureXmlDocumentUri
+        : refreshed?.secureDocumentUri;
+    if (uri == null) {
+      ScaffoldMessenger.of(context)
+          .showAppToast(SnackBar(content: Text(S.invoiceDownloadFailed)));
+      return;
+    }
+    if (intent == 'share') {
+      await SharePlus.instance.share(
+        ShareParams(
+          uri: uri,
+          title: adjustment.adjustmentNumber,
+          text: adjustment.adjustmentNumber,
+        ),
+      );
+      return;
+    }
+    var opened = false;
+    try {
+      opened = await _open(uri);
+    } catch (_) {
+      // A platform viewer refusal is reported below.
     }
     if (!mounted || opened) return;
     ScaffoldMessenger.of(context)
@@ -126,6 +241,7 @@ class _OrderInvoiceCardState extends State<OrderInvoiceCard> {
           embedded: widget.embedded,
           title: S.invoiceNumber,
           value: currentOrder?.invoiceNumber ?? invoice.invoiceNumber,
+          message: uri == null ? S.invoiceDocumentUnavailable : null,
           details: [
             Text('${S.invoiceStatus}: ${S.invoiceStateLabel(invoice.status)}'),
             Text(
@@ -145,8 +261,70 @@ class _OrderInvoiceCardState extends State<OrderInvoiceCard> {
                 label: S.vat,
                 amount: currentOrder?.vatAmount ?? invoice.vatAmount!,
               ),
+            if (invoice.deliveryHistory.isNotEmpty) ...[
+              Text(S.invoiceDeliveryHistory),
+              for (final event in invoice.deliveryHistory.take(3))
+                Text(_deliveryEventLabel(event)),
+            ],
+            if (invoice.adjustments.isNotEmpty) ...[
+              Text(S.invoiceAdjustments),
+              for (final adjustment in invoice.adjustments) ...[
+                Text(
+                  '${_adjustmentLabel(adjustment.documentType)} · ${adjustment.adjustmentNumber} · ${adjustment.amount.toStringAsFixed(2)} ${adjustment.currencyCode}',
+                ),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    CustomTextButton(
+                      onPressed: () => _openAdjustmentDocument(
+                        invoice,
+                        adjustment,
+                        intent: 'view',
+                      ),
+                      child: Text(S.viewInvoiceDocument),
+                    ),
+                    CustomTextButton(
+                      onPressed: () => _openAdjustmentDocument(
+                        invoice,
+                        adjustment,
+                        intent: 'download',
+                      ),
+                      child: Text(S.downloadInvoice),
+                    ),
+                    CustomTextButton(
+                      onPressed: () => _openAdjustmentDocument(
+                        invoice,
+                        adjustment,
+                        intent: 'share',
+                      ),
+                      child: Text(S.shareReceipt),
+                    ),
+                    CustomTextButton(
+                      onPressed: () => _openAdjustmentDocument(
+                        invoice,
+                        adjustment,
+                        intent: 'print',
+                      ),
+                      child: Text(S.invoicePrint),
+                    ),
+                    CustomTextButton(
+                      onPressed: () => _openAdjustmentDocument(
+                        invoice,
+                        adjustment,
+                        intent: 'download',
+                        artifact: 'xml',
+                      ),
+                      child: Text(S.invoiceDownloadXml),
+                    ),
+                  ],
+                ),
+                if (adjustment.deliveryHistory.isNotEmpty)
+                  for (final event in adjustment.deliveryHistory.take(2))
+                    Text(_deliveryEventLabel(event)),
+              ],
+            ],
           ],
-          message: uri == null ? S.invoiceDocumentUnavailable : null,
           action: uri == null
               ? CustomTextButton(
                   onPressed: () => setState(() {
@@ -156,17 +334,65 @@ class _OrderInvoiceCardState extends State<OrderInvoiceCard> {
                   }),
                   child: Text(S.retry),
                 )
-              : CustomBtn(
-                  text: S.downloadInvoice,
-                  onPressed: () => _download(uri),
-                  variant: widget.embedded
-                      ? BtnVariant.outlined
-                      : BtnVariant.primary,
+              : Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    CustomTextButton(
+                      onPressed: () => _openAuthorizedDocument('view'),
+                      child: Text(S.viewInvoiceDocument),
+                    ),
+                    CustomBtn(
+                      text: S.downloadInvoice,
+                      onPressed: () => _openAuthorizedDocument('download'),
+                      variant: widget.embedded
+                          ? BtnVariant.outlined
+                          : BtnVariant.primary,
+                    ),
+                    CustomTextButton(
+                      onPressed: () => _openAuthorizedDocument('print'),
+                      child: Text(S.invoicePrint),
+                    ),
+                    CustomTextButton(
+                      onPressed: _shareAuthorizedInvoice,
+                      child: Text(S.shareReceipt),
+                    ),
+                    if (invoice.secureXmlDocumentUri != null)
+                      CustomTextButton(
+                        onPressed: () =>
+                            _openAuthorizedDocument('download', xml: true),
+                        child: Text(S.invoiceDownloadXml),
+                      ),
+                  ],
                 ),
         );
       },
     );
   }
+
+  String _deliveryEventLabel(Map<String, dynamic> event) {
+    final intent = switch (event['intent']) {
+      'download' => S.invoiceDeliveryDownload,
+      'share' => S.invoiceDeliveryShare,
+      'print' => S.invoiceDeliveryPrint,
+      _ => S.invoiceDeliveryView,
+    };
+    final date = DateTime.tryParse('${event['created_at'] ?? ''}');
+    final timestamp = date == null
+        ? ''
+        : date
+              .toLocal()
+              .toIso8601String()
+              .replaceFirst('T', ' ')
+              .substring(0, 16);
+    return '$intent · ${S.invoiceDeliveryAuthorized}${timestamp.isEmpty ? '' : ' · $timestamp'}';
+  }
+
+  String _adjustmentLabel(String value) => switch (value.toLowerCase()) {
+    'credit_note' || 'credit' => S.invoiceCreditNote,
+    'debit_note' || 'debit' => S.invoiceDebitNote,
+    _ => value,
+  };
 }
 
 class _InvoicePanel extends StatelessWidget {

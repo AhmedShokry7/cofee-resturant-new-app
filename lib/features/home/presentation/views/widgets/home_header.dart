@@ -1,3 +1,4 @@
+import 'package:new_coffee/features/design/presentation/design_screen_theme.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -71,7 +72,11 @@ class HomeHeader extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         gradient: LinearGradient(
-          colors: [AppColor.homeHeaderStart, AppColor.homeHeaderMid],
+          colors: DesignScreenTheme.header(
+            context,
+            AppColor.homeHeaderStart,
+            AppColor.homeHeaderMid,
+          ),
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
         ),

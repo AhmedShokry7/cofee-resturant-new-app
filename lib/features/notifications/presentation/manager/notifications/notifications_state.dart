@@ -13,6 +13,9 @@ class NotificationsState {
     this.isLoadingMore = false,
     this.preferencesRead = false,
     this.preferencesLoadFailed = false,
+    this.pushMarketingConsents = const PushMarketingConsents(),
+    this.pushMarketingConsentsRead = false,
+    this.pushMarketingConsentsLoadFailed = false,
   });
 
   final List<NotificationModel> notifications;
@@ -39,6 +42,11 @@ class NotificationsState {
 
   /// A failed server read is different from the default settings row.
   final bool preferencesLoadFailed;
+
+  /// Explicit marketing permissions, stored separately from push switches.
+  final PushMarketingConsents pushMarketingConsents;
+  final bool pushMarketingConsentsRead;
+  final bool pushMarketingConsentsLoadFailed;
 
   /// Whether any row on screen still waits for the customer.
   int get unreadCount => notifications.where((item) => !item.isRead).length;
@@ -72,6 +80,9 @@ class NotificationsState {
     bool? isLoadingMore,
     bool? preferencesRead,
     bool? preferencesLoadFailed,
+    PushMarketingConsents? pushMarketingConsents,
+    bool? pushMarketingConsentsRead,
+    bool? pushMarketingConsentsLoadFailed,
   }) {
     final switches = preferences ?? this.preferences;
     return NotificationsState(
@@ -90,6 +101,13 @@ class NotificationsState {
       preferencesRead: preferencesRead ?? this.preferencesRead,
       preferencesLoadFailed:
           preferencesLoadFailed ?? this.preferencesLoadFailed,
+      pushMarketingConsents:
+          pushMarketingConsents ?? this.pushMarketingConsents,
+      pushMarketingConsentsRead:
+          pushMarketingConsentsRead ?? this.pushMarketingConsentsRead,
+      pushMarketingConsentsLoadFailed:
+          pushMarketingConsentsLoadFailed ??
+          this.pushMarketingConsentsLoadFailed,
     );
   }
 }

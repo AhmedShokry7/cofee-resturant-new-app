@@ -1,5 +1,49 @@
 # Customer screen visual audit
 
+## Latest route comparison review · 2026-12-31
+
+The current `route-capture-manifest.json` records **54 route entries** across
+Arabic/English and phone/wide viewports (**216 comparisons**). **60 comparisons
+have no golden file** across these 15 routes: `/splash`,
+`phoneSignupEntryRoute`, `/my-subscriptions`, `addressFormRoute`,
+`addAddressRoute`, `assistantRoute`, `productDetailsRoute`,
+`bundleDetailsRoute`, `/subscription-plan-details`, `orderDetailsRoute`,
+`bannerDetailsRoute`, `seeAllProductsRoute`, `otpRoute`, `trackOrderRoute`,
+and `leaveReviewRoute`. No baselines were generated.
+
+The route harness initially passed a raw `SubscriptionPlan` to the details
+route, whose generator requires `SubscriptionPlanDetailsArgs`. The synthetic
+fixture now uses that wrapper, and the isolated route audit passed **1/1** with
+all 54 routes rendered and **0 render errors**. The manifest lists 216 intended
+captures; the screenshot folder contains 156 files because the other 60 have
+no golden file. This test records visual differences without treating an
+unreviewed image as approved.
+
+The other **156 comparisons differ** from an existing golden, with reported
+pixel deltas from **0.08% to 93.29%**. Spot review of the stored master/test
+images identified fixture and content changes that need separate review before
+any baseline update:
+
+- `/subscription-details` (about 92.9–93.3%) and `addCardRoute` (about
+  59.6–72.7%) compare the current `MyApp(previewMode: true)` rendering against
+  older sign-in-wall goldens. `AuthGuard` intentionally reveals protected
+  destinations in preview mode; a normal signed-out app session still shows
+  the sign-in wall. These are capture-fixture mismatches, not evidence that the
+  production auth gate was removed.
+- `welcomeView` (about 59.0–60.9%) shows different hero artwork in the current
+  capture and golden. The images do not establish whether the artwork change
+  was an approved product decision, so this remains an owner/design review
+  item.
+- `/subscription-plan-details` has no golden at all. The new subscription
+  buyer/quote path is covered by widget tests, but its route appearance is not
+  covered by a golden comparison.
+
+These findings explain representative failures; they do not clear all 156
+differences. The route audit still has no approved matching baseline set for
+the changed fixture/assets, and the new Subscription Details route plus the
+Admin ZATCA workspace need dedicated visual captures. Preserve the existing
+goldens until their intended fixture and artwork are reviewed.
+
 ## Coverage status
 
 - Static customer routes captured: **38** in Arabic and English at two viewport sizes (152 PNGs).

@@ -562,6 +562,24 @@ void main() {
       expect(repository.boardCalls, 2);
     });
 
+    test('hidden kitchen skips clock updates and catches up on return', () {
+      var now = _now;
+      final cubit = AdminKitchenCubit(
+        repository: _FakeKitchenRepository(),
+        realtimeFeed: _FakeKitchenFeed(),
+        clock: () => now,
+      );
+      addTearDown(cubit.close);
+      cubit.setShown(false);
+      for (var i = 0; i < 2; i++) {
+        now = now.add(const Duration(seconds: 30));
+        cubit.tick();
+      }
+      expect(cubit.state.now, _now);
+      cubit.setShown(true);
+      expect(cubit.state.now, now);
+    });
+
     test('tick moves the clock forward for the elapsed timers', () async {
       var now = _now;
       final cubit = AdminKitchenCubit(

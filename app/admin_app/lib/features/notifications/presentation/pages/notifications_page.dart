@@ -117,6 +117,12 @@ class _NotificationsPageState extends State<NotificationsPage> {
       await showNotificationCampaignSummaryDialog(
         context: context,
         notification: notification,
+        loadDeliveries: ({search, required offset}) =>
+            _cubit.loadCampaignDeliveries(
+              campaignId: notification.campaign!.id,
+              search: search,
+              offset: offset,
+            ),
       );
       return;
     }

@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:admin_app/core/locale/app_locale.dart';
 import 'package:admin_app/features/notifications/data/services/notifications_realtime_feed.dart';
 import 'package:admin_app/features/notifications/domain/entities/admin_notification.dart';
+import 'package:admin_app/features/notifications/domain/entities/admin_notification_delivery.dart';
 import 'package:admin_app/features/notifications/domain/entities/admin_notification_bulk_delete.dart';
 import 'package:admin_app/features/notifications/domain/entities/admin_notification_composer.dart';
 import 'package:admin_app/features/notifications/domain/entities/admin_notification_metrics.dart';
@@ -71,6 +72,12 @@ class _FakeNotificationsRepository extends AdminNotificationsRepository {
   final List<List<String>> bulkBatches = <List<String>>[];
   AdminNotificationBulkDeleteBatch Function(List<String> ids)? bulkHandler;
   bool failBulk = false;
+  AdminNotificationDeliveryPage deliveryPage =
+      const AdminNotificationDeliveryPage();
+  int deliveryCalls = 0;
+  String? lastDeliveryCampaignId;
+  String? lastDeliverySearch;
+  int? lastDeliveryOffset;
 
   @override
   Future<AdminNotificationPage> loadNotifications({
@@ -93,6 +100,20 @@ class _FakeNotificationsRepository extends AdminNotificationsRepository {
     lastPageSize = pageSize;
     if (failRows) throw StateError('rows failed');
     return AdminNotificationPage(total: total, rows: rows);
+  }
+
+  @override
+  Future<AdminNotificationDeliveryPage> loadCampaignDeliveries({
+    required String campaignId,
+    String? search,
+    int offset = 0,
+    int limit = 25,
+  }) async {
+    deliveryCalls++;
+    lastDeliveryCampaignId = campaignId;
+    lastDeliverySearch = search;
+    lastDeliveryOffset = offset;
+    return deliveryPage;
   }
 
   @override
@@ -487,6 +508,25 @@ void main() {
     expect(cubit.state.status, AdminNotificationsPageStatus.failure);
     expect(cubit.state.errorMessage, isNotNull);
     expect(cubit.state.notifications, isEmpty);
+  });
+
+  group('campaign delivery details', () {
+    test('the cubit forwards campaign search and page offset', () async {
+      final repository = _FakeNotificationsRepository();
+      final cubit = AdminNotificationsCubit(repository: repository);
+      addTearDown(cubit.close);
+
+      await cubit.loadCampaignDeliveries(
+        campaignId: 'campaign-1',
+        search: 'Mona',
+        offset: 25,
+      );
+
+      expect(repository.deliveryCalls, 1);
+      expect(repository.lastDeliveryCampaignId, 'campaign-1');
+      expect(repository.lastDeliverySearch, 'Mona');
+      expect(repository.lastDeliveryOffset, 25);
+    });
   });
 
   group('the live feed', () {

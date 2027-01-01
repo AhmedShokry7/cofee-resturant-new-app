@@ -303,6 +303,22 @@ Future<void> _settle() =>
     Future<void>.delayed(const Duration(milliseconds: 20));
 
 void main() {
+  testWidgets('refresh consumes pending inventory searches', (tester) async {
+    final repository = _FakeInventoryRepository();
+    final stock = AdminInventoryCubit(repository: repository);
+    final movements = AdminStockMovementsCubit(repository: repository);
+    addTearDown(stock.close);
+    addTearDown(movements.close);
+    await stock.load();
+    await movements.load();
+    stock.updateSearch('milk');
+    movements.updateSearch('milk');
+    await stock.refresh();
+    await movements.refresh();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect([repository.loadCalls, repository.movementLoadCalls], [2, 2]);
+  });
+
   group('AdminInventoryCubit', () {
     test('successful mutations after close do not refresh or emit', () async {
       final repository = _FakeInventoryRepository()

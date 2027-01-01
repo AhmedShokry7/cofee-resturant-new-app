@@ -16,6 +16,11 @@ class _SettingsRepository implements HrSettingsRepository {
   String? leaveTypeId;
   int? leaveYear;
   String? settlementCurrency;
+  String? savedWorkHourBasis;
+  String? savedWorkHourReference;
+  DateTime? savedWorkHourEffectiveOn;
+  String? savedArticle99StaffId;
+  int? savedArticle99Limit;
 
   @override
   Future<HrPayrollProrationHistory> loadProrationPolicies() async =>
@@ -104,6 +109,45 @@ class _SettingsRepository implements HrSettingsRepository {
   Future<Map<String, dynamic>> load() async => values;
 
   @override
+  Future<void> saveScheduleWorkHourPolicy({
+    required String basis,
+    required String sourceReference,
+    required DateTime effectiveOn,
+  }) async {
+    savedWorkHourBasis = basis;
+    savedWorkHourReference = sourceReference;
+    savedWorkHourEffectiveOn = effectiveOn;
+    values = {
+      ...values,
+      'standard_work_hour_basis': basis,
+      'standard_work_hour_reference': sourceReference,
+      'standard_work_hour_effective_on': effectiveOn.toIso8601String(),
+    };
+  }
+
+  @override
+  Future<void> saveArticle99EmployeeWorkHourPolicy({
+    required String staffId,
+    required int dailyWorkLimitMinutes,
+    required String jobTitle,
+    required String establishmentActivity,
+    required String sourceReference,
+    required DateTime effectiveFrom,
+  }) async {
+    savedArticle99StaffId = staffId;
+    savedArticle99Limit = dailyWorkLimitMinutes;
+    values = {
+      ...values,
+      'article99_employee_work_hour_policies': [
+        {
+          'staff_id': staffId,
+          'daily_work_limit_minutes': dailyWorkLimitMinutes,
+        },
+      ],
+    };
+  }
+
+  @override
   Future<void> save({
     required String timeZone,
     required int graceMinutes,
@@ -160,6 +204,45 @@ void main() {
       await cubit.close();
     },
   );
+
+  test(
+    'saves the establishment work-hour basis as an audited policy',
+    () async {
+      final repository = _SettingsRepository();
+      final cubit = HrSettingsCubit(repository: repository);
+      final effectiveOn = DateTime(2027, 2, 1);
+      final saved = await cubit.saveScheduleWorkHourPolicy(
+        basis: 'weekly',
+        sourceReference: 'HR-WORK-HOURS-2027',
+        effectiveOn: effectiveOn,
+      );
+
+      expect(saved, isTrue);
+      expect(repository.savedWorkHourBasis, 'weekly');
+      expect(repository.savedWorkHourReference, 'HR-WORK-HOURS-2027');
+      expect(repository.savedWorkHourEffectiveOn, effectiveOn);
+      expect(cubit.state.values['standard_work_hour_basis'], 'weekly');
+      await cubit.close();
+    },
+  );
+
+  test('saves an audited employee-specific Article 99 daily limit', () async {
+    final repository = _SettingsRepository();
+    final cubit = HrSettingsCubit(repository: repository);
+    final saved = await cubit.saveArticle99EmployeeWorkHourPolicy(
+      staffId: 'worker-1',
+      dailyWorkLimitMinutes: 540,
+      jobTitle: 'Barista',
+      establishmentActivity: 'Cafe',
+      sourceReference: 'NCAR 1/836 and license review HR-42',
+      effectiveFrom: DateTime(2027, 1, 1),
+    );
+
+    expect(saved, isTrue);
+    expect(repository.savedArticle99StaffId, 'worker-1');
+    expect(repository.savedArticle99Limit, 540);
+    await cubit.close();
+  });
 
   test(
     'saves and approves versioned proration policies through repository',

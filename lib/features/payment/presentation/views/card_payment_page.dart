@@ -159,6 +159,20 @@ class _CardPaymentPageState extends State<CardPaymentPage>
     return savedCardId != null && savedCardId.isNotEmpty;
   }
 
+  // Opening a data-entry form must not reserve a payment. The quote is
+  // display-only. Only a server reservation can supply the SDK configuration.
+  int? get _previewMinor {
+    final total = widget.checkoutDraft?['expected_total'];
+    if (_chargesSavedCard ||
+        total is! num ||
+        !total.isFinite ||
+        total <= 0 ||
+        !const {'card', 'mada', 'stc_pay'}.contains(widget.paymentMethod)) {
+      return null;
+    }
+    return (total * 100).round();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -205,7 +219,7 @@ class _CardPaymentPageState extends State<CardPaymentPage>
             }
           }),
         );
-      } else {
+      } else if (_previewMinor == null) {
         unawaited(cubit.prepareMoyasarPayment());
       }
     }
@@ -370,6 +384,7 @@ class _CardPaymentPageState extends State<CardPaymentPage>
     return BlocProvider.value(
       value: context.read<CardPaymentCubit>(),
       child: _CardPaymentView(
+        previewMinor: _previewMinor,
         paymentMethod: widget.paymentMethod,
         chargesSavedCard: _chargesSavedCard,
         saveCard: _saveCardForFuture,
@@ -423,6 +438,7 @@ class _CardPaymentPageState extends State<CardPaymentPage>
 
 class _CardPaymentView extends StatelessWidget {
   const _CardPaymentView({
+    required this.previewMinor,
     required this.chargesSavedCard,
     required this.saveCard,
     required this.onSaveCardChanged,
@@ -436,6 +452,7 @@ class _CardPaymentView extends StatelessWidget {
   });
 
   final String paymentMethod;
+  final int? previewMinor;
   final VoidCallback onRetryVerification;
   final VoidCallback onVerified;
   final Future<void> Function()? onRetryPrepare;
@@ -595,9 +612,13 @@ class _CardPaymentView extends StatelessWidget {
           ),
         );
       }
-      return const Center(child: CircularProgressIndicator());
+      if (previewMinor == null ||
+          (state.status != CardPaymentStatus.initial &&
+              state.status != CardPaymentStatus.creatingCharge)) {
+        return const Center(child: CircularProgressIndicator());
+      }
     }
-    final config = PaymentConfig(
+    PaymentConfig configuration(CardPaymentState state) => PaymentConfig(
       publishableApiKey: MoyasarCheckoutConfig.publishableKey,
       amount: state.paymentAmountMinor!,
       currency: state.paymentCurrency ?? 'SAR',
@@ -636,24 +657,45 @@ class _CardPaymentView extends StatelessWidget {
               orderNumber: state.chargeId,
             ),
     );
+    final config = state.chargeId != null && state.paymentAmountMinor != null
+        ? configuration(state)
+        : null;
+    Future<PaymentConfig?> prepare() async {
+      final cubit = context.read<CardPaymentCubit>();
+      if (cubit.state != state) return null;
+      if (config != null) return config;
+      if (state.status != CardPaymentStatus.initial) return null;
+      final ready = await cubit.prepareForSubmission();
+      if (!context.mounted ||
+          ModalRoute.of(context)?.isCurrent == false ||
+          ready == null ||
+          ready.chargeId == null ||
+          ready.paymentAmountMinor != previewMinor) {
+        return null;
+      }
+      return configuration(ready);
+    }
+
     final paymentForm = switch (paymentMethod) {
       'stc_pay' when MoyasarCheckoutConfig.stcPayEnabled => _StcPayCheckout(
-        key: ValueKey('stc-pay-${state.chargeId}'),
-        config: config,
+        key: ValueKey('stc-pay-${previewMinor ?? state.chargeId}'),
+        prepare: prepare,
+        amountMinor: state.paymentAmountMinor ?? previewMinor!,
         onPaymentResult: onResult,
         onNewPayment: () =>
             context.read<CardPaymentCubit>().prepareMoyasarPayment(),
       ),
-      'apple_pay' when config.applePay != null => ApplePay(
-        config: config,
+      'apple_pay' when config?.applePay != null => ApplePay(
+        config: config!,
         onPaymentResult: onResult,
       ),
-      'samsung_pay' when config.samsungPay != null => SamsungPay(
-        config: config,
+      'samsung_pay' when config?.samsungPay != null => SamsungPay(
+        config: config!,
         onPaymentResult: onResult,
       ),
       'card' || 'mada' => _MoyasarCardEntry(
-        config: config,
+        prepare: prepare,
+        amountMinor: state.paymentAmountMinor ?? previewMinor!,
         paymentMethod: paymentMethod,
         onPaymentResult: onResult,
         saveCard: saveCard,
@@ -695,14 +737,16 @@ class _CardPaymentView extends StatelessWidget {
 /// the app. 3DS stays inside the payment flow.
 class _MoyasarCardEntry extends StatefulWidget {
   const _MoyasarCardEntry({
-    required this.config,
+    required this.prepare,
+    required this.amountMinor,
     required this.paymentMethod,
     required this.onPaymentResult,
     required this.saveCard,
     required this.onSaveCardChanged,
   });
 
-  final PaymentConfig config;
+  final Future<PaymentConfig?> Function() prepare;
+  final int amountMinor;
   final String paymentMethod;
   final Function(dynamic) onPaymentResult;
   final bool saveCard;
@@ -771,14 +815,27 @@ class _MoyasarCardEntryState extends State<_MoyasarCardEntry> {
     FocusScope.of(context).unfocus();
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
+    final card = CardFormModel(
+      name: _nameController.text.trim(),
+      number: _digits,
+      month: _month,
+      year: _year,
+      cvc: _cvvController.text,
+    );
     setState(() {
       _submitting = true;
       _error = null;
     });
     try {
-      final result = await _submitCardToMoyasar().timeout(
-        const Duration(seconds: 45),
-      );
+      final config = await widget.prepare();
+      if (!mounted || config == null) {
+        if (mounted) setState(() => _submitting = false);
+        return;
+      }
+      final result = await _submitCardToMoyasar(
+        config,
+        card,
+      ).timeout(const Duration(seconds: 45));
       if (mounted) _clearCardFields();
       if (!mounted) return;
       if (result is PaymentResponse &&
@@ -835,18 +892,14 @@ class _MoyasarCardEntryState extends State<_MoyasarCardEntry> {
     }
   }
 
-  Future<dynamic> _submitCardToMoyasar() {
-    final card = CardFormModel(
-      name: _nameController.text.trim(),
-      number: _digits,
-      month: _month,
-      year: _year,
-      cvc: _cvvController.text,
-    );
+  Future<dynamic> _submitCardToMoyasar(
+    PaymentConfig config,
+    CardFormModel card,
+  ) {
     return Moyasar.pay(
-      apiKey: widget.config.publishableApiKey,
+      apiKey: config.publishableApiKey,
       paymentRequest: PaymentRequest(
-        widget.config,
+        config,
         CardPaymentRequestSource(
           creditCardData: card,
           tokenizeCard: widget.saveCard,
@@ -1027,7 +1080,7 @@ class _MoyasarCardEntryState extends State<_MoyasarCardEntry> {
           isLoading: _submitting,
           loadingText: S.paymentProcessing,
           trailingIcon: Text(
-            Formatters.price(widget.config.amount / 100),
+            Formatters.price(widget.amountMinor / 100),
             style: AppFonts.semiBold14(context)
                 .copyWith(color: AppColor.whiteColor),
           ),
@@ -1131,12 +1184,14 @@ class _CardThreeDsPageState extends State<_CardThreeDsPage> {
 class _StcPayCheckout extends StatefulWidget {
   const _StcPayCheckout({
     super.key,
-    required this.config,
+    required this.prepare,
+    required this.amountMinor,
     required this.onPaymentResult,
     required this.onNewPayment,
   });
 
-  final PaymentConfig config;
+  final Future<PaymentConfig?> Function() prepare;
+  final int amountMinor;
   final Function(dynamic) onPaymentResult;
   final VoidCallback onNewPayment;
 
@@ -1172,12 +1227,14 @@ class _StcPayCheckoutState extends State<_StcPayCheckout> {
       _error = null;
     });
     try {
+      final config = await widget.prepare();
+      if (!mounted || config == null) {
+        if (mounted) setState(() => _submitting = false);
+        return;
+      }
       final result = await Moyasar.pay(
-        apiKey: widget.config.publishableApiKey,
-        paymentRequest: PaymentRequest(
-          widget.config,
-          StcRequestSource(mobile: phone),
-        ),
+        apiKey: config.publishableApiKey,
+        paymentRequest: PaymentRequest(config, StcRequestSource(mobile: phone)),
       ).timeout(const Duration(seconds: 45));
       if (!mounted) return;
       if (result is PaymentResponse &&
@@ -1299,18 +1356,21 @@ class _StcPayCheckoutState extends State<_StcPayCheckout> {
 
   void _changePhone() {
     _otpController.clear();
+    setState(() {
+      _transactionUrl = null;
+      _error = null;
+    });
     widget.onNewPayment();
   }
 
   @override
   Widget build(BuildContext context) {
-    final amount = Formatters.price(widget.config.amount / 100);
+    final amount = Formatters.price(widget.amountMinor / 100);
     final isRtl = Directionality.of(context) == TextDirection.rtl;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Container(
-          padding: const EdgeInsets.all(AppSpacing.paymentPanelInset),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(AppRadius.r24),
             gradient: const LinearGradient(
@@ -1320,240 +1380,364 @@ class _StcPayCheckoutState extends State<_StcPayCheckout> {
             ),
             boxShadow: AppShadows.providerBanner,
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          clipBehavior: Clip.antiAlias,
+          child: Stack(
             children: [
-              Row(
-                children: [
-                  Container(
-                    width: AppDimensions.paymentProviderIconBox,
-                    height: AppDimensions.paymentProviderIconBox,
+              PositionedDirectional(
+                top: -AppSizes.px28,
+                end: -AppSizes.px24,
+                child: ExcludeSemantics(
+                  child: Container(
+                    width: AppSizes.px136,
+                    height: AppSizes.px136,
                     decoration: BoxDecoration(
-                      color: AppColor.stcPayMarkSurface,
-                      borderRadius: BorderRadius.circular(AppRadius.r14),
-                    ),
-                    child: const Icon(
-                      Icons.account_balance_wallet_rounded,
-                      color: AppColor.whiteColor,
-                      size: AppIconSize.providerMark,
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: AppColor.onPrimaryRing,
+                        width: AppSizes.px1_5,
+                      ),
                     ),
                   ),
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(AppSpacing.paymentPanelInset),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
                       children: [
-                        Text(
-                          'stc pay',
-                          textDirection: TextDirection.ltr,
-                          style: AppFonts.of(
-                            context,
-                            size: AppFontSizes.size22,
-                            weight: AppFontWeights.bold,
-                            letterSpacing: AppLetterSpacings.label,
-                          ).copyWith(color: AppColor.whiteColor),
+                        Container(
+                          width: AppDimensions.paymentProviderIconBox,
+                          height: AppDimensions.paymentProviderIconBox,
+                          decoration: BoxDecoration(
+                            color: AppColor.stcPayMarkSurface,
+                            borderRadius: BorderRadius.circular(AppRadius.r14),
+                            border: Border.all(color: AppColor.onPrimaryRing),
+                          ),
+                          child: const Icon(
+                            Icons.account_balance_wallet_rounded,
+                            color: AppColor.whiteColor,
+                            size: AppIconSize.providerMark,
+                          ),
                         ),
-                        SizedBox(height: AppSpacing.xxs),
-                        Text(
-                          S.stcPaySecureFast,
-                          style: AppFonts.of(
-                            context,
-                            size: AppFontSizes.size14,
-                            lineHeight: AppTextHeights.body,
-                          ).copyWith(color: AppColor.stcPaySoft),
+                        const SizedBox(width: AppSpacing.md),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'stc pay',
+                                textDirection: TextDirection.ltr,
+                                style: AppFonts.of(
+                                  context,
+                                  size: AppFontSizes.size22,
+                                  weight: AppFontWeights.bold,
+                                  letterSpacing: AppLetterSpacings.label,
+                                ).copyWith(color: AppColor.whiteColor),
+                              ),
+                              SizedBox(height: AppSpacing.xxs),
+                              Text(
+                                S.stcPaySecureFast,
+                                style: AppFonts.of(
+                                  context,
+                                  size: AppFontSizes.size14,
+                                  lineHeight: AppTextHeights.body,
+                                ).copyWith(color: AppColor.stcPaySoft),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Container(
+                          width: AppSizes.px36,
+                          height: AppSizes.px36,
+                          decoration: BoxDecoration(
+                            color: AppColor.onPrimarySurface,
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.verified_user_rounded,
+                            color: AppColor.whiteMuted,
+                            size: AppIconSize.md,
+                          ),
                         ),
                       ],
                     ),
+                    const SizedBox(height: AppSpacing.xl),
+                    Text(
+                      S.paymentAmountDue,
+                      style: AppFonts.of(
+                        context,
+                        size: AppFontSizes.size13,
+                      ).copyWith(color: AppColor.stcPaySoft),
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      amount,
+                      textDirection: isRtl
+                          ? TextDirection.rtl
+                          : TextDirection.ltr,
+                      style: AppFonts.bold28(context)
+                          .copyWith(color: AppColor.whiteColor),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        Container(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          decoration: BoxDecoration(
+            color: AppColor.paymentField,
+            borderRadius: BorderRadius.circular(AppRadius.r22),
+            border: Border.all(color: AppColor.modernBorder),
+            boxShadow: AppShadows.floatingBottomNavigation,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      _awaitingOtp ? S.stcVerifyPhone : S.stcPayWithProvider,
+                      textAlign: isRtl ? TextAlign.right : TextAlign.left,
+                      style: AppFonts.of(
+                        context,
+                        size: AppFontSizes.size18,
+                        weight: AppFontWeights.bold,
+                      ).copyWith(color: AppColor.paymentInk),
+                    ),
                   ),
-                  const SizedBox(width: AppSpacing.sm),
-                  const Icon(
-                    Icons.verified_user_rounded,
-                    color: AppColor.whiteMuted,
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.sm,
+                      vertical: AppSpacing.xxs,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColor.stcPayAction.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(AppRadius.r20),
+                    ),
+                    child: Text(
+                      _awaitingOtp ? '2 / 2' : '1 / 2',
+                      textDirection: TextDirection.ltr,
+                      style: AppFonts.semiBold12(context)
+                          .copyWith(color: AppColor.stcPayAction),
+                    ),
                   ),
                 ],
               ),
-              const SizedBox(height: AppSpacing.xl),
-              Text(
-                S.paymentAmountDue,
-                style: AppFonts.of(
-                  context,
-                  size: AppFontSizes.size13,
-                ).copyWith(color: AppColor.stcPaySoft),
-              ),
               const SizedBox(height: AppSpacing.xs),
               Text(
-                amount,
-                textDirection: isRtl ? TextDirection.rtl : TextDirection.ltr,
-                style: AppFonts.bold28(context)
-                    .copyWith(color: AppColor.whiteColor),
+                _awaitingOtp ? S.stcOtpInstruction : S.stcPhoneInstruction,
+                textAlign: isRtl ? TextAlign.right : TextAlign.left,
+                style: AppFonts.of(
+                  context,
+                  size: AppFontSizes.size14,
+                  lineHeight: AppTextHeights.body,
+                ).copyWith(color: AppColor.paymentMutedInk),
               ),
-            ],
-          ),
-        ),
-        const SizedBox(height: AppSpacing.paymentSectionGap),
-        Text(
-          _awaitingOtp ? S.stcVerifyPhone : S.stcPayWithProvider,
-          textAlign: isRtl ? TextAlign.right : TextAlign.left,
-          style: AppFonts.of(
-            context,
-            size: AppFontSizes.size21,
-            weight: AppFontWeights.bold,
-          ),
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        Text(
-          _awaitingOtp ? S.stcOtpInstruction : S.stcPhoneInstruction,
-          textAlign: isRtl ? TextAlign.right : TextAlign.left,
-          style: AppFonts.of(
-            context,
-            size: AppFontSizes.size14,
-            lineHeight: AppTextHeights.body,
-          ).copyWith(color: AppColor.textSecondary),
-        ),
-        const SizedBox(height: AppSpacing.px20),
-        if (_awaitingOtp) ...[
-          TextField(
-            spellCheckConfiguration: const SpellCheckConfiguration.disabled(),
-            controller: _otpController,
-            enabled: !_submitting,
-            autofocus: true,
-            keyboardType: TextInputType.number,
-            textDirection: TextDirection.ltr,
-            textAlign: TextAlign.center,
-            maxLength: 6,
-            inputFormatters: [
-              sdk_services.FilteringTextInputFormatter.digitsOnly,
-              sdk_services.LengthLimitingTextInputFormatter(6),
-            ],
-            onChanged: (_) {
-              if (_error != null) setState(() => _error = null);
-            },
-            decoration: InputDecoration(
-              labelText: S.verificationCode,
-              hintText: '••••••',
-              counterText: '',
-              prefixIcon: const Icon(Icons.sms_outlined),
-              filled: true,
-              fillColor: AppColor.lightGreyColor,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(AppDimensions.buttonRadius),
-                borderSide: BorderSide.none,
-              ),
-            ),
-            style: AppFonts.of(
-              context,
-              size: AppFontSizes.size24,
-              letterSpacing: AppLetterSpacings.verificationCode,
-            ),
-          ),
-        ] else ...[
-          TextField(
-            spellCheckConfiguration: const SpellCheckConfiguration.disabled(),
-            controller: _phoneController,
-            enabled: !_submitting,
-            keyboardType: TextInputType.phone,
-            textDirection: TextDirection.ltr,
-            textAlign: TextAlign.left,
-            maxLength: 10,
-            inputFormatters: [
-              sdk_services.FilteringTextInputFormatter.digitsOnly,
-              sdk_services.LengthLimitingTextInputFormatter(10),
-            ],
-            onChanged: (_) {
-              if (_error != null) setState(() => _error = null);
-            },
-            decoration: InputDecoration(
-              labelText: S.phoneHint,
-              hintText: S.phoneHint,
-              counterText: '',
-              prefixIcon: const Icon(Icons.phone_iphone_rounded),
-              filled: true,
-              fillColor: AppColor.lightGreyColor,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(AppDimensions.buttonRadius),
-                borderSide: BorderSide.none,
-              ),
-            ),
-          ),
-        ],
-        if (_error != null) ...[
-          const SizedBox(height: AppSpacing.md),
-          Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.px14,
-              vertical: AppSpacing.md,
-            ),
-            decoration: BoxDecoration(
-              color: AppColor.errorSurface,
-              borderRadius: BorderRadius.circular(AppRadius.r14),
-              border: Border.all(color: AppColor.errorBorder),
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(Icons.error_outline_rounded, color: AppColor.errorColor),
-                const SizedBox(width: AppSpacing.iconLabelGap),
-                Expanded(
-                  child: Text(
-                    _error!,
-                    textAlign: isRtl ? TextAlign.right : TextAlign.left,
-                    style: AppFonts.of(
-                      context,
-                      size: AppFontSizes.size14,
-                      weight: AppFontWeights.semiBold,
-                      lineHeight: AppTextHeights.compactBody,
-                    ).copyWith(color: AppColor.errorColor),
+              const SizedBox(height: AppSpacing.lg),
+              if (_awaitingOtp) ...[
+                TextField(
+                  spellCheckConfiguration:
+                      const SpellCheckConfiguration.disabled(),
+                  controller: _otpController,
+                  enabled: !_submitting,
+                  autofocus: true,
+                  keyboardType: TextInputType.number,
+                  textDirection: TextDirection.ltr,
+                  textAlign: TextAlign.center,
+                  maxLength: 6,
+                  inputFormatters: [
+                    sdk_services.FilteringTextInputFormatter.digitsOnly,
+                    sdk_services.LengthLimitingTextInputFormatter(6),
+                  ],
+                  onChanged: (_) {
+                    if (_error != null) setState(() => _error = null);
+                  },
+                  decoration: InputDecoration(
+                    labelText: S.verificationCode,
+                    hintText: '••••••',
+                    counterText: '',
+                    prefixIcon: const Icon(Icons.sms_outlined),
+                    filled: true,
+                    fillColor: AppColor.paymentIvory,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(
+                        AppDimensions.buttonRadius,
+                      ),
+                      borderSide: const BorderSide(
+                        color: AppColor.modernBorder,
+                      ),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(
+                        AppDimensions.buttonRadius,
+                      ),
+                      borderSide: const BorderSide(
+                        color: AppColor.modernBorder,
+                      ),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(
+                        AppDimensions.buttonRadius,
+                      ),
+                      borderSide: const BorderSide(
+                        color: AppColor.stcPayAction,
+                        width: AppSizes.px1_5,
+                      ),
+                    ),
+                  ),
+                  style: AppFonts.of(
+                    context,
+                    size: AppFontSizes.size24,
+                    letterSpacing: AppLetterSpacings.verificationCode,
+                  ),
+                ),
+              ] else ...[
+                TextField(
+                  spellCheckConfiguration:
+                      const SpellCheckConfiguration.disabled(),
+                  controller: _phoneController,
+                  enabled: !_submitting,
+                  keyboardType: TextInputType.phone,
+                  textDirection: TextDirection.ltr,
+                  textAlign: TextAlign.left,
+                  maxLength: 10,
+                  inputFormatters: [
+                    sdk_services.FilteringTextInputFormatter.digitsOnly,
+                    sdk_services.LengthLimitingTextInputFormatter(10),
+                  ],
+                  onChanged: (_) {
+                    if (_error != null) setState(() => _error = null);
+                  },
+                  decoration: InputDecoration(
+                    labelText: S.phoneHint,
+                    hintText: S.phoneHint,
+                    counterText: '',
+                    prefixIcon: const Icon(Icons.phone_iphone_rounded),
+                    filled: true,
+                    fillColor: AppColor.paymentIvory,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(
+                        AppDimensions.buttonRadius,
+                      ),
+                      borderSide: const BorderSide(
+                        color: AppColor.modernBorder,
+                      ),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(
+                        AppDimensions.buttonRadius,
+                      ),
+                      borderSide: const BorderSide(
+                        color: AppColor.modernBorder,
+                      ),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(
+                        AppDimensions.buttonRadius,
+                      ),
+                      borderSide: const BorderSide(
+                        color: AppColor.stcPayAction,
+                        width: AppSizes.px1_5,
+                      ),
+                    ),
                   ),
                 ),
               ],
-            ),
-          ),
-        ],
-        const SizedBox(height: AppSpacing.px20),
-        CustomBtn(
-          onPressed: _submitting
-              ? null
-              : _awaitingOtp
-              ? _verifyOtp
-              : _requestOtp,
-          text: _awaitingOtp
-              ? S.confirmStcPayment(amount)
-              : S.sendVerificationCode,
-          loadingText: S.verifyingPaymentCode,
-          isLoading: _submitting,
-          backgroundColor: AppColor.stcPayAction,
-          textColor: AppColor.whiteColor,
-          height: AppDimensions.buttonHeight,
-          borderRadius: AppDimensions.buttonRadius,
-          trailingIcon: Icon(
-            _awaitingOtp
-                ? Icons.lock_open_rounded
-                : isRtl
-                ? Icons.arrow_back_rounded
-                : Icons.arrow_forward_rounded,
-            size: AppIconSize.md,
+              if (_error != null) ...[
+                const SizedBox(height: AppSpacing.md),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.px14,
+                    vertical: AppSpacing.md,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColor.errorSurface,
+                    borderRadius: BorderRadius.circular(AppRadius.r14),
+                    border: Border.all(color: AppColor.errorBorder),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        Icons.error_outline_rounded,
+                        color: AppColor.errorColor,
+                      ),
+                      const SizedBox(width: AppSpacing.iconLabelGap),
+                      Expanded(
+                        child: Text(
+                          _error!,
+                          textAlign: isRtl ? TextAlign.right : TextAlign.left,
+                          style: AppFonts.of(
+                            context,
+                            size: AppFontSizes.size14,
+                            weight: AppFontWeights.semiBold,
+                            lineHeight: AppTextHeights.compactBody,
+                          ).copyWith(color: AppColor.errorColor),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              const SizedBox(height: AppSpacing.lg),
+              CustomBtn(
+                onPressed: _submitting
+                    ? null
+                    : _awaitingOtp
+                    ? _verifyOtp
+                    : _requestOtp,
+                text: _awaitingOtp
+                    ? S.confirmStcPayment(amount)
+                    : S.sendVerificationCode,
+                loadingText: S.verifyingPaymentCode,
+                isLoading: _submitting,
+                backgroundColor: AppColor.stcPayAction,
+                textColor: AppColor.whiteColor,
+                height: AppDimensions.buttonHeight,
+                borderRadius: AppDimensions.buttonRadius,
+                trailingIcon: Icon(
+                  _awaitingOtp
+                      ? Icons.lock_open_rounded
+                      : isRtl
+                      ? Icons.arrow_back_rounded
+                      : Icons.arrow_forward_rounded,
+                  size: AppIconSize.md,
+                ),
+              ),
+              if (_awaitingOtp) ...[
+                const SizedBox(height: AppSpacing.sm),
+                CustomTextButton.icon(
+                  onPressed: _submitting ? null : _changePhone,
+                  icon: const Icon(Icons.edit_rounded, size: AppIconSize.lg),
+                  label: Text(S.changePhoneNumber),
+                ),
+              ],
+            ],
           ),
         ),
-        if (_awaitingOtp) ...[
-          const SizedBox(height: AppSpacing.sm),
-          CustomTextButton.icon(
-            onPressed: _submitting ? null : _changePhone,
-            icon: const Icon(Icons.edit_rounded, size: AppIconSize.lg),
-            label: Text(S.changePhoneNumber),
-          ),
-        ],
-        const SizedBox(height: AppSpacing.px10),
+        const SizedBox(height: AppSpacing.md),
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(Icons.lock_outline_rounded, size: AppIconSize.sm),
+            Icon(
+              Icons.lock_outline_rounded,
+              size: AppIconSize.sm,
+              color: AppColor.paymentMutedInk,
+            ),
             const SizedBox(width: AppSpacing.px6),
             Flexible(
               child: Text(
                 S.securePaymentData,
                 textAlign: TextAlign.center,
                 style: AppFonts.regular12(context)
-                    .copyWith(color: AppColor.textSecondary),
+                    .copyWith(color: AppColor.paymentMutedInk),
               ),
             ),
           ],

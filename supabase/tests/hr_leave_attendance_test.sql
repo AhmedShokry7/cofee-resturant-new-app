@@ -46,6 +46,8 @@ on conflict (staff_id) do update set hired_on = excluded.hired_on;
 
 select set_config('request.jwt.claims',
   '{"sub":"5d200000-0000-4000-8000-000000000001","role":"authenticated","aud":"authenticated"}', true);
+select public.admin_hr_save_schedule_work_hour_policy(
+  'daily', 'HR schedule fixture baseline', '2020-01-01');
 
 -- Gross 6500: basic 6000 + housing 500. Absence rate 100/day.
 select public.admin_hr_set_compensation(
@@ -63,11 +65,11 @@ select '6d200000-0000-4000-8000-000000000002', t.id, y.year, 10
 select set_config('test.schedule_paid',
   (public.admin_hr_save_schedule(
     '6d200000-0000-4000-8000-000000000002', '4d100000-0000-4000-8000-000000000001',
-    '2026-11-03T08:00:00Z', '2026-11-03T16:00:00Z', 0, 'published', 'وردية ٣ نوفمبر')
+    '2026-11-03T08:00:00Z', '2026-11-03T16:00:00Z', 30, 'published', 'وردية ٣ نوفمبر')
    ->> 'id'), true);
 select public.admin_hr_save_schedule(
   '6d200000-0000-4000-8000-000000000002', '4d100000-0000-4000-8000-000000000001',
-  '2026-11-10T08:00:00Z', '2026-11-10T16:00:00Z', 0, 'published', 'وردية ١٠ نوفمبر');
+  '2026-11-10T08:00:00Z', '2026-11-10T16:00:00Z', 30, 'published', 'وردية ١٠ نوفمبر');
 
 -- ---------------------------------------------------------------------------
 -- 1) Baseline: no clock-in on a published past shift is absence.
@@ -238,7 +240,7 @@ select public.admin_hr_review_leave(
 select set_config('test.schedule_cross',
   (public.admin_hr_save_schedule(
     '6d200000-0000-4000-8000-000000000002', '4d100000-0000-4000-8000-000000000001',
-    '2027-01-01T08:00:00Z', '2027-01-01T16:00:00Z', 0, 'published', 'وردية رأس السنة')
+    '2027-01-01T08:00:00Z', '2027-01-01T16:00:00Z', 30, 'published', 'وردية رأس السنة')
    ->> 'id'), true);
 
 do $$

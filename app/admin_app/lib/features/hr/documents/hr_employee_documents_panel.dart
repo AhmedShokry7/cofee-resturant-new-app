@@ -133,23 +133,47 @@ class _HrEmployeeDocumentsPanelState extends State<HrEmployeeDocumentsPanel> {
               AppSpacing.lg,
               AppSpacing.sm,
             ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    HrEmployeeStrings.documentsPrivateHelp,
-                    style: const TextStyle(fontSize: AppFontSizes.size10_5),
-                  ),
-                ),
-                if (widget.canRead && widget.canWrite) ...[
-                  const SizedBox(width: AppSpacing.md),
-                  FilledButton.icon(
-                    onPressed: state.saving ? null : _pickDocument,
-                    icon: const AppIcon(AppIcons.upload01, size: AppSizes.px18),
-                    label: Text(HrEmployeeStrings.uploadDocument),
-                  ),
-                ],
-              ],
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final help = Text(
+                  HrEmployeeStrings.documentsPrivateHelp,
+                  style: const TextStyle(fontSize: AppFontSizes.size10_5),
+                );
+                final upload = widget.canRead && widget.canWrite
+                    ? FilledButton.icon(
+                        onPressed: state.saving ? null : _pickDocument,
+                        icon: const AppIcon(
+                          AppIcons.upload01,
+                          size: AppSizes.px18,
+                        ),
+                        label: Text(HrEmployeeStrings.uploadDocument),
+                      )
+                    : null;
+                if (constraints.maxWidth < AppBreakpoints.pageCanvas) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      help,
+                      if (upload != null) ...[
+                        const SizedBox(height: AppSpacing.sm),
+                        Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: upload,
+                        ),
+                      ],
+                    ],
+                  );
+                }
+                return Row(
+                  children: [
+                    Expanded(child: help),
+                    if (upload != null) ...[
+                      const SizedBox(width: AppSpacing.md),
+                      upload,
+                    ],
+                  ],
+                );
+              },
             ),
           ),
           if (state.errorMessage != null)
@@ -409,6 +433,32 @@ class _DocumentUploadDialogState extends State<_DocumentUploadDialog> {
                 DropdownMenuItem(
                   value: 'identity',
                   child: Text(HrEmployeeStrings.documentIdentity),
+                ),
+                DropdownMenuItem(
+                  value: 'deduction_consent',
+                  child: Text(HrEmployeeStrings.documentDeductionConsent),
+                ),
+                DropdownMenuItem(
+                  value: 'overtime_consent',
+                  child: Text(HrEmployeeStrings.documentOvertimeConsent),
+                ),
+                DropdownMenuItem(
+                  value: 'damage_evidence',
+                  child: Text(HrEmployeeStrings.documentDamageEvidence),
+                ),
+                DropdownMenuItem(
+                  value: 'article91_notice_delivery',
+                  child: Text(
+                    HrEmployeeStrings.documentArticle91NoticeDelivery,
+                  ),
+                ),
+                DropdownMenuItem(
+                  value: 'labor_court_judgment',
+                  child: Text(HrEmployeeStrings.documentCourtJudgment),
+                ),
+                DropdownMenuItem(
+                  value: 'deduction_refund_payment',
+                  child: Text(HrEmployeeStrings.documentRefundPayment),
                 ),
                 DropdownMenuItem(
                   value: 'qualification',

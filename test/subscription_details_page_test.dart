@@ -99,6 +99,7 @@ class _FakeRepository implements SubscriptionRepository {
   @override
   Future<CustomerSubscription> renew({
     required String subscriptionId,
+    required String branchId,
     required String paymentReference,
     required String idempotencyKey,
   }) async {
@@ -109,6 +110,16 @@ class _FakeRepository implements SubscriptionRepository {
     if (error != null) throw error;
     return subscriptionToReturn = renewedToReturn;
   }
+
+  @override
+  Future<Map<String, dynamic>> paymentQuote({
+    required String subscriptionId,
+  }) async => {
+    'ready': true,
+    'environment': 'production',
+    'amount': 149,
+    'currency_code': 'SAR',
+  };
 
   @override
   Future<void> cancel({required String subscriptionId}) async {
@@ -143,9 +154,47 @@ class _FakeRepository implements SubscriptionRepository {
   dynamic noSuchMethod(Invocation invocation) => null;
 }
 
+class _FakeFiscalRepository extends _FakeRepository
+    implements SubscriptionFiscalInvoiceDelivery {
+  _FakeFiscalRepository({super.plansToReturn, super.subscriptionToReturn});
+
+  final documentRequests = <Map<String, Object?>>[];
+
+  @override
+  Future<List<Map<String, dynamic>>> fiscalInvoices(
+    String subscriptionId,
+  ) async => [
+    {
+      'invoice_id': 'invoice-sub-1',
+      'invoice_number': 'SUB-INV-1',
+      'document_status': 'available',
+      'delivery_history': const [],
+      'adjustments': const [],
+    },
+  ];
+
+  @override
+  Future<Map<String, dynamic>?> fiscalDocument(
+    String documentId, {
+    required bool adjustment,
+    required String intent,
+    required String artifact,
+  }) async {
+    documentRequests.add({
+      'document_id': documentId,
+      'adjustment': adjustment,
+      'intent': intent,
+      'artifact': artifact,
+    });
+    return null;
+  }
+}
+
 class _FakeBranchRepository implements BranchRepository {
   @override
-  Future<List<Branch>> activeBranches() async => const [];
+  Future<List<Branch>> activeBranches() async => const [
+    Branch(id: 'branch-1', code: 'test', nameAr: 'اختبار', nameEn: 'Test'),
+  ];
 }
 
 class _FakePayment implements PaymentRepository {
@@ -790,4 +839,36 @@ void main() {
     expect(find.text(S.previousSubscriptions(2)), findsNothing);
     expect(find.text('Monthly plan'), findsNothing);
   });
+
+  testWidgets(
+    'subscription fiscal archive exposes authorized view and XML actions',
+    (tester) async {
+      _setSurface(tester);
+      SupabaseService.debugSetSignedIn(true);
+      final repository = _FakeFiscalRepository(
+        plansToReturn: const [_plan],
+        subscriptionToReturn: _subscription(),
+      );
+
+      await _pumpPage(tester, repository);
+
+      expect(find.text(S.subscriptionFiscalInvoices), findsOneWidget);
+    expect(find.textContaining('SUB-INV-1'), findsOneWidget);
+      expect(find.text(S.viewInvoiceDocument), findsOneWidget);
+      expect(find.text(S.invoiceDownloadXml), findsOneWidget);
+
+      await tester.ensureVisible(find.text(S.viewInvoiceDocument));
+      await tester.tap(find.text(S.viewInvoiceDocument));
+      await tester.pumpAndSettle();
+
+      expect(repository.documentRequests, [
+        {
+          'document_id': 'invoice-sub-1',
+          'adjustment': false,
+          'intent': 'view',
+          'artifact': 'pdfa3_xml',
+        },
+      ]);
+    },
+  );
 }

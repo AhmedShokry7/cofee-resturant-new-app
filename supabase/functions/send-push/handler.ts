@@ -129,9 +129,14 @@ async function marketingChannelSkip(
 
 function marketingPurposeFor(
   type: string,
+  relatedEntityType: string | null,
 ): "promotions" | "loyalty_marketing" | null {
   if (type === "promo") return "promotions";
-  if (type === "loyalty") return "loyalty_marketing";
+  // Point earned/redeemed notifications are transactional. Admin loyalty
+  // campaigns have no related loyalty entity and still need explicit consent.
+  if (type === "loyalty" && relatedEntityType !== "loyalty") {
+    return "loyalty_marketing";
+  }
   return null;
 }
 
@@ -139,8 +144,9 @@ async function marketingSkipReason(
   store: PushStore,
   userId: string,
   type: string,
+  relatedEntityType: string | null,
 ): Promise<string | null> {
-  const purpose = marketingPurposeFor(type);
+  const purpose = marketingPurposeFor(type, relatedEntityType);
   if (!purpose) return null;
   if (!store.readMarketingConsent) return "marketing_consent_required";
   const check = await store.readMarketingConsent(userId, "push", purpose);
@@ -276,7 +282,7 @@ function dataFor(notification: PushNotification): Record<string, string> {
 function skipTargets(tokens: DeviceToken[]): DeviceToken[] {
   return tokens.length > 0
     ? tokens
-    : [{ token: "", platform: "android", locale: null }];
+    : [{ token: "", platform: "unknown", locale: null }];
 }
 
 /// The whole delivery of one notification.
@@ -293,6 +299,7 @@ export async function deliver(
       deps.store,
       notification.userId,
       notification.type,
+      notification.relatedEntityType,
     );
   const tokens = await deps.store.readTokens(notification.userId);
   const preferences = await deps.store.readPreferences(notification.userId);
@@ -516,7 +523,8 @@ export function createSupabaseStore(
         .select("channel, purpose")
         .eq("notification_id", notificationId)
         .maybeSingle();
-      if (error || !data) return null;
+      if (error) throw new Error("marketing recipient lookup failed");
+      if (!data) return null;
       return { channel: data.channel, purpose: data.purpose };
     },
 
@@ -529,7 +537,7 @@ export function createSupabaseStore(
         .eq("channel", channel)
         .eq("purpose", purpose)
         .maybeSingle();
-      if (error) return { status: "missing" as const };
+      if (error) throw new Error("marketing consent lookup failed");
       if (!data) return { status: "missing" as const };
       return { status: data.status === "granted" ? "granted" : "revoked" };
     },
@@ -601,8 +609,20 @@ export async function handleRequest(
   } catch {
     const message = "push_delivery_internal_failure";
     console.error("push delivery failed");
+    try {
+      await resolved.store.recordDelivery({
+        notificationId: notification.notificationId,
+        userId: notification.userId,
+        platform: "unknown",
+        status: "failed",
+        providerMessageId: null,
+        error: message,
+      });
+    } catch {
+      // A logging error must not replace the stable failure response.
+    }
     // The notification itself is already stored, so a failure here is not an
     // error of the caller: the database must not retry it forever.
-    return jsonResponse({ sent: 0, failed: 0, skipped: true, reason: message });
+    return jsonResponse({ sent: 0, failed: 1, skipped: false, reason: message });
   }
 }

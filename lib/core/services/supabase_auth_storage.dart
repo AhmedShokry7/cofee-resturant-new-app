@@ -32,6 +32,7 @@ class SupabaseAuthStorage extends LocalStorage implements GotrueAsyncStorage {
     // Supabase's default persistSessionKey is based on the project ref.
     // SupabaseService sets this key before initialization via [forProject].
     final key = _sessionKey;
+    if (!_preferences.containsKey(key)) return;
     final storedSession = await _secureStorage.read(key: key);
     if (storedSession != null) {
       // A prior launch may have crashed after the encrypted write but before

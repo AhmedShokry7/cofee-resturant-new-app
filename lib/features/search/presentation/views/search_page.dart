@@ -1,7 +1,7 @@
 import 'package:new_coffee/shared/widgets/design_text.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:new_coffee/core/theme/app_icons.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
@@ -23,22 +23,28 @@ class SearchPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        leading: const AppBackButton(),
-        title: DesignText(S.search, page: 'search', label: 'search'),
-        // Search can be pushed from the home tab, whose header uses a
-        // transparent status bar. Give this route its own page surface so the
-        // previous route's dark window background cannot show above the bar.
-        systemOverlayStyle: SystemUiOverlayStyle(
-          statusBarColor: Theme.of(context).scaffoldBackgroundColor,
-          statusBarIconBrightness:
-              Theme.of(context).brightness == Brightness.dark
-              ? Brightness.light
-              : Brightness.dark,
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final overlayStyle = SystemUiOverlayStyle(
+      statusBarColor: AppColor.transparent,
+      statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
+      statusBarBrightness: isDark ? Brightness.dark : Brightness.light,
+      systemStatusBarContrastEnforced: false,
+    );
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: overlayStyle,
+      child: Scaffold(
+        backgroundColor: theme.scaffoldBackgroundColor,
+        appBar: AppBar(
+          backgroundColor: theme.scaffoldBackgroundColor,
+          surfaceTintColor: AppColor.transparent,
+          elevation: 0,
+          systemOverlayStyle: overlayStyle,
+          leading: const AppBackButton(),
+          title: DesignText(S.search, page: 'search', label: 'search'),
         ),
+        body: const _SearchView(),
       ),
-      body: const _SearchView(),
     );
   }
 }
@@ -170,7 +176,7 @@ class _SearchView extends StatelessWidget {
                 );
               }
 
-              if (state.isLoading) {
+              if (state.isLoading && state.results.isEmpty) {
                 return const ProductsGridSkeleton();
               }
 
@@ -217,14 +223,22 @@ class _SearchView extends StatelessWidget {
                 );
               }
 
-              return ProductsGridView(
-                products: state.results,
-                designScreenKey: 'search',
-                resetKey:
-                    '${state.query}|${state.category}|${state.minPrice}|${state.maxPrice}|${state.sort}',
-                hasMore: state.hasMore,
-                isLoadingMore: state.isLoadingMore,
-                onLoadMore: context.read<SearchCubit>().loadMore,
+              return Column(
+                children: [
+                  if (state.isLoading)
+                    const LinearProgressIndicator(minHeight: 2),
+                  Expanded(
+                    child: ProductsGridView(
+                      products: state.results,
+                      designScreenKey: 'search',
+                      resetKey:
+                          '${state.query}|${state.category}|${state.minPrice}|${state.maxPrice}|${state.sort}',
+                      hasMore: state.hasMore,
+                      isLoadingMore: state.isLoadingMore,
+                      onLoadMore: context.read<SearchCubit>().loadMore,
+                    ),
+                  ),
+                ],
               );
             },
           ),

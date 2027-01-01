@@ -1,3 +1,5 @@
+import 'package:new_coffee/features/design/presentation/design_screen_theme.dart';
+import 'brand_shortcut_tile.dart';
 import 'package:new_coffee/core/feedback/app_toastification.dart';
 import 'package:new_coffee/shared/widgets/design_text.dart';
 import 'package:material_ui/material_ui.dart';
@@ -8,6 +10,7 @@ import 'package:new_coffee/core/locale/app_locale.dart';
 import 'package:new_coffee/core/locale/app_strings.dart';
 import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/app_icons.dart';
+import 'package:new_coffee/core/theme/font_family_cubit.dart';
 import 'package:new_coffee/core/theme/theme_mode_cubit.dart';
 import 'package:new_coffee/core/theme/tokens.dart';
 import 'package:new_coffee/core/theme/typography.dart';
@@ -30,6 +33,7 @@ import 'package:new_coffee/features/profile/presentation/views/edit_profile_page
 import 'package:new_coffee/features/profile/presentation/views/identity_methods_page.dart';
 import 'package:new_coffee/features/profile/presentation/views/widgets/logout_bottom_sheet.dart';
 import 'package:new_coffee/features/profile/presentation/views/widgets/profile_menu_tile.dart';
+import 'package:new_coffee/features/profile/presentation/views/widgets/settings_appearance_sheet.dart';
 import 'package:new_coffee/features/profile/presentation/views/widgets/settings_header.dart';
 import 'package:new_coffee/features/profile/presentation/views/widgets/settings_language_dialog.dart';
 import 'package:new_coffee/features/subscriptions/presentation/views/my_subscriptions_page.dart';
@@ -105,8 +109,9 @@ class _SettingsEntries extends StatelessWidget {
     // island to review, so the door to it is not shown rather than shown empty.
     final signedIn = context.watch<CurrentUserCubit>().state.user != null;
     // Some isolated previews do not provide theme state; the language control
-    // remains available and the theme control is omitted in that case.
+    // remains available and the theme/font controls are omitted in that case.
     final themeCubit = context.maybeRead<ThemeModeCubit>();
+    final fontCubit = context.maybeRead<FontFamilyCubit>();
 
     return ListView(
       padding: EdgeInsets.fromLTRB(
@@ -122,10 +127,32 @@ class _SettingsEntries extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                SettingsHeader(),
-                _SettingsPreferenceRow(themeCubit: themeCubit),
+                const SettingsHeader(),
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(AppRadius.r22),
+                    boxShadow: AppColor.isDarkMode
+                        ? null
+                        : AppShadows.floatingBottomNavigation,
+                  ),
+                  child: Material(
+                    color:
+                        DesignScreenTheme.surfaceOf(context) ??
+                        AppColor.cardSurface,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(AppRadius.r22),
+                      side: BorderSide(color: AppColor.borderColor),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: const _SettingsShortcuts(),
+                  ),
+                ),
                 SizedBox(height: AppSpacing.md),
-                _SettingsShortcuts(),
+                _SettingsPreferenceRow(
+                  themeCubit: themeCubit,
+                  fontCubit: fontCubit,
+                ),
+                const BrandShortcutTile(),
                 SizedBox(height: AppSpacing.lg),
                 _SettingsSection(
                   title: S.settingsSectionMyAccount,
@@ -273,11 +300,16 @@ class _SettingsEntries extends StatelessWidget {
   }
 }
 
-/// Two frequently changed preferences shown together, as in the reference.
+/// Two frequently changed preferences shown together, when space permits:
+/// language on one side and appearance (color mode + font) on the other.
 class _SettingsPreferenceRow extends StatelessWidget {
-  const _SettingsPreferenceRow({required this.themeCubit});
+  const _SettingsPreferenceRow({
+    required this.themeCubit,
+    required this.fontCubit,
+  });
 
   final ThemeModeCubit? themeCubit;
+  final FontFamilyCubit? fontCubit;
 
   @override
   Widget build(BuildContext context) {
@@ -288,35 +320,84 @@ class _SettingsPreferenceRow extends StatelessWidget {
         value: S.languageValue(AppLocale.instance.isArabic),
         onTap: () => showSettingsLanguageDialog(context),
       ),
-      if (themeCubit != null) _ThemePreferenceTile(cubit: themeCubit!),
+      if (themeCubit != null || fontCubit != null)
+        _AppearancePreferenceTile(
+          themeCubit: themeCubit,
+          fontCubit: fontCubit,
+        ),
     ];
 
-    return Row(
-      children: [
-        for (var index = 0; index < preferences.length; index++) ...[
-          if (index > 0) SizedBox(width: _settingsCardGap),
-          Expanded(child: preferences[index]),
-        ],
-      ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < 280 ||
+            MediaQuery.textScalerOf(context).scale(14) > 17) {
+          return Column(spacing: _settingsCardGap, children: preferences);
+        }
+        return IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: _settingsCardGap,
+            children: [for (final tile in preferences) Expanded(child: tile)],
+          ),
+        );
+      },
     );
   }
 }
 
-class _ThemePreferenceTile extends StatelessWidget {
-  const _ThemePreferenceTile({required this.cubit});
+class _AppearancePreferenceTile extends StatelessWidget {
+  const _AppearancePreferenceTile({
+    required this.themeCubit,
+    required this.fontCubit,
+  });
 
-  final ThemeModeCubit cubit;
+  final ThemeModeCubit? themeCubit;
+  final FontFamilyCubit? fontCubit;
+
+  String _summary(ThemeMode? mode, CustomerFontFamily? font) {
+    final modeLabel = mode == null
+        ? null
+        : (mode == ThemeMode.dark ? S.darkTheme : S.lightTheme);
+    final fontLabel = font?.family;
+    if (modeLabel != null && fontLabel != null) {
+      return '$modeLabel · $fontLabel';
+    }
+    return modeLabel ?? fontLabel ?? '';
+  }
 
   @override
   Widget build(BuildContext context) {
-    return BlocBuilder<ThemeModeCubit, ThemeMode>(
-      bloc: cubit,
-      builder: (context, mode) => _SettingsPreferenceTile(
+    Widget buildTile(ThemeMode? mode, CustomerFontFamily? font) {
+      return _SettingsPreferenceTile(
         icon: AppIcons.darkMode,
         label: S.appearance,
-        value: mode == ThemeMode.dark ? S.darkTheme : S.lightTheme,
-        onTap: cubit.toggle,
-      ),
+        value: _summary(mode, font),
+        onTap: () => showSettingsAppearanceSheet(
+          context,
+          themeCubit: themeCubit,
+          fontCubit: fontCubit,
+        ),
+      );
+    }
+
+    if (themeCubit != null && fontCubit != null) {
+      return BlocBuilder<ThemeModeCubit, ThemeMode>(
+        bloc: themeCubit,
+        builder: (context, mode) => BlocBuilder<FontFamilyCubit, CustomerFontFamily>(
+          bloc: fontCubit,
+          builder: (context, font) => buildTile(mode, font),
+        ),
+      );
+    }
+    if (themeCubit != null) {
+      return BlocBuilder<ThemeModeCubit, ThemeMode>(
+        bloc: themeCubit,
+        builder: (context, mode) => buildTile(mode, null),
+      );
+    }
+    return BlocBuilder<FontFamilyCubit, CustomerFontFamily>(
+      bloc: fontCubit,
+      builder: (context, font) => buildTile(null, font),
     );
   }
 }
@@ -336,40 +417,48 @@ class _SettingsPreferenceTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final surface =
+        DesignScreenTheme.surfaceOf(context) ?? AppColor.cardSurface;
     return Semantics(
       button: true,
       label: label,
       value: value,
       child: Material(
-        color: AppColor.cardSurface,
+        color: surface,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppDimensions.controlRadius),
+          borderRadius: BorderRadius.circular(AppRadius.r18),
           side: BorderSide(color: AppColor.borderColor),
         ),
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(AppDimensions.controlRadius),
+          borderRadius: BorderRadius.circular(AppRadius.r18),
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: AppSizes.px64),
             child: Padding(
               padding: EdgeInsets.symmetric(
                 horizontal: AppSpacing.md,
-                vertical: AppSpacing.xs,
+                vertical: AppSpacing.sm,
               ),
               child: Row(
                 children: [
                   Container(
-                    width: AppSizes.px44,
-                    height: AppSizes.px44,
+                    width: AppSizes.px40,
+                    height: AppSizes.px40,
                     decoration: BoxDecoration(
-                      color: AppColor.lightGreyColor,
-                      shape: BoxShape.circle,
+                      color: AppColor.primarySoft,
+                      borderRadius: BorderRadius.circular(AppRadius.r12),
+                      border: Border.all(
+                        color: AppColor.primaryRing.withAlpha(45),
+                      ),
                     ),
                     child: Center(
                       child: AppIcon(
                         icon,
-                        size: AppIconSize.xl,
-                        color: AppColor.textSecondary,
+                        size: AppIconSize.lg,
+                        color: AppColor.isDarkMode
+                            ? AppColor.textPrimary
+                            : AppColor.primaryColorDeep,
                       ),
                     ),
                   ),
@@ -387,6 +476,7 @@ class _SettingsPreferenceTile extends StatelessWidget {
                             style: AppFonts.semiBold14(context),
                           ),
                         ),
+                        SizedBox(height: AppSpacing.xxs),
                         ExcludeSemantics(
                           child: Text(
                             value,
@@ -398,11 +488,6 @@ class _SettingsPreferenceTile extends StatelessWidget {
                         ),
                       ],
                     ),
-                  ),
-                  AppIcon(
-                    AppIcons.arrowDown,
-                    size: AppIconSize.sm,
-                    color: AppColor.textSecondary,
                   ),
                 ],
               ),
@@ -432,7 +517,12 @@ class _SettingsShortcuts extends StatelessWidget {
                   Navigator.of(context).pushNamed(OrdersPage.routeName),
             ),
           ),
-          SizedBox(width: _settingsCardGap),
+          VerticalDivider(
+            width: AppSizes.px1,
+            indent: AppSpacing.md,
+            endIndent: AppSpacing.md,
+            color: AppColor.borderColor,
+          ),
           Expanded(
             child: _SettingsShortcut(
               icon: AppIcons.star,
@@ -441,7 +531,12 @@ class _SettingsShortcuts extends StatelessWidget {
                   Navigator.of(context).pushNamed(LoyaltyPage.routeName),
             ),
           ),
-          SizedBox(width: _settingsCardGap),
+          VerticalDivider(
+            width: AppSizes.px1,
+            indent: AppSpacing.md,
+            endIndent: AppSpacing.md,
+            color: AppColor.borderColor,
+          ),
           Expanded(
             child: _SettingsShortcut(
               icon: AppIcons.coupon,
@@ -473,11 +568,7 @@ class _SettingsShortcut extends StatelessWidget {
       button: true,
       label: label,
       child: Material(
-        color: AppColor.cardSurface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppDimensions.controlRadius),
-          side: BorderSide(color: AppColor.borderColor),
-        ),
+        color: AppColor.transparent,
         child: InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(AppDimensions.controlRadius),
@@ -486,34 +577,39 @@ class _SettingsShortcut extends StatelessWidget {
             child: Padding(
               padding: EdgeInsets.symmetric(
                 horizontal: AppSpacing.xs,
-                vertical: AppSpacing.sm,
+                vertical: AppSpacing.md,
               ),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Container(
-                    width: AppSizes.px52,
-                    height: AppSizes.px52,
+                    width: AppSizes.px40,
+                    height: AppSizes.px40,
                     decoration: BoxDecoration(
-                      color: AppColor.lightGreyColor,
-                      shape: BoxShape.circle,
+                      color: AppColor.primarySoft,
+                      borderRadius: BorderRadius.circular(AppRadius.r12),
+                      border: Border.all(
+                        color: AppColor.primaryRing.withAlpha(45),
+                      ),
                     ),
                     child: Center(
                       child: AppIcon(
                         icon,
-                        size: AppIconSize.xxl,
-                        color: AppColor.textSecondary,
+                        size: AppIconSize.lg,
+                        color: AppColor.isDarkMode
+                            ? AppColor.textPrimary
+                            : AppColor.primaryColorDeep,
                       ),
                     ),
                   ),
-                  SizedBox(height: AppSpacing.xs),
+                  SizedBox(height: AppSpacing.sm),
                   ExcludeSemantics(
                     child: Text(
                       label,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.center,
-                      style: AppFonts.semiBold14(context),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppFonts.semiBold12(context),
                     ),
                   ),
                 ],
@@ -546,23 +642,25 @@ class _SettingsSection extends StatelessWidget {
       children: [
         Padding(
           padding: EdgeInsetsDirectional.only(
-            start: AppSpacing.sm,
+            start: AppSpacing.xs,
             bottom: AppSpacing.sm,
           ),
           child: Row(
             children: [
               Container(
-                width: AppSizes.px32,
-                height: AppSizes.px32,
+                width: AppSizes.px28,
+                height: AppSizes.px28,
                 decoration: BoxDecoration(
-                  color: AppColor.lightGreyColor,
-                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                  color: AppColor.primarySoft,
+                  borderRadius: BorderRadius.circular(AppRadius.r8),
                 ),
                 child: Center(
                   child: AppIcon(
                     icon,
-                    size: AppIconSize.lg,
-                    color: AppColor.textSecondary,
+                    size: AppIconSize.sm,
+                    color: AppColor.isDarkMode
+                        ? AppColor.textPrimary
+                        : AppColor.primaryColorDeep,
                   ),
                 ),
               ),
@@ -578,23 +676,39 @@ class _SettingsSection extends StatelessWidget {
             ],
           ),
         ),
-        Card(
-          margin: EdgeInsets.zero,
-          clipBehavior: Clip.antiAlias,
-          child: Column(
-            children: [
-              for (var index = 0; index < children.length; index++) ...[
-                children[index],
-                if (index < children.length - 1)
-                  Padding(
-                    padding: EdgeInsetsDirectional.only(
-                      start: AppSpacing.lg,
-                      end: AppSpacing.lg,
+        DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppRadius.r22),
+            boxShadow: AppColor.isDarkMode
+                ? null
+                : AppShadows.floatingBottomNavigation,
+          ),
+          child: Material(
+            color:
+                DesignScreenTheme.surfaceOf(context) ?? AppColor.cardSurface,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadius.r22),
+              side: BorderSide(color: AppColor.borderColor),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                for (var index = 0; index < children.length; index++) ...[
+                  children[index],
+                  if (index < children.length - 1)
+                    Padding(
+                      padding: EdgeInsetsDirectional.only(
+                        start: AppSpacing.lg + AppSizes.px42 + AppSpacing.md,
+                        end: AppSpacing.lg,
+                      ),
+                      child: Divider(
+                        height: AppSizes.px1,
+                        color: AppColor.borderColor,
+                      ),
                     ),
-                    child: const Divider(height: AppSizes.px1),
-                  ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ],
@@ -616,6 +730,9 @@ class _SignOutButton extends StatelessWidget {
         foregroundColor: AppColor.errorColor,
         minimumSize: Size.fromHeight(AppDimensions.buttonHeight),
         padding: EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+        side: BorderSide(
+          color: AppColor.errorColor.withValues(alpha: 0.22),
+        ),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppDimensions.buttonRadius),
         ),
@@ -631,10 +748,12 @@ class _SignOutButton extends StatelessWidget {
             ),
           ),
           SizedBox(width: AppSpacing.sm),
-          Text(
-            S.logOut,
-            style: AppFonts.semiBold16(context)
-                .copyWith(color: AppColor.errorColor),
+          Flexible(
+            child: Text(
+              S.logOut,
+              style: AppFonts.semiBold16(context)
+                  .copyWith(color: AppColor.errorColor),
+            ),
           ),
         ],
       ),

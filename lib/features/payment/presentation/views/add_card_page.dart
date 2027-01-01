@@ -12,6 +12,7 @@ import 'package:new_coffee/core/theme/motion_tokens.dart';
 import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/features/payment/presentation/manager/saved_cards/saved_cards_cubit.dart';
 import 'package:new_coffee/features/payment/presentation/views/widgets/card_preview.dart';
+import 'package:new_coffee/features/payment/presentation/views/widgets/payment_screen_header.dart';
 import 'package:new_coffee/features/payment/data/model/card_brand.dart';
 import 'package:new_coffee/features/payment/presentation/formatters/card_input_formatters.dart';
 import 'package:new_coffee/shared/widgets/custom_btn.dart';
@@ -179,16 +180,48 @@ class _AddCardPageState extends State<AddCardPage> {
               bottomNavigationBar: state.isSavingUnavailable
                   ? null
                   : Container(
-                      padding: const EdgeInsets.all(AppSpacing.lg),
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.lg,
+                        AppSpacing.md,
+                        AppSpacing.lg,
+                        AppSpacing.lg,
+                      ),
                       decoration: BoxDecoration(
-                        color: AppColor.paymentIvory,
+                        color: AppColor.paymentField,
                         border: Border(
                           top: BorderSide(color: AppColor.modernBorder),
                         ),
                       ),
-                      child: CustomBtn(
-                        text: state.isSaving ? S.savingCard : S.addCard,
-                        onPressed: state.isSaving ? null : _save,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                AppIcons.shield,
+                                size: AppIconSize.sm,
+                                color: AppColor.primaryColor,
+                              ),
+                              const SizedBox(width: AppSpacing.xs),
+                              Flexible(
+                                child: Text(
+                                  S.cardSecurityHint,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppFonts.regular12(context).copyWith(
+                                    color: AppColor.paymentMutedInk,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: AppSpacing.sm),
+                          CustomBtn(
+                            text: state.isSaving ? S.savingCard : S.addCard,
+                            onPressed: state.isSaving ? null : _save,
+                          ),
+                        ],
                       ),
                     ),
             );
@@ -199,118 +232,181 @@ class _AddCardPageState extends State<AddCardPage> {
   }
 
   Widget _formBody({required bool isSaving}) => ListView(
-    padding: AppLayout.pageBody,
+    padding: EdgeInsets.fromLTRB(
+      AppSpacing.lg,
+      AppSpacing.sm,
+      AppSpacing.lg,
+      AppSpacing.xl,
+    ),
     children: [
-      CardPreview(
-        cardData: CardPreviewData.fromNumber(
-          _numberController.text,
-          revealLastFour: false,
+      Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 760),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              CardPreview(
+                cardData: CardPreviewData.fromNumber(
+                  _numberController.text,
+                  revealLastFour: false,
+                ),
+                name: _nameController.text,
+                expiry: _expiryController.text,
+                showBackView: _cvvFocusNode.hasFocus,
+                enableFloatingCard: !isSaving,
+                compact: true,
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              Container(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                decoration: BoxDecoration(
+                  color: AppColor.paymentField,
+                  borderRadius: BorderRadius.circular(AppRadius.r22),
+                  border: Border.all(color: AppColor.modernBorder),
+                  boxShadow: AppShadows.floatingBottomNavigation,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          width: AppSizes.px28,
+                          height: AppSizes.px28,
+                          decoration: BoxDecoration(
+                            color: AppColor.primarySoft,
+                            borderRadius: BorderRadius.circular(AppRadius.r8),
+                          ),
+                          child: Center(
+                            child: Icon(
+                              AppIcons.creditCard,
+                              size: AppIconSize.sm,
+                              color: AppColor.primaryColorDeep,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: Text(
+                            S.addCardSubtitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppFonts.semiBold14(context)
+                                .copyWith(color: AppColor.paymentInk),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    CustomTextFormField(
+                      controller: _nameController,
+                      premiumPaymentStyle: true,
+                      visualFieldHeight: AppDimensions.paymentFieldHeight,
+                      bottomPadding: AppSpacing.sm,
+                      focusTransitionDuration: MotionTokens.paymentFocus,
+                      label: S.cardHolderName,
+                      hint: '',
+                      icon: AppIcons.user,
+                      keyboardType: TextInputType.name,
+                      textInputAction: TextInputAction.next,
+                      onChanged: (_) => setState(() {}),
+                      validator: (value) =>
+                          (value == null || value.trim().isEmpty)
+                          ? S.cardHolderRequired
+                          : null,
+                    ),
+                    CustomTextFormField(
+                      controller: _numberController,
+                      premiumPaymentStyle: true,
+                      visualFieldHeight: AppDimensions.paymentFieldHeight,
+                      bottomPadding: AppSpacing.sm,
+                      focusTransitionDuration: MotionTokens.paymentFocus,
+                      textDirection: TextDirection.ltr,
+                      label: S.cardNumber,
+                      hint: '',
+                      icon: AppIcons.creditCard,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [CardNumberInputFormatter()],
+                      textInputAction: TextInputAction.next,
+                      onChanged: (_) => setState(_syncCvvLength),
+                      validator: (value) =>
+                          (value == null ||
+                              !hasSupportedCardNumberLength(value) ||
+                              !passesCardNumberChecksum(value))
+                          ? S.validCardNumber
+                          : null,
+                    ),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: CustomTextFormField(
+                            controller: _expiryController,
+                            premiumPaymentStyle: true,
+                            visualFieldHeight: AppDimensions.paymentFieldHeight,
+                            bottomPadding: AppSpacing.sm,
+                            focusTransitionDuration: MotionTokens.paymentFocus,
+                            textDirection: TextDirection.ltr,
+                            label: S.expires,
+                            hint: S.expiryFormatHint,
+                            icon: AppIcons.calendar,
+                            keyboardType: TextInputType.number,
+                            inputFormatters: [ExpiryDateInputFormatter()],
+                            textInputAction: TextInputAction.next,
+                            onChanged: (_) => setState(() {}),
+                            validator: (value) {
+                              if (value == null || value.length < 5) {
+                                return S.invalidDate;
+                              }
+                              // A month outside 1-12 never expires and never
+                              // arrives, so it has to be refused here: the
+                              // expiry check below compares it against this
+                              // month and would read 13 as "still valid".
+                              final month = int.tryParse(_month);
+                              if (month == null || month < 1 || month > 12) {
+                                return S.invalidDate;
+                              }
+                              if (_hasExpired()) return S.cardExpired;
+                              return null;
+                            },
+                          ),
+                        ),
+                        SizedBox(width: AppSpacing.md),
+                        Expanded(
+                          child: CustomTextFormField(
+                            controller: _cvvController,
+                            premiumPaymentStyle: true,
+                            visualFieldHeight: AppDimensions.paymentFieldHeight,
+                            bottomPadding: AppSpacing.sm,
+                            focusTransitionDuration: MotionTokens.paymentFocus,
+                            textDirection: TextDirection.ltr,
+                            focusNode: _cvvFocusNode,
+                            label: S.shortCvvLabel,
+                            hint: '',
+                            icon: AppIcons.password,
+                            keyboardType: TextInputType.number,
+                            obscureText: true,
+                            inputFormatters: [
+                              PaymentDigitsOnlyInputFormatter(),
+                              LengthLimitingTextInputFormatter(_cvvLength),
+                            ],
+                            textInputAction: TextInputAction.done,
+                            validator: (value) =>
+                                (value == null || value.length != _cvvLength)
+                                ? S.invalidCvvLength(_cvvLength)
+                                : null,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    const Center(child: PaymentNetworkIndicators()),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
-        name: _nameController.text,
-        expiry: _expiryController.text,
-        showBackView: _cvvFocusNode.hasFocus,
-        enableFloatingCard: !isSaving,
-        compact: true,
-      ),
-      const SizedBox(height: AppSpacing.paymentCompactSectionGap),
-      CustomTextFormField(
-        controller: _nameController,
-        premiumPaymentStyle: true,
-        visualFieldHeight: AppDimensions.paymentFieldHeight,
-        bottomPadding: AppSpacing.sm,
-        focusTransitionDuration: MotionTokens.paymentFocus,
-        label: S.cardHolderName,
-        hint: '',
-        icon: AppIcons.user,
-        keyboardType: TextInputType.name,
-        textInputAction: TextInputAction.next,
-        onChanged: (_) => setState(() {}),
-        validator: (value) => (value == null || value.trim().isEmpty)
-            ? S.cardHolderRequired
-            : null,
-      ),
-      CustomTextFormField(
-        controller: _numberController,
-        premiumPaymentStyle: true,
-        visualFieldHeight: AppDimensions.paymentFieldHeight,
-        bottomPadding: AppSpacing.sm,
-        focusTransitionDuration: MotionTokens.paymentFocus,
-        textDirection: TextDirection.ltr,
-        label: S.cardNumber,
-        hint: '',
-        icon: AppIcons.creditCard,
-        keyboardType: TextInputType.number,
-        inputFormatters: [CardNumberInputFormatter()],
-        textInputAction: TextInputAction.next,
-        onChanged: (_) => setState(_syncCvvLength),
-        validator: (value) =>
-            (value == null ||
-                !hasSupportedCardNumberLength(value) ||
-                !passesCardNumberChecksum(value))
-            ? S.validCardNumber
-            : null,
-      ),
-      Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: CustomTextFormField(
-              controller: _expiryController,
-              premiumPaymentStyle: true,
-              visualFieldHeight: AppDimensions.paymentFieldHeight,
-              bottomPadding: AppSpacing.sm,
-              focusTransitionDuration: MotionTokens.paymentFocus,
-              textDirection: TextDirection.ltr,
-              label: S.expires,
-              hint: S.expiryFormatHint,
-              icon: AppIcons.calendar,
-              keyboardType: TextInputType.number,
-              inputFormatters: [ExpiryDateInputFormatter()],
-              textInputAction: TextInputAction.next,
-              onChanged: (_) => setState(() {}),
-              validator: (value) {
-                if (value == null || value.length < 5) {
-                  return S.invalidDate;
-                }
-                // A month outside 1-12 never expires and never arrives, so it
-                // has to be refused here: the expiry check below compares it
-                // against this month and would read 13 as "still valid".
-                final month = int.tryParse(_month);
-                if (month == null || month < 1 || month > 12) {
-                  return S.invalidDate;
-                }
-                if (_hasExpired()) return S.cardExpired;
-                return null;
-              },
-            ),
-          ),
-          SizedBox(width: AppSpacing.md),
-          Expanded(
-            child: CustomTextFormField(
-              controller: _cvvController,
-              premiumPaymentStyle: true,
-              visualFieldHeight: AppDimensions.paymentFieldHeight,
-              bottomPadding: AppSpacing.sm,
-              focusTransitionDuration: MotionTokens.paymentFocus,
-              textDirection: TextDirection.ltr,
-              focusNode: _cvvFocusNode,
-              label: S.shortCvvLabel,
-              hint: '',
-              icon: AppIcons.password,
-              keyboardType: TextInputType.number,
-              obscureText: true,
-              inputFormatters: [
-                PaymentDigitsOnlyInputFormatter(),
-                LengthLimitingTextInputFormatter(_cvvLength),
-              ],
-              textInputAction: TextInputAction.done,
-              validator: (value) =>
-                  (value == null || value.length != _cvvLength)
-                  ? S.invalidCvvLength(_cvvLength)
-                  : null,
-            ),
-          ),
-        ],
       ),
     ],
   );

@@ -78,37 +78,44 @@ class AdminSidebarItem extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxs),
-      child: Material(
-        color: isSelected ? selectedBackground : AppColor.transparent,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        child: InkWell(
-          onTap: onTap,
+      child: Semantics(
+        button: true,
+        selected: isSelected,
+        label: destination.label,
+        onTap: onTap,
+        excludeSemantics: true,
+        child: Material(
+          color: isSelected ? selectedBackground : AppColor.transparent,
           borderRadius: BorderRadius.circular(AppRadius.md),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.lg,
-              vertical: AppSpacing.md,
-            ),
-            child: Row(
-              children: [
-                Icon(destination.icon, size: 18, color: foreground),
-                const SizedBox(width: AppSpacing.md),
-                Expanded(
-                  child: Text(
-                    destination.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: foreground,
-                      fontWeight: isSelected
-                          ? AppFontWeights.semiBold
-                          : AppFontWeights.regular,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.lg,
+                vertical: AppSpacing.md,
+              ),
+              child: Row(
+                children: [
+                  Icon(destination.icon, size: 18, color: foreground),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: Text(
+                      destination.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: foreground,
+                        fontWeight: isSelected
+                            ? AppFontWeights.semiBold
+                            : AppFontWeights.regular,
+                      ),
                     ),
                   ),
-                ),
-                if ((badgeCount ?? 0) > 0)
-                  _SidebarBadge(label: _countLabel(badgeCount!)),
-              ],
+                  if ((badgeCount ?? 0) > 0)
+                    _SidebarBadge(label: _countLabel(badgeCount!)),
+                ],
+              ),
             ),
           ),
         ),

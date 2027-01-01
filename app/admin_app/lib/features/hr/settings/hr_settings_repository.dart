@@ -211,6 +211,19 @@ class HrSettlementPolicyHistory {
 
 abstract interface class HrSettingsRepository {
   Future<Map<String, dynamic>> load();
+  Future<void> saveScheduleWorkHourPolicy({
+    required String basis,
+    required String sourceReference,
+    required DateTime effectiveOn,
+  });
+  Future<void> saveArticle99EmployeeWorkHourPolicy({
+    required String staffId,
+    required int dailyWorkLimitMinutes,
+    required String jobTitle,
+    required String establishmentActivity,
+    required String sourceReference,
+    required DateTime effectiveFrom,
+  });
   Future<HrPayrollProrationHistory> loadProrationPolicies();
   Future<void> saveProrationDraft({
     String? policyId,
@@ -271,9 +284,85 @@ class SupabaseHrSettingsRepository implements HrSettingsRepository {
     final map = raw is Map
         ? Map<String, dynamic>.from(raw)
         : <String, dynamic>{};
-    return map['settings'] is Map
+    final settings = map['settings'] is Map
         ? Map<String, dynamic>.from(map['settings'] as Map)
         : <String, dynamic>{};
+    final schedulePolicy = await client.rpc(
+      'admin_hr_schedule_work_hour_policy',
+    );
+    if (schedulePolicy is Map) {
+      settings.addAll(Map<String, dynamic>.from(schedulePolicy));
+    }
+    try {
+      final employees = await client.rpc(
+        'admin_hr_employees',
+        params: {
+          'p_search': null,
+          'p_branch_id': null,
+          'p_status': null,
+          'p_department': null,
+        },
+      );
+      settings['article99_employees'] = employees is List
+          ? employees.whereType<Map>().map(Map<String, dynamic>.from).toList()
+          : const <Map<String, dynamic>>[];
+    } on PostgrestException catch (error) {
+      if (error.code != '42501' && error.code != '42883') rethrow;
+      settings['article99_employees'] = const <Map<String, dynamic>>[];
+    }
+    try {
+      final article99 = await client.rpc(
+        'admin_hr_article99_employee_work_hour_policies',
+      );
+      settings['article99_employee_work_hour_policies'] = article99 is List
+          ? article99.whereType<Map>().map(Map<String, dynamic>.from).toList()
+          : const <Map<String, dynamic>>[];
+    } on PostgrestException catch (error) {
+      if (error.code != '42501' && error.code != '42883') rethrow;
+      settings['article99_employee_work_hour_policies'] =
+          const <Map<String, dynamic>>[];
+    }
+    return settings;
+  }
+
+  @override
+  Future<void> saveScheduleWorkHourPolicy({
+    required String basis,
+    required String sourceReference,
+    required DateTime effectiveOn,
+  }) async {
+    await client.rpc(
+      'admin_hr_save_schedule_work_hour_policy',
+      params: {
+        'p_basis': basis,
+        'p_source_reference': sourceReference.trim(),
+        'p_effective_on': _isoDate(effectiveOn),
+      },
+    );
+  }
+
+  @override
+  Future<void> saveArticle99EmployeeWorkHourPolicy({
+    required String staffId,
+    required int dailyWorkLimitMinutes,
+    required String jobTitle,
+    required String establishmentActivity,
+    required String sourceReference,
+    required DateTime effectiveFrom,
+  }) async {
+    await client.rpc(
+      'admin_hr_save_article99_employee_work_hour_policy',
+      params: {
+        'p_staff_id': staffId,
+        'p_daily_work_limit_minutes': dailyWorkLimitMinutes,
+        'p_job_title': jobTitle.trim(),
+        'p_establishment_activity': establishmentActivity.trim(),
+        'p_source_reference': sourceReference.trim(),
+        'p_effective_from': _isoDate(effectiveFrom),
+        'p_establishment_activity_verified': true,
+        'p_employee_job_verified': true,
+      },
+    );
   }
 
   @override

@@ -8,10 +8,14 @@ class SupabaseHrScheduleRepository
     implements
         HrScheduleRepository,
         HrRecurringScheduleRepository,
-        HrShiftTemplateRepository {
-  SupabaseHrScheduleRepository({this._client});
-  final SupabaseClient? _client;
-  SupabaseClient get client => _client ?? SupabaseService.client;
+        HrShiftTemplateRepository,
+        HrWeeklyRestAuditRepository,
+        HrArticle105Repository,
+        HrArticle106Repository,
+        HrOvertimeAssignmentRepository {
+  SupabaseHrScheduleRepository({this.supabaseClient});
+  final SupabaseClient? supabaseClient;
+  SupabaseClient get client => supabaseClient ?? SupabaseService.client;
 
   @override
   Future<(List<HrScheduleBranch>, List<HrScheduleEmployee>)> loadReference({
@@ -43,6 +47,26 @@ class SupabaseHrScheduleRepository
   }
 
   @override
+  Future<void> issueOvertimeAssignment({
+    required String staffId,
+    required String branchId,
+    required DateTime workDate,
+    required double plannedHours,
+    required String reason,
+  }) async {
+    await client.rpc(
+      'admin_hr_issue_overtime_assignment',
+      params: {
+        'p_staff_id': staffId,
+        'p_branch_id': branchId,
+        'p_work_date': _day(workDate),
+        'p_planned_hours': plannedHours,
+        'p_reason': reason,
+      },
+    );
+  }
+
+  @override
   Future<List<HrSchedule>> loadSchedules({
     required DateTime from,
     required DateTime to,
@@ -60,6 +84,314 @@ class SupabaseHrScheduleRepository
   ).map(HrSchedule.fromJson).toList(growable: false);
 
   @override
+  Future<List<HrStaffAlert>> loadStaffAlerts() async => _rows(
+    await client.rpc(
+      'admin_hr_staff_alerts',
+      params: {'p_unread_only': true, 'p_limit': 50},
+    ),
+  ).map(HrStaffAlert.fromJson).toList(growable: false);
+
+  @override
+  Future<bool> markStaffAlertRead(String alertId, {bool isRead = true}) async =>
+      await client.rpc(
+        'admin_hr_mark_staff_alert_read',
+        params: {'p_alert_id': alertId, 'p_is_read': isRead},
+      ) ==
+      true;
+
+  @override
+  Future<List<HrWeeklyRestViolation>> loadWeeklyRestViolations({
+    required DateTime from,
+    required DateTime to,
+    String? branchId,
+  }) async => _rows(
+    await client.rpc(
+      'admin_hr_weekly_rest_violations',
+      params: {'p_from': _day(from), 'p_to': _day(to), 'p_branch_id': branchId},
+    ),
+  ).map(HrWeeklyRestViolation.fromJson).toList(growable: false);
+
+  @override
+  Future<Map<String, dynamic>> reviewWeeklyRest({
+    required String staffId,
+    required DateTime weekStart,
+    required String note,
+  }) async {
+    final result = await client.rpc(
+      'admin_hr_review_weekly_rest',
+      params: {
+        'p_staff_id': staffId,
+        'p_week_start': _day(weekStart),
+        'p_review_note': note,
+      },
+    );
+    return result is Map ? Map<String, dynamic>.from(result) : const {};
+  }
+
+  @override
+  Future<List<HrWeeklyRestSubstitutionNotice>> loadWeeklyRestSubstitutions({
+    required DateTime from,
+    required DateTime to,
+    String? branchId,
+  }) async => _rows(
+    await client.rpc(
+      'admin_hr_weekly_rest_substitutions',
+      params: {'p_from': _day(from), 'p_to': _day(to), 'p_branch_id': branchId},
+    ),
+  ).map(HrWeeklyRestSubstitutionNotice.fromJson).toList(growable: false);
+
+  @override
+  Future<List<HrWeeklyRestNoticeDocument>> loadWeeklyRestNoticeDocuments(
+    String staffId,
+  ) async {
+    final raw = await client.rpc(
+      'admin_hr_employee_documents',
+      params: {'p_staff_id': staffId},
+    );
+    final documents = _rows(_asMap(raw)['documents']);
+    return documents
+        .where(
+          (document) =>
+              document['document_key'] == 'weekly_rest_day_notice' &&
+              document['status'] == 'active',
+        )
+        .map(
+          (document) => HrWeeklyRestNoticeDocument(
+            id: '${document['id'] ?? ''}',
+            title: '${document['title'] ?? document['file_name'] ?? ''}',
+          ),
+        )
+        .where((document) => document.id.isNotEmpty)
+        .toList(growable: false);
+  }
+
+  @override
+  Future<HrWeeklyRestSubstitutionNotice> recordWeeklyRestSubstitution({
+    required String staffId,
+    required String branchId,
+    required int alternativeWeekday,
+    required DateTime effectiveFrom,
+    DateTime? effectiveUntil,
+    required DateTime notifiedOn,
+    required String noticeReference,
+    required String noticeDocumentId,
+  }) async {
+    final result = await client.rpc(
+      'admin_hr_record_weekly_rest_substitution',
+      params: {
+        'p_staff_id': staffId,
+        'p_branch_id': branchId,
+        'p_alternative_weekday': alternativeWeekday,
+        'p_effective_from': _day(effectiveFrom),
+        'p_effective_until': effectiveUntil == null
+            ? null
+            : _day(effectiveUntil),
+        'p_labour_office_notified_on': _day(notifiedOn),
+        'p_labour_office_reference': noticeReference.trim(),
+        'p_notice_document_id': noticeDocumentId,
+        'p_religious_duties_enabled': true,
+      },
+    );
+    return HrWeeklyRestSubstitutionNotice.fromJson(_asMap(result));
+  }
+
+  @override
+  Future<DateTime> endWeeklyRestSubstitution({
+    required String noticeId,
+    required DateTime effectiveUntil,
+  }) async {
+    final result = _asMap(
+      await client.rpc(
+        'admin_hr_end_weekly_rest_substitution',
+        params: {
+          'p_notice_id': noticeId,
+          'p_effective_until': _day(effectiveUntil),
+        },
+      ),
+    );
+    final endDate = DateTime.tryParse('${result['effective_until'] ?? ''}');
+    if (endDate == null) {
+      throw const FormatException('Invalid weekly-rest substitution end date');
+    }
+    return endDate;
+  }
+
+  @override
+  Future<List<HrWeeklyRestAccumulationApproval>> loadArticle105Approvals({
+    required DateTime from,
+    required DateTime to,
+    String? branchId,
+  }) async => _rows(
+    await client.rpc(
+      'admin_hr_weekly_rest_accumulation_approvals',
+      params: {'p_from': _day(from), 'p_to': _day(to), 'p_branch_id': branchId},
+    ),
+  ).map(HrWeeklyRestAccumulationApproval.fromJson).toList(growable: false);
+
+  @override
+  Future<List<HrWeeklyRestAccumulationDocument>> loadArticle105Documents(
+    String staffId,
+  ) async {
+    final raw = await client.rpc(
+      'admin_hr_employee_documents',
+      params: {'p_staff_id': staffId},
+    );
+    return _rows(_asMap(raw)['documents'])
+        .where(
+          (document) =>
+              document['status'] == 'active' &&
+              const {
+                'weekly_rest_accumulation_worker_agreement',
+                'weekly_rest_accumulation_ministry_approval',
+              }.contains(document['document_key']),
+        )
+        .map(
+          (document) => HrWeeklyRestAccumulationDocument(
+            id: '${document['id'] ?? ''}',
+            title: '${document['title'] ?? document['file_name'] ?? ''}',
+            documentKey: '${document['document_key'] ?? ''}',
+          ),
+        )
+        .where((document) => document.id.isNotEmpty)
+        .toList(growable: false);
+  }
+
+  @override
+  Future<HrWeeklyRestAccumulationApproval> recordArticle105Approval({
+    required String staffId,
+    required String branchId,
+    required DateTime from,
+    required DateTime until,
+    required DateTime arrivalAtNearestCity,
+    required DateTime returnedToNearestCity,
+    required String locality,
+    required String agreementDocumentId,
+    required String ministryDocumentId,
+    required String ministryReference,
+    required int accumulatedWeeks,
+  }) async {
+    final result = await client.rpc(
+      'admin_hr_record_weekly_rest_accumulation_approval',
+      params: {
+        'p_staff_id': staffId,
+        'p_branch_id': branchId,
+        'p_effective_from': _day(from),
+        'p_effective_until': _day(until),
+        'p_nearest_city_arrival_at': arrivalAtNearestCity.toIso8601String(),
+        'p_nearest_city_return_at': returnedToNearestCity.toIso8601String(),
+        'p_remote_locality': locality.trim(),
+        'p_worker_agreement_document_id': agreementDocumentId,
+        'p_ministry_approval_document_id': ministryDocumentId,
+        'p_ministry_reference': ministryReference.trim(),
+        'p_accumulated_rest_weeks': accumulatedWeeks,
+        'p_continuous_work_confirmed': true,
+      },
+    );
+    return HrWeeklyRestAccumulationApproval.fromJson(_asMap(result));
+  }
+
+  @override
+  Future<List<HrArticle106Evidence>> loadArticle106Evidence({
+    required DateTime from,
+    required DateTime to,
+    String? branchId,
+  }) async => _rows(
+    await client.rpc(
+      'admin_hr_article106_evidence',
+      params: {'p_from': _day(from), 'p_to': _day(to), 'p_branch_id': branchId},
+    ),
+  ).map(HrArticle106Evidence.fromJson).toList(growable: false);
+
+  @override
+  Future<List<HrArticle106Document>> loadArticle106Documents(
+    String staffId,
+  ) async {
+    final raw = await client.rpc(
+      'admin_hr_employee_documents',
+      params: {'p_staff_id': staffId},
+    );
+    const keys = {
+      'article106_annual_operations',
+      'article106_prevent_accident_or_loss',
+      'article106_unusual_workload',
+      'article106_seasonal_event',
+    };
+    return _rows(_asMap(raw)['documents'])
+        .where(
+          (d) => d['status'] == 'active' && keys.contains(d['document_key']),
+        )
+        .map(
+          (d) => HrArticle106Document(
+            id: '${d['id'] ?? ''}',
+            title: '${d['title'] ?? d['file_name'] ?? ''}',
+            documentKey: '${d['document_key'] ?? ''}',
+          ),
+        )
+        .where((d) => d.id.isNotEmpty)
+        .toList(growable: false);
+  }
+
+  @override
+  Future<HrArticle106Evidence> recordArticle106Evidence({
+    required String staffId,
+    required String branchId,
+    required String caseType,
+    required DateTime from,
+    required DateTime until,
+    required int days,
+    required String documentId,
+    required String reference,
+    required String reason,
+  }) async => HrArticle106Evidence.fromJson(
+    _asMap(
+      await client.rpc(
+        'admin_hr_record_article106_evidence',
+        params: {
+          'p_staff_id': staffId,
+          'p_branch_id': branchId,
+          'p_case_type': caseType,
+          'p_effective_from': _day(from),
+          'p_effective_until': _day(until),
+          'p_exception_days': days,
+          'p_evidence_document_id': documentId,
+          'p_case_reference': reference.trim(),
+          'p_case_reason': reason.trim(),
+        },
+      ),
+    ),
+  );
+
+  @override
+  Future<List<HrActualBreakViolation>> loadActualBreakViolations({
+    required DateTime from,
+    required DateTime to,
+    String? branchId,
+  }) async => _rows(
+    await client.rpc(
+      'admin_hr_actual_break_violations',
+      params: {'p_from': _day(from), 'p_to': _day(to), 'p_branch_id': branchId},
+    ),
+  ).map(HrActualBreakViolation.fromJson).toList(growable: false);
+
+  @override
+  Future<HrActualWorkHoursAudit> loadActualWorkHoursAudit({
+    required DateTime from,
+    required DateTime to,
+    String? branchId,
+  }) async => HrActualWorkHoursAudit.fromJson(
+    _asMap(
+      await client.rpc(
+        'admin_hr_actual_work_hours_audit',
+        params: {
+          'p_from': _day(from),
+          'p_to': _day(to),
+          'p_branch_id': branchId,
+        },
+      ),
+    ),
+  );
+
+  @override
   Future<void> saveSchedule({
     required String staffId,
     required String branchId,
@@ -68,10 +400,14 @@ class SupabaseHrScheduleRepository
     required int breakMinutes,
     required String status,
     required String note,
+    bool applyRamadanLimit = false,
+    String ramadanWorkHourStandard = 'daily',
     String? id,
   }) async {
     await client.rpc(
-      'admin_hr_save_schedule',
+      applyRamadanLimit
+          ? 'admin_hr_save_schedule_with_ramadan_limit'
+          : 'admin_hr_save_schedule',
       params: {
         'p_staff_id': staffId,
         'p_branch_id': branchId,
@@ -81,6 +417,7 @@ class SupabaseHrScheduleRepository
         'p_status': status,
         'p_note': note,
         'p_id': id,
+        if (applyRamadanLimit) 'p_ramadan_standard': ramadanWorkHourStandard,
       },
     );
   }
@@ -94,9 +431,13 @@ class SupabaseHrScheduleRepository
     required DateTime to,
     required String status,
     required String note,
+    bool applyRamadanLimit = false,
+    String ramadanWorkHourStandard = 'daily',
   }) async {
     final result = await client.rpc(
-      'admin_hr_assign_shift_template',
+      applyRamadanLimit
+          ? 'admin_hr_assign_shift_template_with_ramadan_limit'
+          : 'admin_hr_assign_shift_template',
       params: {
         'p_template_id': templateId,
         'p_staff_ids': staffIds,
@@ -105,6 +446,7 @@ class SupabaseHrScheduleRepository
         'p_to': _day(to),
         'p_status': status,
         'p_note': note.trim().isEmpty ? null : note.trim(),
+        if (applyRamadanLimit) 'p_ramadan_standard': ramadanWorkHourStandard,
       },
     );
     if (result is Map) {

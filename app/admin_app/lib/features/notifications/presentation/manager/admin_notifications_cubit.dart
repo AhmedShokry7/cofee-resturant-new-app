@@ -7,6 +7,7 @@ import 'package:admin_app/core/error/admin_error_message.dart';
 import 'package:admin_app/features/notifications/data/services/notifications_realtime_feed.dart';
 import 'package:admin_app/features/notifications/di/notifications_dependencies.dart';
 import 'package:admin_app/features/notifications/domain/entities/admin_notification.dart';
+import 'package:admin_app/features/notifications/domain/entities/admin_notification_delivery.dart';
 import 'package:admin_app/features/notifications/domain/entities/admin_notification_bulk_delete.dart';
 import 'package:admin_app/features/notifications/domain/entities/admin_notification_composer.dart';
 import 'package:admin_app/features/notifications/domain/entities/admin_notification_metrics.dart';
@@ -20,6 +21,7 @@ import 'package:admin_app/features/notifications/domain/usecases/load_customers.
 import 'package:admin_app/features/notifications/domain/usecases/load_metrics.dart';
 import 'package:admin_app/features/notifications/domain/usecases/load_matching_deletable_ids.dart';
 import 'package:admin_app/features/notifications/domain/usecases/load_notifications.dart';
+import 'package:admin_app/features/notifications/domain/usecases/load_campaign_deliveries.dart';
 import 'package:admin_app/features/notifications/domain/usecases/load_push_health.dart';
 import 'package:admin_app/features/notifications/domain/usecases/resend_notification.dart';
 import 'package:admin_app/features/notifications/domain/usecases/send_notification.dart';
@@ -43,6 +45,7 @@ class AdminNotificationsCubit extends Cubit<AdminNotificationsState> {
     NotificationsRepository repository,
     NotificationsRealtimeFeed? realtimeFeed,
   ) : _loadNotifications = LoadNotificationsUseCase(repository),
+      _loadCampaignDeliveries = LoadCampaignDeliveriesUseCase(repository),
       _loadMetrics = LoadMetricsUseCase(repository),
       _loadPushHealth = LoadPushHealthUseCase(repository),
       _loadCustomers = LoadCustomersUseCase(repository),
@@ -59,6 +62,7 @@ class AdminNotificationsCubit extends Cubit<AdminNotificationsState> {
       super(const AdminNotificationsState());
 
   final LoadNotificationsUseCase _loadNotifications;
+  final LoadCampaignDeliveriesUseCase _loadCampaignDeliveries;
   final LoadMetricsUseCase _loadMetrics;
   final LoadPushHealthUseCase _loadPushHealth;
   final LoadCustomersUseCase _loadCustomers;
@@ -190,6 +194,18 @@ class AdminNotificationsCubit extends Cubit<AdminNotificationsState> {
     required AdminNotificationAudience audience,
     String? customerId,
   }) => _loadAudience(type: type, audience: audience, customerId: customerId);
+
+  Future<AdminNotificationDeliveryPage> loadCampaignDeliveries({
+    required String campaignId,
+    String? search,
+    int offset = 0,
+    int limit = 25,
+  }) => _loadCampaignDeliveries(
+    campaignId: campaignId,
+    search: search,
+    offset: offset,
+    limit: limit,
+  );
 
   /// يرفع صورة الحملة ويعيد رابطها العام، ليحمله الحقل المرفوع في المسودة.
   Future<String> uploadCampaignImage({

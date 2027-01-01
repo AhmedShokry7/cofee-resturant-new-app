@@ -3,8 +3,12 @@ import 'package:new_coffee/shared/widgets/no_composing_underline_controller.dart
 import 'package:material_ui/material_ui.dart';
 
 import 'package:new_coffee/core/locale/app_strings.dart';
+import 'package:new_coffee/core/theme/app_color.dart';
 import 'package:new_coffee/core/theme/app_icons.dart';
+import 'package:new_coffee/core/theme/tokens.dart';
+import 'package:new_coffee/core/theme/typography.dart';
 import 'package:new_coffee/features/auth/data/model/auth_form_rules.dart';
+import 'package:new_coffee/shared/widgets/app_icon.dart';
 import 'package:new_coffee/shared/widgets/custom_text_form_field.dart';
 
 /// The two entries the customer confirmed, or null when the dialog was
@@ -64,37 +68,73 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: Text(S.changePassword),
-      content: Form(
-        key: _formKey,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            CustomTextFormField(
-              controller: _oldPasswordController,
-              hint: S.currentPasswordHint,
-              icon: AppIcons.password,
-              obscureText: true,
-              validator: AuthFormRules.password,
+      backgroundColor: AppColor.cardSurface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.r24),
+      ),
+      title: Row(
+        children: [
+          Container(
+            width: AppSizes.px36,
+            height: AppSizes.px36,
+            decoration: BoxDecoration(
+              color: AppColor.primarySoft,
+              borderRadius: BorderRadius.circular(AppRadius.r10),
             ),
-            CustomTextFormField(
-              controller: _newPasswordController,
-              hint: S.newPasswordHint,
-              icon: AppIcons.password,
-              obscureText: true,
-              validator: AuthFormRules.newPassword,
-            ),
-            CustomTextFormField(
-              controller: _confirmPasswordController,
-              hint: S.confirmPasswordHint,
-              icon: AppIcons.password,
-              obscureText: true,
-              validator: (value) => AuthFormRules.confirmPassword(
-                value,
-                _newPasswordController.text,
+            child: Center(
+              child: AppIcon(
+                AppIcons.password,
+                size: AppIconSize.lg,
+                color: AppColor.isDarkMode
+                    ? AppColor.textPrimary
+                    : AppColor.primaryColorDeep,
               ),
             ),
-          ],
+          ),
+          SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Text(
+              S.changePassword,
+              style: AppFonts.bold18(context),
+            ),
+          ),
+        ],
+      ),
+      content: SingleChildScrollView(
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              CustomTextFormField(
+                controller: _oldPasswordController,
+                hint: S.currentPasswordHint,
+                icon: AppIcons.password,
+                obscureText: true,
+                validator: AuthFormRules.password,
+                bottomPadding: AppSpacing.md,
+              ),
+              CustomTextFormField(
+                controller: _newPasswordController,
+                hint: S.newPasswordHint,
+                icon: AppIcons.password,
+                obscureText: true,
+                validator: AuthFormRules.newPassword,
+                bottomPadding: AppSpacing.md,
+              ),
+              CustomTextFormField(
+                controller: _confirmPasswordController,
+                hint: S.confirmPasswordHint,
+                icon: AppIcons.password,
+                obscureText: true,
+                validator: (value) => AuthFormRules.confirmPassword(
+                  value,
+                  _newPasswordController.text,
+                ),
+                bottomPadding: AppSpacing.none,
+              ),
+            ],
+          ),
         ),
       ),
       actions: [
@@ -102,7 +142,7 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
           onPressed: () => Navigator.of(context).pop(),
           child: Text(S.cancel),
         ),
-        CustomTextButton(onPressed: _submit, child: Text(S.save)),
+        CustomFilledButton(onPressed: _submit, child: Text(S.save)),
       ],
     );
   }

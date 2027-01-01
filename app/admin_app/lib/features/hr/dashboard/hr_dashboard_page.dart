@@ -85,21 +85,29 @@ class _HrDashboardPageState extends State<HrDashboardPage> {
               AdminPageHeader(
                 title: S.hrDashboard,
                 subtitle: S.hrDashboardSubtitle,
+                subtitleColor: Theme.of(context).brightness == Brightness.dark
+                    ? AppColor.darkTextSecondary
+                    : AppColor.greyColor,
                 actions: [
                   if (state.branches.isNotEmpty)
-                    AdminFilterButton<String?>(
-                      filter: state.branchId,
-                      allLabel: S.hrAllBranches,
-                      allValue: null,
-                      options: <String?>[
-                        for (final branch in state.branches)
-                          branch['id']?.toString(),
-                      ],
-                      optionLabel: (id) => _branchNameById(state.branches, id),
-                      onFilterChanged: _cubit.setBranch,
-                      filterLabel: S.filterAction,
-                      hasActiveFilter: state.branchId != null,
-                      onClearFilter: () => _cubit.setBranch(null),
+                    SizedBox(
+                      height: 48,
+                      child: AdminFilterButton<String?>(
+                        filter: state.branchId,
+                        allLabel: S.hrAllBranches,
+                        allValue: null,
+                        options: <String?>[
+                          for (final branch in state.branches)
+                            branch['id']?.toString(),
+                        ],
+                        optionLabel: (id) =>
+                            _branchNameById(state.branches, id),
+                        onFilterChanged: _cubit.setBranch,
+                        filterLabel: S.filterAction,
+                        minHeight: 48,
+                        hasActiveFilter: state.branchId != null,
+                        onClearFilter: () => _cubit.setBranch(null),
+                      ),
                     ),
                   AdminRefreshAction(
                     busy: state.status == HrDashboardStatus.loading,
@@ -258,28 +266,59 @@ class _DashboardContent extends StatelessWidget {
         AppColor.adminWarning,
       ],
     );
-    final pendingMetrics = _chartMetrics(pending, [
-      _Stat(S.hrPendingLeave, 'leave_requests', AppIcons.calendar01, 'hrLeave'),
-      _Stat(
-        S.hrPendingCorrections,
-        'attendance_corrections',
-        AppIcons.edit01,
-        'hrAttendance',
-      ),
-      _Stat(S.hrPendingAdvances, 'advances', AppIcons.wallet01, 'hrFinance'),
-      _Stat(
-        S.hrPendingAdjustments,
-        'adjustments',
-        AppIcons.money01,
-        'hrFinance',
-      ),
-      _Stat(
-        S.hrPendingDiscrepancies,
-        'discrepancies',
-        AppIcons.alert,
-        'hrFinance',
-      ),
-    ], colors: List<Color>.filled(5, _pendingTone.color));
+    final pendingMetrics = _chartMetrics(
+      pending,
+      [
+        _Stat(
+          S.hrPendingLeave,
+          'leave_requests',
+          AppIcons.calendar01,
+          'hrLeave',
+        ),
+        _Stat(
+          S.hrPendingCorrections,
+          'attendance_corrections',
+          AppIcons.edit01,
+          'hrAttendance',
+        ),
+        _Stat(S.hrPendingAdvances, 'advances', AppIcons.wallet01, 'hrFinance'),
+        _Stat(
+          S.hrPendingAdjustments,
+          'adjustments',
+          AppIcons.money01,
+          'hrFinance',
+        ),
+        _Stat(
+          S.hrPendingDiscrepancies,
+          'discrepancies',
+          AppIcons.alert,
+          'hrFinance',
+        ),
+        _Stat(
+          S.hrWeeklyRestReviewsPending,
+          'weekly_rest_reviews',
+          AppIcons.alert,
+          'hrSchedules',
+        ),
+        _Stat(
+          S.hrObligationsOverdue,
+          'obligations_overdue',
+          AppIcons.alert,
+          'hrObligations',
+        ),
+        _Stat(
+          S.hrObligationsDueSoon,
+          'obligations_due_soon',
+          AppIcons.calendar01,
+          'hrObligations',
+        ),
+      ],
+      colors: [
+        ...List<Color>.filled(6, _pendingTone.color),
+        AppColor.trendNegative,
+        AppColor.adminWarning,
+      ],
+    );
     final financeStats = [
       _Stat(
         S.hrOutstandingAdvances,
@@ -457,6 +496,9 @@ class _DashboardContent extends StatelessWidget {
     return AdminSectionCard(
       title: S.hrPeopleOverview,
       subtitle: S.hrPeopleStatusChartSubtitle,
+      subtitleColor: adminIsDark(theme)
+          ? AppColor.darkTextSecondary
+          : AppColor.greyColor,
       leading: AdminIconBadge(
         icon: AppIcons.userMultiple,
         color: _peopleTone.color,
@@ -467,7 +509,7 @@ class _DashboardContent extends StatelessWidget {
         ),
       ),
       child: SizedBox(
-        height: math.max(156.0, minimumRowCount * AppSizes.px44),
+        height: math.max(156.0, minimumRowCount * 48.0),
         child: Row(
           children: [
             SizedBox(
@@ -485,26 +527,37 @@ class _DashboardContent extends StatelessWidget {
                       pieTouchData: PieTouchData(enabled: false),
                     ),
                   ),
-                  Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        localizeDigits(total.toString()),
-                        style: theme.textTheme.titleLarge?.copyWith(
-                          color: adminHeadingColor(theme),
-                          fontWeight: AppFontWeights.bold,
-                        ),
+                  Semantics(
+                    label:
+                        '${S.hrTotalEmployees}: ${localizeDigits(total.toString())}',
+                    child: ExcludeSemantics(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            localizeDigits(total.toString()),
+                            style: theme.textTheme.titleLarge?.copyWith(
+                              color: adminHeadingColor(theme),
+                              fontWeight: AppFontWeights.bold,
+                            ),
+                          ),
+                          SizedBox(
+                            width: 80,
+                            child: Text(
+                              S.staffLabel,
+                              textAlign: TextAlign.center,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: adminIsDark(theme)
+                                    ? AppColor.darkTextSecondary
+                                    : AppColor.greyColor,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                      Text(
-                        S.hrTotalEmployees,
-                        textAlign: TextAlign.center,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: adminMutedColor(theme),
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
                 ],
               ),
@@ -567,6 +620,9 @@ class _DashboardContent extends StatelessWidget {
     return AdminSectionCard(
       title: title,
       subtitle: subtitle,
+      subtitleColor: adminIsDark(theme)
+          ? AppColor.darkTextSecondary
+          : AppColor.greyColor,
       leading: AdminIconBadge(
         icon: icon,
         color: tone.color,
@@ -605,7 +661,7 @@ class _DashboardContent extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadius.sm),
         onTap: onTap,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: AppSizes.px44),
+          constraints: const BoxConstraints(minHeight: 48),
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
             child: Row(
@@ -678,7 +734,7 @@ class _DashboardContent extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadius.sm),
         onTap: showDetails,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: AppSizes.px44),
+          constraints: const BoxConstraints(minHeight: 48),
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
             child: Row(
@@ -1151,6 +1207,8 @@ class _DashboardContent extends StatelessWidget {
     'advances' => S.hrPendingAdvances,
     'adjustments' => S.hrPendingAdjustments,
     'discrepancies' => S.hrPendingDiscrepancies,
+    'obligations_overdue' => S.hrObligationsOverdue,
+    'obligations_due_soon' => S.hrObligationsDueSoon,
     'advances_outstanding' => S.hrOutstandingAdvances,
     'open_discrepancies' => S.hrOpenDiscrepancies,
     'open_discrepancy_amount' => S.hrOpenDiscrepancyAmount,

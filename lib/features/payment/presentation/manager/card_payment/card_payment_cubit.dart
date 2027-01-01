@@ -90,6 +90,18 @@ class CardPaymentCubit extends Cubit<CardPaymentState> {
   bool _chargeStarted = false;
   int _attempt = 0;
 
+  Future<CardPaymentState?> prepareForSubmission() async {
+    if (isClosed || state.status != CardPaymentStatus.initial) return null;
+    final attempt = _attempt;
+    await prepareMoyasarPayment();
+    if (isClosed ||
+        attempt != _attempt ||
+        state.status != CardPaymentStatus.chargeCreated) {
+      return null;
+    }
+    return state;
+  }
+
   /// Binds the cubit to an order/subscription and, optionally, a saved card to
   /// charge.
   ///

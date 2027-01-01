@@ -57,6 +57,7 @@ class AdminSectionCard extends StatelessWidget {
     required this.title,
     required this.child,
     this.subtitle,
+    this.subtitleColor,
     this.leading,
     this.count,
     this.trailing,
@@ -66,6 +67,7 @@ class AdminSectionCard extends StatelessWidget {
 
   final String title;
   final String? subtitle;
+  final Color? subtitleColor;
   final Widget child;
 
   /// يمدّ [child] على ما بقي من ارتفاع البطاقة حين يكون محددًا — كبطاقة
@@ -107,80 +109,104 @@ class AdminSectionCard extends StatelessWidget {
           // ما بقي بعد الرأس ويتمركز وسطه؛ وفي السياق غير المحدود (صفحة
           // تمرّر عموديًا) يبقى بطول محتواه فلا ينهار بناء العمود.
           final fill = fillChild && constraints.hasBoundedHeight;
+          final largeText = MediaQuery.textScalerOf(context).scale(1) >= 1.8;
+          final titleContent = Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Semantics(
+                container: true,
+                header: true,
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: adminHeadingColor(theme),
+                    fontSize: AppFontSizes.size13,
+                    fontWeight: AppFontWeights.bold,
+                    height: AppTextHeights.line1_5,
+                  ),
+                ),
+              ),
+              if (subtitle != null)
+                Text(
+                  subtitle!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: subtitleColor ?? adminMutedColor(theme),
+                    fontSize: AppFontSizes.size10,
+                    fontWeight: AppFontWeights.regular,
+                    height: AppTextHeights.line1_4,
+                  ),
+                ),
+            ],
+          );
+          final countBadge = count == null
+              ? null
+              : Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.sm,
+                    vertical: AppSpacing.xxs,
+                  ),
+                  decoration: BoxDecoration(
+                    color: adminFlagBackground(
+                      theme,
+                      AppColor.adminAccent,
+                      AppColor.adminAccentSurface,
+                    ),
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
+                  ),
+                  child: Text(
+                    localizeDigits('$count'),
+                    style: TextStyle(
+                      color: adminFlagForeground(theme, AppColor.adminAccent),
+                      fontSize: AppFontSizes.size9,
+                      fontWeight: AppFontWeights.semiBold,
+                      height: AppTextHeights.line1_4,
+                    ),
+                  ),
+                );
+          final accessories = <Widget>[
+            ?countBadge,
+            if (countBadge != null && trailing != null)
+              const SizedBox(width: AppSpacing.sm),
+            ?trailing,
+          ];
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
-                children: [
-                  if (leading != null) ...[
-                    leading!,
-                    const SizedBox(width: AppSpacing.sm),
+              if (largeText) ...[
+                Row(
+                  children: [
+                    if (leading != null) ...[
+                      leading!,
+                      const SizedBox(width: AppSpacing.sm),
+                    ],
+                    Expanded(child: titleContent),
                   ],
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: adminHeadingColor(theme),
-                            fontSize: AppFontSizes.size13,
-                            fontWeight: AppFontWeights.bold,
-                            height: AppTextHeights.line1_5,
-                          ),
-                        ),
-                        if (subtitle != null)
-                          Text(
-                            subtitle!,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: adminMutedColor(theme),
-                              fontSize: AppFontSizes.size10,
-                              fontWeight: AppFontWeights.regular,
-                              height: AppTextHeights.line1_4,
-                            ),
-                          ),
-                      ],
-                    ),
+                ),
+                if (accessories.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.sm),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: accessories,
                   ),
-                  if (count != null) ...[
-                    const SizedBox(width: AppSpacing.sm),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.sm,
-                        vertical: AppSpacing.xxs,
-                      ),
-                      decoration: BoxDecoration(
-                        color: adminFlagBackground(
-                          theme,
-                          AppColor.adminAccent,
-                          AppColor.adminAccentSurface,
-                        ),
-                        borderRadius: BorderRadius.circular(AppRadius.sm),
-                      ),
-                      child: Text(
-                        localizeDigits('$count'),
-                        style: TextStyle(
-                          color: adminFlagForeground(
-                            theme,
-                            AppColor.adminAccent,
-                          ),
-                          fontSize: AppFontSizes.size9,
-                          fontWeight: AppFontWeights.semiBold,
-                          height: AppTextHeights.line1_4,
-                        ),
-                      ),
-                    ),
-                  ],
-                  if (trailing != null) ...[
-                    const SizedBox(width: AppSpacing.sm),
-                    trailing!,
-                  ],
                 ],
-              ),
+              ] else
+                Row(
+                  children: [
+                    if (leading != null) ...[
+                      leading!,
+                      const SizedBox(width: AppSpacing.sm),
+                    ],
+                    Expanded(child: titleContent),
+                    if (accessories.isNotEmpty) ...[
+                      const SizedBox(width: AppSpacing.sm),
+                      ...accessories,
+                    ],
+                  ],
+                ),
               const SizedBox(height: AppSpacing.md),
               fill ? Expanded(child: child) : child,
             ],

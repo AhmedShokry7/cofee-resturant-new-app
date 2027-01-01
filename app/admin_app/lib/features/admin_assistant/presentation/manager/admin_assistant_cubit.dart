@@ -1090,7 +1090,12 @@ class AdminAssistantCubit extends Cubit<AdminAssistantState> {
       }
       _appendReply(
         pendingMessages,
-        answer,
+        _repository.usedCloudFallback
+            ? (AppLocale.instance.isArabic
+                      ? 'تعذّر التشغيل المحلي. استُخدم المسار السحابي.\n'
+                      : 'Local inference unavailable. Used cloud routing.\n') +
+                  answer
+            : answer,
         actionPreview: _repository.takeActionPreview(),
         taskProgress: _takeTaskProgress(),
         executionReceipt: serverReceipt ?? receipt,

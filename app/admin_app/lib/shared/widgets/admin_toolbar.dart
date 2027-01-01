@@ -103,6 +103,7 @@ class AdminToolbarButton extends StatelessWidget {
     this.onPressed,
     this.busy = false,
     this.active = false,
+    this.minHeight = AppDimensions.toolbarActionHeight,
   }) : assert(icon != null || iconWidget != null);
 
   final String label;
@@ -116,6 +117,7 @@ class AdminToolbarButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final bool busy;
   final bool active;
+  final double minHeight;
 
   @override
   Widget build(BuildContext context) => Opacity(
@@ -132,6 +134,7 @@ class AdminToolbarButton extends StatelessWidget {
           iconWidget: iconWidget,
           busy: busy,
           active: active,
+          minHeight: minHeight,
         ),
       ),
     ),
@@ -175,6 +178,7 @@ class AdminToolbarSurface extends StatelessWidget {
     this.iconWidget,
     this.active = false,
     this.busy = false,
+    this.minHeight = AppDimensions.toolbarActionHeight,
   }) : assert(icon != null || iconWidget != null);
 
   final String label;
@@ -186,6 +190,7 @@ class AdminToolbarSurface extends StatelessWidget {
   final Widget? iconWidget;
   final bool active;
   final bool busy;
+  final double minHeight;
 
   @override
   Widget build(BuildContext context) {
@@ -193,9 +198,7 @@ class AdminToolbarSurface extends StatelessWidget {
     final dark = theme.brightness == Brightness.dark;
     final foreground = _foreground(dark, active);
     return Container(
-      constraints: const BoxConstraints(
-        minHeight: AppDimensions.toolbarActionHeight,
-      ),
+      constraints: BoxConstraints(minHeight: minHeight),
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.md,
         vertical: AppSpacing.sm,

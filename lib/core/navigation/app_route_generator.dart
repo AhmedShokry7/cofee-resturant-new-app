@@ -1,3 +1,5 @@
+import 'package:new_coffee/features/design/presentation/design_screen_theme.dart';
+import 'package:new_coffee/core/preview/preview_page_routes.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:new_coffee/core/navigation/customer_page_route.dart';
@@ -19,7 +21,6 @@ import 'package:new_coffee/features/orders/presentation/views/leave_review_page.
 import 'package:new_coffee/features/orders/presentation/views/order_details_by_id_page.dart';
 import 'package:new_coffee/features/orders/presentation/views/order_details_page.dart';
 import 'package:new_coffee/features/orders/presentation/views/track_order_page.dart';
-import 'package:new_coffee/features/subscriptions/data/model/subscription_plan.dart';
 import 'package:new_coffee/features/subscriptions/presentation/views/subscription_plan_details_page.dart';
 
 /// Routes that require arguments passed via [RouteSettings.arguments].
@@ -29,6 +30,16 @@ import 'package:new_coffee/features/subscriptions/presentation/views/subscriptio
 /// contract, not something a screen can be built around here.
 class AppRouteGenerator {
   const AppRouteGenerator._();
+  static Widget _scoped(String? route, Widget child) {
+    if (route == null || route == previewPageRoutes['home']) return child;
+    final id = route == ProductDetailsPage.routeName
+        ? 'product_details'
+        : previewPageRoutes.entries
+              .where((e) => e.value == route)
+              .firstOrNull
+              ?.key;
+    return id == null ? child : DesignScreenTheme(pageId: id, child: child);
+  }
 
   static Route<dynamic>? onGenerateRoute(
     RouteSettings settings, {
@@ -55,8 +66,11 @@ class AppRouteGenerator {
       // A subscription plan is sold by its row, so the page is built from the
       // plan the caller already has rather than re-reading the plan list.
       SubscriptionPlanDetailsPage.routeName
-          when arguments is SubscriptionPlan =>
-        SubscriptionPlanDetailsPage(plan: arguments),
+          when arguments is SubscriptionPlanDetailsArgs =>
+        SubscriptionPlanDetailsPage(
+          plan: arguments.plan,
+          branchId: arguments.branchId,
+        ),
       OrderDetailsPage.routeName when arguments is OrderItemModel =>
         OrderDetailsPage(order: arguments),
       OrderDetailsPage.routeName when arguments is OrderGroup =>
@@ -91,7 +105,7 @@ class AppRouteGenerator {
       return CustomerPageRoute<dynamic>(
         settings: settings,
         duration: transitionDuration,
-        builder: (context) => page,
+        builder: (context) => _scoped(settings.name, page),
       );
     }
 
@@ -100,7 +114,8 @@ class AppRouteGenerator {
     return CustomerPageRoute<dynamic>(
       settings: settings,
       duration: transitionDuration,
-      builder: staticBuilder,
+      builder: (context) =>
+          _scoped(settings.name, Builder(builder: staticBuilder)),
     );
   }
 }

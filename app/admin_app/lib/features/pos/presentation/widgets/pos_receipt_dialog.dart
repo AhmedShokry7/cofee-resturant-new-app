@@ -61,19 +61,24 @@ class _PosReceiptDialogState extends State<_PosReceiptDialog> {
     if (_printing || _sharing) return;
     setState(() => _printing = true);
     var printed = false;
+    var pending = false;
     try {
       printed = await printPosReceipt(widget.receipt);
+    } on StateError catch (error) {
+      pending =
+          error.message == 'invoice_signature_pending' &&
+          widget.receipt.result.invoiceType == 'standard';
     } catch (_) {
       printed = false;
     }
     if (!mounted) return;
     setState(() => _printing = false);
-    if (!printed && !silent) {
+    if (!printed && (!silent || pending)) {
       ScaffoldMessenger.of(context)
         ..dismissAppToasts()
         ..showAppToast(
           SnackBar(
-            content: Text(S.posReceiptPrintFailed),
+            content: Text(pending ? S.companyPending : S.posReceiptPrintFailed),
             backgroundColor: AppColor.errorColor,
           ),
         );
@@ -156,6 +161,12 @@ class _PosReceiptDialogState extends State<_PosReceiptDialog> {
                     _TotalsCard(receipt: receipt),
                     const SizedBox(height: AppSizes.px12),
                     _TaxInvoiceCard(receipt: receipt, ready: _invoiceReady),
+                    if (receipt.result.phase2Test) Text(S.invoiceTestOnly),
+                    if (receipt.result.companyBuyer case final buyer?) ...[
+                      const SizedBox(height: AppSpacing.md),
+                      Text('${S.companyName} · ${buyer["name"]}'),
+                      Text('${S.posSellerVatNumber} · ${buyer["vatNumber"]}'),
+                    ],
                     if (receipt.orderNote.isNotEmpty) ...[
                       const SizedBox(height: AppSizes.px12),
                       _NoteCard(note: receipt.orderNote),
